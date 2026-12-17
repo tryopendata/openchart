@@ -1,0 +1,181 @@
+/**
+ * Entrance timing reads settle shares from a generated table, so built consumers
+ * that only time entrances carry no keyframes, and the table regenerates from
+ * the stops even when it is missing.
+ *
+ * The bundle cases read the built packages (run `bun run build` first). The
+ * generator cases run against a temporary copy of the sources, never the tree.
+ */
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import {
+  cpSync,
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { test } from 'node:test';
+import { consumerMap } from '../check-library-bundle.mjs';
+import { STATIC_PNG_PEERS } from '../static-png-peers.mjs';
+
+const require = createRequire(import.meta.resolve('tsup'));
+const { build } = require('esbuild');
+const { SourceMapConsumer } = require('source-map');
+
+const MOTION = 'packages/core/src/motion/';
+const FRAMES = `${MOTION}keyframes.ts`;
+const SETTLE = `${MOTION}settle-fractions.generated.ts`;
+const TIMING = `${MOTION}choreography.ts`;
+/** Part of the oc-pulse description, which only the full KEYFRAMES object carries. */
+const DESCRIPTION = 'Live-tile pulse';
+
+/** Bundle a consumer from the built packages and list the sources that emitted code. */
+async function bundleConsumer(contents) {
+  const { outputFiles } = await build({
+    ...consumerMap,
+    stdin: { contents, resolveDir: resolve('packages/vanilla') },
+    bundle: true,
+    format: 'esm',
+    minify: true,
+    platform: 'browser',
+    write: false,
+    logLevel: 'error',
+    external: [
+      'gifenc',
+      'happy-dom',
+      'three',
+      '3d-force-graph',
+      'three-spritetext',
+      ...STATIC_PNG_PEERS,
+    ],
+  });
+  const map = outputFiles.find((file) => file.path.endsWith('.js.map'));
+  const code = outputFiles.find((file) => file.path.endsWith('.js'));
+  const sources = new Set();
+  // A source listed in the map may have been dropped; only a mapping proves it emitted code.
+  await SourceMapConsumer.with(map.text, null, (consumer) => {
+    consumer.eachMapping(({ source }) => source && sources.add(source));
+  });
+  return { sources, code: code.text };
+}
+
+const ordinary = [
+  [
+    'core entrance timing and cleanup',
+    `import { ENTRANCE_ROLES, entranceAnchorVars, entranceEndMs, entranceTiming } from '@opendata-ai/openchart-core';
+     export { ENTRANCE_ROLES, entranceAnchorVars, entranceEndMs, entranceTiming };`,
+  ],
+  ['createTable', `export { createTable } from '@opendata-ai/openchart-vanilla';`],
+  ['renderStaticSVG', `export { renderStaticSVG } from '@opendata-ai/openchart-vanilla/static';`],
+];
+
+for (const [label, contents] of ordinary) {
+  test(`${label} times entrances without bundling the keyframes`, async () => {
+    const { sources, code } = await bundleConsumer(contents);
+    assert.ok(sources.has(TIMING) && sources.has(SETTLE), `${label} should carry entrance timing`);
+    assert.equal(sources.has(FRAMES), false, `${label} retained ${FRAMES}`);
+    assert.equal(code.includes(DESCRIPTION), false, `${label} retained keyframe descriptions`);
+  });
+}
+
+const explicit = [
+  ['KEYFRAMES', `export { KEYFRAMES } from '@opendata-ai/openchart-core';`],
+  ['evalKeyframes', `export { evalKeyframes } from '@opendata-ai/openchart-core';`],
+  ['exportGIF', `export { exportGIF } from '@opendata-ai/openchart-vanilla/gif';`],
+];
+
+for (const [label, contents] of explicit) {
+  test(`${label} keeps the full keyframes`, async () => {
+    const { sources, code } = await bundleConsumer(contents);
+    assert.ok(sources.has(FRAMES), `${label} is missing ${FRAMES}`);
+    assert.ok(code.includes(DESCRIPTION), `${label} is missing keyframe descriptions`);
+  });
+}
+
+/** Copy what the motion generator reads into a temporary root it can rewrite. */
+function copyGeneratorRoot(t) {
+  const root = mkdtempSync(join(tmpdir(), 'oc-motion-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  cpSync('scripts/generate-motion-css.mjs', join(root, 'scripts/generate-motion-css.mjs'));
+  cpSync('packages/core/src', join(root, 'packages/core/src'), { recursive: true });
+  cpSync('biome.json', join(root, 'biome.json'));
+  symlinkSync(resolve('node_modules'), join(root, 'node_modules'), 'dir');
+  return root;
+}
+
+function generate(root, ...args) {
+  const result = spawnSync('bun', [join(root, 'scripts/generate-motion-css.mjs'), ...args], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  if (result.error)
+    throw new Error(`Cannot run bun for the motion generator: ${result.error.message}`);
+  return result;
+}
+
+/** Replace one exact substring in a file, failing if it is not there once. */
+function edit(path, from, to) {
+  const text = readFileSync(path, 'utf8');
+  assert.equal(text.split(from).length, 2, `${path} should contain ${from} once`);
+  writeFileSync(path, text.replace(from, to));
+}
+
+const drift = (path, state) => `Motion drift: ${path} is ${state}. Run: bun run generate:motion\n`;
+const STYLES = 'packages/core/src/styles/';
+const CSS = ['keyframes.css', 'animation.css', 'table-animation.css'].map((name) => STYLES + name);
+
+test('the settle table regenerates from the stops when it is missing', (t) => {
+  const root = copyGeneratorRoot(t);
+  rmSync(join(root, SETTLE));
+
+  const checked = generate(root, '--check');
+  assert.equal(checked.status, 1);
+  assert.equal(checked.stdout, '');
+  assert.equal(
+    checked.stderr,
+    `${drift(SETTLE, 'missing')}Skipped the motion CSS check: choreography.ts cannot load without settle-fractions.generated.ts.\n`,
+  );
+  assert.equal(existsSync(join(root, SETTLE)), false, '--check must not write the table');
+
+  const written = generate(root);
+  assert.equal(written.status, 0, written.stderr);
+  for (const path of [SETTLE, ...CSS]) {
+    assert.equal(readFileSync(join(root, path), 'utf8'), readFileSync(path, 'utf8'), path);
+  }
+
+  const rechecked = generate(root, '--check');
+  assert.deepEqual([rechecked.status, rechecked.stderr], [0, '']);
+  assert.equal(rechecked.stdout, 'Motion CSS and settle fractions are up to date.\n');
+});
+
+test('--check fails when a stop changed without regenerating, and the table follows the stop', (t) => {
+  const root = copyGeneratorRoot(t);
+  edit(
+    join(root, FRAMES),
+    '{ offset: 0.15, values: { opacity: num(1) } }',
+    '{ offset: 0.2, values: { opacity: num(1) } }',
+  );
+
+  const checked = generate(root, '--check');
+  assert.equal(checked.status, 1);
+  assert.equal(checked.stderr, drift(SETTLE, 'out of date') + drift(CSS[0], 'out of date'));
+
+  assert.equal(generate(root).status, 0);
+  const table = readFileSync(join(root, SETTLE), 'utf8');
+  assert.ok(table.includes(`'oc-enter-line': [1, 0.2],`), table);
+});
+
+test('--check fails on a hand-edited settle fraction', (t) => {
+  const root = copyGeneratorRoot(t);
+  edit(join(root, SETTLE), `'oc-enter-line': [1, 0.15],`, `'oc-enter-line': [1, 0.2],`);
+
+  const checked = generate(root, '--check');
+  assert.equal(checked.status, 1);
+  assert.equal(checked.stderr, drift(SETTLE, 'out of date'));
+});

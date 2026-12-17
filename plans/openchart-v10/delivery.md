@@ -76,16 +76,17 @@ Isolate the validated chart and layer path used by prepareChartSpec from the gen
 Core moves the numeric constants from responsive/metrics.ts except NARROW_VIEWPORT_MAX. Their owning contract is engine reservation and renderer placement. Keep the public helpers for measuring extents and axis titles. Engine moves refreshConnector, automaticControlPoint and interpolateAnnotationGeometry for rebuilding connectors during transitions, and cubicPath and flowShapeFromPath for map camera updates. Retain the public editing and preview functions and the documented computeArrowheadPoints. Keep related published types. The scaffold owns manifests, subpath builds, resolver aliases, explicit public API approvals and the regression tests for these decisions.
 
 ### Phase 3: Publish and exercise the authored grammar
+Scaffold: b6122c9c257d02fb43cc116f474a12381c7fb8df
 
 Depends on: phase 2
 Demo: node --test scripts/__tests__/authored-schema.test.mjs and bun run test -- authored-rules
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | scripts/generate-schema.mjs, scripts/schema/, packages/core/schema/, packages/core/src/types/schema-roots.ts, scripts/__tests__/authored-schema-regressions.test.mjs | public-contracts.md, compile/spec-sugar.ts | scripts/__tests__/authored-schema.test.mjs | opus | pending | | Published grammar covers accepted authored forms |
-| b | M | scripts/generate-authored-rules.mjs, scripts/authored-rules/, packages/engine/src/compiler/authored/, scripts/__tests__/rule-generation.test.mjs | public-contracts.md, generate-schema.mjs | packages/engine/src/compiler/__tests__/authored-rules-parity.test.ts | opus | pending | | Compact structural checkers for each kind agree with Ajv |
-| c | M | packages/core/src/styles/, packages/core/src/internal.ts, packages/vanilla/src/theme-style-block.ts, scripts/generate-css-tokens.mjs, scripts/__tests__/token-payload.test.mjs | architecture-debt.md | | opus | pending | | Runtime does not import catalog prose |
-| d | M | packages/core/src/motion/, scripts/generate-motion-css.mjs, scripts/__tests__/motion-payload.test.mjs | architecture-debt.md | | opus | pending | | Derive timing metadata without bundling unused keyframes |
+| a | M | scripts/generate-schema.mjs, scripts/schema/, packages/core/schema/, packages/core/src/types/schema-roots.ts, scripts/__tests__/authored-schema-regressions.test.mjs | public-contracts.md, compile/spec-sugar.ts | scripts/__tests__/authored-schema.test.mjs | opus | running | deliver/openchart-v10-3a | Published grammar covers accepted authored forms |
+| b | M | scripts/generate-authored-rules.mjs, scripts/authored-rules/, packages/engine/src/compiler/authored/, scripts/__tests__/rule-generation.test.mjs | public-contracts.md, generate-schema.mjs | packages/engine/src/compiler/__tests__/authored-rules-parity.test.ts | opus | running | deliver/openchart-v10-3b | Compact structural checkers for each kind agree with Ajv |
+| c | M | packages/core/src/styles/, packages/core/src/internal.ts, packages/vanilla/src/theme-style-block.ts, scripts/generate-css-tokens.mjs, scripts/__tests__/token-payload.test.mjs | architecture-debt.md | | opus | running | deliver/openchart-v10-3c | Runtime does not import catalog prose |
+| d | M | packages/core/src/motion/, scripts/generate-motion-css.mjs, scripts/__tests__/motion-payload.test.mjs | architecture-debt.md | | opus | merged | deliver/openchart-v10-3d | Derive timing metadata without bundling unused keyframes |
 
 Keep enforcement and migration in phase 4. The generator consumes the existing committed public schema files in isolation. Run it again after integrating grammar corrections. Do not ship a temporary schema interpreter or require Ajv at runtime. No phase 3 lane edits budgets, approvals, the main entry points, root scripts in package.json or frozen inputs. The landing branch owns integration of generation checks, public signature review and a differential sweep across actual inputs.
 
@@ -214,5 +215,7 @@ Phase 2 gate. The monorepo passed 14,872 unit tests, three expected failures and
 Phase 2 review. Reproduced false clean reports for Vue and Svelte template references and Vue cross-script uses. Flag component namespaces for inspection at their declaration. The three adapter chart bundles now guard against every specialized validator. A deliberate forbidden chart rule tripped each guard. Boundary checks reject renderer-only imports outside the owning sibling source paths. The audit also passed 825 downstream package files. The catalog is hand-authored and independently cross-checked against the approvals.
 
 Phase 2 recheck confirmed all three fixes. All 102 script tests and 1,035 site post-build checks passed. All 921 browser cases passed with the same 23 skips as v9. No baselines changed. All 84 live image hashes and 294 headless results matched. The phase 3 scaffold extracts shared validation collectors from the generic dispatcher as requested in review. The ten structural parity cases failed against the placeholder. The five new wrapper and inherited-layer cases failed against the published schema.
+
+3/d. Accepted the generated geometry and opacity fractions. The control and generated CSS are byte-identical. GIF output still loads all stops as intended. A bundler that inlines dynamic imports also includes GIF support on chart and tile map. Test the eager entry separately under the same lazy import boundary as the size gate.
 
 ## Follow-ups
