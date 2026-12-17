@@ -12,7 +12,7 @@ import type {
   TextMarkLayout,
 } from '@opendata-ai/openchart-core';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
-import { assertKindType, compileKind, type SpecKind } from '../compiler/kind';
+import { assertAuthoredKind, normalizeCheckedKind, type SpecKind } from '../compiler/kind';
 import type { NormalizedSpec } from '../compiler/types';
 import { mapPeriodPlacement } from './map-period-placement';
 import type { MapSeries, MapSeriesOptions } from './map-series';
@@ -62,10 +62,11 @@ export function prepareMapSpec<Authored, Normalized extends NormalizedSpec>(
   kind: SpecKind<Authored, Normalized>,
   wrongTypeMessage: string,
 ): PreparedMapSpec<Normalized> {
-  assertKindType(spec, kind.type, wrongTypeMessage);
+  // The run checks the authored structure once; its frames derive from `expanded`.
+  assertAuthoredKind(spec, kind, wrongTypeMessage);
   const expanded = expandTypedSpecSugar(spec);
   // Frame compiles emit the normalize warnings; this pass only needs the normalized spec.
-  const { spec: normalized } = compileKind(expanded, kind, wrongTypeMessage);
+  const { spec: normalized } = normalizeCheckedKind(expanded, kind);
   return {
     expanded,
     normalized,

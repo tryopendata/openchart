@@ -50,7 +50,7 @@ function choropleth(opts: { chrome?: boolean; categorical?: boolean; legend?: nu
     data,
     geo: { features: ROW_TOPO, projection: 'identity' as const },
     encoding: {
-      key: { field: 'id' },
+      key: { field: 'id', type: 'nominal' },
       color: opts.categorical
         ? { field: 'kind', type: 'nominal' as const }
         : {

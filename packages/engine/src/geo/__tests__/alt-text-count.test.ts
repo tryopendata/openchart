@@ -11,7 +11,10 @@ const spec = {
     { id: '48', value: 2 },
   ],
   geo: { features: states, objectKey: 'states', projection: 'albersUsa' },
-  encoding: { key: { field: 'id' }, color: { field: 'value', type: 'quantitative' } },
+  encoding: {
+    key: { field: 'id', type: 'nominal' },
+    color: { field: 'value', type: 'quantitative' },
+  },
 };
 const ranges =
   'Color ranges: Less than 0.50; 0.50 inclusive to 1 exclusive; 1 inclusive to 1.50 exclusive; 1.50 or greater.';

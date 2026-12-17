@@ -48,7 +48,7 @@ import { buildSizeScale, SIZE_SCALE_DEFAULTS } from '../compile/size-scale';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
 import { checkMap } from '../compiler/authored';
-import { assertKindType, compileKind } from '../compiler/kind';
+import { assertAuthoredKind, assertKindType, normalizeCheckedKind } from '../compiler/kind';
 import { normalizeGeoMapSpec } from '../compiler/normalize';
 import { validateGeoMapSpec } from '../compiler/validation/geo-map';
 import { localeWarnings } from '../compiler/validation/locale';
@@ -433,7 +433,8 @@ type GeoMapFrameScope = GeoMapPlaybackScope & {
 
 /**
  * Compile one geo map frame. `scope` is how a playback run freezes the scales over every
- * period and reads them back; without it this is the plain static compile.
+ * period and reads them back; without it this is the plain static compile of authored
+ * input. A frame compiled with `scope` must derive from a spec its run checked.
  *
  * @throws The validation error for an invalid spec, and `GeoViewGeometryError` when the
  * authored views have no positive frame.
@@ -443,6 +444,8 @@ export function compileGeoMapFrame(
   optionsInput: CompileOptions,
   scope?: GeoMapFrameScope,
 ): GeoMapLayout {
+  // Authored input is checked once here, not on the second fit a width key can need.
+  if (!scope) assertAuthoredKind(spec, GEO_MAP_KIND, GEO_MAP_WRONG_TYPE);
   const options = applySpecSize(spec, optionsInput);
   const events: Array<() => void> = [];
   // A width key can require a second fit once mark bounds are known. Publish
@@ -553,11 +556,14 @@ function compileGeoMapImpl(
   retrySizeKey?: () => GeoMapLayout,
   useSizeGutter = false,
 ): GeoMapLayout {
-  // 1. Sugar expansion + validate + normalize
+  // 1. Sugar expansion + validate + normalize. compileGeoMapFrame checked the authored
+  // structure, or the playback run did for the spec this frame derives from.
   assertKindType(spec, GEO_MAP_KIND.type, GEO_MAP_WRONG_TYPE);
   const sugarWarnings: string[] = [];
-  const expandedSpec = expandTypedSpecSugar(spec, sugarWarnings);
-  const { spec: mapSpec, warnings } = compileKind(expandedSpec, GEO_MAP_KIND, GEO_MAP_WRONG_TYPE);
+  const { spec: mapSpec, warnings } = normalizeCheckedKind(
+    expandTypedSpecSugar(spec, sugarWarnings),
+    GEO_MAP_KIND,
+  );
   const lines = mapSpec.lines;
   const colorEncoding = lines && mapSpec.data.length === 0 ? undefined : mapSpec.encoding.color;
   if (!useSizeGutter)

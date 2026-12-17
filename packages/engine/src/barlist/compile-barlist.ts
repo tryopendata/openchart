@@ -36,7 +36,7 @@ import { descriptionForRows, identityForRows } from '../charts/_shared/mark-meta
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
 import { dedupeKeys, serializeKeyValue } from '../compiler/keys';
-import { assertKindType, compileKind } from '../compiler/kind';
+import { compileKind } from '../compiler/kind';
 import { normalizeBarListSpec } from '../compiler/normalize';
 import { validateBarListSpec } from '../compiler/validation/barlist';
 import { finiteNumber } from '../data/finite-number';
@@ -75,15 +75,15 @@ const WRONG_TYPE =
   'compileBarList received a non-barlist spec. Use compileChart, compileTable, compileGraph, compileSankey, or compileTileMap instead.';
 
 export function compileBarList(spec: unknown, options: CompileOptions): BarListLayout {
-  // Expand deprecated top-level sugar (valueFormat -> encoding.value.format)
-  // before validation, then validate + normalize via the shared pipeline.
-  assertKindType(spec, BARLIST_KIND.type, WRONG_TYPE);
+  // The authored spec is checked before deprecated top-level sugar
+  // (valueFormat -> encoding.value.format) expands, then validated and normalized.
   const sugarWarnings: string[] = [];
-  const expandedSpec = expandTypedSpecSugar(spec, sugarWarnings);
-  const { spec: barlistSpec, warnings } = compileKind(expandedSpec, BARLIST_KIND, WRONG_TYPE);
+  const { spec: barlistSpec, warnings } = compileKind(spec, BARLIST_KIND, WRONG_TYPE, (authored) =>
+    expandTypedSpecSugar(authored, sugarWarnings),
+  );
   emitSpecWarnings([...sugarWarnings, ...warnings], options.onWarn);
 
-  const rawWatermark = spec.watermark;
+  const rawWatermark = (spec as Record<string, unknown>).watermark;
   const watermark =
     rawWatermark !== undefined ? barlistSpec.watermark : (options.watermark ?? true);
 

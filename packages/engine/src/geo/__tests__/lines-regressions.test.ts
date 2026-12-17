@@ -3,6 +3,7 @@ import { geoMercator } from 'd3-geo';
 import { expect, it } from 'vitest';
 import { compileGeoMap } from '../compile-geo-map';
 import { lineMarkBounds } from '../line-geometry';
+import { mapCompileErrors } from './fixtures/rejection';
 
 const options = { width: 450, height: 450 };
 const sizes = [330, 360, 680].flatMap((width) => [12, 14].map((axisTick) => ({ width, axisTick })));
@@ -493,9 +494,9 @@ it('carries static flow lines through map playback frames', () => {
   expect(first.lineMarks).toEqual(last.lineMarks);
 });
 
-it('ignores a non-array nominal color domain instead of throwing', () => {
-  for (const domain of [5, {}]) {
-    const layout = compileGeoMap(
+it('rejects a non-array nominal color domain instead of throwing', () => {
+  const errors = [5, {}].map((domain) =>
+    mapCompileErrors(
       {
         ...base,
         lines: {
@@ -505,11 +506,12 @@ it('ignores a non-array nominal color domain instead of throwing', () => {
         },
       },
       options,
-    );
-    expect(layout.lineMarks.map(({ stroke }) => stroke)).toEqual([
-      layout.theme.colors.categorical[0],
-    ]);
-  }
+    ),
+  );
+  expect(errors).toEqual([
+    ['Expected array at /lines/color/scale/domain, got 5'],
+    ['Expected array at /lines/color/scale/domain, got an object'],
+  ]);
 });
 
 it.each(

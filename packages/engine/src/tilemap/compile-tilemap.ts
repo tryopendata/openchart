@@ -51,7 +51,7 @@ import { scaleLinear } from 'd3-scale';
 import { applySpecSize } from '../compile/prepare';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveAnimation } from '../compiler/animation';
-import { assertKindType, compileKind } from '../compiler/kind';
+import { assertAuthoredKind, assertKindType, normalizeCheckedKind } from '../compiler/kind';
 import { normalizeTileMapSpec } from '../compiler/normalize';
 import { validateTileMapSpec } from '../compiler/validation/tilemap';
 import { finiteNumber } from '../data/finite-number';
@@ -179,7 +179,8 @@ export function compileTileMap(spec: unknown, options: CompileOptions): TileMapL
 
 /**
  * Compile one tile map frame. `scope` is how a playback run freezes the value scale over
- * every period and reads the tile builder back; without it this is the plain static compile.
+ * every period and reads the tile builder back; without it this is the plain static compile
+ * of authored input. A frame compiled with `scope` must derive from a spec its run checked.
  *
  * @throws Error if spec is invalid or not a tilemap type.
  */
@@ -189,20 +190,18 @@ export function compileTileMapFrame(
   scope?: TileMapPlaybackScope,
 ): TileMapLayout {
   const options = applySpecSize(spec, optionsInput);
-  // 1. Expand deprecated top-level sugar (valueFormat -> encoding.value.format)
-  // before validation, then validate + normalize via the shared compiler
-  // pipeline. Surface any normalize warnings (e.g. "only N of M rows have
-  // valid US state codes", mixed-type coercion) the same way the chart path
-  // does; without this the primary "your data did not map" diagnostic is
-  // computed and then dropped.
-  assertKindType(spec, TILE_MAP_KIND.type, TILE_MAP_WRONG_TYPE);
+  // 1. Check authored input against the tile map grammar before deprecated top-level sugar
+  // (valueFormat -> encoding.value.format) expands. A playback frame (`scope` set) is
+  // derived from a spec its run already checked, so it skips that pass. Then validate and
+  // normalize via the shared compiler pipeline. Surface any normalize warnings (e.g. "only
+  // N of M rows have valid US state codes", mixed-type coercion) the same way the chart
+  // path does; without this the primary "your data did not map" diagnostic is computed
+  // and then dropped.
+  if (scope) assertKindType(spec, TILE_MAP_KIND.type, TILE_MAP_WRONG_TYPE);
+  else assertAuthoredKind(spec, TILE_MAP_KIND, TILE_MAP_WRONG_TYPE);
   const sugarWarnings: string[] = [];
   const expandedSpec = expandTypedSpecSugar(spec, sugarWarnings);
-  const { spec: tilemapSpec, warnings } = compileKind(
-    expandedSpec,
-    TILE_MAP_KIND,
-    TILE_MAP_WRONG_TYPE,
-  );
+  const { spec: tilemapSpec, warnings } = normalizeCheckedKind(expandedSpec, TILE_MAP_KIND);
   emitSpecWarnings(
     [
       ...sugarWarnings,

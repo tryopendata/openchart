@@ -8,6 +8,7 @@ import type { ValidationError } from '../compiler/types';
 import { isSpecObject } from '../compiler/validation/collect';
 import { validateColorValues } from '../compiler/validation/color-values';
 import { success } from './diagnostics';
+import { sequenceGrammarFailure } from './grammar';
 import {
   type Check,
   choice,
@@ -200,7 +201,10 @@ function destination(check: Check): Check {
   };
 }
 
-/** Check structural errors in authored order, then timing. Return the original values on success. */
+/**
+ * Check structural errors in authored order, then timing, then the published grammar as a
+ * backstop for anything the targeted checks miss. Return the original values on success.
+ */
 export function validateSequence(input: unknown): SequenceResult<SequenceSpec> {
   const intro = destination(
     shape({ style: text, durationMs: number, spec: view }, ['style', 'durationMs']),
@@ -226,5 +230,6 @@ export function validateSequence(input: unknown): SequenceResult<SequenceSpec> {
   if (error) return error;
   const spec = input as SequenceSpec;
   const schedule = sequenceSchedule(spec);
-  return schedule.ok ? success(spec) : schedule;
+  if (!schedule.ok) return schedule;
+  return sequenceGrammarFailure(input as Record<string, unknown>) ?? success(spec);
 }

@@ -14,6 +14,7 @@ import { compileGeoMap, compileGeoMapFrame } from '../compile-geo-map';
 import { captureGeoLineLabelGeometry, segmentClearsBox, segmentDistance } from '../label-geometry';
 import { flowPathEnd, flowShapeFromPath } from '../line-geometry';
 import { resolveGeoOverlay } from '../overlay-layout';
+import { mapCompileErrors } from './fixtures/rejection';
 
 const quantitative = (field: string) => ({ field, type: 'quantitative' as const });
 const nominal = (field: string) => ({ field, type: 'nominal' as const });
@@ -491,16 +492,14 @@ it('omits null, missing and invalid text and preserves the warning for an unplac
   expect(diagnostics).toEqual([]);
 });
 
-it('uses the default number format when a line text format is not a string', () => {
+it('rejects a line text format that is not a string', () => {
   const spec = planarSpec([{ id: 'east', x: 20, y: 50, endX: 50, endY: 50, label: 82 }]);
-  const layout = compileGeoMap(
-    { ...spec, lines: { ...spec.lines, text: { ...quantitative('label'), format: {} } } },
-    options,
-  );
-  expect(layout.labels!.initialOverlay.inventory).toEqual([inventoryEntry('east', '82')]);
-  expect(layout.labels!.initialOverlay.labels.map(({ block }) => block.lines[0].text)).toEqual([
-    '82',
-  ]);
+  expect(
+    mapCompileErrors(
+      { ...spec, lines: { ...spec.lines, text: { ...quantitative('label'), format: {} } } },
+      options,
+    ),
+  ).toEqual(['Expected string at /lines/text/format, got an object']);
 });
 
 it('places identical text for two distinct line keys, including authored key suffixes', () => {
