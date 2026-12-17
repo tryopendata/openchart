@@ -1,4 +1,4 @@
-import type { ChartSpec, EditTransaction } from '@opendata-ai/openchart-engine';
+import type { ChartSpec, EditTransaction } from '@opendata-ai/openchart-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer, createMouseEvent } from '../__test-fixtures__/dom';
 import { barSpec, lineSpec } from '../__test-fixtures__/specs';
@@ -171,19 +171,8 @@ describe('edit events', () => {
 
       simulateDrag(annotation, 100, 100, 150, 130);
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-      expect(edit.ops.some((op) => op.path.endsWith('/offset'))).toBe(true);
-
       // Canonical placement converts the implicit diagonal anchor into explicit right.
-      expect(valueAt<{ dx: number; dy: number }>(edit, '/offset').dx).toBe(60);
-      expect(valueAt<{ dx: number; dy: number }>(edit, '/offset').dy).toBe(38);
-      expect(valueAt<string>(edit, '/anchor')).toBe('right');
-      expect(valueAt<boolean>(edit, '/responsive')).toBe(false);
-      // RFC 6901 path to the offset property
-      expect(edit.ops.find((op) => op.path.endsWith('/offset'))?.path).toBe(
-        '/annotations/0/offset',
-      );
+      expect(onEdit.mock.calls).toStrictEqual([[peakDrag({ type: 'text', text: 'Peak' })]]);
 
       chart.destroy();
     });
@@ -263,45 +252,27 @@ describe('edit events', () => {
   // =========================================================================
   describe('onEdit callback integration', () => {
     it('when onEdit is NOT provided, no grab cursors appear on chrome/legend/labels', () => {
-      // Mount without onEdit
-      const chart = createChart(container, fullEditSpec, {});
+      // Mount without onEdit; the next case mounts the same spec with it.
+      const chart = createChart(container, legendEditSpec, {});
 
-      // Chrome elements should not have grab cursor
-      const chromeTexts = container.querySelectorAll('.oc-chrome text[data-chrome-key]');
-      for (const el of chromeTexts) {
-        expect((el as HTMLElement).style.cursor).not.toBe('grab');
-      }
-
-      // Legend should not have grab cursor
-      const legendG = container.querySelector('.oc-legend') as SVGGElement | null;
-      if (legendG) {
-        expect(legendG.style.cursor).not.toBe('grab');
-      }
-
-      // Series labels should not have grab cursor
-      const seriesLabels = container.querySelectorAll('.oc-mark-label');
-      for (const el of seriesLabels) {
-        expect((el as HTMLElement).style.cursor).not.toBe('grab');
-      }
+      expect(grabCursors(container)).toEqual({
+        chrome: ['', '', ''],
+        legend: '',
+        annotations: ['', '', ''],
+      });
 
       chart.destroy();
     });
 
     it('when onEdit IS provided, grab cursors appear on editable elements', () => {
       const onEdit = vi.fn();
-      const chart = createChart(container, fullEditSpec, { onEdit });
+      const chart = createChart(container, legendEditSpec, { onEdit });
 
-      // Chrome elements should have grab cursor
-      const chromeTexts = container.querySelectorAll('.oc-chrome text[data-chrome-key]');
-      for (const el of chromeTexts) {
-        expect((el as HTMLElement).style.cursor).toBe('grab');
-      }
-
-      // Legend should have grab cursor (if present)
-      const legendG = container.querySelector('.oc-legend') as SVGGElement | null;
-      if (legendG) {
-        expect(legendG.style.cursor).toBe('grab');
-      }
+      expect(grabCursors(container)).toEqual({
+        chrome: ['grab', 'grab', 'grab'],
+        legend: 'grab',
+        annotations: ['grab', 'grab', 'grab'],
+      });
 
       chart.destroy();
     });
@@ -315,9 +286,7 @@ describe('edit events', () => {
 
       simulateDrag(annotation, 100, 100, 150, 130);
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-      expect(edit.ops.some((op) => op.path.endsWith('/offset'))).toBe(true);
+      expect(onEdit.mock.calls).toStrictEqual([[peakDrag({ type: 'text', text: 'Peak' })]]);
 
       chart.destroy();
     });
@@ -351,17 +320,21 @@ describe('edit events', () => {
 
       simulateDrag(rangeLabel, 100, 100, 140, 120);
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-      expect(edit.ops.some((op) => op.path.endsWith('/labelOffset'))).toBe(true);
-
-      expect(edit.ops[0].expect?.type).toBe('range');
       // Original labelOffset (5, 3) + drag delta (40, 20) = (45, 23)
-      expect(valueAt<{ dx: number; dy: number }>(edit, '/labelOffset').dx).toBe(45);
-      expect(valueAt<{ dx: number; dy: number }>(edit, '/labelOffset').dy).toBe(23);
-      expect(edit.ops.find((op) => op.path.endsWith('/labelOffset'))?.path).toBe(
-        '/annotations/0/labelOffset',
-      );
+      expect(onEdit.mock.calls).toStrictEqual([
+        [
+          {
+            ops: [
+              {
+                op: 'set',
+                path: '/annotations/0/labelOffset',
+                value: { dx: 45, dy: 23 },
+                expect: { type: 'range', text: 'Boom Period' },
+              },
+            ],
+          },
+        ],
+      ]);
 
       chart.destroy();
     });
@@ -390,17 +363,21 @@ describe('edit events', () => {
 
       simulateDrag(reflineLabel, 100, 100, 130, 115);
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-      expect(edit.ops.some((op) => op.path.endsWith('/labelOffset'))).toBe(true);
-
-      expect(edit.ops[0].expect?.type).toBe('refline');
       // Original labelOffset (2, -4) + drag delta (30, 15) = (32, 11)
-      expect(valueAt<{ dx: number; dy: number }>(edit, '/labelOffset').dx).toBe(32);
-      expect(valueAt<{ dx: number; dy: number }>(edit, '/labelOffset').dy).toBe(11);
-      expect(edit.ops.find((op) => op.path.endsWith('/labelOffset'))?.path).toBe(
-        '/annotations/0/labelOffset',
-      );
+      expect(onEdit.mock.calls).toStrictEqual([
+        [
+          {
+            ops: [
+              {
+                op: 'set',
+                path: '/annotations/0/labelOffset',
+                value: { dx: 32, dy: 11 },
+                expect: { type: 'refline', text: 'Target' },
+              },
+            ],
+          },
+        ],
+      ]);
 
       chart.destroy();
     });
@@ -435,22 +412,21 @@ describe('edit events', () => {
 
       simulateDrag(titleEl, 100, 100, 130, 115);
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-      expect(edit.ops.some((op) => op.path.endsWith('/chrome/title'))).toBe(true);
-
-      expect(edit.ops[0].path).toBe('/chrome/title');
-      // The title's text is carried through unchanged; only its offset moves.
-      expect(valueAt<{ text: string }>(edit, '/chrome/title').text).toBe('GDP Growth');
-      // No existing offset, so offset = delta (30, 15)
-      expect(
-        valueAt<{ offset: { dx: number; dy: number }; text: string }>(edit, '/chrome/title').offset
-          .dx,
-      ).toBe(30);
-      expect(
-        valueAt<{ offset: { dx: number; dy: number }; text: string }>(edit, '/chrome/title').offset
-          .dy,
-      ).toBe(15);
+      // The title's text is carried through unchanged; with no existing offset the
+      // offset is the drag delta (30, 15).
+      expect(onEdit.mock.calls).toStrictEqual([
+        [
+          {
+            ops: [
+              {
+                op: 'set',
+                path: '/chrome/title',
+                value: { text: 'GDP Growth', offset: { dx: 30, dy: 15 } },
+              },
+            ],
+          },
+        ],
+      ]);
 
       chart.destroy();
     });
@@ -480,12 +456,10 @@ describe('edit events', () => {
 
       simulateDrag(legendG, 200, 50, 250, 70);
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-      expect(edit.ops.some((op) => op.path.endsWith('/legend'))).toBe(true);
-
-      expect(valueAt<{ offset: { dx: number; dy: number } }>(edit, '/legend').offset.dx).toBe(50);
-      expect(valueAt<{ offset: { dx: number; dy: number } }>(edit, '/legend').offset.dy).toBe(20);
+      // The spec has no legend object yet, so the edit adds one.
+      expect(onEdit.mock.calls).toStrictEqual([
+        [{ ops: [{ op: 'add', path: '/legend', value: { offset: { dx: 50, dy: 20 } } }] }],
+      ]);
 
       chart.destroy();
     });
@@ -523,17 +497,10 @@ describe('edit events', () => {
       const annotationG = container.querySelector('.oc-annotation-text') as SVGGElement | null;
       if (!annotationG) throw new Error('annotationG was not rendered');
 
-      // Check that connector handles exist within the annotation group
-      const handles = annotationG.querySelectorAll('.oc-connector-handle');
-      // There should be 2 handles (from and to) if a connector is present
-      const connector = annotationG.querySelector('.oc-annotation-connector');
-      if (connector) {
-        expect(handles.length).toBe(2);
-        // Verify they have the correct data-endpoint attributes
-        const endpoints = Array.from(handles).map((h) => h.getAttribute('data-endpoint'));
-        expect(endpoints).toContain('from');
-        expect(endpoints).toContain('to');
-      }
+      // One hidden handle per connector endpoint.
+      expect(annotationG.querySelector('.oc-annotation-connector')).not.toBeNull();
+      const handles = [...annotationG.querySelectorAll('.oc-connector-handle')];
+      expect(handles.map((h) => h.getAttribute('data-endpoint')).sort()).toEqual(['from', 'to']);
 
       chart.destroy();
     });
@@ -546,10 +513,7 @@ describe('edit events', () => {
       if (!annotationG) throw new Error('annotationG was not rendered');
 
       const handles = annotationG.querySelectorAll('.oc-connector-handle');
-      if (handles.length === 0) {
-        chart.destroy();
-        return;
-      }
+      expect(handles).toHaveLength(2);
 
       // Initially handles should be invisible (opacity: 0)
       for (const h of handles) {
@@ -575,13 +539,13 @@ describe('edit events', () => {
       if (!annotationG) throw new Error('annotationG was not rendered');
 
       const handles = annotationG.querySelectorAll('.oc-connector-handle');
-      if (handles.length === 0) {
-        chart.destroy();
-        return;
-      }
+      expect(handles).toHaveLength(2);
 
       // Show handles first
       annotationG.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+      for (const h of handles) {
+        expect(h.getAttribute('opacity')).toBe('0.6');
+      }
       // Then hide them
       annotationG.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
 
@@ -608,21 +572,10 @@ describe('edit events', () => {
 
       simulateDrag(fromHandle, 100, 100, 130, 115);
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-      expect(edit.ops.some((op) => op.path.endsWith('/connectorOffset'))).toBe(true);
-
-      expect(edit.ops[0].expect?.type).toBe('text');
       // No existing connectorOffset, so offset = delta (30, 15)
-      expect(
-        valueAt<Record<string, { dx: number; dy: number }>>(edit, '/connectorOffset').from.dx,
-      ).toBe(30);
-      expect(
-        valueAt<Record<string, { dx: number; dy: number }>>(edit, '/connectorOffset').from.dy,
-      ).toBe(15);
-      expect(edit.ops.find((op) => op.path.endsWith('/connectorOffset'))?.path).toBe(
-        '/annotations/0/connectorOffset',
-      );
+      expect(onEdit.mock.calls).toStrictEqual([
+        [connectorDrag({ from: { dx: 30, dy: 15 } }, { type: 'text', text: 'Peak' })],
+      ]);
 
       chart.destroy();
     });
@@ -697,18 +650,44 @@ describe('edit events', () => {
 
       simulateDrag(toHandle, 100, 100, 140, 125);
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-      expect(edit.ops.some((op) => op.path.endsWith('/connectorOffset'))).toBe(true);
-
       // No existing connectorOffset, so offset = delta (40, 25)
-      expect(
-        valueAt<Record<string, { dx: number; dy: number }>>(edit, '/connectorOffset').to,
-      ).toEqual({ dx: 40, dy: 25 });
-      expect(edit.ops.find((op) => op.path.endsWith('/connectorOffset'))?.path).toBe(
-        '/annotations/0/connectorOffset',
-      );
+      expect(onEdit.mock.calls).toStrictEqual([
+        [connectorDrag({ to: { dx: 40, dy: 25 } }, { type: 'text', text: 'Peak' })],
+      ]);
 
+      chart.destroy();
+    });
+
+    it('dragging one endpoint keeps the authored offset of the other', () => {
+      const onEdit = vi.fn();
+      const spec: ChartSpec = {
+        ...textAnnotatedSpec,
+        annotations: [
+          {
+            type: 'text',
+            x: 10,
+            y: 'A',
+            text: 'Peak',
+            offset: { dx: 10, dy: -20 },
+            connector: true,
+            connectorOffset: { to: { dx: 4, dy: -6 } },
+          },
+        ],
+      };
+      const chart = createChart(container, spec, { onEdit });
+      const fromHandle = container.querySelector('.oc-connector-handle[data-endpoint="from"]');
+      if (!fromHandle) throw new Error('fromHandle was not rendered');
+
+      simulateDrag(fromHandle, 100, 100, 130, 115);
+
+      expect(onEdit.mock.calls).toStrictEqual([
+        [
+          connectorDrag(
+            { to: { dx: 4, dy: -6 }, from: { dx: 30, dy: 15 } },
+            { type: 'text', text: 'Peak' },
+          ),
+        ],
+      ]);
       chart.destroy();
     });
 
@@ -816,16 +795,9 @@ describe('edit events', () => {
 
         simulateDrag(toHandle, 100, 100, 130, 115);
 
-        expect(onEdit).toHaveBeenCalledTimes(1);
-        const edit: EditTransaction = onEdit.mock.calls[0][0];
-        expect(edit.ops.some((op) => op.path.endsWith('/connectorOffset'))).toBe(true);
-
-        expect(
-          valueAt<Record<string, { dx: number; dy: number }>>(edit, '/connectorOffset').to.dx,
-        ).toBe(30);
-        expect(
-          valueAt<Record<string, { dx: number; dy: number }>>(edit, '/connectorOffset').to.dy,
-        ).toBe(15);
+        expect(onEdit.mock.calls).toStrictEqual([
+          [connectorDrag({ to: { dx: 30, dy: 15 } }, { type: 'text', text: 'Peak' })],
+        ]);
 
         chart.destroy();
       });
@@ -878,16 +850,13 @@ describe('edit events', () => {
       const svg = container.querySelector('svg')!;
       svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'Delete', bubbles: true }));
 
-      const deleteCall = onEdit.mock.calls.find((call: [EditTransaction]) =>
-        call[0].ops.some((op) => op.op === 'remove'),
-      );
-      expect(deleteCall).toBeDefined();
-      const edit: EditTransaction = deleteCall![0];
-      expect(edit.ops.some((op) => op.op === 'remove')).toBe(true);
-
-      expect(edit.ops.find((op) => op.path.endsWith('/annotations/0'))?.path).toBe(
-        '/annotations/0',
-      );
+      expect(onEdit.mock.calls).toStrictEqual([
+        [
+          {
+            ops: [{ op: 'remove', path: '/annotations/0', expect: { type: 'text', text: 'Peak' } }],
+          },
+        ],
+      ]);
 
       chart.destroy();
     });
@@ -900,13 +869,9 @@ describe('edit events', () => {
       if (!annotation) throw new Error('annotation was not rendered');
 
       annotation.dispatchEvent(createMouseEvent('click', 100, 100));
-      expect(onSelect).toHaveBeenCalled();
-
-      const ref = onSelect.mock.calls[0][0];
-      expect(ref.type).toBe('annotation');
-      if (ref.type === 'annotation') {
-        expect(ref.path).toBe('/annotations/0');
-      }
+      expect(onSelect.mock.calls).toEqual([
+        [{ type: 'annotation', index: 0, path: '/annotations/0' }],
+      ]);
 
       chart.destroy();
     });
@@ -921,13 +886,9 @@ describe('edit events', () => {
       if (!titleEl) throw new Error('titleEl was not rendered');
 
       titleEl.dispatchEvent(createMouseEvent('click', 100, 100));
-      expect(onSelect).toHaveBeenCalled();
-
-      const ref = onSelect.mock.calls[0][0];
-      expect(ref.type).toBe('chrome');
-      if (ref.type === 'chrome') {
-        expect(ref.path).toBe('/chrome/title');
-      }
+      expect(onSelect.mock.calls).toEqual([
+        [{ type: 'chrome', key: 'title', path: '/chrome/title' }],
+      ]);
 
       chart.destroy();
     });
@@ -940,13 +901,7 @@ describe('edit events', () => {
       if (!legendG) throw new Error('legendG was not rendered');
 
       legendG.dispatchEvent(createMouseEvent('click', 200, 50));
-      expect(onSelect).toHaveBeenCalled();
-
-      const ref = onSelect.mock.calls[0][0];
-      expect(ref.type).toBe('legend');
-      if (ref.type === 'legend') {
-        expect(ref.path).toBe('/legend');
-      }
+      expect(onSelect.mock.calls).toEqual([[{ type: 'legend', path: '/legend' }]]);
 
       chart.destroy();
     });
@@ -963,12 +918,9 @@ describe('edit events', () => {
 
       simulateDrag(toHandle, 100, 100, 130, 115);
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-
-      expect(edit.ops.find((op) => op.path.endsWith('/connectorOffset'))?.path).toBe(
-        '/annotations/0/connectorOffset',
-      );
+      expect(onEdit.mock.calls).toStrictEqual([
+        [connectorDrag({ to: { dx: 30, dy: 15 } }, { type: 'text', text: 'Peak' })],
+      ]);
 
       chart.destroy();
     });
@@ -996,10 +948,9 @@ describe('edit events', () => {
       const annotation = container.querySelector('.oc-annotation-text');
       expect(annotation).not.toBeNull();
       simulateDrag(annotation!, 100, 100, 150, 130);
-      expect(onEdit.mock.calls[0][0].ops.map((op: { path: string }) => op.path)).toEqual([
-        '/layer/0/annotations/0/anchor',
-        '/layer/0/annotations/0/offset',
-        '/layer/0/annotations/0/responsive',
+
+      expect(onEdit.mock.calls).toStrictEqual([
+        [peakDrag({ type: 'text', text: 'Peak' }, '/layer/0/annotations/0')],
       ]);
       chart.destroy();
     });
@@ -1013,14 +964,7 @@ describe('edit events', () => {
 
       simulateDrag(annotation, 100, 100, 150, 130);
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-      expect(edit.ops.some((op) => op.path.endsWith('/offset'))).toBe(true);
-
-      expect(edit.ops[0].path).toMatch(/^\/annotations\/0\//);
-      expect(edit.ops.find((op) => op.path.endsWith('/offset'))?.path).toBe(
-        '/annotations/0/offset',
-      );
+      expect(onEdit.mock.calls).toStrictEqual([[peakDrag({ type: 'text', text: 'Peak' })]]);
 
       chart.destroy();
     });
@@ -1048,11 +992,9 @@ describe('edit events', () => {
 
       simulateDrag(annotation, 100, 100, 150, 130);
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-      expect(edit.ops.some((op) => op.path.endsWith('/offset'))).toBe(true);
-
-      expect(edit.ops[0].expect?.id).toBe('test-id');
+      expect(onEdit.mock.calls).toStrictEqual([
+        [peakDrag({ type: 'text', text: 'Peak', id: 'test-id' })],
+      ]);
 
       chart.destroy();
     });
@@ -1066,11 +1008,8 @@ describe('edit events', () => {
 
       simulateDrag(annotation, 100, 100, 150, 130);
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-      expect(edit.ops.some((op) => op.path.endsWith('/offset'))).toBe(true);
-
-      expect(edit.ops[0].expect?.id).toBeUndefined();
+      // toStrictEqual: an `id: undefined` key in the guard would fail here.
+      expect(onEdit.mock.calls).toStrictEqual([[peakDrag({ type: 'text', text: 'Peak' })]]);
 
       chart.destroy();
     });
@@ -1104,15 +1043,14 @@ describe('edit events', () => {
 
       simulateDrag(fromHandle, 100, 100, 130, 115);
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-      expect(edit.ops.some((op) => op.path.endsWith('/connectorOffset'))).toBe(true);
-
-      expect(edit.ops[0].path).toMatch(/^\/annotations\/0\//);
-      expect(edit.ops[0].expect?.id).toBe('conn-id');
-      expect(edit.ops.find((op) => op.path.endsWith('/connectorOffset'))?.path).toBe(
-        '/annotations/0/connectorOffset',
-      );
+      expect(onEdit.mock.calls).toStrictEqual([
+        [
+          connectorDrag(
+            { from: { dx: 30, dy: 15 } },
+            { type: 'text', text: 'Peak', id: 'conn-id' },
+          ),
+        ],
+      ]);
 
       chart.destroy();
     });
@@ -1128,13 +1066,20 @@ describe('edit events', () => {
 
       simulateDrag(rangeLabel, 100, 100, 140, 120);
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-      expect(edit.ops.some((op) => op.path.endsWith('/labelOffset'))).toBe(true);
-
-      expect(edit.ops[0].path).toMatch(/^\/annotations\//);
-
-      expect(edit.ops[0].path).toMatch(/^\/annotations\/0\//);
+      expect(onEdit.mock.calls).toStrictEqual([
+        [
+          {
+            ops: [
+              {
+                op: 'set',
+                path: '/annotations/0/labelOffset',
+                value: { dx: 45, dy: 23 },
+                expect: { type: 'range', text: 'Boom Period' },
+              },
+            ],
+          },
+        ],
+      ]);
 
       chart.destroy();
     });
@@ -1150,13 +1095,20 @@ describe('edit events', () => {
 
       simulateDrag(reflineLabel, 100, 100, 130, 115);
 
-      expect(onEdit).toHaveBeenCalledTimes(1);
-      const edit: EditTransaction = onEdit.mock.calls[0][0];
-      expect(edit.ops.some((op) => op.path.endsWith('/labelOffset'))).toBe(true);
-
-      expect(edit.ops[0].path).toMatch(/^\/annotations\//);
-
-      expect(edit.ops[0].path).toMatch(/^\/annotations\/0\//);
+      expect(onEdit.mock.calls).toStrictEqual([
+        [
+          {
+            ops: [
+              {
+                op: 'set',
+                path: '/annotations/0/labelOffset',
+                value: { dx: 32, dy: 11 },
+                expect: { type: 'refline', text: 'Target' },
+              },
+            ],
+          },
+        ],
+      ]);
 
       chart.destroy();
     });
@@ -1174,10 +1126,8 @@ describe('edit events', () => {
       if (!annotationG) throw new Error('annotationG was not rendered');
 
       const handle = annotationG.querySelector('.oc-anchor-handle');
-      if (handle) {
-        expect(handle.getAttribute('r')).toBe('4');
-        expect(handle.getAttribute('opacity')).toBe('0');
-      }
+      expect(handle?.getAttribute('r')).toBe('4');
+      expect(handle?.getAttribute('opacity')).toBe('0');
 
       chart.destroy();
     });
@@ -1240,6 +1190,44 @@ describe('edit events', () => {
     });
   });
 });
+
+/**
+ * The transaction a (100,100) -> (150,130) drag of a text note at offset (10, -20)
+ * emits: canonical placement pins the implicit diagonal anchor to 'right'.
+ */
+function peakDrag(guard: Record<string, unknown>, at = '/annotations/0'): EditTransaction {
+  return {
+    ops: [
+      { op: 'set', path: `${at}/anchor`, value: 'right', expect: guard },
+      { op: 'set', path: `${at}/offset`, value: { dx: 60, dy: 38 }, expect: guard },
+      { op: 'set', path: `${at}/responsive`, value: false, expect: guard },
+    ],
+  } as EditTransaction;
+}
+
+/** A connector-endpoint drag of the first annotation. */
+function connectorDrag(
+  value: Record<string, { dx: number; dy: number }>,
+  guard: Record<string, unknown>,
+): EditTransaction {
+  return {
+    ops: [{ op: 'set', path: '/annotations/0/connectorOffset', value, expect: guard }],
+  } as EditTransaction;
+}
+
+/** The cursor each draggable element shows: chrome texts, the legend and annotation labels. */
+function grabCursors(container: HTMLElement) {
+  const cursor = (el: Element | null) => (el as HTMLElement | null)?.style.cursor;
+  return {
+    chrome: [...container.querySelectorAll('.oc-chrome text[data-chrome-key]')].map(cursor),
+    legend: cursor(container.querySelector('.oc-legend')),
+    annotations: [
+      container.querySelector('.oc-annotation-text'),
+      container.querySelector('.oc-annotation-range .oc-annotation-label'),
+      container.querySelector('.oc-annotation-refline .oc-annotation-label'),
+    ].map(cursor),
+  };
+}
 
 function valueAt<T>(tx: EditTransaction, suffix: string): T {
   const op = tx.ops.find((op) => op.path.endsWith(suffix));

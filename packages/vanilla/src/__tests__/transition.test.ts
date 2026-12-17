@@ -1039,6 +1039,44 @@ describe('normalizePointArrays', () => {
 // ---------------------------------------------------------------------------
 
 /** Build a line chart spec with animation enabled. */
+/**
+ * Never tween opacity on an updated mark: a point the renderer hid (endpoint
+ * marker suppression sets opacity="0") moves with the update but stays hidden
+ * mid-flight and after, while its visible neighbour never gains an opacity.
+ */
+function expectSuppressedPointStaysHidden(from: ChartSpec, to: ChartSpec): void {
+  const layoutA = compile(from);
+  const layoutB = compile(to);
+  const svg = renderChartSVG(layoutB, createContainer()) as SVGSVGElement;
+  // Endpoint markers sit on the last point, which moves in these updates.
+  const points = [...svg.querySelectorAll<SVGCircleElement>('circle.oc-mark-point[data-key]')];
+  expect(points.length).toBeGreaterThan(1);
+  const hidden = points[points.length - 1];
+  const shown = points[0];
+  hidden.setAttribute('opacity', '0');
+  const finalCy = hidden.getAttribute('cy');
+  const opacity = (el: SVGElement) => [el.getAttribute('opacity'), el.style.opacity];
+
+  runTransition({
+    svg,
+    prevLayout: layoutA,
+    nextLayout: layoutB,
+    animation: layoutB.animation!,
+    onComplete: () => {},
+  });
+  // The point does take part: it starts from its previous position.
+  expect(hidden.getAttribute('cy')).not.toBe(finalCy);
+
+  pumpRaf(0);
+  pumpRaf(250);
+  expect(opacity(hidden)).toEqual(['0', '']);
+  expect(opacity(shown)).toEqual([null, '']);
+  runToCompletion();
+  expect(hidden.getAttribute('cy')).toBe(finalCy);
+  expect(opacity(hidden)).toEqual(['0', '']);
+  expect(opacity(shown)).toEqual([null, '']);
+}
+
 function lineSpec(data: Array<{ month: string; value: number }>): ChartSpec {
   return {
     animation: true,
@@ -1328,37 +1366,7 @@ describe('suppressed-point opacity', () => {
         y: { field: 'value', type: 'quantitative' },
       },
     };
-
-    const layoutA = compile(specWithPoints);
-    const layoutB = compile({
-      ...specWithPoints,
-      data: LINE_DATA_B,
-    });
-
-    const container = createContainer();
-    const svg = renderChartSVG(layoutB, container) as SVGSVGElement;
-
-    // Find all point marks and manually set one to opacity="0"
-    // (simulating endpoint-marker suppression)
-    const points = svg.querySelectorAll('circle.oc-mark-point[data-key]');
-    if (points.length > 0) {
-      points[0].setAttribute('opacity', '0');
-    }
-
-    runTransition({
-      svg,
-      prevLayout: layoutA,
-      nextLayout: layoutB,
-      animation: layoutB.animation!,
-      onComplete: () => {},
-    });
-
-    runToCompletion();
-
-    // The suppressed point should still have opacity="0"
-    if (points.length > 0) {
-      expect(points[0].getAttribute('opacity')).toBe('0');
-    }
+    expectSuppressedPointStaysHidden(specWithPoints, { ...specWithPoints, data: LINE_DATA_B });
   });
 });
 
@@ -2751,38 +2759,6 @@ describe('sparkline transitions', () => {
       display: 'sparkline',
       mark: { type: 'line', point: true },
     };
-    const sparkB: ChartSpec = { ...sparkA, data: LINE_DATA_B };
-
-    const layoutA = compile(sparkA);
-    const layoutB = compile(sparkB);
-
-    const container = createContainer();
-    const svg = renderChartSVG(layoutB, container) as SVGSVGElement;
-
-    // Simulate endpoint-marker suppression on the first point.
-    const points = svg.querySelectorAll('circle.oc-mark-point[data-key]');
-    if (points.length > 0) {
-      points[0].setAttribute('opacity', '0');
-    }
-
-    runTransition({
-      svg,
-      prevLayout: layoutA,
-      nextLayout: layoutB,
-      animation: layoutB.animation!,
-      onComplete: () => {},
-    });
-
-    // Mid-flight AND at completion the suppressed point stays invisible
-    // (never-tween-opacity-on-updates).
-    pumpRaf(0);
-    pumpRaf(250);
-    if (points.length > 0) {
-      expect(points[0].getAttribute('opacity')).toBe('0');
-    }
-    runToCompletion();
-    if (points.length > 0) {
-      expect(points[0].getAttribute('opacity')).toBe('0');
-    }
+    expectSuppressedPointStaysHidden(sparkA, { ...sparkA, data: LINE_DATA_B });
   });
 });

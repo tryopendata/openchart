@@ -20,15 +20,16 @@ Observe each changed case fail with a reversible product mutation and pass alone
 ## Phases
 
 ### Phase 1: Reliable public behavior
+Scaffold: 2e505c6e
 
 Demo: `bun run test -- packages/react packages/vue packages/svelte` , `bun run test -- entrance-lifecycle-mounts`, `bunx playwright test --project=invariants --project=a11y` and `cd site && make e2e`.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/react/src/__tests__/, packages/vue/src/__tests__/, packages/svelte/src/__tests__/ | adapter contracts | | opus | pending | | all frameworks assert visible updates |
-| b | M | site/e2e/ | site/AGENTS.md | | opus | pending | | real readiness and ordered requests |
-| c | M | packages/vanilla/src/__tests__/ | mount contracts | | opus | pending | | interactions and transitions prove outcomes |
-| d | M | e2e/, playwright.config.ts | browser fixtures | | opus | pending | | observable browser conditions |
+| a | M | packages/react/src/__tests__/, packages/vue/src/__tests__/, packages/svelte/src/__tests__/ | adapter contracts | | opus | running | deliver/openchart-test-quality-1a | all frameworks assert visible updates |
+| b | M | site/e2e/ | site/AGENTS.md | | opus | running | deliver/openchart-test-quality-1b | real readiness and ordered requests |
+| c | M | packages/vanilla/src/__tests__/ | mount contracts | | opus | merged | t3/strengthen-vanilla-lifecycle-tests | interactions and transitions prove outcomes |
+| d | M | e2e/, playwright.config.ts | browser fixtures | | opus | running | deliver/openchart-test-quality-1d | observable browser conditions |
 
 #### Lane a brief
 
@@ -60,6 +61,30 @@ Demo: `bun run test -- packages/engine packages/core examples && bun run test:sc
 | e | M | packages/engine/src/playback/, packages/engine/src/race/, packages/engine/src/graphs/, packages/engine/src/barlist/, packages/engine/src/tables/, packages/engine/src/tilemap/, packages/engine/src/tooltips/, packages/engine/src/transforms/, packages/engine/src/data/, packages/engine/src/format/ | data | | opus | pending | | deterministic data and playback expectations |
 | f | M | scripts/__tests__/, packages/engine/src/migration/ | consumers | | opus | pending | | packaged migration and artifact contracts, review: lane |
 
+#### Lane 2/a brief
+
+Check chart and layer compilation through compileChart, compileLayer and validateSpec. Replace weak success checks, conditional assertions and count-only checks where incorrect series, channels or diagnostics get through. Preserve v10 negative fixtures, input immutability, layer ordering and the full snapshot oracle. Check sequence anchor, fit, target and validation variants and the color validation sidecar. Consolidate actual repeats only. Mutate a swapped series, incorrect validation path and lost layer. Split axes, compile-chart, compile-layer, dimensions, locale-surfaces, locale-geo-race, annotation-behavior, validate and lines-validation by behavior. Preserve the layout-invariants legend case for phase 4. Run affected Vitest files and isolate changed behaviors.
+
+#### Lane 2/b brief
+
+Use compileGeoMap and the real map pipeline. Check exact projected region, overlay, line and legend membership and diagnostics for partial data and invalid features. Replace conditional assertions, guard empty projections and distinguish parity tests from self-fulfilling expectations. Fold geo review and regression sidecars. Split compile-geo-map, lines-legend, lines-labels and lines-compile with shared fixtures by subject. Mutate a wrong region key, missing legend entry and reversed line endpoints. Run affected Vitest files.
+
+#### Lane 2/c brief
+
+Exercise annotations, marks and geometry with real computation. Ensure missing output cannot satisfy loops or guarded assertions. Prove line, scatter, pie, bar and sankey outputs with real series and labels. Check compute and resolve-text's connector:false overlap and keep all distinct behaviors. Share copied annotation setup. Split oversized annotation, chart compute and sankey files. Mutate an enabled disabled connector, a missing group of points and an incorrect link. Run affected Vitest files and sweep fitting cases as per the rules.
+
+#### Lane 2/d brief
+
+Check core and example contracts. Replace the internal React mock in agents-player where possible, checking actual preview and playback. In copy-buttons restore navigator and IntersectionObserver and assert actual clipboard text for the links, spec and theme. Strengthen channel inventory and partial results in types/encoding and labels/collision. Fold sequence schema sidecar. Preserve every artifact check. Split chrome-theme and migration-v8-parity by behavior with shared read-only capture data, keeping real story discovery, not multiplying expensive work. Mutate a missing channel, wrong chrome color or font and broken replay. Run affected Vitest files. Review: lane for migration parity.
+
+#### Lane 2/e brief
+
+Test frame outputs and graph data through real library entry points. Remove host-speed dependence from the ordinary playback test, keeping the measurement separate and checking the functional large case. Break the circular comparison with the point renderer. Combine duplicate node radius and solid edge checks in graphs/encoding only with proof. Check data ordering, zero and missing values, graph membership and transformation outputs. Mutate a lost key at fractional time, default radius, edge style and wrong aggregate. Run affected Vitest files.
+
+#### Lane 2/f brief
+
+Check migration and package consumers through actual published or executable interfaces, including malformed documents, errors and unchanged source. Fold authored-schema and sequence-bundle regression sidecars. Retain each entry, negative and process boundary. Check weak source matches, duplicated fixture work and leaks. Mutate a bad export target, omitted v9 conversion and invalid schema acceptance. Run changed node --test script files against rebuilt packages and affected Vitest files. Review: lane for release and migration.
+
 ### Phase 3: Discoverable coverage and durable checks
 
 Depends on: phase 2
@@ -69,18 +94,48 @@ Demo: `bun run test:scripts`, library and site gates.
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/vanilla/src/__tests__/ | DOM suites | | opus | pending | | group long DOM suites and sidecars by behavior |
 | b | M | packages/vanilla/src/race/, packages/vanilla/src/graph/, packages/vanilla/src/graph-3d/, packages/vanilla/src/sequence/, packages/vanilla/src/playback/, packages/vanilla/src/a11y/, packages/vanilla/src/motion/, packages/vanilla/src/renderers/__tests__/, packages/vanilla/src/scatter-canvas/, packages/vanilla/src/story/, packages/vanilla/src/transition/ | playback | | opus | pending | | real render and export paths, isolated fixtures |
-| c | M | site/src/, site/tests/, site/vitest.build.config.ts, site/vitest.config.ts | site/AGENTS.md | | opus | pending | | site behavior and build coverage, review: lane |
+| c | M | site/src/, site/vitest.config.ts | site/AGENTS.md | | opus | pending | | site behavior and saved links, review: lane |
+| d | M | site/tests/, site/vitest.build.config.ts | site/AGENTS.md | | opus | pending | | build coverage, isolated probes and discovery |
 
 
-### Phase 4: Enforce the coverage map
+#### Lane 3/a brief
+
+Split transition, map-lines-transition, edit-events, selection-events, svg-renderer and map by behavior. Use shared local frame, motion and map fixtures where duplicated. Fold map, mount, placement, table and total-label sidecars. Preserve 1/c edits. Prove the duplicate reduced-motion checks in transition can be combined, replace guarded assertions with concrete outcomes, ensure teardown restores globals on failure. Mutate reduced-motion detection, selection payload and wrong map outline. Run changed Vitest suites with discovery comparison.
+
+#### Lane 3/b brief
+
+Split graph-3d mount, graph canvas renderer, race mount and export by behavior. Share common setup, including graph host sizing. Consolidate sequence regression suites and resolve ambiguous names. Use real race renderers and check the drawn result. Keep external WebGL, GIF and canvas fakes only at platform boundaries. Verify cancellation, data replacement, export failure recovery, animation teardown and order independence. Mutate incorrect race winner, stale projection and lost graph label. Run changed Vitest files, including dist and node variants in their own runners.
+
+#### Lane 3/c brief
+
+Split analytics by behavior. Consolidate copied demo checks. Remove internal motion and share-url mocks and arbitrary zero delays where actual interactions or platform signals can prove the behavior. Consolidate playground sidecars with the saved-link and draft suites. Check refused and corrupted inputs with full diagnostics. Mutate malformed share handling, premature consent and missing rendered example. Run site checks, Vitest and build acceptance. Review: lane for saved links.
+
+#### Lane 3/d brief
+
+Split the build acceptance file by behavior, preserving actual built-page discovery including the alternate key and docs builds. Update vitest.build.config.ts to discover all the acceptance files. Check that source inventory still drives expected routes. The analytics and playground CSP cases currently build the same keyed site twice (build.test.ts:2213,2233). Share that keyed build across both cases with reliable cleanup on failure. Keep one explicit keyless result and consider using the docs probe with the key explicitly unset. Isolate the probes. Do not run competing Astro builds against one cache. Await happy-dom close rather than sleeping. Measure first, preserve configured-key and explicit keyless coverage even for local env files. Mutate a lost sitemap entry, missing analytics and incorrect code shipping without a key. Run the site build and compare collection with the original 100 declarations.
+
+### Phase 4: Enforce the coverage map and close visual regressions
 
 Depends on: phase 3
 Demo: `bun run test:scripts`.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| b | M | packages/engine/src/charts/pie/ | real long-label chart | | opus | pending | | preserve the complete top slice label at desktop widths |
 | d | M | packages/engine/src/legend/, packages/engine/src/layout/plan.ts, packages/engine/src/__tests__/layout-invariants.test.ts, packages/vanilla/src/renderers/legend.ts, packages/vanilla/src/__tests__/known-bugs-render.test.ts, packages/vanilla/src/__tests__/legend-wrapping.test.ts | legend | | opus | pending | | fix and verify three expected failures |
 | a | M | scripts/test-layout.mjs, scripts/__tests__/test-layout.test.mjs, docs/test-map.md, .claude/rules/testing.md, AGENTS.md | OpenStudio map | | opus | pending | | CI checks folder map, names and 800-line cap |
+
+#### Lane 4/a brief
+
+Follow OpenStudio's test map and script. Check the actual tracked and new test inventory against docs/test-map.md. Cover all runners, including Node scripts, Playwright, site build and dist. Enforce per-package names with the colocated module exception, sidecar placement and the 800-line limit. Test accepted and rejected names, exact boundary, missing and stale map entries, and absence of accidental omissions through real inputs. Mutate the file matcher, cap and map. Wire through the existing scripts glob and link from AGENTS.md and the testing rule. No application dependencies.
+
+#### Lane 4/b brief
+
+The phase 1 manual exercise also shows a clipped top slice label at 680x400. Use the same five-country data as the arc with a top legend in layout-invariants.test.ts. Keep the full visible label inside the actual plot, with its connector attached. Inspect computePieLabels and the central baseline. No blanket clip expansion or hiding labels. Preserve density, sweep and donut behavior. Exercise both fonts and phone and desktop widths, see the failing original, verify with the browser and compare screenshots.
+
+#### Lane 4/d brief
+
+Replace the inverted legend assertions with tests that can fail in the right direction. The 320px arc legend starts at 14 with width 316. Fix the actual width constraint in the layout plan for affected marks, including top and bottom, with no test-only exceptions. Inspect real renderer positions and independent fallback spacing. Preserve labels, explicit offsets and overflow entries. Check 320 plus both theme sizes at 330, 360 and 680. Mutate full-width measurement, wrong row spacing and ignored entry positions. Verify the original repro, related legend and layout files, root visual and invariant projects.
 
 ## Log
 
@@ -89,5 +144,15 @@ Fast-forwarded to f946a530 before dispatch. The earlier head rejected a site gal
 
 
 Baseline inventory includes 1,073 test files. Keep test names unique within each package with OpenStudio's colocated module exception, including __tests__ beside the source. No regressions sidecars. Refresh live references and confirm all runners discover the moved cases.
+
+Browser exercise on f946a530 confirmed legend right bounds of 330, 340, 372 and 698 at 320, 330, 360 and 680 with both fonts. The visible top arc label at 680 is cut off. Added a separate repair for the observed failure. The layout and legend tests must distinguish actual label clipping from a box extending past the viewport.
+
+Before refactoring, 160 visual cases passed, as did all 277 Node checks, 9 packaged static cases, 3,176 site unit cases, bundle checks, generated files and package boundaries. Browser test discovery lists 944 project cases at root and 1,300 on the site. The root runner has 15,834 tests with 3 expected failures and 6 conditional skips. Vitest list reports declarations before table expansion.
+
+The site baseline on f946a530 built 197 pages and passed 1,034 of 1,035 acceptance cases in 841.60 seconds. The keyless analytics child reached the 150s wall timeout during docs generation under load. Its status was null and its output folder leaked because the assertion ran before the cleanup block. Phase 3/d must fix the excessive work and the leak, preserve the actual spawn error and use a separate, explicit keyless input.
+
+The same keyless case passed alone in 37.9s. The root timing report with six workers under concurrent load passed. Nine of its ten longest cases were migration or gallery tests. Keep migration-v8-parity capture processing in one test file, extracting fixture declarations instead of recomputing the capture from each split file.
+
+1/c c339f4a3 covers selection, edit transactions, animation shutdown, playback and rejected updates. Replaying a leaked entrance timer and reset on update failed the intended cases. All nine files passed after restoring both changes (342 passed, four conditional skips). Keep instrumentation for the documented recompile budget and raster export boundary. The report identified 22 pre-existing type errors in test files that the normal typecheck excludes. Recheck split suites in phase 3. Clearing a removed selection sends a live announcement without a host deselect event. The docs leave that case unspecified, so no new callback contract was imposed.
 
 ## Follow-ups

@@ -132,6 +132,8 @@ interface MountCase {
   initial(): unknown;
   /** Different data, for update(). */
   next(): unknown;
+  /** A mark label (or table cell) only next() draws. */
+  nextLabel: string;
   /**
    * Data that draws nothing. The validator rejects an empty array, so this is
    * the null-valued shape; tables always draw their rows.
@@ -231,6 +233,7 @@ const cases: MountCase[] = [
     mount: (c, spec) => createChart(c, spec as ChartSpec, opts) as Instance,
     initial: () => chartSpec(chartRows),
     next: () => chartSpec(chartRows.map((r) => ({ ...r, v: r.v + 1 }))),
+    nextLabel: 'Q1, A: 4',
     empty: () => chartSpec(chartRows.map((r) => ({ ...r, v: null }))),
     exports: true,
   },
@@ -240,6 +243,7 @@ const cases: MountCase[] = [
     mount: (c, spec) => createTable(c, spec as ReturnType<typeof makeTableSpec>, opts),
     initial: () => makeTableSpec({ animation: true }),
     next: () => makeTableSpec({ animation: true, data: [{ name: 'Zed', age: 1, city: 'Nome' }] }),
+    nextLabel: 'Nome',
     exports: false,
   },
   {
@@ -252,6 +256,7 @@ const cases: MountCase[] = [
         { name: 'B', value: 9 },
       ]),
     next: () => barlistSpec([{ name: 'C', value: 2 }]),
+    nextLabel: 'C: 2',
     empty: () =>
       barlistSpec([
         { name: 'A', value: null },
@@ -265,6 +270,7 @@ const cases: MountCase[] = [
     mount: (c, spec) => createTileMap(c, spec as never, opts) as Instance,
     initial: () => tilemapSpec({ CA: 5, TX: 4, NY: 3 }),
     next: () => tilemapSpec({ CA: 1, TX: 9 }),
+    nextLabel: 'Texas: 9',
     empty: () => tilemapSpec({ CA: null, TX: null }),
     exports: true,
   },
@@ -278,6 +284,7 @@ const cases: MountCase[] = [
         { from: 'B', to: 'C', amount: 20 },
       ]),
     next: () => sankeySpec([{ from: 'A', to: 'D', amount: 5 }]),
+    nextLabel: 'A to D: 5',
     empty: () => sankeySpec([{ from: 'A', to: 'C', amount: 0 }]),
     exports: true,
   },
@@ -291,6 +298,7 @@ const cases: MountCase[] = [
         { fips: '48', value: 20 },
       ]),
     next: () => mapSpec([{ fips: '06', value: 30 }]),
+    nextLabel: 'California: 30',
     empty: () => mapSpec([]),
     exports: true,
   },
@@ -322,6 +330,12 @@ function renderCounter(container: HTMLElement, c: MountCase): () => number {
   };
 }
 
+/** Whether the container draws the mark (or table cell) only next() has. */
+function drawsNext(container: HTMLElement, c: MountCase): boolean {
+  if (container.querySelector(`[aria-label="${c.nextLabel}"]`)) return true;
+  return [...container.querySelectorAll('td, th')].some((cell) => cell.textContent === c.nextLabel);
+}
+
 function expectWaiting(root: Element): void {
   expect(root.classList.contains('oc-animate')).toBe(true);
   expect(playState(root)).toBe('paused');
@@ -349,9 +363,11 @@ describe.each(cases)('$name entrance lifecycle', (c) => {
   it('re-arms a waiting entrance on update, so the new data enters when seen', () => {
     const container = createContainer();
     const instance = c.mount(container, c.initial());
+    expect(drawsNext(container, c)).toBe(false);
 
     instance.update(c.next() as never);
     const root = rootOf(container, c);
+    expect(drawsNext(container, c)).toBe(true);
     expectWaiting(root);
 
     fake.fire(container, 1, 400);
@@ -391,6 +407,7 @@ describe.each(cases)('$name entrance lifecycle', (c) => {
     // It comes back: the entrance the reader never saw is still owed.
     instance.update(c.next() as never);
     const root = rootOf(container, c);
+    expect(drawsNext(container, c)).toBe(true);
     expectWaiting(root);
 
     fake.fire(container, 1, 400);
@@ -404,10 +421,17 @@ describe.each(cases)('$name entrance lifecycle', (c) => {
     const container = createContainer();
     const instance = c.mount(container, c.initial());
     fake.fire(container, 1, 400);
+    expect(rootOf(container, c).classList.contains('oc-animate')).toBe(true);
+    expect(drawsNext(container, c)).toBe(false);
 
     instance.update(c.next() as never);
+    expect(drawsNext(container, c)).toBe(true);
     expect(rootOf(container, c).classList.contains('oc-animate')).toBe(false);
     expect(fake.observedCount()).toBe(0);
+    // The snapped root stays settled: nothing re-arms once the old clock runs out.
+    vi.advanceTimersByTime(10_000);
+    expect(drawsNext(container, c)).toBe(true);
+    expect(rootOf(container, c).classList.contains('oc-animate')).toBe(false);
     instance.destroy();
   });
 
@@ -441,14 +465,20 @@ describe.each(cases)('$name entrance lifecycle', (c) => {
     expect(fake.observed.size).toBe(0);
   });
 
-  it('cancels a playing entrance on destroy, with no deferred resize afterwards', () => {
+  it('cancels a playing entrance on destroy, leaving no clock or deferred resize behind', () => {
     const container = createContainer();
     const instance = c.mount(container, c.initial());
     fake.fire(container, 1, 400);
-    instance.resize(); // deferred
+    instance.resize(); // deferred behind the playing entrance
+    // The entrance's cleanup clock is the only pending timer while it plays.
+    expect(vi.getTimerCount()).toBe(1);
+
     instance.destroy();
+    expect(vi.getTimerCount()).toBe(0);
+    expect(container.innerHTML).toBe('');
+    // Nothing replays the deferred resize into the emptied container.
     vi.advanceTimersByTime(10_000);
-    expect(container.querySelector(c.root)).toBeNull();
+    expect(container.innerHTML).toBe('');
   });
 
   it('opens no entrance window under reduced motion', () => {

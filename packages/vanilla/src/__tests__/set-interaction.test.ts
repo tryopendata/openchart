@@ -68,11 +68,20 @@ describe('switching interaction in place', () => {
     key(el('svg'), 'ArrowRight');
     key(el('svg'), 'ArrowRight', 'keyup');
     await vi.waitFor(() => expect(edits).toHaveLength(1));
-    expect(edits[0].ops.some((op) => op.path.endsWith('/offset'))).toBe(true);
     el('.oc-annotation-text').dispatchEvent(createMouseEvent('mousedown', 100, 100));
     document.dispatchEvent(createMouseEvent('mousemove', 150, 130));
     document.dispatchEvent(createMouseEvent('mouseup', 150, 130));
-    expect(edits).toHaveLength(2);
+    // Both gestures write the selected note's placement, guarded by its identity:
+    // the nudge moves it 1px right of its authored dx 10, the drag 50px.
+    const peak = { type: 'text', text: 'Peak' };
+    expect(edits.map((tx) => tx.ops.map(({ op, path, expect }) => ({ op, path, expect })))).toEqual(
+      Array.from({ length: 2 }, () => [
+        { op: 'set', path: '/annotations/0/anchor', expect: peak },
+        { op: 'set', path: '/annotations/0/offset', expect: peak },
+        { op: 'set', path: '/annotations/0/responsive', expect: peak },
+      ]),
+    );
+    expect(edits.map((tx) => (tx.ops[1].value as { dx: number }).dx)).toEqual([11, 60]);
   });
 
   it('clears selection silently, closes text editing and disarms when leaving edit', () => {
@@ -151,13 +160,25 @@ describe('switching interaction in place', () => {
   });
 
   it('keeps the root when switching cancels a drag with a queued resize', () => {
-    const { chart, el } = mount({ interaction: 'edit', onEdit: vi.fn() });
+    const onEdit = vi.fn();
+    const { chart, el, container } = mount({ interaction: 'edit', onEdit });
     const svg = el('svg');
+    const renders = () => Number(container.dataset.ocRenderGen);
+    const before = renders();
     el('.oc-annotation-text').dispatchEvent(createMouseEvent('mousedown', 100, 100));
     document.dispatchEvent(createMouseEvent('mousemove', 150, 130));
     chart.resize();
+    // The resize waits for the drag to end.
+    expect(renders()).toBe(before);
     chart.setInteraction('select');
     expect(el('svg')).toBe(svg);
+    expect(renders()).toBe(before + 1);
+
+    // The cancelled drag's release neither edits nor replays the queued render.
+    document.dispatchEvent(createMouseEvent('mouseup', 150, 130));
+    expect(onEdit).not.toHaveBeenCalled();
+    expect(renders()).toBe(before + 1);
+    expect(chart.getInteraction()).toBe('select');
   });
 
   it('delivers one host click for a mark covered by the reader overlay', () => {

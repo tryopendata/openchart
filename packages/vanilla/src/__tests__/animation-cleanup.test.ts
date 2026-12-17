@@ -39,10 +39,10 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
-function fakeAnimation(finished: Promise<void>): Animation {
+function fakeAnimation(finished: Promise<void>, iterations = 1): Animation {
   return {
     finished,
-    effect: { getTiming: () => ({ iterations: 1 }) },
+    effect: { getTiming: () => ({ iterations }) },
   } as unknown as Animation;
 }
 
@@ -187,13 +187,50 @@ describe('setupAnimationCleanup with getAnimations', () => {
     stubGetAnimations(() => []);
     const canvas = deferred();
     const onComplete = vi.fn();
-    setupAnimationCleanup(animatedSVG(), { onComplete, canvasFinished: canvas.promise });
+    const svg = animatedSVG();
+    setupAnimationCleanup(svg, { onComplete, canvasFinished: canvas.promise });
     vi.advanceTimersByTime(FRAME_MS);
     await flushMicrotasks();
     expect(onComplete).not.toHaveBeenCalled();
+    expect(svg.classList.contains('oc-animate')).toBe(true);
     canvas.resolve();
     await flushMicrotasks();
     expect(onComplete).toHaveBeenCalledOnce();
+    expect(svg.classList.contains('oc-animate')).toBe(false);
+  });
+
+  it('does not wait on a looping animation, which never finishes', async () => {
+    // A looping pulse (iterations: Infinity) keeps `finished` pending forever.
+    const bar = deferred();
+    stubGetAnimations(() => [
+      fakeAnimation(bar.promise),
+      fakeAnimation(new Promise<void>(() => {}), Number.POSITIVE_INFINITY),
+    ]);
+    const svg = animatedSVG();
+    const onComplete = vi.fn();
+    setupAnimationCleanup(svg, { onComplete });
+    vi.advanceTimersByTime(FRAME_MS);
+    await flushMicrotasks();
+    expect(onComplete).not.toHaveBeenCalled();
+    bar.resolve();
+    await flushMicrotasks();
+    expect(onComplete).toHaveBeenCalledOnce();
+    expect(svg.classList.contains('oc-animate')).toBe(false);
+  });
+
+  it('holds until totalMs even when the CSS finishes sooner (canvas mark mode)', async () => {
+    stubGetAnimations(() => [fakeAnimation(Promise.resolve())]);
+    const svg = animatedSVG();
+    const onComplete = vi.fn();
+    setupAnimationCleanup(svg, { onComplete, totalMs: 3000 });
+    vi.advanceTimersByTime(2999);
+    await flushMicrotasks();
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(svg.classList.contains('oc-animate')).toBe(true);
+    vi.advanceTimersByTime(1);
+    await flushMicrotasks();
+    expect(onComplete).toHaveBeenCalledOnce();
+    expect(svg.classList.contains('oc-animate')).toBe(false);
   });
 
   it('cancel never calls onComplete and leaves no unhandled rejection', async () => {
@@ -289,11 +326,30 @@ describe('setupAnimationCleanup fallback (no getAnimations)', () => {
 
   it('uses totalMs when given (canvas mark mode)', () => {
     const onComplete = vi.fn();
-    setupAnimationCleanup(animatedSVG(), { onComplete, totalMs: 3000 });
+    const svg = animatedSVG();
+    setupAnimationCleanup(svg, { onComplete, totalMs: 3000 });
     vi.advanceTimersByTime(2999);
     expect(onComplete).not.toHaveBeenCalled();
+    expect(svg.classList.contains('oc-animate')).toBe(true);
     vi.advanceTimersByTime(1);
     expect(onComplete).toHaveBeenCalledOnce();
+    expect(svg.classList.contains('oc-animate')).toBe(false);
+  });
+
+  it('settles when the canvas entrance is torn down and its promise rejects', async () => {
+    const canvas = deferred();
+    const onComplete = vi.fn();
+    const svg = animatedSVG();
+    setupAnimationCleanup(svg, { onComplete, canvasFinished: canvas.promise, totalMs: 1000 });
+    vi.advanceTimersByTime(1000);
+    await flushMicrotasks();
+    // The window has run out, but the canvas entrance is still drawing.
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(svg.classList.contains('oc-animate')).toBe(true);
+    canvas.reject(new Error('canvas entrance cancelled'));
+    await flushMicrotasks();
+    expect(onComplete).toHaveBeenCalledOnce();
+    expect(svg.classList.contains('oc-animate')).toBe(false);
   });
 
   it('uses the 300ms table pad for tables', () => {
