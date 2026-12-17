@@ -32,6 +32,7 @@ import {
 import { createAnnotationNudges } from './interactions/annotation-nudges';
 import { annotationSource, editToTransaction } from './interactions/edit-transactions';
 import type { GestureEdit } from './interactions/gesture-edit';
+import { isPlacementSurface } from './interactions/placement';
 import { findSelectionTargets } from './interactions/selection';
 import type { MountOptions, SelectOptions } from './mount-types';
 import { createTextEditOverlay, createTextEditOverlayAtPosition } from './text-edit-overlay';
@@ -320,6 +321,9 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
 
     const handleClick = (e: Event) => {
       const mouseEvent = e as MouseEvent;
+      // The placement surface sits over the marks and owns the click; forwarding it to the
+      // mark underneath would select that mark and pull focus out of the placement editor.
+      if (isPlacementSurface(mouseEvent.target)) return;
       const target = pointerTarget(mouseEvent);
 
       // Keep the mark's existing click callbacks when the reader surface covered it.
