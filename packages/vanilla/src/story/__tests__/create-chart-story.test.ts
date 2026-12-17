@@ -226,16 +226,29 @@ describe('createChartStory', () => {
     story.destroy();
   });
 
-  it('re-encode steps (outside the morph gate) swap without throwing', () => {
+  it('re-encode steps (outside the morph gate) crossfade to the next chart', () => {
     const story = createChartStory(container, {
       spec: baseSpec,
-      steps: [{}, { spec: { encoding: { y: { field: 'value', type: 'quantitative' } } } }],
+      steps: [
+        {},
+        {
+          spec: {
+            encoding: { y: { field: 'value', type: 'quantitative', aggregate: 'sum' } },
+            chrome: { title: 'Summed' },
+          },
+        },
+      ],
     });
 
-    // Step 1 re-encodes: this falls outside the morph gate and takes the
-    // crossfade path. It must still land on a valid rendered chart.
+    // Step 1 re-encodes: a new y aggregate falls outside the morph gate and
+    // takes the crossfade path. It must still land on the step's chart.
+    story.goTo(0);
     story.goTo(1);
-    expect(container.querySelector('svg')).not.toBeNull();
+    // The crossfade ghost still shows step 0; the live chart shows step 1.
+    const live = container.querySelector('svg:not([aria-hidden])')!;
+    expect(live.querySelector('.oc-title')?.textContent).toBe('Summed');
+    expect(live.querySelectorAll('.oc-mark-line path')).toHaveLength(2);
+    expect(container.querySelector('svg[aria-hidden] .oc-title')?.textContent).toBe('Base');
 
     story.destroy();
   });
