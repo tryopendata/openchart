@@ -616,4 +616,8 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 9. The archived v8 defaults test caught a lost reference ink in the new text treatment. Preserve the shared ink when a theme names its rule without giving labels a separate color. The released fixture and both mode cases failed first. Dropping the panel handoff failed the added facet assertions. All 79 focused cases now pass. The independent size audit confirmed the eleven adjustments and boundaries. Added ribbon and graph details to the cost breakdown.
 
+- 9. The signed zero review exposed the x domain using tick text ink. The renderer now follows colors.hairline from --oc-axis, with colors.axis from --oc-text-muted reserved for ticks. Both mode tests failed when the old rule was restored. Checked the live signed baseline, 84 SVG changes limited to oc-axis-line stroke, six standalone snapshots each with one changed stroke, and all 267 related tests and 21 publication checks. Also captured 84 site-theme comparisons separately from bare mounts.
+
+- 9. Accepted the v8 migration repair in 37b4cf6d. Preserve adaptive values and rounded ends on unfaceted rankings and use both historical neutral paints for map hatches. Keep exact old and new values for changes without a spec field. The later Sankey repair exposed six further differences, now pinned to two specific leader lines and four label halos. All 1,650 migration checks passed. Preserve historical heading family, weight, eyebrow and blue ramp on migration when changing defaults. The v9 compatibility recipe remains a low-priority input.
+
 ## Follow-ups

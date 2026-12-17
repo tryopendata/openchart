@@ -344,4 +344,6 @@ Synced v10 reference ink through bef8986b. All 371 affected tests passed. With t
 
 Entry size. Consolidated duplicate token names and inclusion rules in theme-tokens.ts. Measured static SVG fell from 1,035,698 to 1,034,001 bytes, saving 1,697. All 888 serialized SVG states matched the original across 37 themes, two modes, four mount contexts and three lifecycle states. The 17 focused visuals had five passes and twelve existing v10 diffs which matched the control image bytes exactly. Vanilla passed 4,284 with two expected failures and six skips. Static, scripts, package and boundary checks passed.
 
+Synced v10 through 22fb2437, including its exact design approvals and publisher hairline assertions. All 1,662 affected cases passed. The 1,587 migration cases passed in the standalone v10 control and the 526 signatures matched byte for byte. Moved the unchanged geometry and style allowances into migration-v8-allowlists.ts so the single compiler pass stays in a 664-line suite. The full entry size check passed after the token consolidation.
+
 ## Follow-ups

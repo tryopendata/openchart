@@ -59,7 +59,7 @@ function renderAxis(
       y1: axis.start.y,
       x2: axis.end.x,
       y2: axis.end.y,
-      stroke: layout.theme.colors.axis,
+      stroke: layout.theme.colors.hairline,
       'stroke-width': 1,
     });
     g.appendChild(line);

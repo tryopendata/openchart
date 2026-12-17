@@ -27,6 +27,12 @@
  * [0.8, 3.9]. The approval lists every before/final pair; the numerical test
  * below requires every point and label to agree with the displayed axis.
  *
+ * Integrated v10 design changes that no authored field can undo (value label
+ * ink, qualifying series strokes, sankey ribbon contrast, tile maps, measured
+ * category ticks) are exact pairs in migration-v8-design-changes.ts. They
+ * supersede older approvals on the same path, and each table's rule is also
+ * checked independently of its pairs.
+ *
  * PARITY_REPORT=1 prints a summary table; PARITY_DUMP=<file> also writes every
  * fixture's v8/v9 signatures and deltas as JSON for investigation.
  */
@@ -36,6 +42,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gunzipSync } from 'node:zlib';
+import { adaptForLightLineStroke, contrastRatio } from '@opendata-ai/openchart-core';
 import usCountiesAlbers from 'us-atlas/counties-albers-10m.json';
 import usStates from 'us-atlas/states-10m.json';
 import usStatesAlbers from 'us-atlas/states-albers-10m.json';
@@ -54,6 +61,12 @@ import {
 import { migrateSpecV8 } from '../../../packages/engine/src/migration/v8';
 import { migrateSpecV9 } from '../../../packages/engine/src/migration/v9';
 import {
+  type Category,
+  CORPUS_STYLE_CHANGES,
+  GEOMETRY_ALLOWLIST,
+  STYLE_ALLOWLIST,
+} from './migration-v8-allowlists';
+import {
   APPROVED_9_14_1_LAYOUT,
   APPROVED_AXIS_TITLE_LAYOUT,
   APPROVED_B3_MAP_LAYOUT,
@@ -67,6 +80,13 @@ import {
 } from './migration-v8-approved-changes';
 import { APPROVED_ARC_LAYOUT } from './migration-v8-arc-changes';
 import { APPROVED_C7_ATTRIBUTION } from './migration-v8-attribution-changes';
+import {
+  APPROVED_V10_DESIGN,
+  APPROVED_V10_SANKEY_LINKS,
+  APPROVED_V10_SERIES_STROKES,
+  APPROVED_V10_VALUE_LABEL_INK,
+  type DesignApproval,
+} from './migration-v8-design-changes';
 import { APPROVED_CATEGORICAL_Y_ORDER } from './migration-v8-y-order-changes';
 import {
   flatten,
@@ -185,175 +205,6 @@ function geometryDelta(v8: Geometry, v9: Geometry) {
   return out;
 }
 
-type Category = (typeof GEOMETRY_CATEGORIES)[number];
-/** Plot shrink from a taller reserved note band moves everything below the chrome. */
-const NOTE_BAND: Category[] = ['area', 'chrome', 'axes', 'marks', 'annotations', 'notes'];
-const NUMBERING = 'D14 source-order note numbering (RFC section 4 "Numbering (v9, D14)")';
-const WRAPPED =
-  'D14 wrapped rich-text notes: the subtitle gets its own note line, and the reserved ' +
-  'note band (8.11 stabilization) grows, shrinking the plot (RFC section 4 "Note content")';
-const PLAN_HEIGHT =
-  'v9 layout plan sizes y ticks against the final plot height (v8 left the subtract-mode ' +
-  'note band out and picked ticks for a taller plot: 8 ticks 16px apart at 130px) ' +
-  '(RFC section 7: layout is not promised pixel-identical)';
-const CURVE_TAIL =
-  'curve connectors are shaped to the data point and shortened along their end tangent, ' +
-  'so the tail aims at the marker (v8 shortened along the chord)';
-const PLACEMENT =
-  'D14 placement order and connector-crossing scoring (RFC section 4 "Placement order ' +
-  'and scoring (v9, D14)")';
-
-/**
- * Specs whose geometry moves under v9 because of a D14 heuristic (RFC section 2
- * D14; section 9 phase 5 "D14 retunes"), with the categories allowed to move.
- * Keyed by fixture name; applies to both widths.
- */
-const GEOMETRY_ALLOWLIST: Record<string, { d14: string; categories: Category[] }> = {
-  '../gallery/charts-scatter-distribution.stories.tsx.bubbleSpec': {
-    d14: NUMBERING,
-    categories: ['notes'],
-  },
-  '../gallery/charts-scatter-distribution.stories.tsx.colorScatterSpec': {
-    d14: NUMBERING,
-    categories: ['notes'],
-  },
-  // v9 also emits display lines for one-line notes (wrapped notes).
-  '../gallery/charts-scatter-distribution.stories.tsx.trendScatterSpec': {
-    d14: `${NUMBERING}; ${WRAPPED}`,
-    categories: ['notes'],
-  },
-  '../gallery/features-annotations.stories.tsx.textAnnotationSpec': {
-    d14: WRAPPED,
-    categories: NOTE_BAND,
-  },
-  '../gallery/features-annotations.stories.tsx.ledeSpec': { d14: WRAPPED, categories: NOTE_BAND },
-  // At 1280 the new candidate scoring also demotes "Straight, no arrow" to a note.
-  '../gallery/features-annotations.stories.tsx.connectorsSpec': {
-    d14: `${WRAPPED}; ${PLACEMENT}`,
-    categories: NOTE_BAND,
-  },
-  '../gallery/features-annotations.stories.tsx.thinningSpec': {
-    d14: `${NUMBERING}; ${PLACEMENT}`,
-    categories: ['annotations', 'notes'],
-  },
-  '../gallery/features-annotations.stories.tsx.richTextSpec': {
-    d14: CURVE_TAIL,
-    categories: ['annotations'],
-  },
-  '../gallery/showcase.stories.tsx.scatterSpec': {
-    d14: CURVE_TAIL,
-    categories: ['annotations'],
-  },
-  '../testing/fixtures-lines.stories.tsx.lineSpec': {
-    d14: PLAN_HEIGHT,
-    categories: ['axes'],
-  },
-  '../testing/fixtures-bars.stories.tsx.tempSpec': {
-    d14: PLACEMENT,
-    categories: ['annotations'],
-  },
-};
-
-const RETIRED_LABELS =
-  'RFC 8.1 "End-of-line labels": v9 retires per-mark line-end labels and migration ' +
-  'rewrites them to a label-only endpoint column, which has no per-label font settings ' +
-  'and reserves its own column beside the plot';
-const STACKED_BAND_LABELS =
-  'Stacked areas label their bands at the last x by default (v8 used a legend); the ' +
-  'label column takes room beside the plot. endpointLabels: false restores the legend';
-
-const SANKEY_ON_FLOW =
-  'v9 sankey phone layout (CHANGELOG Unreleased): when outside label gutters would leave ' +
-  'the flow under half the width, labels move onto the flow with a halo, the nodes take ' +
-  'the full width, and each value sits on its own line (so interior values v8 dropped ' +
-  'for want of room now show, and a column too crowded for value lines drops them)';
-
-/**
- * The allowlist entry for a sankey whose labels move onto the flow at 390px:
- * every node label gains a halo, the listed marks gain or lose their value, and labels and
- * marks move. 1280px is unaffected and still has to match v8 exactly.
- */
-function sankeyOnFlow(markCount: number, marksChangingValue: number[]) {
-  return {
-    reason: SANKEY_ON_FLOW,
-    style: [
-      ...Array.from({ length: markCount }, (_, i) => `marks.${i}.label.halo`),
-      ...marksChangingValue.map((i) => `marks.${i}.valueLabel`),
-    ],
-    geometry: ['labels', 'marks'] as Category[],
-  };
-}
-
-/**
- * Specs whose STYLE differs from v8 because a documented migration rewrite has
- * no style-preserving v9 equivalent. Keyed by fixture name; applies to both
- * widths. `style` lists flattened style path prefixes that may differ (exact
- * path or a `prefix.` descendant); `geometry` lists categories that may move.
- * Every listed prefix and category must differ at some width.
- */
-const STYLE_ALLOWLIST: Record<string, { reason: string; style: string[]; geometry: Category[] }> = {
-  '../gallery/features-data-encoding.stories.tsx.dashEncodingSpec': {
-    reason: RETIRED_LABELS,
-    style: ['endpointLabels', 'marks.0.label', 'marks.1.label', 'marks.2.label'],
-    geometry: ['area', 'axes', 'marks', 'labels', 'endpointLabels'],
-  },
-  '../gallery/features-data-encoding.stories.tsx.rowFacetSpec': {
-    reason:
-      'Facet panels share one color scale: v8 rebuilt it per panel, so the all-Red 2024-25 panel drew its bars in the first (blue) range color.',
-    style: [
-      'marks.4.fill',
-      'marks.5.fill',
-      'marks.6.fill',
-      'marks.7.fill',
-      'marks.facet[2024-25].0.fill',
-      'marks.facet[2024-25].1.fill',
-      'marks.facet[2024-25].2.fill',
-      'marks.facet[2024-25].3.fill',
-    ],
-    geometry: [],
-  },
-  '../gallery/dashboards.layouts.tsx.funnelSankeySpec': sankeyOnFlow(9, [1, 2, 3, 4, 5, 6]),
-  '../gallery/sankey-tilemaps.stories.tsx.userJourneySpec': sankeyOnFlow(9, [1, 2, 3, 4, 5, 6]),
-  '../gallery/sankey-tilemaps.stories.tsx.budgetSpec': sankeyOnFlow(10, []),
-  '../gallery/sankey-tilemaps.stories.tsx.energyFlowSpec': sankeyOnFlow(14, [6, 7, 8]),
-  // Too crowded for value lines at 390px: every edge value drops (v8 already dropped 6 to 8).
-  '../gallery/sankey-tilemaps.stories.tsx.linkStyleSpec': sankeyOnFlow(
-    14,
-    [0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13],
-  ),
-  '../gallery/showcase.stories.tsx.sankeySpec': sankeyOnFlow(14, [6, 7, 8]),
-  '../testing/fixtures-misc.stories.tsx.energyFlowSpec': sankeyOnFlow(14, [6, 7, 8]),
-  '../testing/fixtures-misc.stories.tsx.compactSpec': sankeyOnFlow(14, [6, 7, 8]),
-  '../gallery/charts-line-area.stories.tsx.stackedAreaSpec': {
-    reason: STACKED_BAND_LABELS,
-    style: ['endpointLabels'],
-    geometry: ['area', 'axes', 'endpointLabels', 'marks'],
-  },
-  '../gallery/showcase.stories.tsx.stackedAreaSpec': {
-    reason: STACKED_BAND_LABELS,
-    style: ['endpointLabels', 'legends'],
-    geometry: ['annotations', 'area', 'axes', 'endpointLabels', 'legend', 'marks'],
-  },
-  '../testing/fixtures-lines.stories.tsx.multiSeriesAreaOverlapSpec': {
-    reason:
-      'Overlapping areas with 3+ series and no highlight draw lines only: the per-series ' +
-      'gradient fills that muddied each other are gone (markDef.fillOpacity restores a fill)',
-    style: [0, 1, 2, 3].flatMap((i) => [`marks.${i}.fill`, `marks.${i}.fillOpacity`]),
-    geometry: [],
-  },
-};
-/**
- * Style paths allowed to differ in every fixture, each with its reason. Endpoint
- * markers are centered on the line's last point (where hover dots, the
- * crosshair and annotation anchors sit) instead of offset by their radius, so
- * their fill must be opaque to cover the line end.
- */
-const CORPUS_STYLE_CHANGES: Array<{ pattern: RegExp; reason: string }> = [
-  {
-    pattern: /^endpointLabels\.(entries|leading)\.\d+\.marker\.fill$/,
-    reason: 'endpoint markers center on the data point with an opaque knockout fill',
-  },
-];
 // These are additive resolved metadata, not a license to change existing style.
 const ENDPOINT_CONTROL_METADATA: Record<string, number> = {
   'theme.fonts.sizes.endpointLabel': 13,
@@ -405,6 +256,9 @@ const additiveV8ScaffoldingMetadata = (
   if (diff.v8 !== undefined || !next) return false;
   const fields = flatten(next.style);
   if (diff.path === 'theme.colors.gridlineZero') return diff.v9 === fields['theme.colors.gridline'];
+  // Released v8 hatched missing regions with neutral 300; migration now names that paint.
+  if (diff.path === 'theme.colors.mapNoDataHatch')
+    return isMap && diff.v9 === fields['theme.colors.neutral.300'];
   return (
     (diff.path === 'theme.colors.mapInteriorBorder' &&
       diff.v9 === (isMap ? 'rgba(0,0,0,0.25)' : 'rgba(0,0,0,0.14)')) ||
@@ -460,6 +314,93 @@ const results = capture.entries.map((entry) => {
     geometry: v9 ? geometryDelta(entry.signature.geometry, v9.geometry) : undefined,
   };
 });
+type Result = (typeof results)[number];
+const keyOf = (result: Result) => `${result.name} @${result.width}`;
+/** Every exact geometry approval, in no particular order: any matching pair passes. */
+const GEOMETRY_APPROVALS = [
+  APPROVED_ARC_LAYOUT,
+  APPROVED_C7_ATTRIBUTION,
+  APPROVED_CATEGORICAL_Y_ORDER,
+  APPROVED_B3_MAP_LAYOUT,
+  APPROVED_PRE_RFC_LAYOUT,
+  APPROVED_R14_SHARED_AXIS,
+  APPROVED_DUAL_AXIS_SHARED_PLOT,
+  APPROVED_RFC_B1_LAYOUT,
+  APPROVED_MAP_KEY_PLACEMENT,
+  APPROVED_AXIS_TITLE_LAYOUT,
+  APPROVED_ENDPOINT_TOP_SWEEP,
+  APPROVED_9_14_1_LAYOUT,
+  APPROVED_V10_CREDITS,
+  ...APPROVED_V10_DESIGN.map(({ approvals }) => approvals),
+];
+/** Exact style approvals; a later table wins on the same path. */
+const STYLE_APPROVALS = [
+  APPROVED_MAP_KEY_PLACEMENT,
+  APPROVED_B3_MAP_LAYOUT,
+  APPROVED_C7_ATTRIBUTION,
+  APPROVED_CATEGORICAL_Y_ORDER,
+  APPROVED_9_14_1_LAYOUT,
+  APPROVED_V10_CREDITS,
+  ...APPROVED_V10_DESIGN.map(({ approvals }) => approvals),
+];
+
+/** Style differences no allowlist, corpus rule or exact approval explains. */
+function unapprovedStyle(result: Result): StyleDiff[] {
+  const allowed = STYLE_ALLOWLIST[result.name]?.style ?? [];
+  const approvedStyle: Record<string, [unknown, unknown]> = Object.assign(
+    {},
+    ...STYLE_APPROVALS.map((table) => table[keyOf(result)]?.style),
+  );
+  return result.style.filter(
+    (diff) =>
+      !allowed.some((prefix) => underPrefix(diff.path, prefix)) &&
+      !CORPUS_STYLE_CHANGES.some(({ pattern }) => pattern.test(diff.path)) &&
+      !(diff.path === 'theme.colors.muted' && diff.v8 === undefined) &&
+      // Text annotations no longer resolve an unset opacity to 1 (#173);
+      // unset and 1 render identically.
+      !(/^annotations\.[^.]+\.opacity$/.test(diff.path) && diff.v8 === 1 && diff.v9 == null) &&
+      !additiveEndpointMetadata(diff) &&
+      !additiveBarListRowKey(diff, result.v9) &&
+      !pooledOtherSliceKey(diff, result.v9) &&
+      !additiveV8ScaffoldingMetadata(
+        diff,
+        result.v9,
+        (result.spec as { type?: string }).type === 'map',
+      ) &&
+      !sanctionedValueFontChange(diff, result.v9) &&
+      !sanctionedEndpointPrecisionChange(diff) &&
+      !Object.entries(approvedStyle).some(
+        ([path, pair]) => path === diff.path && pair[0] === diff.v8 && pair[1] === diff.v9,
+      ),
+  );
+}
+
+/** Geometry paths outside allowlisted categories that no exact approval explains. */
+function unapprovedGeometry(result: Result): Record<string, unknown> {
+  const allowed = new Set([
+    ...(GEOMETRY_ALLOWLIST[result.name]?.categories ?? []),
+    ...(STYLE_ALLOWLIST[result.name]?.geometry ?? []),
+  ]);
+  const approved = GEOMETRY_APPROVALS.map((table) => table[keyOf(result)]);
+  const unexpected: Record<string, unknown> = {};
+  for (const [category, delta] of Object.entries(result.geometry ?? {})) {
+    if (allowed.has(category as Category) || (!delta.maxAbs && !delta.structural)) continue;
+    const before = result.signature.geometry[category];
+    const after = result.v9!.geometry[category];
+    for (const path of new Set([...Object.keys(before), ...Object.keys(after)])) {
+      if (before[path] === after[path]) continue;
+      const matches = approved.some((approval) => {
+        const pair = approval?.changes[category]?.[path];
+        return pair && pair[0] === before[path] && pair[1] === after[path];
+      });
+      if (!matches) {
+        unexpected[`${category}.${path}`] = { before: before[path], after: after[path] };
+      }
+    }
+  }
+  return unexpected;
+}
+
 const moved = (result: (typeof results)[number]) =>
   Object.values(result.geometry ?? {}).some((delta) => delta.maxAbs > 0 || delta.structural > 0);
 
@@ -575,6 +516,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
       ...Object.entries(APPROVED_ENDPOINT_TOP_SWEEP),
       ...Object.entries(APPROVED_9_14_1_LAYOUT),
       ...Object.entries(APPROVED_V10_CREDITS),
+      ...APPROVED_V10_DESIGN.flatMap(({ approvals }) => Object.entries(approvals)),
     ]) {
       const result = results.find((result) => `${result.name} @${result.width}` === key)!;
       expect(result, key).toBeDefined();
@@ -587,7 +529,11 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
           ).toBe(before);
           // #146/#151 arc fixes and later B3/C7 reservations can supersede an older path.
           // The new approval still guards the original v8 value and final v9 value.
+          // v10 design approvals supersede every older table on the same path.
           const latestPair =
+            APPROVED_V10_DESIGN.map(
+              ({ approvals }) => approvals[key]?.changes[category]?.[path],
+            ).find(Boolean) ??
             APPROVED_9_14_1_LAYOUT[key]?.changes[category]?.[path] ??
             APPROVED_V10_CREDITS[key]?.changes[category]?.[path] ??
             APPROVED_CATEGORICAL_Y_ORDER[key]?.changes[category]?.[path] ??
@@ -604,6 +550,53 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
     }
   });
 
+  it('v10 design approvals follow the rule each one states', () => {
+    const pairs = ({ approvals }: DesignApproval) =>
+      Object.entries(approvals).flatMap(([key, approval]) => {
+        const result = results.find((result) => keyOf(result) === key)!;
+        const fields = flatten(result.v9!.style);
+        return Object.entries(approval.style).map(([path, [v8, final]]) => ({
+          key,
+          path,
+          v8,
+          final,
+          fields,
+        }));
+      });
+    const broken: string[] = [];
+    const check = (
+      ok: boolean,
+      { key, path, v8, final }: { key: string; path: string; v8: unknown; final: unknown },
+    ) => {
+      if (!ok) broken.push(`${key} ${path}: ${String(v8)} -> ${String(final)}`);
+    };
+    // Every corpus fixture renders on a light transparent canvas, knocked out to white.
+    for (const pair of pairs(APPROVED_V10_SERIES_STROKES)) {
+      const final = String(pair.final);
+      check(
+        adaptForLightLineStroke(final) === pair.v8 && contrastRatio(final, '#ffffff') >= 3,
+        pair,
+      );
+    }
+    for (const pair of pairs(APPROVED_V10_SANKEY_LINKS)) {
+      if (pair.path.endsWith('.fillOpacity')) {
+        const final = Number(pair.final);
+        check(
+          pair.v8 === 0.5 && final > 0.5 && final <= 1 && Math.round(final * 100) % 2 === 0,
+          pair,
+        );
+      } else check(pair.v8 === '#c9c9c9' && pair.final === pair.fields['theme.colors.axis'], pair);
+    }
+    for (const pair of pairs(APPROVED_V10_VALUE_LABEL_INK)) {
+      const mark = pair.path.replace(/\.label\.(style\.fill|connector\.stroke)$/, '');
+      const fill = String(pair.fields[`${mark}.fill`]);
+      const final = String(pair.final);
+      // Outside labels sit on the figure, inside labels on their bar.
+      check(contrastRatio(final, '#ffffff') >= 4.5 || contrastRatio(final, fill) >= 4.5, pair);
+    }
+    expect(broken).toEqual([]);
+  });
+
   it('map key corrections match exact before/after style values', () => {
     for (const [key, approval] of [
       ...Object.entries(APPROVED_MAP_KEY_PLACEMENT),
@@ -612,13 +605,18 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
       ...Object.entries(APPROVED_B3_MAP_LAYOUT),
       ...Object.entries(APPROVED_9_14_1_LAYOUT),
       ...Object.entries(APPROVED_V10_CREDITS),
+      ...APPROVED_V10_DESIGN.flatMap(({ approvals }) => Object.entries(approvals)),
     ]) {
       const result = results.find((result) => `${result.name} @${result.width}` === key)!;
       const before = flatten(result.signature.style);
       const after = flatten(result.v9!.style);
       for (const [path, pair] of Object.entries(approval.style)) {
-        expect(before[path]).toBe(pair[0]);
-        expect(after[path]).toBe(pair[1]);
+        expect(before[path], `${key} before ${path}`).toBe(pair[0]);
+        // A v10 design approval supersedes an older final value on the same path.
+        const latest = APPROVED_V10_DESIGN.map(({ approvals }) => approvals[key]?.style[path]).find(
+          Boolean,
+        );
+        expect(after[path], `${key} after ${path}`).toBe((latest ?? pair)[1]);
         expect(pair[0]).not.toBe(pair[1]);
       }
     }
@@ -656,80 +654,10 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
         // This role was added after v8; keep every captured color compared below.
         const fields = flatten(result.v9?.style);
         expect(fields['theme.colors.muted']).toBe(fields['theme.isDark'] ? '#52525b' : '#d4d4d8');
-        const allowed = STYLE_ALLOWLIST[result.name]?.style ?? [];
-        expect(
-          result.style.filter(
-            (diff) =>
-              !allowed.some((prefix) => underPrefix(diff.path, prefix)) &&
-              !CORPUS_STYLE_CHANGES.some(({ pattern }) => pattern.test(diff.path)) &&
-              !(diff.path === 'theme.colors.muted' && diff.v8 === undefined) &&
-              // Text annotations no longer resolve an unset opacity to 1 (#173);
-              // unset and 1 render identically.
-              !(
-                /^annotations\.[^.]+\.opacity$/.test(diff.path) &&
-                diff.v8 === 1 &&
-                diff.v9 == null
-              ) &&
-              !additiveEndpointMetadata(diff) &&
-              !additiveBarListRowKey(diff, result.v9) &&
-              !pooledOtherSliceKey(diff, result.v9) &&
-              !additiveV8ScaffoldingMetadata(
-                diff,
-                result.v9,
-                (result.spec as { type?: string }).type === 'map',
-              ) &&
-              !sanctionedValueFontChange(diff, result.v9) &&
-              !sanctionedEndpointPrecisionChange(diff) &&
-              !Object.entries({
-                ...APPROVED_MAP_KEY_PLACEMENT[`${result.name} @${result.width}`]?.style,
-                ...APPROVED_B3_MAP_LAYOUT[`${result.name} @${result.width}`]?.style,
-                ...APPROVED_C7_ATTRIBUTION[`${result.name} @${result.width}`]?.style,
-                ...APPROVED_CATEGORICAL_Y_ORDER[`${result.name} @${result.width}`]?.style,
-                ...APPROVED_9_14_1_LAYOUT[`${result.name} @${result.width}`]?.style,
-                ...APPROVED_V10_CREDITS[`${result.name} @${result.width}`]?.style,
-              }).some(
-                ([path, pair]) => path === diff.path && pair[0] === diff.v8 && pair[1] === diff.v9,
-              ),
-          ),
-        ).toEqual([]);
+        expect(unapprovedStyle(result)).toEqual([]);
       });
       it('keeps v8 geometry outside D14-allowlisted categories', () => {
-        const allowed = new Set([
-          ...(GEOMETRY_ALLOWLIST[result.name]?.categories ?? []),
-          ...(STYLE_ALLOWLIST[result.name]?.geometry ?? []),
-        ]);
-        const approved = [
-          APPROVED_ARC_LAYOUT[`${result.name} @${result.width}`],
-          APPROVED_C7_ATTRIBUTION[`${result.name} @${result.width}`],
-          APPROVED_CATEGORICAL_Y_ORDER[`${result.name} @${result.width}`],
-          APPROVED_B3_MAP_LAYOUT[`${result.name} @${result.width}`],
-          APPROVED_PRE_RFC_LAYOUT[`${result.name} @${result.width}`],
-          APPROVED_R14_SHARED_AXIS[`${result.name} @${result.width}`],
-          APPROVED_DUAL_AXIS_SHARED_PLOT[`${result.name} @${result.width}`],
-          APPROVED_RFC_B1_LAYOUT[`${result.name} @${result.width}`],
-          APPROVED_MAP_KEY_PLACEMENT[`${result.name} @${result.width}`],
-          APPROVED_AXIS_TITLE_LAYOUT[`${result.name} @${result.width}`],
-          APPROVED_ENDPOINT_TOP_SWEEP[`${result.name} @${result.width}`],
-          APPROVED_9_14_1_LAYOUT[`${result.name} @${result.width}`],
-          APPROVED_V10_CREDITS[`${result.name} @${result.width}`],
-        ];
-        const unexpected: Record<string, unknown> = {};
-        for (const [category, delta] of Object.entries(result.geometry ?? {})) {
-          if (allowed.has(category as Category) || (!delta.maxAbs && !delta.structural)) continue;
-          const before = result.signature.geometry[category];
-          const after = result.v9!.geometry[category];
-          for (const path of new Set([...Object.keys(before), ...Object.keys(after)])) {
-            if (before[path] === after[path]) continue;
-            const matches = approved.some((approval) => {
-              const pair = approval?.changes[category]?.[path];
-              return pair && pair[0] === before[path] && pair[1] === after[path];
-            });
-            if (!matches) {
-              unexpected[`${category}.${path}`] = { before: before[path], after: after[path] };
-            }
-          }
-        }
-        expect(unexpected).toEqual({});
+        expect(unapprovedGeometry(result)).toEqual({});
       });
     });
   }

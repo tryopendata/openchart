@@ -536,3 +536,28 @@ it.each([
     chart.destroy();
   }
 });
+
+it.each([
+  'off',
+  'force',
+] as const)('keeps publisher rules distinct from tick labels in %s mode', (darkMode) => {
+  const host = createContainer(680, 420);
+  host.style.setProperty('--oc-axis', '#685556');
+  host.style.setProperty('--oc-text-muted', '#246357');
+  const { chart } = mount({ darkMode }, host);
+  const read = (root: ParentNode) => ({
+    rule: root.querySelector('.oc-axis-line')?.getAttribute('stroke'),
+    tick: root.querySelector<SVGElement>('.oc-axis-tick')?.style.fill,
+  });
+  const verify = (rule: string, tick: string) => {
+    const saved = new DOMParser().parseFromString(chart.export('svg'), 'image/svg+xml');
+    expect(read(host)).toEqual({ rule, tick });
+    expect(read(saved)).toEqual({ rule, tick });
+  };
+  verify('#685556', '#246357');
+  chart.setTheme({ darkMode, theme: { colors: { hairline: '#974512', axis: '#182934' } } });
+  verify('#974512', '#182934');
+  chart.setTheme({ darkMode });
+  verify('#685556', '#246357');
+  chart.destroy();
+});
