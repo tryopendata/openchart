@@ -158,11 +158,8 @@ describe('late fallback faces', () => {
     expect(next.faces).not.toBe(first.faces);
     expect(redrawsAppearance(next, first)).toBe(true);
     // A real input change on the same mount is not a passive redraw.
-    const edited = readAppearance(
-      next.document.body,
-      { theme: { fonts: { family: 'Georgia' } } },
-      {},
-    );
+    const georgia: Source = { theme: { fonts: { family: 'Georgia' } } };
+    const edited = readAppearance(next.document.body, georgia, {});
     expect(redrawsAppearance(edited, next)).toBe(false);
   });
 });
