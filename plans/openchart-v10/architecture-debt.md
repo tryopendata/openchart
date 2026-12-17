@@ -115,13 +115,14 @@ Retain existing framework change detection semantics, including Vue shallow-ref 
 
 The per-source checks and role resolver are shared by the affected entries. The projection now shares role descriptors, resolution and validation share field lists, and both core entries leave zero bytes on a bare import. Removing the earlier targeted diagnostics would save about 4.2 KiB and lose 33 tested errors or suggestions. Keep those messages. All unrelated limits, excluded symbols and lazy boundaries stay in place.
 
+Within the existing budgets, createChart grew 10.8 KiB, its wrappers 10.8–10.9 KiB, chartSequence 10.7 KiB and renderSequenceStepSVG 10.9 KiB. About 4.7 KB of host role handling already ships in mounts through the compiler. The static renderers use it here. The live mounts first pass those inputs in phases 6 and 7.
+
 The table uses KiB. The old build is the phase 4 control. The new build is 0edc3895. Only entries over their limit move, rounded up to the next whole KiB from the measured bytes.
 
 | Entry | Phase 4 | Phase 5 | Gzip increase | Old limit | New limit |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | renderStaticSVG from vanilla/static | 979.3 | 990.8 | 4.0 | 990 | 991 |
 | renderStaticPNG from vanilla/static-png | 988.7 | 1000.2 | 4.1 | 1000 | 1001 |
-| createFontMeasure from vanilla/static-png | 4.1 | 4.1 | 0.0 | 4 | 5 |
 | createSankey from vanilla | 208.8 | 217.4 | 3.7 | 214 | 218 |
 | createTable from vanilla | 195.8 | 204.4 | 3.6 | 201 | 205 |
 | createBarList from vanilla | 204.4 | 212.9 | 3.7 | 209 | 213 |

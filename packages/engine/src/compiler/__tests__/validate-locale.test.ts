@@ -71,6 +71,26 @@ describe('locale warnings', () => {
     });
   });
 
+  it('does not read a rejected locale getter again to format its warning', () => {
+    const warnings: string[] = [];
+    const chart = compileChart(spec, {
+      width: 600,
+      height: 400,
+      theme: {
+        get locale(): string {
+          throw new Error('locale not available');
+        },
+        colors: { text: '#123456' },
+      },
+      onWarn: (message) => warnings.push(message),
+    });
+    expect([chart.theme.locale, chart.theme.colors.text, warnings]).toEqual([
+      'en-US',
+      '#123456',
+      [expect.stringContaining('/options/theme/locale')],
+    ]);
+  });
+
   it('warns once for an unsupported root locale across two layer leaves', () => {
     const warnings: string[] = [];
     const chart = compileLayer(

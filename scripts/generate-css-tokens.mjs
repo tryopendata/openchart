@@ -344,15 +344,22 @@ function generateRoleTable(themes) {
     const rows = THEME_ROLES.filter((role) => role.role === kind).map((role) => otherRow(role, css.get(role.name), themes));
     return `## ${title}\n\n${intro}\n\n${table(['CSS name', 'Stylesheet default (light / dark)', 'Resolved mirror', 'Mirror default (light / dark)', 'Derivation', 'Consumers'], rows)}`;
   });
-  return `<!-- GENERATED FILE — do not edit. ${ROLE_SOURCE} -->
+  return `---
+title: "Theme roles"
+description: "Publisher inputs, typed theme paths, default values, limits and CSS utilities."
+section: tokens
+order: 3
+---
+
+<!-- GENERATED FILE — do not edit. ${ROLE_SOURCE} -->
 
 # Theme roles
 
-Every public \`--oc-*\` name and how it relates to the typed theme. Shared roles
-are the publisher inputs: each has one canonical \`ThemeConfig\` path, and a
-host snapshot (\`hostTheme\`) supplies them as concrete values for the selected
-mode, below the spec. Sizes are CSS pixels. A role with no stylesheet default
-is an input only; it is never set on a visualization root.
+Each shared role maps a publisher CSS variable to a typed theme setting.
+For server rendering, pass the concrete values for the selected mode as
+\`hostTheme\`. The spec takes priority over these defaults. Use numbers in CSS
+pixels for lengths. An input without a stylesheet default stays unset until
+the publisher supplies it.
 
 ## Shared roles
 

@@ -351,4 +351,6 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - Phase 5 size review. Accepted 99af60ab tests. Removing specialized logo, paint and ramp diagnostics saved about 4.2 kB but lost 33 tested messages, codes and paths. Keep specialized guidance ahead of the shared check. All four handoff tests passed and broke with de-duplication disabled. A 40-pair benchmark against phase 4 gave 45.55 to 35.04 ms median and 68.68 to 58.68 ms p95 for the six-series line. Bars measured 0.287 to 0.294 ms median. Both matched geometry hashes.
 
+- Phase 5 gate passed. 16,220 units plus 3 expected failures and 6 skips, 304 scripts, 9 static cases, 34 desktop and narrow browser checks and 3,177 site tests. All 84 live controls match and all static SVGs parse. The budget review accepted the 11 measured adjustments. Corrected the size notes, the fixtures for split declaration files and the warning for unreadable locale properties. Generated theme reference and LLM documents are current.
+
 ## Follow-ups

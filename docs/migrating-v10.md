@@ -53,6 +53,12 @@ The helper leaves your input untouched. Inspect `repairs` for each changed path,
 
 The published schema checks structure. A valid structure can still fail `validateSpec` if a field references a column absent from the data.
 
+## Check custom themes
+
+Keep portable themes in your specs. Use [theme roles](theme-roles.md) for publisher defaults and their server equivalents. In dark mode an explicitly supplied color keeps its value even when it equals the light default. Supply a light and dark pair when that color should change with the mode.
+
+A malformed spec theme now fails validation at its authored path. For example, an empty categorical palette has no first color for a table bar or graph node. Omit the palette to inherit one. If a compile option or host default is invalid, the compiler keeps valid settings and falls back to the next source for that field. Handle `theme.invalid-override` through `onDiagnostic`. Without that callback, `onWarn` receives a string.
+
 ## Audit your imports
 
 Run the audit in an OpenChart checkout. Pass the paths to your application source.

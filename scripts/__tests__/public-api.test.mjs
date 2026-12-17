@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
+  appendFileSync,
   cpSync,
   mkdirSync,
   mkdtempSync,
@@ -59,6 +60,9 @@ function coreWorkspace(t, changeCore) {
   }
   const coreDir = join(scope, 'openchart-core');
   changeCore({
+    append(relativePath, source) {
+      appendFileSync(join(coreDir, relativePath), `\n${source}\n`);
+    },
     edit(relativePath, from, to) {
       // tsup shares declarations between the public and renderer entries.
       if (relativePath === 'dist/*.d.ts') {
@@ -102,13 +106,9 @@ const committedDigest = (key) => coreControl.declarations[key];
 
 const DROP_FORMAT_NUMBER_JS = ['dist/index.js', '  formatNumber,\n', ''];
 const DROP_FORMAT_NUMBER_DTS = ['dist/index.d.ts', ' formatNumber,', ''];
-const LEAK_JS = ['dist/index.js', '  formatNumber,\n', '  formatNumber,\n  relativeLuminance,\n'];
-const LEAK_DTS_DECLARATION = [
-  'dist/index.d.ts',
-  'declare function formatNumber(',
-  'declare function relativeLuminance(color: string): number;\ndeclare function formatNumber(',
-];
-const LEAK_DTS_EXPORT = ['dist/index.d.ts', ' formatNumber,', ' formatNumber, relativeLuminance,'];
+// Introduce a private helper in the fixture instead of assuming that tsup
+// placed a specific unexported helper in this entry rather than a shared chunk.
+const LEAK_JS = ['dist/index.js', 'export function fixtureLuminance(color) { return 0; }'];
 
 test('the built packages match the committed inventory and approved changes', () => {
   const result = checkPublicApi({ root: REPO_ROOT });
@@ -128,23 +128,22 @@ test('a supported export removed from the build is reported as an unapproved rem
 });
 
 test('an internal helper leaked into the public barrel is reported as an unapproved addition', (t) => {
-  const root = coreWorkspace(t, ({ edit }) => {
-    edit(...LEAK_JS);
-    edit(...LEAK_DTS_DECLARATION);
-    edit(...LEAK_DTS_EXPORT);
+  const root = coreWorkspace(t, ({ append }) => {
+    append(...LEAK_JS);
+    append('dist/index.d.ts', 'export declare function fixtureLuminance(color: string): number;');
   });
   assert.deepEqual(findings(checkCore(t, root)), {
     problems: [],
-    unapproved: [`+ ${CORE} value relativeLuminance`],
+    unapproved: [`+ ${CORE} value fixtureLuminance`],
     stale: [],
   });
 });
 
 test('a runtime export missing from the declarations is a broken entry', (t) => {
-  const root = coreWorkspace(t, ({ edit }) => edit(...LEAK_JS));
+  const root = coreWorkspace(t, ({ append }) => append(...LEAK_JS));
   assert.deepEqual(findings(checkCore(t, root)), {
     problems: [
-      `undeclared export: ${CORE} exports relativeLuminance at runtime but its declarations don't`,
+      `undeclared export: ${CORE} exports fixtureLuminance at runtime but its declarations don't`,
     ],
     unapproved: [],
     stale: [],
@@ -453,8 +452,8 @@ for (const [base, target] of [
 }
 
 test('an unrelated export with the same name cannot hide a private base type', (t) => {
-  const root = coreWorkspace(t, ({ edit }) => {
-    edit('dist/internal.d.ts', 'export {', 'export interface AnnotationBase { extra: string }\nexport {');
+  const root = coreWorkspace(t, ({ append }) => {
+    append('dist/internal.d.ts', 'export interface AnnotationBase { extra: string }');
   });
   const result = checkCore(t, root);
   assert.deepEqual(result.problems, []);

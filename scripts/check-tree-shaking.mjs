@@ -105,10 +105,9 @@ const wrapper = (pkg, name, maxBytes, forbid) => ({
 });
 
 /**
- * Single-import budgets, in minified bytes: the measured size when the budget
- * was set plus about 10%. For new publisher theme support, round only
- * affected entries up to the next whole KiB. `forbid` lists declarations that must not survive in
- * that bundle. Raise a budget on purpose, in the change that needs it.
+ * Measure single imports in minified bytes. Raise only the entries that need
+ * it, rounding the measured bytes up to the next KiB in the change that
+ * needs the increase. The forbid lists exclude unrelated declarations.
  *
  * Charts need every chart renderer and only the chart validator. Shaped map size
  * keys belong only to geographic maps.

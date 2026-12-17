@@ -110,7 +110,10 @@ function emitThemeIssues(
       // Preserve the existing locale warning code and name the actual fallback.
       const warning =
         path === '/options/theme/locale' && locale
-          ? localeWarnings(original.theme?.locale, locale)[0]
+          ? localeWarnings(
+              Object.getOwnPropertyDescriptor(original.theme ?? {}, 'locale')?.value,
+              locale,
+            )[0]
           : undefined;
       sinks.onWarn(warning ?? `Ignored theme override at ${path}: ${text}`);
     }
