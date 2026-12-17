@@ -811,6 +811,54 @@
     {
       "change": "~ declaration core:vizspec.schema.json#GraphLayoutConfig 33dc18e817b9 -> 4a3a54f469d9",
       "reason": "Use force in both graph dimensions. The compiler already rejected radial and hierarchical layouts."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core type HostThemeDefaults",
+      "reason": "Expose typed publisher defaults in core and the three framework roots."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal type HostRole",
+      "reason": "Share role definitions, validation and per-mode resolution between version-matched packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal type ThemeIssue",
+      "reason": "Share role definitions, validation and per-mode resolution between version-matched packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value HOST_ROLES",
+      "reason": "Share role definitions, validation and per-mode resolution between version-matched packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value checkHostDefaults",
+      "reason": "Share role definitions, validation and per-mode resolution between version-matched packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value checkThemeOverrides",
+      "reason": "Share role definitions, validation and per-mode resolution between version-matched packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value resolveThemeScope",
+      "reason": "Share role definitions, validation and per-mode resolution between version-matched packages."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-react type HostThemeDefaults <- core",
+      "reason": "Expose typed publisher defaults in core and the three framework roots."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-svelte type HostThemeDefaults <- core",
+      "reason": "Expose typed publisher defaults in core and the three framework roots."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vue type HostThemeDefaults <- core",
+      "reason": "Expose typed publisher defaults in core and the three framework roots."
+    },
+    {
+      "change": "~ declaration core:CompileOptions f7ae6d260ddb -> 311b0dc16146",
+      "reason": "Pass normalized publisher defaults below the authored spec."
+    },
+    {
+      "change": "~ declaration vanilla:StaticRenderOptions 370779133514 -> 7150a5808077",
+      "reason": "Accept publisher defaults and forward diagnostic and warning callbacks in headless renders."
     }
   ]
 }

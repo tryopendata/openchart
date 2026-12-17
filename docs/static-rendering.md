@@ -61,13 +61,16 @@ The light and dark SVGs behind the chart below were produced by `renderStaticSVG
 }
 ```
 
-Options include `width`, `height`, `theme`, `darkMode`, `renderer`, `watermark`, `measureText`, `idPrefix` and `precision`. `precision` is an integer from 0 through 15, or `null` for raw doubles; it defaults to 3. Text, labels, identity values and authored descriptions are not rounded. `measureText` is a per-call compiler text measurer; provide the same font metrics in each build for stable layout. `renderer` does not turn the returned SVG into a canvas.
+Options include `width`, `height`, `hostTheme`, `theme`, `darkMode`, `renderer`, `watermark`, `measureText`, `idPrefix` and `precision`. `precision` is an integer from 0 through 15, or `null` for raw doubles; it defaults to 3. Text, labels, identity values and authored descriptions are not rounded. `measureText` is a per-call compiler text measurer; provide the same font metrics in each build for stable layout. `renderer` does not turn the returned SVG into a canvas.
 
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `width` | `640` | Compile width in pixels; authored chart/layer dimensions remain authoritative. |
 | `height` | `420` | Compile height in pixels; authored chart/layer dimensions remain authoritative. For barlists, an explicit option overrides spec height; omission defaults an omitted spec height to `'auto'`. |
-| `theme` | `undefined` | Per-call overrides composed with the spec/default theme. |
+| `hostTheme` | `undefined` | Concrete publisher defaults for the selected mode, below spec overrides. |
+| `theme` | `undefined` | Per-call overrides take priority over the spec. |
+| `onDiagnostic` | `undefined` | Receives structured warnings, including the path of a rejected theme override. |
+| `onWarn` | `undefined` | Receives the warning text when there is no structured listener for a theme issue. |
 | `darkMode` | light | `'force'` selects dark; `'off'`, `'auto'` and omission select light on the server. |
 | `renderer` | `'auto'` | Compile renderer selection; the returned artifact is always SVG. |
 | `watermark` | spec/default policy | Optional brand override; explicitly authored spec and family precedence still apply. |
@@ -80,6 +83,33 @@ Static output never animates, even though live charts do by default, and contain
 Use a unique, stable `idPrefix` for each figure in a document. It must start with a letter or underscore and contain only letters, digits, underscores, periods or hyphens. IDs and their references share a per-call scope, so calls can interleave safely. Without `idPrefix`, ids are namespaced `ocs-<hash>-…`, where the hash covers the spec and options, so they never repeat the live charts' `oc-…` ids or those of a different unprefixed figure; identical calls still produce identical ids. The root `id` and map style scoping need an explicit prefix. Identical inputs and options produce identical bytes in the same environment. Temporal scales and date formatting can depend on the host timezone; use a consistent timezone, such as `TZ=UTC`, across builds.
 
 Chart, layer and barlist colors and role styles are serialized as attributes, without CSS variables or a theme stylesheet. Theme them through the `theme` option. Map and tilemap output retains its scoped theme style block. The root carries `data-theme`; a prefixed root also has `id="<idPrefix>-oc-root"`. Serialization escapes XML and adds `xmlns:xlink` when an xlink attribute needs it.
+
+## Publisher defaults in a report
+
+Use `hostTheme` to supply the values a browser would read from your publication’s stylesheet. The server has no CSS cascade. Pass sizes in pixels as numbers and colors as concrete values for the selected mode. The same options work for PNG and settled sequence steps.
+
+```ts
+import type { HostThemeDefaults } from '@opendata-ai/openchart-core';
+import { renderStaticSVG, type StaticSpec } from '@opendata-ai/openchart-vanilla/static';
+
+const newspaper = {
+  '--oc-title-size': 28,
+  '--oc-text': '#163848',
+  '--oc-series-1': '#064983',
+} satisfies HostThemeDefaults;
+
+export function reportFigure(spec: StaticSpec) {
+  return renderStaticSVG(spec, {
+    width: 680,
+    hostTheme: newspaper,
+    onDiagnostic(issue) {
+      console.warn(issue.path, issue.message);
+    },
+  });
+}
+```
+
+A title size set in the spec wins over the 28px publisher default. A valid per-call `theme` can override both. If a per-call size is invalid, the compiler reports `theme.invalid-override` at its path, such as `/options/theme/fonts/sizes/title`, and keeps the remaining valid settings. An invalid publisher value has a path such as `/hostTheme/--oc-title-size`. A bad value in the authored spec still fails validation.
 
 ## Two themes and accessible tables
 

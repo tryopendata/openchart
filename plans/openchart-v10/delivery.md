@@ -337,4 +337,7 @@ Phase 3 recheck confirmed both fixes. No further changes from that review.
 
 - 5/d. Merged e24d9c04 after inspecting the lazy per-plan lookup, keys and prediction paths. 533 endpoint and layout tests pass in combination. Reuses only rows, keeping measurements fresh. The remaining summary preflight and figure budget use the same chart and need the same lookup at integration.
 
+- 5/d integration at 7aa05e30. Temporary Bun source instrumentation measured one preparation at 320 and 680 with and without labelSummary (previously two or three). Identical series labels, plot bounds and dense line and bar geometry hashes, 561 tests, six frozen output checks. Alternating the previous tag and candidate 40 times each on a loaded machine gave dense line median 212 to 166 ms and p95 372 to 277 ms. Bar medians 0.291 and 0.285 ms. Remeasure after load falls.
+- Reviewed twelve API differences from the phase 5 contract. Added regression coverage for unchecked non-serializable input reaching the default static ID hasher, where a rejected value caused a TypeError even after the option fallback. This awaits the complete checker. Trial Playwright controls for phase 6 reproduced incorrect title color, missed automatic mode changes and absent explicit refresh on both pilot mounts. Started an independent Astra headline comparison for the later design review.
+
 ## Follow-ups
