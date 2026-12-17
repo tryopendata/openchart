@@ -175,10 +175,23 @@ describe('computeBarLabels density modes', () => {
     expect(labels[0].text).toBe('10');
   });
 
-  it('default density is "auto"', () => {
-    const withAuto = computeBarLabels(marks, chartArea, 'auto');
-    const withDefault = computeBarLabels(marks, chartArea);
-    expect(withDefault.length).toBe(withAuto.length);
+  it('default density keeps crowded values on their own rows, hiding a collision', () => {
+    // Three 3px bars 6px apart, each 30px long: an 11px outside value clashes with the next
+    // row's but clears the row after.
+    const crowded = [10, 20, 30].map((value, index) => ({
+      ...makeMark(index, value),
+      y: index * 6,
+      width: 30,
+      height: 3,
+    }));
+    expect(computeBarLabels(crowded, chartArea).map((l) => [l.text, l.visible, l.x, l.y])).toEqual([
+      // 6px past the bar end, centred on the bar.
+      ['10', true, 36, 1.5],
+      // Meets 10 on its own row, so it hides there rather than moving to another row.
+      ['20', false, 36, 7.5],
+      // Clears 10, and the hidden 20 takes no room.
+      ['30', true, 36, 13.5],
+    ]);
   });
 });
 

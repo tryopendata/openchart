@@ -3,7 +3,6 @@ import {
   estimateTextWidth,
   type LabelCandidate,
   type MeasureTextFn,
-  type OffsetStrategy,
   type ResolvedLabel,
   resolveCollisions,
   textAscent,
@@ -62,16 +61,22 @@ function displayLabel(box: ValueBox, resolved?: ResolvedLabel): ResolvedLabel {
   };
 }
 
-/** Preserve mark order and hidden entries when the collision solver reorders candidates. */
-export function placeValues(
-  boxes: ValueBox[],
-  strategies?: readonly OffsetStrategy[],
-): ResolvedLabel[] {
-  const candidates = boxes.flatMap(({ fits, inside: _inside, ...box }, index) =>
-    fits ? [{ ...box, index }] : [],
-  );
+/**
+ * Preserve mark order and hidden entries when the collision solver reorders candidates.
+ * Row values stay at their anchors or hide. They may share the default line
+ * leading, but larger host measurements must still keep adjacent labels apart.
+ */
+export function placeValues(boxes: ValueBox[], rows = false): ResolvedLabel[] {
+  const candidates = boxes.flatMap(({ fits, inside: _inside, ...box }, index) => {
+    if (!fits) return [];
+    const compact = rows && box.height === box.style.fontSize * 1.2;
+    return [{ ...box, index, height: compact ? box.style.fontSize : box.height }];
+  });
   const positioned = new Map(
-    resolveCollisions(candidates, strategies).map((label) => [label.index, label]),
+    resolveCollisions(candidates, rows ? [{ dx: 0, dy: 0 }] : undefined).map((label) => [
+      label.index,
+      label,
+    ]),
   );
   return boxes.map((box, index) => displayLabel(box, positioned.get(index)));
 }
