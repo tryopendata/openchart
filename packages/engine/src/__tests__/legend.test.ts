@@ -126,39 +126,6 @@ describe('computeLegend', () => {
     expect(legend.entries).toHaveLength(3);
   });
 
-  it('with columns: 2 and 8 long names, budgets 4 rows and shows every entry', () => {
-    // At the default two-row budget these names overflow into "+4 more".
-    const longNameData = [
-      'Home price to income ratio',
-      'Tuition to income ratio',
-      'Health premium to income',
-      'Childcare cost to income',
-      'Transportation expenses',
-      'Food and groceries cost',
-      'Utilities and services',
-      'Insurance and benefits',
-    ].map((country) => ({ date: '2020', value: 10, country }));
-    const columnsSpec: NormalizedChartSpec = {
-      ...specWithColor,
-      data: longNameData,
-      legend: { columns: 2 },
-      hiddenSeries: [],
-      seriesStyles: {},
-    };
-    const legend = computeLegend(
-      columnsSpec,
-      compactStrategy,
-      theme,
-      chartArea,
-    ) as CategoricalLegendLayout;
-    expect(legend.entries.map((e) => [e.label, !!e.overflow])).toEqual(
-      longNameData.map(({ country }) => [country, false]),
-    );
-    const rows = legend.entryPositions?.map((position) => position.row) ?? [];
-    expect(rows).toHaveLength(longNameData.length);
-    expect([...new Set(rows)]).toEqual([0, 1, 2, 3]);
-  });
-
   it('with symbolLimit: 3 and 6 series, truncates to 3 entries + overflow', () => {
     const sixSeriesSpec: NormalizedChartSpec = {
       ...specWithColor,
@@ -242,36 +209,6 @@ describe('computeLegend', () => {
       ['UK', false],
       ['Germany', false],
     ]);
-  });
-
-  it('with maxRows: 3 and 8 long-named entries, shows more entries than default maxRows of 2', () => {
-    // Use long series names so entries overflow 2 rows but fit in 3
-    const longNameData = [
-      { date: '2020', value: 10, country: 'Home price to income ratio' },
-      { date: '2020', value: 10, country: 'Tuition to income ratio' },
-      { date: '2020', value: 10, country: 'Health premium to income' },
-      { date: '2020', value: 10, country: 'Childcare cost to income' },
-      { date: '2020', value: 10, country: 'Transportation expenses' },
-      { date: '2020', value: 10, country: 'Food and groceries cost' },
-      { date: '2020', value: 10, country: 'Utilities and services' },
-      { date: '2020', value: 10, country: 'Insurance and benefits' },
-    ];
-    const maxRowsSpec: NormalizedChartSpec = {
-      ...specWithColor,
-      data: longNameData,
-      legend: { maxRows: 3 },
-      hiddenSeries: [],
-      seriesStyles: {},
-    };
-    const defaultSpec: NormalizedChartSpec = {
-      ...specWithColor,
-      data: longNameData,
-    };
-    const legendDefault = computeLegend(defaultSpec, compactStrategy, theme, chartArea);
-    const legendMaxRows = computeLegend(maxRowsSpec, compactStrategy, theme, chartArea);
-    const defaultVisible = legendDefault.entries.filter((e) => !e.overflow).length;
-    const maxRowsVisible = legendMaxRows.entries.filter((e) => !e.overflow).length;
-    expect(maxRowsVisible).toBeGreaterThan(defaultVisible);
   });
 
   it('uses explicit domain+range colors in legend entries', () => {

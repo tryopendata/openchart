@@ -282,6 +282,7 @@ export function resolveLayoutPlan(
         args[4],
         args[5],
         args[6],
+        args[8],
       );
     const content = computeLegendContent(...args);
     if (
@@ -339,6 +340,7 @@ export function resolveLayoutPlan(
   // Sparkline / radial: trivial plan (no y-axis measurement needed)
   // -----------------------------------------------------------------------
   if (renderSpec.display === 'sparkline' || isRadial) {
+    // Axisless marks place the legend at their 2 * hPad plot margin (frameMargins).
     const legendContent = measureFigureLegend(
       chartSpec,
       strategy,
@@ -347,6 +349,8 @@ export function resolveLayoutPlan(
       height,
       watermark,
       legendMeasure,
+      undefined,
+      isRadial ? 2 * hPad : 0,
     );
     const bottomLegendReservation =
       hasLegendContent(legendContent) && legendContent.position === 'bottom'

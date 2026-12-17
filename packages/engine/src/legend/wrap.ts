@@ -69,6 +69,7 @@ export interface LegendWrapResult {
  * @param maxWidth - Maximum width (in px) available for a single row.
  * @param labelStyle - Text style used to estimate label widths.
  * @param maxRows - Optional cap used only for the `fittingCount` truncation decision. When provided, `fittingCount` will be the index of the first entry that would spill onto a row beyond `maxRows`. `rowCount` is always the real row count regardless of this cap.
+ * @param columns - Optional cap on entries per row (`legend.columns`); a row also wraps early when the next entry does not fit.
  */
 export function measureLegendWrap(
   entries: LegendEntry[],
@@ -77,6 +78,7 @@ export function measureLegendWrap(
   maxRows?: number,
   entryGap: number = ENTRY_GAP,
   measure?: (text: string, fontSize: number, fontWeight: number) => number,
+  columns = Infinity,
 ): LegendWrapResult {
   if (entries.length === 0) {
     return { rowCount: 0, fittingCount: 0, rowWidths: [], placements: [] };
@@ -86,6 +88,7 @@ export function measureLegendWrap(
 
   let rowCount = 1;
   let rowWidth = 0;
+  let rowStart = 0;
   const rowWidths: number[] = [];
   const placements: Array<{ row: number; xOffset: number }> = [];
   let fittingCount = entries.length;
@@ -95,8 +98,9 @@ export function measureLegendWrap(
     const labelWidth = measureWidth(entries[i].label, labelStyle.fontSize, labelStyle.fontWeight);
     const entryWidth = SWATCH_SIZE + SWATCH_GAP + labelWidth + entryGap;
 
-    if (rowWidth + entryWidth > maxWidth && rowWidth > 0) {
+    if ((rowWidth + entryWidth > maxWidth && rowWidth > 0) || i - rowStart >= columns) {
       rowWidths.push(rowWidth);
+      rowStart = i;
       rowCount++;
       placements.push({ row: rowCount - 1, xOffset: 0 });
       rowWidth = entryWidth;
