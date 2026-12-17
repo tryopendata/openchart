@@ -341,7 +341,7 @@ describe('map crossfade underlays', () => {
       resolve(__dirname, '../../../core/src/styles/interaction.css'),
       'utf8',
     );
-    const dimRule = css.match(/([^{}]+)\{\s*opacity: var\(--oc-map-hover-dim\);/);
+    const dimRule = css.match(/([^{}]+)\{\s*opacity: var\(--_oc-map-hover-dim\);/);
     const selector = dimRule?.[1].trim() ?? '';
     const group = container.querySelector('.oc-map-features') as SVGElement;
     const other = Number(texas.getAttribute('data-bin-index')) === 0 ? '1' : '0';

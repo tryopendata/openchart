@@ -585,7 +585,7 @@ const legacyFixtures: Array<{
   },
 ];
 
-it('preserves complete pre-feature results for every chrome.test.ts fixture', () => {
+it('preserves legacy chrome geometry with the broadsheet headline following its text ink', () => {
   const results = legacyFixtures.map((f) => {
     const theme = f.theme === 'default' ? body : resolveTheme(broadsheet);
     const fixtureTheme = f.theme === 'broadsheet-no-rule' ? { ...theme, rule: null } : theme;
@@ -1772,7 +1772,7 @@ it('preserves complete pre-feature results for every chrome.test.ts fixture', ()
         "fontFamily": "\\"Inter Variable\\", Inter, -apple-system, BlinkMacSystemFont, \\"Segoe UI\\", Roboto, sans-serif",
         "fontSize": 24,
         "fontWeight": 700,
-        "fill": "#09090b",
+        "fill": "#1a1714",
         "lineHeight": 1.18,
         "textAnchor": "start"
       }
@@ -1833,7 +1833,7 @@ it('preserves complete pre-feature results for every chrome.test.ts fixture', ()
         "fontFamily": "\\"Inter Variable\\", Inter, -apple-system, BlinkMacSystemFont, \\"Segoe UI\\", Roboto, sans-serif",
         "fontSize": 24,
         "fontWeight": 700,
-        "fill": "#09090b",
+        "fill": "#1a1714",
         "lineHeight": 1.18,
         "textAnchor": "start"
       }
@@ -1934,7 +1934,7 @@ it('preserves complete pre-feature results for every chrome.test.ts fixture', ()
         "fontFamily": "\\"Inter Variable\\", Inter, -apple-system, BlinkMacSystemFont, \\"Segoe UI\\", Roboto, sans-serif",
         "fontSize": 24,
         "fontWeight": 700,
-        "fill": "#09090b",
+        "fill": "#1a1714",
         "lineHeight": 1.18,
         "textAnchor": "start"
       }

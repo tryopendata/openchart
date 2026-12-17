@@ -68,7 +68,7 @@ describe('image placeholder styles', () => {
   const rule = css.match(/^\s*\.oc-table-image-placeholder\s*\{([^}]*)\}/m)?.[1] ?? '';
 
   it('take the surface and the edge from theme tokens', () => {
-    expect(rule).toContain('background: var(--oc-gray-100)');
-    expect(rule).toContain('border: 1px solid var(--oc-gridline)');
+    expect(rule).toContain('background: var(--_oc-gray-100)');
+    expect(rule).toContain('border: 1px solid var(--_oc-gridline)');
   });
 });

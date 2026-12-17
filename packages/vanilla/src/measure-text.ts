@@ -99,6 +99,8 @@ export function resolveFontFamily(container: HTMLElement): string {
     const style = getComputedStyle(container);
     const custom = style.getPropertyValue('--oc-font-family').trim();
     if (custom) return custom;
+    const effective = style.getPropertyValue('--_oc-font-family').trim();
+    if (effective) return effective;
     const computed = style.fontFamily?.trim();
     if (computed) return computed;
   } catch {

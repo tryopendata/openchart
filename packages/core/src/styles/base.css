@@ -80,7 +80,8 @@
    * --------------------------------------------------------------------------- */
 
   .oc-editable-hover:not([data-axis]) {
-    outline: 1.5px solid var(--_oc-editable-hover);
+    outline: 1.5px solid;
+    outline-color: var(--_oc-editable-hover);
     outline-offset: 2px;
     border-radius: var(--_oc-radius-sm);
   }

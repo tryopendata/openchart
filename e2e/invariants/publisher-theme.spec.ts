@@ -135,3 +135,74 @@ test('nested mounts inherit the publisher and ignore an outer spec',async({page}
   expect(state.chart).toMatchObject({size:'40px',ink:'rgb(114, 66, 22)'});
   expect(state.table).toEqual(state.control);
 });
+
+test('resolves publisher colors, aliases, calculated tracking and relative units in the owning frame', async ({page}) => {
+  await page.goto('/?story=testing--fixtures--theme-chrome&mode=preview');
+  await page.waitForSelector('[data-theme-chart] svg.oc-chart');
+  const values = await page.evaluate(async url => {
+    const {readHostTheme} = await import(url);
+    const frame = document.createElement('iframe');
+    document.body.append(frame);
+    const doc = frame.contentDocument!;
+    doc.documentElement.style.fontSize = '20px';
+    const publisher = doc.createElement('section');
+    const host = doc.createElement('div');
+    publisher.style.cssText = `
+      font-size:18px; color:#153458; --brand: oklch(50% 0 0);
+      --oc-text: currentColor; --oc-axis: var(--brand); --oc-gridline: transparent;
+      --oc-series-1:color-mix(in srgb, red 40%, blue); --oc-title-size:calc(1em + 12px);
+      --oc-title-tracking:calc(-0.1em + 1px); --oc-eyebrow-size:0.6rem;
+      --oc-eyebrow-tracking:0.25em; --oc-subtitle-size:var(--missing);
+      --oc-title-weight:var(--circular); --circular:var(--oc-title-weight);
+      --oc-body-size:normal; --oc-bg:rgba(30,30,30,.5);
+    `;
+    publisher.append(host);
+    doc.body.append(publisher);
+    const before = publisher.outerHTML;
+    const {hostTheme,issues} = readHostTheme(host, 'off');
+    const unchanged = publisher.outerHTML === before;
+    frame.remove();
+    return {hostTheme,paths:issues.map((issue:{path:string})=>issue.path).sort(),unchanged};
+  }, `/@fs${process.cwd()}/packages/vanilla/src/theme/host.ts`);
+  expect(values).toEqual({unchanged:true,paths:['/hostTheme/--oc-bg','/hostTheme/--oc-body-size'],
+    hostTheme:{'--oc-text':'#153458','--oc-axis':'#636363','--oc-gridline':'rgba(0, 0, 0, 0)',
+      '--oc-series-1':'#660099','--oc-title-size':30,'--oc-title-tracking':-2,
+      '--oc-eyebrow-size':12,'--oc-eyebrow-tracking':3}});
+});
+
+test('a burst of publisher edits commits one coherent edition across twelve charts',async({page})=>{
+  const mount=await publisher(page);
+  const result=await mount.evaluate(async ({section,spec,chart,table,control},url)=>{
+    chart.destroy();
+    control.destroy();
+    table.destroy();
+    const {createChart}:typeof Vanilla=await import(url);
+    const editions:string[][]=[];
+    const charts=Array.from({length:12},(_,i)=>{
+      const el=document.createElement('div');
+      el.style.width='680px';
+      section.append(el);
+      editions.push([]);
+      return createChart(el,spec,{autoResize:false,darkMode:'off',onLayoutChange:layout=>{
+        const style=getComputedStyle(el.querySelector('.oc-title')!);
+        editions[i].push([layout.theme.chrome.title.fontSize,style.fontSize,style.fill].join('/'));
+      }});
+    });
+    const frame=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+    await frame();
+    section.dataset.edition='evening';
+    section.dataset.edition='morning';
+    section.dataset.edition='evening';
+    await frame();
+    await frame();
+    await frame();
+    const outputs=charts.map(instance=>instance.export('svg').includes('#581525'));
+    for (const instance of charts) instance.destroy();
+    section.removeAttribute('data-edition');
+    await frame();
+    await frame();
+    return {editions, outputs};
+  },`/@fs${process.cwd()}/packages/vanilla/src/index.ts`);
+  expect(result.editions).toEqual(Array.from({length:12},()=>['26/26px/rgb(88, 21, 37)']));
+  expect(result.outputs).toEqual(Array(12).fill(true));
+});
