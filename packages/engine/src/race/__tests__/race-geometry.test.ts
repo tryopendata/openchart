@@ -61,8 +61,12 @@ describe('race frames and geometry', () => {
       ...layout.static.period,
       text: '2024',
     });
-    expect(geometry.ticks.length).toBeGreaterThan(0);
-    expect(geometry.ticks.every(({ value, label }) => label === value.toFixed(1))).toBe(true);
+    // Ticks over the frame domain [0, 10.75], formatted like the value labels.
+    expect(geometry.ticks.map(({ value, label }) => [value, label])).toEqual([
+      [0, '0.0'],
+      [5, '5.0'],
+      [10, '10.0'],
+    ]);
 
     expect(raceFrameAt(model, 2)).toMatchObject({
       t: 2,
@@ -215,14 +219,15 @@ describe('race frames and geometry', () => {
     if (layout.mark !== 'bar') throw new Error('Expected a bar layout');
 
     expect(layout.static.plot.width).toBeGreaterThanOrEqual(layout.area.width * 0.4);
-    for (const [t, negative] of [
-      [0, true],
-      [1, false],
+    // Zero-padded to 25 characters, with the typographic minus on the negative value.
+    for (const [t, negative, text] of [
+      [0, true, '−00000000000000000001.000'],
+      [1, false, '000000000000000000002.000'],
     ] as const) {
       const geometry = raceGeometryAt(model, layout, t);
       if (geometry.mark !== 'bar') throw new Error('Expected bar geometry');
       const { name, value } = geometry.rows[0];
-      expect(value.text).toBe(model.formatValue(negative ? -1 : 2));
+      expect(value.text).toBe(text);
       const width = estimateTextWidth(value.text, layout.theme.fonts.sizes.body);
       const left = negative ? value.x - width : value.x;
       const right = negative ? value.x : value.x + width;

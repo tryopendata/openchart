@@ -39,7 +39,7 @@ describe('runFilter', () => {
         { field: 'name', equal: 'Dave' },
       ],
     });
-    expect(result).toHaveLength(2);
+    expect(result.map((r) => r.name)).toEqual(['Alice', 'Dave']);
   });
 
   it('returns empty array when no rows match', () => {
@@ -49,7 +49,7 @@ describe('runFilter', () => {
 
   it('returns all rows when all match', () => {
     const result = runFilter(data, { field: 'age', gt: 0 });
-    expect(result).toHaveLength(4);
+    expect(result).toEqual(data);
   });
 
   it('handles empty data', () => {

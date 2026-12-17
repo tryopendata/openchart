@@ -130,8 +130,13 @@ describe('compileGeoMapPlayback', () => {
     expect(playback.fillsAt(2).find(({ key }) => key === '48')?.noData).toBe(true);
     expect(feature(playback.base, '48').noData).toBe(true);
     const january = compileGeoMap(geoSpec(), { ...OPTIONS, playbackT: 0 });
-    expect(january.features.every((mark) => !mark.noData)).toBe(true);
-    expect(january.continuousLegend?.noData).toBeDefined();
+    // Every state has a January value, so none reads as no data then.
+    expect(january.features.map((mark) => [String(mark.id), Boolean(mark.noData)])).toEqual([
+      ['06', false],
+      ['48', false],
+      ['36', false],
+    ]);
+    expect(january.continuousLegend?.noData).toMatchObject({ label: 'No data' });
   });
 
   it('compiles the final period by default, with the period label where the author put it', () => {

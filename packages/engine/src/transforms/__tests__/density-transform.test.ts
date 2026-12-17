@@ -68,7 +68,8 @@ describe('runDensity', () => {
   it('emits one curve per group and shares the extent across them', () => {
     const data = [...sample(100, 0, 10, 1, 'a'), ...sample(100, 100, 10, 2, 'b')];
     const out = runDensity(data, { density: 'v', groupby: ['g'], steps: 50 });
-    expect(out).toHaveLength(100);
+    // Each group's 50 points in first-seen group order.
+    expect(out.map((r) => r.g)).toEqual([...Array(50).fill('a'), ...Array(50).fill('b')]);
     const aValues = out.filter((r) => r.g === 'a').map((r) => r.value as number);
     const bValues = out.filter((r) => r.g === 'b').map((r) => r.value as number);
     expect(aValues[0]).toBe(bValues[0]);
@@ -102,7 +103,14 @@ describe('runDensity', () => {
     const rows: DataRow[] = [];
     for (let i = 0; i < 200_000; i++) rows.push({ v: (i * 37) % 1000 });
     const out = runDensity(rows, { density: 'v', steps: 10 });
-    expect(out).toHaveLength(10);
+    // Ten evenly spaced points over the data extent [0, 999], padded equally on both sides.
+    const xs = out.map((r) => r.value as number);
+    expect(xs).toHaveLength(10);
+    expect(xs[0]).toBeLessThan(0);
+    expect(xs[0] + (xs.at(-1) as number)).toBeCloseTo(999, 6);
+    const step = (xs[9] - xs[0]) / 9;
+    expect(xs).toEqual(xs.map((_, i) => expect.closeTo(xs[0] + i * step, 6)));
+    expect(out.every((r) => (r.density as number) > 0)).toBe(true);
   });
 
   it('ignores rows with a missing value rather than counting them as zero', () => {
@@ -136,20 +144,21 @@ describe('runDensity', () => {
   it('honors an explicit extent and output field names', () => {
     const t: DensityTransform = { density: 'v', extent: [0, 10], steps: 11, as: ['x', 'y'] };
     const out = runDensity(sample(50, 5, 2, 17), t);
-    expect(out[0].x).toBe(0);
-    expect(out.at(-1)?.x).toBe(10);
-    expect(typeof out[0].y).toBe('number');
+    expect(out.map((r) => r.x)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(out.every((r) => Object.keys(r).join() === 'x,y' && (r.y as number) > 0)).toBe(true);
   });
 });
 
 describe('silvermanBandwidth', () => {
   it('falls back to a positive constant when the spread is zero', () => {
-    expect(silvermanBandwidth([4, 4, 4, 4])).toBeGreaterThan(0);
+    expect(silvermanBandwidth([4, 4, 4, 4])).toBe(1);
   });
 
   it('grows with the spread of the data', () => {
     const tight = silvermanBandwidth([1, 2, 3, 4, 5, 6, 7, 8]);
     const wide = silvermanBandwidth([10, 20, 30, 40, 50, 60, 70, 80]);
-    expect(wide).toBeGreaterThan(tight);
+    // 1.06 * sd * n^(-1/5); the sample sd of 1..8 is sqrt(6), under the IQR spread 3.5 / 1.34.
+    expect(tight).toBeCloseTo(1.06 * Math.sqrt(6) * 8 ** (-1 / 5), 9);
+    expect(wide).toBeCloseTo(10 * tight, 9);
   });
 });
