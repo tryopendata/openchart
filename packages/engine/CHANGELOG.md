@@ -1,5 +1,13 @@
 # Changelog
 
+## [9.18.1](https://github.com/tryopendata/openchart/compare/core-v9.18.0...core-v9.18.1) (2026-12-17)
+
+### Fixed
+
+- Map descriptions now distinguish the regions drawn from the regions with color data. A map of 51 regions with values for two reports both counts, even when an inset repeats a region ([#212](https://github.com/tryopendata/openchart/issues/212)).
+- Tables keep the totals label visible when the first column has a sum. Long labels wrap above the sums in the live table and in SVG and PNG exports ([#213](https://github.com/tryopendata/openchart/issues/213)).
+- Clicking a chart mark to place a text annotation keeps the editor focused so you can type immediately ([#214](https://github.com/tryopendata/openchart/issues/214)).
+
 ## [9.18.0](https://github.com/tryopendata/openchart/compare/core-v9.17.0...core-v9.18.0) (2026-12-15)
 
 ### Added
