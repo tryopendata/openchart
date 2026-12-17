@@ -52,5 +52,11 @@ export function createGraph3D(
   spec: GraphSpec,
   options?: GraphMountOptions,
 ): GraphInstance {
-  return createGraph(container, { ...spec, dimensions: 3 }, options);
+  const graph = createGraph(container, { ...spec, dimensions: 3 }, options);
+  const update = graph.update;
+  // The shorthand applies for the handle's lifetime. An explicit change
+  // still reaches the renderer, which enforces the remount boundary.
+  graph.update = (next, ...args) =>
+    update(next?.dimensions === undefined ? { ...next, dimensions: 3 } : next, ...args);
+  return graph;
 }

@@ -873,6 +873,22 @@ describe('update', () => {
     expect(nodeDatum(fake, 'c')).toBeUndefined();
   });
 
+  it('keeps the implicit third dimension on rejected updates and valid retries', () => {
+    const { dimensions: _dimensions, ...input } = spec({ chrome: { title: 'First' } });
+    const { container, instance } = mount(input);
+    const invalid = { ...input, animation: { enter: { stagger: { delay: 5 } } } };
+    expect(() => instance.update(invalid as unknown as GraphSpec)).toThrow(
+      '/animation/enter/stagger',
+    );
+    expect(container.querySelector('.oc-title')?.textContent).toBe('First');
+    const retry = { ...input, chrome: { title: 'Retry' } };
+    instance.update(retry);
+    expect(container.querySelector('.oc-title')?.textContent).toBe('Retry');
+    expect(retry).not.toHaveProperty('dimensions');
+    instance.destroy();
+    expect(container.textContent).toBe('');
+  });
+
   it('warns and no-ops when the new spec is not 3D', () => {
     const onWarn = vi.fn();
     const { instance, fake } = mount(spec(), { onWarn });
