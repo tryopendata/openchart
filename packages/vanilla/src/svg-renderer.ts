@@ -1,5 +1,5 @@
 import { wireAnnotationNotes } from './interactions/annotation-notes';
-import { createRenderContext, type RenderContext } from './render-context';
+import { createRenderContext, type EntranceMotion, type RenderContext } from './render-context';
 /**
  * SVG renderer: converts a ChartLayout into SVG DOM elements.
  *
@@ -30,7 +30,7 @@ import { renderAxes } from './renderers/axes';
 import { renderBrand } from './renderers/brand';
 import { renderChrome } from './renderers/chrome';
 import { renderEndpointLabels } from './renderers/endpoint-labels';
-import { revealFrom, stackExtents } from './renderers/entrance-geometry';
+import { linePointDelays, revealFrom, stackExtents } from './renderers/entrance-geometry';
 import { renderLegend } from './renderers/legend';
 import { renderChromeLogo } from './renderers/logo';
 import { renderMarks } from './renderers/marks';
@@ -56,6 +56,15 @@ function mirrorHalfLabelsTop(marks: readonly Mark[]): number {
   return top;
 }
 
+interface ChartSVGOptions {
+  /** Optional data-space viewport inside the chart's ordinary vertical clip. */
+  plotClip?: Rect;
+  crosshair?: boolean;
+  canvasMarks?: boolean;
+  interactive?: boolean;
+  context?: RenderContext;
+}
+
 /**
  * Render a compiled ChartLayout into an SVG element and append it to a container.
  *
@@ -66,15 +75,23 @@ function mirrorHalfLabelsTop(marks: readonly Mark[]): number {
 export function renderChartSVG(
   layout: ChartLayout,
   container: HTMLElement,
-  opts?: {
-    animate?: boolean;
-    /** Optional data-space viewport inside the chart's ordinary vertical clip. */
-    plotClip?: Rect;
-    crosshair?: boolean;
-    canvasMarks?: boolean;
-    interactive?: boolean;
-    context?: RenderContext;
-  },
+  opts?: ChartSVGOptions & { animate?: boolean },
+): SVGElement {
+  const { animate, ...rest } = opts ?? {};
+  return drawChartSVG(layout, container, {
+    ...rest,
+    motion: animate ? { stampAnimationVars, linePointDelays } : undefined,
+  });
+}
+
+/**
+ * Draw a chart, playing the entrance only when the caller supplies `motion`.
+ * Static renders call this directly, so they never reach the entrance timing.
+ */
+export function drawChartSVG(
+  layout: ChartLayout,
+  container: HTMLElement,
+  opts?: ChartSVGOptions & { motion?: EntranceMotion },
 ): SVGElement {
   const ctx = opts?.context ?? createRenderContext();
   ctx.bodyFamily = layout.theme.fonts.family;
@@ -84,7 +101,8 @@ export function renderChartSVG(
   // Entrance stamps (`--oc-*` timing vars, mark indexes, stack reveals) only
   // on a render that plays the entrance: re-renders, exports and resizes of an
   // interactive chart carry none of them.
-  const animation = interactive && opts?.animate ? layout.animation : undefined;
+  const motion = interactive ? opts?.motion : undefined;
+  const animation = motion ? layout.animation : undefined;
 
   const svg = createSVGElement('svg', ctx.factory) as SVGSVGElement;
   setAttrs(svg, {
@@ -116,14 +134,14 @@ export function renderChartSVG(
 
   // oc-animate must be set before the SVG enters the DOM to prevent a flash
   // of the final state. mount.ts passes animate: true only on genuine first render.
-  const classes = opts?.animate ? 'oc-chart oc-animate' : 'oc-chart';
+  const classes = opts?.motion ? 'oc-chart oc-animate' : 'oc-chart';
   svg.setAttribute('class', classes);
   svg.setAttribute('data-theme', layout.theme.isDark ? 'dark' : 'light');
 
   // Set animation CSS custom properties when the enter phase is enabled
   const enterPhase = animation?.enter;
   let staggerMs: number | undefined;
-  if (enterPhase) {
+  if (enterPhase && motion) {
     // Annotations wait for the last mark's stagger slot.
     const panelMarks = layout.facet ? layout.facet.panels.flatMap((p) => p.marks) : layout.marks;
     let lastMarkIndex = 0;
@@ -134,7 +152,7 @@ export function renderChartSVG(
     // of a stack shares its stack's slot, so 4 stacks of 3 segments are 4 slots.
     staggerMs = clampStaggerDelay(enterPhase.staggerDelay, lastMarkIndex + 1);
 
-    stampAnimationVars(svg, {
+    motion.stampAnimationVars(svg, {
       duration: enterPhase.duration,
       spring: enterPhase.spring,
       stagger: staggerMs,
@@ -217,6 +235,7 @@ export function renderChartSVG(
   // Gradient, pattern and animation state belongs to this render only.
   Object.assign(ctx.marks, {
     animation,
+    motion,
     staggerMs,
     gradientMap,
     patternMap,
