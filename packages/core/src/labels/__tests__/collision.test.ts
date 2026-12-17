@@ -188,17 +188,24 @@ describe('resolveCollisions', () => {
     const results = resolveCollisions(labels);
     // The seven default offsets each hold one label; every later label is
     // hidden at its anchor with no connector.
-    expect(results.slice(0, 7).map(({ text, x, y, visible }) => ({ text, x, y, visible }))).toEqual(
-      [
-        { text: 'Label 0', x: 50, y: 50, visible: true },
-        { text: 'Label 1', x: 50, y: 50 - 1.2 * 14, visible: true },
-        { text: 'Label 2', x: 50, y: 50 + 1.2 * 14, visible: true },
-        { text: 'Label 3', x: 50 + 1.1 * 80, y: 50, visible: true },
-        { text: 'Label 4', x: 50 - 1.1 * 80, y: 50, visible: true },
-        { text: 'Label 5', x: 50 + 1.1 * 80, y: 50 - 1.2 * 14, visible: true },
-        { text: 'Label 6', x: 50 - 1.1 * 80, y: 50 - 1.2 * 14, visible: true },
-      ],
-    );
+    const placed = { style: defaultStyle, visible: true, connector: undefined };
+    const above = 50 - 1.2 * 14;
+    const toAnchor = (x: number, y: number) => ({
+      from: { x, y },
+      to: { x: 50, y: 50 },
+      stroke: '#333',
+      style: 'straight',
+      arrow: false,
+    });
+    expect(results.slice(0, 7)).toStrictEqual([
+      { ...placed, text: 'Label 0', x: 50, y: 50 },
+      { ...placed, text: 'Label 1', x: 50, y: above },
+      { ...placed, text: 'Label 2', x: 50, y: 50 + 1.2 * 14 },
+      { ...placed, text: 'Label 3', x: 138, y: 50, connector: toAnchor(138, 50) },
+      { ...placed, text: 'Label 4', x: -38, y: 50, connector: toAnchor(-38, 50) },
+      { ...placed, text: 'Label 5', x: 138, y: above, connector: toAnchor(138, above) },
+      { ...placed, text: 'Label 6', x: -38, y: above, connector: toAnchor(-38, above) },
+    ]);
     expect(results.slice(7)).toEqual(
       Array.from({ length: 13 }, (_, i) => ({
         text: `Label ${i + 7}`,

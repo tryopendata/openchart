@@ -5,11 +5,12 @@ import { expect, it } from 'vitest';
 import { sequence } from '../../../../../examples/src/data/chart-sequences';
 import type { SequenceSpec } from '../../types/sequence';
 
+const schema = JSON.parse(
+  readFileSync(new URL('../../../schema/sequence.schema.json', import.meta.url), 'utf8'),
+);
+const accepts = new Ajv({ allowUnionTypes: true }).compile(schema);
+
 it('accepts the reference companion and rejects unknown versions, unsupported views and predicates', () => {
-  const schema = JSON.parse(
-    readFileSync(new URL('../../../schema/sequence.schema.json', import.meta.url), 'utf8'),
-  );
-  const accepts = new Ajv({ strict: false }).compile(schema);
   const spec = sequence();
   expect(accepts(spec), JSON.stringify(accepts.errors)).toBe(true);
   for (const invalid of [
@@ -25,10 +26,6 @@ it('accepts the reference companion and rejects unknown versions, unsupported vi
     expect(accepts(invalid), JSON.stringify(invalid)).toBe(false);
 });
 
-const schema = JSON.parse(
-  readFileSync(new URL('../../../schema/sequence.schema.json', import.meta.url), 'utf8'),
-);
-const accepts = new Ajv({ allowUnionTypes: true }).compile(schema);
 const step = { id: 'return', atMs: 1000, durationMs: 0, spec: {} };
 const base = { version: 1, steps: [step] } satisfies SequenceSpec;
 const note = { id: 'low', type: 'text', text: 'April low' } as const;
