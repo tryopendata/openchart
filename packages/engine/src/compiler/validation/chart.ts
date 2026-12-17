@@ -18,6 +18,7 @@ import {
 import type { ValidationError } from '../types';
 import { validateAxisScaleOptions } from './axis-scale';
 import { validateSpecDimensions } from './dimensions';
+import { validateEffectiveEncoding } from './effective-encoding';
 import { validateFrame } from './frame';
 import {
   checkSchemeName,
@@ -105,6 +106,17 @@ export function validateChartSpec(
   spec: Record<string, unknown>,
   errors: ValidationError[],
   context: TimeValidationContext = {},
+): void {
+  validateChartBody(spec, errors, context);
+  validateEffectiveEncoding(spec, errors, (candidate, found) =>
+    validateChartBody(candidate, found, context),
+  );
+}
+
+function validateChartBody(
+  spec: Record<string, unknown>,
+  errors: ValidationError[],
+  context: TimeValidationContext,
 ): void {
   validateSpecDimensions(spec, errors);
   validateLabelPlacement(spec, errors);

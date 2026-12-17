@@ -43,7 +43,7 @@ if (!corrected.valid) throw new Error(JSON.stringify(corrected.errors));
 console.log(corrected.spec, corrected.repairs);
 ```
 
-The helper leaves your input untouched. Inspect `repairs` for each changed path, its previous and new values, and the reason. Save the returned `spec` only after checking `valid` and reviewing those changes. The helper can move a chart’s top-level string `source` into `chrome.source` when the destination is free. Resolve conflicting credits yourself.
+The helper leaves your input untouched. Inspect `repairs` for each changed path, its previous and new values, and the reason. Save the returned `spec` only after checking `valid` and reviewing those changes. The helper can move a chart’s top-level string `source` into `chrome.source` when the destination is free. Resolve conflicting credits yourself. Even with `stripUnknown`, the helper keeps credits on nested layers and marks for review. Decide which sources belong in the shared `chrome.source`.
 
 - **Unknown options** stay in the copy by default. Use `{ stripUnknown: true }` only after confirming that you want to discard the values. In this example it would delete the subtitle. The helper can remove confirmed unknown fields in closed configuration objects. It leaves data columns, arbitrary metadata and ambiguous alternatives alone. It never guesses a replacement for an invalid enum.
 - **Charts** use `mark` or `layer` to identify the document. Remove `type: 'chart'` from saved chart objects. Keep the family discriminator on tables, graphs and other typed families.

@@ -44,7 +44,9 @@ function migrateVisualization(spec: unknown, stripUnknown: boolean): MigrationRe
   if (chart) repairs.push(...moveChartSource(spec, unknownPaths));
   if (stripUnknown) {
     // A credit that could not move safely needs an editorial decision.
-    const removable = chart ? unknownPaths.filter((path) => path !== '/source') : unknownPaths;
+    const removable = chart
+      ? unknownPaths.filter((path) => !/^(?:\/layer\/\d+)*\/source$/.test(path))
+      : unknownPaths;
     repairs.push(...removeUnknownFields(spec, removable));
   }
   return report(spec, repairs, validateSpec(spec).errors);
