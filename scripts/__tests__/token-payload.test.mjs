@@ -5,24 +5,18 @@
  * comments and consumer notes in the output.
  */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { createRequire } from 'node:module';
 import { resolve } from 'node:path';
 import { test } from 'node:test';
 import { gzipSync } from 'node:zlib';
 import { CSS_TOKENS } from '@opendata-ai/openchart-core';
+import { lazyImportsExternal } from '../check-library-bundle.mjs';
 import { STATIC_PNG_PEERS } from '../static-png-peers.mjs';
 
 const { build } = createRequire(import.meta.resolve('tsup'))('esbuild');
-
-/** On-demand `import()` targets (GIF export) are not part of an entry's up-front cost. */
-const lazyImportsExternal = {
-  name: 'lazy-imports-external',
-  setup(b) {
-    b.onResolve({ filter: /.*/ }, (args) =>
-      args.kind === 'dynamic-import' ? { path: args.path, external: true } : undefined,
-    );
-  },
-};
 
 async function bundle(specifier, name) {
   const result = await build({
@@ -91,4 +85,29 @@ test('importing the public catalog keeps all of its documentation', async (t) =>
   t.diagnostic(`CSS_TOKENS: ${bytes} minified, ${gzipBytes} gzip`);
   const missing = documentation.filter((probe) => !text.includes(probe));
   assert.deepEqual(missing, [], 'the catalog import dropped documentation');
+});
+
+test('a clean generator restores the compact token values and both CSS modes', (t) => {
+  const cwd = mkdtempSync(resolve(tmpdir(), 'oc-tokens-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const script = 'scripts/generate-css-tokens.mjs';
+  const core = 'packages/core/src';
+  cpSync(script, resolve(cwd, script));
+  cpSync(core, resolve(cwd, core), { recursive: true });
+  const outputs = ['token-defaults.generated.ts', 'tokens.css', 'dark.css'].map(
+    file => `${core}/styles/${file}`,
+  );
+  for (const file of outputs) rmSync(resolve(cwd, file));
+  const run = (...args) => execFileSync('bun', [script, ...args], { cwd, stdio: 'pipe' });
+  assert.throws(() => run('--check'), error => {
+    assert.equal(error.status, 1);
+    for (const file of outputs) {
+      assert.ok(error.stderr.includes(file.split('/').at(-1)), error.stderr.toString());
+      assert.equal(existsSync(resolve(cwd, file)), false);
+    }
+    return true;
+  });
+  run();
+  for (const file of outputs) assert.deepEqual(readFileSync(resolve(cwd, file)), readFileSync(file), file);
+  run('--check');
 });

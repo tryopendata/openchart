@@ -446,7 +446,7 @@ from the centre over 450ms.
 
 Source: `packages/engine/src/compiler/animation.ts` (`ENTER_DEFAULTS`,
 `UPDATE_DEFAULTS`, `EXIT_DEFAULTS`, `MAX_TOTAL_STAGGER_MS`,
-`DEFAULT_ANNOTATION_DELAY`), mirrored in `packages/core/src/styles/token-definitions.ts`
+`DEFAULT_ANNOTATION_DELAY`), mirrored in `packages/core/src/styles/token-catalog.ts`
 (`--oc-animation-duration`, `--oc-animation-stagger`, `--oc-annotation-delay`)
 and in `packages/vanilla/src/scatter-canvas/entrance.ts` for the canvas point
 layer (which cannot import the engine at runtime, so its `MAX_TOTAL_STAGGER_MS`
