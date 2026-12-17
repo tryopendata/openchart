@@ -1,8 +1,8 @@
 /**
  * Series-color parity.
  *
- * A line's stroke is darkened on a light canvas (`adaptSeriesStroke`) because
- * the palette hues are tuned as fills. Every place that echoes a series color
+ * A line's stroke darkens if it lacks contrast on a light canvas.
+ * Every place that echoes a series color
  * as chrome — the legend swatch, the endpoint-label column, the area's top edge — has to show the SAME rendered color, or
  * the reader sees one cyan in the legend and a different one on the line.
  */
@@ -62,11 +62,11 @@ describe('series color parity', () => {
     for (const entry of layout.legend.entries) {
       expect(entry.color).toBe(strokes.get(entry.label));
     }
-    // South's palette fill (#bf7e1f) is too light for a stroke, so both surfaces darken it.
+    // Both colors clear 3:1 against the light surface and keep their original hues.
     const legend = layout.legend as CategoricalLegendLayout;
     expect(legend.entries.map((e) => [e.label, e.color])).toEqual([
       ['North', '#0a879e'],
-      ['South', '#8a5b16'],
+      ['South', '#bf7e1f'],
     ]);
   });
 
@@ -173,7 +173,7 @@ describe('series color parity', () => {
 
     const expected = [
       ['North', '#1390a0'],
-      ['South', '#896234'],
+      ['South', '#b58245'],
     ];
     expect(areas.map((area) => [area.seriesKey, area.stroke])).toEqual(expected);
     expect([...strokes]).toEqual(expected);
@@ -215,7 +215,7 @@ describe('series color parity', () => {
 
     expect(entries.map((entry) => [entry.seriesKey, entry.color])).toEqual([
       ['North', '#0a879e'],
-      ['South', '#8a5b16'],
+      ['South', '#bf7e1f'],
     ]);
     for (const entry of entries) {
       expect(entry.color).toBe(strokes.get(entry.seriesKey));

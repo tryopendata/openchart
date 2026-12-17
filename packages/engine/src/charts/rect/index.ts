@@ -1,4 +1,3 @@
-import { formatRawNumber } from '@opendata-ai/openchart-core';
 /**
  * Rect mark renderer (heatmap cells).
  *
@@ -17,7 +16,7 @@ import { formatRawNumber } from '@opendata-ai/openchart-core';
  */
 
 import type { Encoding, Mark, MarkAria, Rect, RectMark } from '@opendata-ai/openchart-core';
-import { formatNumber } from '@opendata-ai/openchart-core';
+import { formatNumber, formatRawNumber } from '@opendata-ai/openchart-core';
 import type { ScaleBand } from 'd3-scale';
 import { dedupeKeys, serializeKeyValue } from '../../compiler/keys';
 import type { NormalizedChartSpec } from '../../compiler/types';
@@ -83,7 +82,7 @@ export function computeRectMarks(
     } else if (colorEnc) {
       fill = getColor(scales, String(row[colorEnc.field] ?? '__default__'));
     } else {
-      fill = getColor(scales, '__default__');
+      fill = spec.markDef.fill ?? getColor(scales, '__default__');
     }
 
     const colorValue = colorEnc ? row[colorEnc.field] : undefined;
@@ -104,6 +103,9 @@ export function computeRectMarks(
       width: cellWidth,
       height: cellHeight,
       fill,
+      fillOpacity: spec.markDef.fillOpacity ?? spec.markDef.opacity,
+      stroke: spec.markDef.strokeWidth === 0 ? undefined : spec.markDef.stroke,
+      strokeWidth: spec.markDef.strokeWidth,
       cell: true,
       data: row as Record<string, unknown>,
       aria,

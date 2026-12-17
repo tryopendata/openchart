@@ -1,8 +1,4 @@
-import { measureChromeRun } from '@opendata-ai/openchart-core/internal';
-import { createRenderContext, type RenderContext } from '../render-context';
-/**
- * Chrome rendering: title, subtitle, source, byline, footer.
- */
+/** Draws SVG chrome in the bands reserved by the layout. */
 
 import type {
   ChartLayout,
@@ -19,6 +15,8 @@ import {
   truncateToWidth,
   wrapText,
 } from '@opendata-ai/openchart-core';
+import { measureChromeRun } from '@opendata-ai/openchart-core/internal';
+import { createRenderContext, type RenderContext } from '../render-context';
 import { applyTextStyle, createSVGElement, setAttrs, XLINK_NS } from './svg-dom';
 
 /** Return the authored chrome text with its resolved display prefix. */
@@ -26,6 +24,61 @@ export function chromeText(element: ResolvedChromeElement): string {
   return (element.prefix ?? '') + element.text;
 }
 
+/**
+ * Move one word only when two remain and the final pair fits its existing row.
+ * @throws Propagates errors from the supplied text measurer.
+ */
+function balanceHeadline(
+  lines: string[],
+  content: string,
+  element: ResolvedChromeElement,
+  measure: MeasureTextFn,
+): void {
+  if (lines.length < 2 || element.maxLines != null) return;
+  // Only ordinary single spaces are safe to move across a line boundary.
+  if (!/^\S+( \S+)*$/u.test(content)) return;
+  const last = lines.length - 1;
+  if (lines[last].includes(' ')) return;
+  const previous = lines[last - 1].split(' ');
+  if (previous.length < 3) return;
+
+  const pair = `${previous.pop()} ${lines[last]}`;
+  const { fontSize, fontWeight } = element.style;
+  if (measure(pair, fontSize, fontWeight).width <= element.maxWidth) {
+    lines[last - 1] = previous.join(' ');
+    lines[last] = pair;
+  }
+}
+
+/** Resolve the visible lines without changing the measured element. */
+function chromeLines(
+  content: string,
+  element: ResolvedChromeElement,
+  role: string,
+  measure?: MeasureTextFn,
+): string[] {
+  const { maxWidth, maxLines, style } = element;
+  const { fontSize, fontWeight } = style;
+  const lines = wrapText(content, fontSize, fontWeight, maxWidth, measure);
+  if (maxLines != null && lines.length > maxLines) {
+    const width = measure
+      ? (text: string, size: number, weight?: number) => measure(text, size, weight).width
+      : undefined;
+    lines.length = maxLines;
+    const last = maxLines - 1;
+    lines[last] = truncateToWidth(`${lines[last]}…`, maxWidth, fontSize, fontWeight, width);
+    return lines;
+  }
+  // A single untruncated row retains the original whitespace.
+  if (lines.length === 1) return [content];
+  if (role === 'title' && measure) balanceHeadline(lines, content, element, measure);
+  return lines;
+}
+
+/**
+ * Draws one positioned chrome element, respecting authored breaks and line caps.
+ * @throws Propagates errors from the supplied text measurer or SVG factory.
+ */
 export function renderChromeElement(
   parent: SVGElement,
   element: ResolvedChromeElement,
@@ -57,41 +110,8 @@ export function renderChromeElement(
     element.style.fontFamily,
   );
 
-  const lines = wrapText(
-    renderedText,
-    element.style.fontSize,
-    element.style.fontWeight,
-    element.maxWidth,
-    measureChromeText,
-  );
-
-  // Cap wrapped output to maxLines, truncating the last kept line with an
-  // ellipsis so it fits maxWidth. Only when the natural wrap exceeds the cap.
-  let truncated = false;
-  if (element.maxLines != null && lines.length > element.maxLines) {
-    truncated = true;
-    lines.length = element.maxLines;
-    const lastIndex = element.maxLines - 1;
-    const measure = measureChromeText
-      ? (text: string, fontSize: number, fontWeight?: number) =>
-          measureChromeText(text, fontSize, fontWeight).width
-      : undefined;
-    // Content was dropped, so the last kept line always gets an ellipsis.
-    // Append it first, then shrink to fit maxWidth if the combined string
-    // overflows.
-    const withEllipsis = `${lines[lastIndex]}…`;
-    lines[lastIndex] = truncateToWidth(
-      withEllipsis,
-      element.maxWidth,
-      element.style.fontSize,
-      element.style.fontWeight,
-      measure,
-    );
-  }
-
-  if (lines.length === 1 && !truncated) {
-    text.textContent = renderedText;
-  } else if (lines.length === 1) {
+  const lines = chromeLines(renderedText, element, chromeKey, measureChromeText);
+  if (lines.length === 1) {
     text.textContent = lines[0];
   } else {
     const lineHeight = element.style.fontSize * (element.style.lineHeight ?? 1.3);
@@ -117,7 +137,10 @@ export function renderChromeElement(
   }
 }
 
-/** Render the editorial rule and eyebrow into the chrome group. */
+/**
+ * Render the editorial rule and eyebrow into the chrome group.
+ * @throws Propagates errors from the supplied text measurer or SVG factory.
+ */
 export function renderChromeRuleAndEyebrow(
   g: SVGElement,
   chrome: ResolvedChrome,
@@ -197,6 +220,10 @@ export function renderChromeRuleAndEyebrow(
   }
 }
 
+/**
+ * Draws top and bottom chrome around a compiled chart.
+ * @throws Propagates errors from the layout measurer or SVG factory.
+ */
 export function renderChrome(
   parent: SVGElement,
   layout: ChartLayout,

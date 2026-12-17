@@ -11,8 +11,8 @@ import type {
   LegendLayout,
   MarkType,
 } from '@opendata-ai/openchart-core';
-import { pointFillOpacity } from '../charts/scatter/compute';
 import { freezePointRenderSpec } from '../charts/scatter/playback-spec';
+import { playbackPointOpacity, pointFillOpacity } from '../charts/scatter/point-opacity';
 import { compileChartInternal } from '../compile/chart';
 import type { FrameCapture } from '../compile/internal-options';
 import { resolveFieldFormatter } from '../format/field-format';
@@ -178,7 +178,10 @@ export function freezeChartFrame(
     );
   }
   const isPoint = renderSpec.markType === 'point';
-  const pointOpacity = renderSpec.markDef.opacity ?? pointFillOpacity(largestPeriodCount(matrix));
+  const largest = largestPeriodCount(matrix);
+  const pointOpacity = isPoint
+    ? playbackPointOpacity(renderSpec, layout.marks, largest)
+    : (renderSpec.markDef.opacity ?? pointFillOpacity(largest));
   const frame = frameLayout(layout, spec.hiddenSeries);
   return {
     layout: frame,

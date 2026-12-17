@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import { h } from 'vue';
 import { ChartStory } from '../ChartStory';
+import { VizThemeProvider } from '../ThemeProvider';
 
 const baseSpec: ChartSpec = {
   mark: 'line',
@@ -67,4 +68,35 @@ describe('ChartStory (Vue)', () => {
     wrapper.unmount();
     expect(wrapper.find('svg').exists()).toBe(false);
   });
+});
+
+it.each([
+  [undefined, true],
+  ['off' as const, false],
+] as const)('composes the story provider at creation with local mode %s', async (darkMode, dark) => {
+  const wrapper = mount(VizThemeProvider, {
+    props: {
+      theme: { fonts: { sizes: { title: 31 } }, colors: { text: '#123456' } },
+      darkMode: 'force',
+    },
+    slots: {
+      default: () =>
+        h(ChartStory, {
+          spec: baseSpec,
+          steps,
+          narrative,
+          mountOptions: { darkMode, theme: { colors: { text: '#654321' } } },
+        }),
+    },
+    attachTo: document.body,
+  });
+  try {
+    await flushPromises();
+    const title = wrapper.get('.oc-title').element as SVGTextElement;
+    expect(title.style.fontSize).toBe('31px');
+    expect(title.style.fill).toBe('#654321');
+    expect(wrapper.find('.oc-dark').exists()).toBe(dark);
+  } finally {
+    wrapper.unmount();
+  }
 });

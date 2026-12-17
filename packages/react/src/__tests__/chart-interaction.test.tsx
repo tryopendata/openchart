@@ -308,20 +308,24 @@ describe('Chart interaction props', () => {
   it('restyles in place, keeping the selection, focus and mode through theme and dark mode', async () => {
     const selections: ElementRef[] = [];
     const onSelect = (element: ElementRef) => selections.push(element);
-    const view = await renderChart({ interaction: 'select', onSelect });
+    const view = await renderChart({
+      interaction: 'select',
+      onSelect,
+      theme: { colors: { categorical: ['#0a879e'] } },
+    });
     const svg = view.container.querySelector('svg');
     click(view.container, '.oc-title');
     expect(document.activeElement).toBe(svg);
     expect(lineStroke(view.container)).toBe('#0a879e');
 
-    const theme = { colors: { categorical: ['#ff0000'] } };
+    const theme = { colors: { categorical: ['#06b6d4'] } };
     await view.rerender({ interaction: 'select', onSelect, theme });
-    // Light mode darkens the authored red to keep contrast against the background.
-    expect(lineStroke(view.container)).toBe('#c20000');
+    // Light mode darkens the authored cyan to keep contrast against the background.
+    expect(lineStroke(view.container)).toBe('#048398');
     expect(view.container.querySelector('svg')?.getAttribute('data-theme')).toBe('light');
 
     await view.rerender({ interaction: 'select', onSelect, theme, darkMode: 'force' });
-    expect(lineStroke(view.container)).toBe('#ff0000');
+    expect(lineStroke(view.container)).toBe('#06b6d4');
     expect(view.container.querySelector('svg')?.getAttribute('data-theme')).toBe('dark');
 
     expect(view.container.querySelector('svg')).toBe(svg);

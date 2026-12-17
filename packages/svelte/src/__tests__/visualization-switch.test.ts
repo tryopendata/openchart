@@ -3,11 +3,13 @@
  * component is replaced, so a refused switch leaves the current view, theme and reader focus
  * in place, and a draft for the mounted family goes to that component.
  */
-import type { BarListSpec, ThemeConfig, VizSpec } from '@opendata-ai/openchart-core';
+import type { BarListSpec, ChartSpec, ThemeConfig, VizSpec } from '@opendata-ai/openchart-core';
 import { render } from '@testing-library/svelte';
+import { flushSync } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import fixtures from '../../../../scripts/verification/inputs.json';
 import Visualization from '../Visualization.svelte';
+import VisualizationStateHarness from './VisualizationStateHarness.svelte';
 
 function corpus<S>(id: string, title: string): S {
   const row = (fixtures as unknown as Array<{ id: string; spec: { chrome?: object } }>).find(
@@ -92,5 +94,114 @@ describe('Visualization family switch', () => {
     expect(screen(view.container)).toMatchObject({ title: 'Columns', chart: true });
     view.unmount();
     expect(view.container.querySelector('svg')).toBeNull();
+  });
+});
+
+/**
+ * A column chart draft carrying data a JSON round trip can't hold: a bigint column and,
+ * when `cyclic`, a row that refers to itself. Its x type is misspelled. Svelte's deep
+ * `$state` proxies a cycle without end, so only plain props carry one.
+ */
+function exoticColumns(title: string, cyclic: boolean, xType = 'nominl'): VizSpec {
+  const spec = column(title) as ChartSpec & { encoding: { x: { type: string } } };
+  const rows = (spec.data as Array<Record<string, unknown>>).map((row, i) => ({
+    ...row,
+    id: BigInt(i),
+  }));
+  if (cyclic) {
+    const meta: Record<string, unknown> = { note: 'self' };
+    meta.self = meta;
+    rows[0]!.meta = meta;
+  }
+  spec.data = rows;
+  spec.encoding = { ...spec.encoding, x: { ...spec.encoding.x, type: xType } };
+  return spec as VizSpec;
+}
+
+type Inputs = { spec: VizSpec; theme?: ThemeConfig };
+type Draft = { chrome: { title: string }; encoding: { x: { type: string } } };
+
+function mountState(initial: Inputs) {
+  const controller: { inputs?: Inputs } = {};
+  const view = render(VisualizationStateHarness, { props: { initial, controller } });
+  return { view, inputs: controller.inputs! };
+}
+
+describe('Visualization refused switches with reactive state', () => {
+  it('compares a refused draft with cyclic and bigint data by content', async () => {
+    const view = render(Visualization, { props: { spec: bars('Bars'), theme: size(30) } });
+    const before = screen(view.container);
+
+    await expect(
+      view.rerender({ spec: exoticColumns('Columns', true), theme: size(40) }),
+    ).rejects.toThrow('/encoding/x/type');
+    expect(screen(view.container)).toEqual(before);
+
+    // An equal rebuilt draft with a new theme restyles the bars and reports nothing.
+    await view.rerender({ spec: exoticColumns('Columns', true), theme: size(44) });
+    expect(screen(view.container)).toEqual({ ...before, size: '44px' });
+
+    await view.rerender({
+      spec: exoticColumns('Columns', true, 'quantitative'),
+      theme: size(44),
+    });
+    expect(screen(view.container)).toMatchObject({ title: 'Columns', size: '44px', chart: true });
+  });
+
+  it('keeps the accepted theme through a combined refusal, restyles alone, then retries an in-place repair', () => {
+    const { view, inputs } = mountState({ spec: bars('Bars'), theme: size(30) });
+    const before = screen(view.container);
+    expect(before).toMatchObject({ title: 'Bars', size: '30px', chart: false });
+
+    // A refused switch and a new theme in one flush: neither reaches the bar list.
+    expect(() =>
+      flushSync(() => {
+        inputs.spec = exoticColumns('Columns', false);
+        inputs.theme = size(40);
+      }),
+    ).toThrow('/encoding/x/type');
+    expect(screen(view.container)).toEqual(before);
+
+    // A restyle made after the refusal applies, and the unchanged draft is not reported again.
+    flushSync(() => {
+      inputs.theme = size(44);
+    });
+    expect(screen(view.container)).toEqual({ ...before, size: '44px' });
+
+    // An in-place edit that leaves the draft invalid is checked and reported again.
+    expect(() =>
+      flushSync(() => {
+        (inputs.spec as unknown as Draft).chrome.title = 'Columns, again';
+      }),
+    ).toThrow('/encoding/x/type');
+    expect(screen(view.container)).toEqual({ ...before, size: '44px' });
+
+    // Repairing the nested field in place retries the switch, which now succeeds.
+    flushSync(() => {
+      (inputs.spec as unknown as Draft).encoding.x.type = 'quantitative';
+    });
+    expect(screen(view.container)).toMatchObject({
+      title: 'Columns, again',
+      size: '44px',
+      rows: 0,
+      chart: true,
+    });
+  });
+
+  it('forwards in-place edits and restyles to a child of the same family', () => {
+    const { view, inputs } = mountState({ spec: bars('Bars'), theme: size(30) });
+    const focused = focusRow(view.container);
+    const row = focused();
+
+    flushSync(() => {
+      (inputs.spec as unknown as Draft).chrome.title = 'Bars, retitled';
+    });
+    expect(screen(view.container)).toMatchObject({ title: 'Bars, retitled', size: '30px' });
+
+    flushSync(() => {
+      inputs.theme!.fonts!.sizes!.title = 36;
+    });
+    expect(screen(view.container).size).toBe('36px');
+    expect(focused()).toBe(row);
   });
 });

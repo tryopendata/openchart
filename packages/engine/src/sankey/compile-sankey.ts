@@ -1,6 +1,3 @@
-import { resolveCompileTheme } from '../compile/theme-sources';
-import { checkSankey } from '../compiler/authored';
-import { localeWarnings } from '../compiler/validation/locale';
 /**
  * Sankey diagram compilation pipeline.
  *
@@ -40,9 +37,12 @@ import {
 } from '@opendata-ai/openchart-core';
 import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
+import { resolveCompileTheme } from '../compile/theme-sources';
 import { resolveAnimation } from '../compiler/animation';
+import { checkSankey } from '../compiler/authored';
 import { assertAuthoredKind, normalizeCheckedKind } from '../compiler/kind';
 import { normalizeSankeySpec } from '../compiler/normalize';
+import { localeWarnings } from '../compiler/validation/locale';
 import { validateSankeySpec } from '../compiler/validation/sankey';
 import { finiteNumber } from '../data/finite-number';
 import { resolveFieldFormatter } from '../format/field-format';
@@ -50,6 +50,7 @@ import { resolveChromeLayout } from '../layout/shared';
 import { ENTRY_GAP, measureLegendWrap, SWATCH_GAP, SWATCH_SIZE } from '../legend/wrap';
 import { LABEL_GAP, shouldPlaceLabelsInside } from './label-placement';
 import { type ComputedNode, computeSankeyLayout, generateLinkPath } from './layout';
+import { linkPaint } from './link-paint';
 import { labelsLeftForDepth, resolveNodeLabels, VALUE_GAP } from './node-labels';
 import { applySankeyOverride } from './overrides';
 import type { NormalizedSankeySpec } from './types';
@@ -58,12 +59,6 @@ import type { NormalizedSankeySpec } from './types';
 // Constants
 // ---------------------------------------------------------------------------
 
-const LINK_OPACITY_LIGHT = 0.5;
-/**
- * Dark-mode link opacity. Light ribbons on a dark ground gain apparent weight,
- * so 0.75 turned every crossing into a solid slab; 0.6 keeps overlaps readable.
- */
-const LINK_OPACITY_DARK = 0.6;
 const NODE_CORNER_RADIUS = 2;
 /** Share of the drawing width either label gutter may claim. */
 const MAX_LABEL_GUTTER = 0.35;
@@ -124,27 +119,6 @@ function buildNodeColorMap(
   }
 
   return colorMap;
-}
-
-/**
- * Get colors for a link based on the linkStyle strategy.
- */
-function getLinkColors(
-  linkStyle: string,
-  sourceColor: string,
-  targetColor: string,
-  neutralColor: string,
-): { sourceColor: string; targetColor: string } {
-  switch (linkStyle) {
-    case 'source':
-      return { sourceColor, targetColor: sourceColor };
-    case 'target':
-      return { sourceColor: targetColor, targetColor };
-    case 'neutral':
-      return { sourceColor: neutralColor, targetColor: neutralColor };
-    default:
-      return { sourceColor, targetColor };
-  }
 }
 
 /** Resolved form of the opt-in `other` bucketing config. */
@@ -278,22 +252,7 @@ export function compileSankey(spec: unknown, optionsInput: CompileOptions): Sank
   const watermark = rawWatermark !== undefined ? sankeySpec.watermark : (options.watermark ?? true);
 
   // 2. Resolve theme
-  let theme: ResolvedTheme = resolveCompileTheme(sankeySpec.theme, options, sankeySpec.locale);
-  if (options.darkMode) {
-    const lightTheme = resolveCompileTheme(
-      sankeySpec.theme,
-      { ...options, darkMode: false },
-      sankeySpec.locale,
-    );
-    // Sankey nodes and link gradients need vivid colors that stand out on dark
-    // backgrounds. The adapted palette preserves contrast ratios designed for
-    // text, but those contrast-matched colors are too dark for filled shapes.
-    // Use the original light-theme categorical palette for node/link colors.
-    theme = {
-      ...theme,
-      colors: { ...theme.colors, categorical: lightTheme.colors.categorical },
-    };
-  }
+  const theme = resolveCompileTheme(sankeySpec.theme, options, sankeySpec.locale);
 
   // 3. Compute chrome
   const chrome = computeChrome(
@@ -544,7 +503,7 @@ export function compileSankey(spec: unknown, optionsInput: CompileOptions): Sank
   // An "Other" bucket is a residual, not a category: it takes neutral ink so it
   // never competes with the real flows for attention.
   for (const otherId of otherMembers.keys()) {
-    nodeColorMap.set(otherId, theme.colors.neutral[300]);
+    nodeColorMap.set(otherId, theme.colors.axis);
   }
 
   // 8. Resolve each node's label and whether its value is drawn.
@@ -599,21 +558,16 @@ export function compileSankey(spec: unknown, optionsInput: CompileOptions): Sank
   }
 
   // 11. Build SankeyLinkMark[]
-  const neutralColor = theme.colors.gridline;
   const linkMarks: SankeyLinkMark[] = links.map((link, i) => {
     const sourceNode = link.source as ComputedNode;
     const targetNode = link.target as ComputedNode;
     const srcColor = nodeColorMap.get(sourceNode.id) ?? theme.colors.categorical[0];
     const tgtColor = nodeColorMap.get(targetNode.id) ?? theme.colors.categorical[0];
-    const colors = getLinkColors(sankeySpec.linkStyle, srcColor, tgtColor, neutralColor);
 
     return {
       type: 'sankeyLink' as const,
       path: generateLinkPath(link),
-      sourceColor: colors.sourceColor,
-      targetColor: colors.targetColor,
-      fillOpacity:
-        sankeySpec.linkOpacity ?? (options.darkMode ? LINK_OPACITY_DARK : LINK_OPACITY_LIGHT),
+      ...linkPaint(sankeySpec, theme, srcColor, tgtColor),
       sourceId: sourceNode.id,
       targetId: targetNode.id,
       width: link.width ?? 0,

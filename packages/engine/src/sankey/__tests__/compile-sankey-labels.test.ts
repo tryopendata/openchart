@@ -132,9 +132,12 @@ describe('sankey label anatomy', () => {
     );
   });
 
-  it('dark mode links sit at 0.6, light at 0.5', () => {
-    const light = compileSankey(basicSpec, defaultOptions);
-    const dark = compileSankey(basicSpec, { ...defaultOptions, darkMode: true });
+  it('honors explicit 0.6 dark and 0.5 light opacity even for faint inks', () => {
+    const light = compileSankey({ ...basicSpec, linkOpacity: 0.5 }, defaultOptions);
+    const dark = compileSankey(
+      { ...basicSpec, linkOpacity: 0.6 },
+      { ...defaultOptions, darkMode: true },
+    );
     expect(light.links[0].fillOpacity).toBe(0.5);
     expect(dark.links[0].fillOpacity).toBe(0.6);
   });

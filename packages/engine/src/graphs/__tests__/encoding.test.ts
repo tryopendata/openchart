@@ -395,8 +395,15 @@ describe('resolveEdgeVisuals', () => {
     it('falls back to the axis gray when endpoint colors are unknown', () => {
       const edges = resolveEdgeVisuals(basicEdges, {}, theme);
 
-      // The default theme's axis gray #71717a at 40% opacity.
-      expect(edges.map((e) => e.stroke)).toEqual(Array(3).fill('rgba(113, 113, 122, 0.4)'));
+      expect(edges.map((edge) => edge.stroke)).toEqual(Array(3).fill(theme.colors.axis));
+    });
+
+    it('preserves an explicit translucent fallback when endpoint colors are unknown', () => {
+      const axis = 'rgba(113, 113, 122, 0.4)';
+      const custom = resolveTheme({ colors: { axis } });
+      expect(resolveEdgeVisuals(basicEdges, {}, custom).map((edge) => edge.stroke)).toEqual(
+        basicEdges.map(() => axis),
+      );
     });
 
     it('blends the endpoint fills when node colors are supplied', () => {

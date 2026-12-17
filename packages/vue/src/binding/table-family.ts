@@ -10,6 +10,7 @@ import {
   type MountFamily,
   type TableInstance,
   type TableMountOptions,
+  type TableUpdateOptions,
 } from '@opendata-ai/openchart-vanilla';
 import type { Ref } from 'vue';
 import { type DiagnosticCallbacks, diagnosticSinks } from './diagnostics';
@@ -24,6 +25,9 @@ export interface TableStructure {
   selectionColor?: string;
 }
 
+/** Controlled update options. Undefined leaves the table alone, null clears once. */
+export type TableCues = Pick<TableUpdateOptions, 'selectedElement'>;
+
 export type TableCallbacks = DiagnosticCallbacks & {
   onRowClick?: TableMountOptions['onRowClick'];
   onStateChange?: TableMountOptions['onStateChange'];
@@ -31,7 +35,7 @@ export type TableCallbacks = DiagnosticCallbacks & {
   onDeselect?: TableMountOptions['onDeselect'];
 };
 
-export type TableCreation = MountCreation<TableSpec, object, TableStructure, TableCallbacks>;
+export type TableCreation = MountCreation<TableSpec, TableCues, TableStructure, TableCallbacks>;
 
 /**
  * Creates the table family.
@@ -42,7 +46,7 @@ export type TableCreation = MountCreation<TableSpec, object, TableStructure, Tab
 export function tableFamily(
   container: Ref<HTMLElement | null>,
   extra: (creation: TableCreation) => TableMountOptions,
-): MountFamily<TableInstance, TableSpec, object, TableStructure, TableCallbacks> {
+): MountFamily<TableInstance, TableSpec, TableCues, TableStructure, TableCallbacks> {
   return {
     validate: preflightTable,
     create(creation) {
@@ -50,6 +54,9 @@ export function tableFamily(
         ...extra(creation),
         ...creation.structure,
         ...creation.appearance,
+        ...(creation.cues.selectedElement !== undefined
+          ? { selectedElement: creation.cues.selectedElement }
+          : {}),
         ...diagnosticSinks(creation.callback),
         onRowClick: creation.callback('onRowClick'),
         onStateChange: creation.callback('onStateChange'),
