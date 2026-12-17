@@ -4,7 +4,6 @@
  */
 import { describe, expect, it } from 'vitest';
 import { contrastRatio, meetsAA } from '../../colors/contrast';
-import { CATEGORICAL_FILL_PALETTE_DARK, CATEGORICAL_PALETTE_DARK } from '../../colors/palettes';
 import { adaptTheme } from '../dark-mode';
 import { DEFAULT_THEME } from '../defaults';
 import { mergeThemeConfig } from '../merge';
@@ -63,12 +62,26 @@ describe('broadsheet preset', () => {
 });
 
 describe('terminal preset', () => {
-  it('is dark in light mode and carries the dark palette variants', () => {
+  it('keeps the original cyan palette and dark surface in light mode', () => {
     const t = resolveTheme(terminal);
     expect(t.isDark).toBe(true);
     expect(t.colors.background).toBe('#0b0f14');
-    expect(t.colors.categorical).toEqual([...CATEGORICAL_PALETTE_DARK]);
-    expect(t.colors.categoricalFill).toEqual([...CATEGORICAL_FILL_PALETTE_DARK]);
+    expect(t.colors.categorical).toEqual([
+      '#22d3ee',
+      '#f9be78',
+      '#6591e1',
+      '#d771a4',
+      '#6ebf8c',
+      '#bca1ed',
+    ]);
+    expect(t.colors.categoricalFill).toEqual([
+      '#72cedc',
+      '#f3c898',
+      '#7698d6',
+      '#d281a8',
+      '#82ba95',
+      '#c2afe7',
+    ]);
     expect(t.seriesStrategy).toBe('accent-neutral');
     expect(t.borderRadius).toBe(4);
     expect(t.spacing.padding).toBe(12);

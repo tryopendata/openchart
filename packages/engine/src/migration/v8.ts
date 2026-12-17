@@ -1,11 +1,5 @@
 import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
-import {
-  CATEGORICAL_FILL_PALETTE_DARK,
-  CATEGORICAL_PALETTE_DARK,
-  encodePointerToken,
-  legacyEditorial,
-  resolveTheme,
-} from '@opendata-ai/openchart-core';
+import { encodePointerToken, legacyEditorial, resolveTheme } from '@opendata-ai/openchart-core';
 import { buildPrimarySpec } from '../compile/layer';
 import { expandSpecSugar } from '../compile/spec-sugar';
 import { flattenLayers, normalizeSpec } from '../compiler/normalize';
@@ -15,6 +9,9 @@ import { countColorSeries, resolveSuppression } from '../legend/suppression';
 // Released v8 defaults are migration data, independent of the current palette.
 const V8_CATEGORICAL = ['#06b6d4', '#e29e47', '#4170cb', '#b2417f', '#3ca368', '#a584dc'];
 const V8_CATEGORICAL_FILL = ['#51bccc', '#dda96b', '#587fc8', '#bf6291', '#62ab7d', '#ae96da'];
+
+const V8_DARK_STROKE = ['#22d3ee', '#f9be78', '#6591e1', '#d771a4', '#6ebf8c', '#bca1ed'];
+const V8_DARK_FILL = ['#72cedc', '#f3c898', '#7698d6', '#d281a8', '#82ba95', '#c2afe7'];
 
 /** A documented authored-spec change made by migrateSpecV8. */
 export interface SpecRepair {
@@ -346,13 +343,13 @@ export function migrateSpecV8<T>(
           colors: {
             categorical: V8_CATEGORICAL.map((light, index) => ({
               light,
-              dark: CATEGORICAL_PALETTE_DARK[index],
+              dark: V8_DARK_STROKE[index],
             })),
             categoricalFill:
               authoredColors.categorical ??
               V8_CATEGORICAL_FILL.map((light, index) => ({
                 light,
-                dark: CATEGORICAL_FILL_PALETTE_DARK[index],
+                dark: V8_DARK_FILL[index],
               })),
             annotationRule: { light: '#666666', dark: '#666666' },
             annotationRangeFill: { light: '#000000', dark: '#000000' },
