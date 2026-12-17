@@ -69,7 +69,7 @@ export function pieLabelReserve(texts: string[], fontSize: number): number {
  */
 export function computePieLabels(
   marks: ArcMark[],
-  _chartArea: Rect,
+  chartArea: Rect,
   density: LabelDensity = 'auto',
   _textFill = '#333333',
   options: PieLabelOptions = {},
@@ -87,7 +87,6 @@ export function computePieLabels(
   if (targetMarks.length === 0) return [];
 
   const candidates: LabelCandidate[] = [];
-  const targetMarkIndices: number[] = [];
 
   for (let mi = 0; mi < targetMarks.length; mi++) {
     const mark = targetMarks[mi];
@@ -123,17 +122,30 @@ export function computePieLabels(
     const midAngle = (mark.startAngle + mark.endAngle) / 2;
     const labelRadius = mark.outerRadius + LEADER_LINE_OFFSET;
 
-    const labelX = centerX + Math.sin(midAngle) * labelRadius;
-    const labelY = centerY - Math.cos(midAngle) * labelRadius;
-
     // Determine text anchor based on which side of the pie the label is on
     const isRight = Math.sin(midAngle) > 0;
+
+    // The 'central' baseline draws the line a half line above its box, so the
+    // leader end is the text's bottom corner. A line that would leave the plot
+    // slides along the leader circle to the nearest height where it fits.
+    let labelX = centerX + Math.sin(midAngle) * labelRadius;
+    const labelY = centerY - Math.cos(midAngle) * labelRadius;
+    const fitY = Math.min(
+      Math.max(labelY, chartArea.y + textHeight),
+      chartArea.y + chartArea.height,
+    );
+    if (fitY !== labelY) {
+      const dx = Math.sqrt(Math.max(0, labelRadius ** 2 - (fitY - centerY) ** 2));
+      labelX = centerX + (isRight ? dx : -dx);
+    }
 
     candidates.push({
       text: labelText,
       anchorX: labelX,
-      anchorY: labelY - textHeight / 2,
-      width: textWidth,
+      anchorY: fitY - textHeight / 2,
+      // Labels pushed onto the same edge can meet side by side. Allow half a
+      // line of clearance for glyphs wider than the estimated text width.
+      width: textWidth + (fitY === labelY ? 0 : textHeight / 2),
       height: textHeight,
       priority: 'data',
       // Index into the ORIGINAL marks array, not `targetMarks`. Density
@@ -152,8 +164,6 @@ export function computePieLabels(
         fontVariant: 'tabular-nums',
       },
     });
-
-    targetMarkIndices.push(mi);
   }
 
   if (candidates.length === 0) return [];
@@ -167,7 +177,7 @@ export function computePieLabels(
       y: c.anchorY,
       style: c.style,
       visible: true,
-      ...(c.index !== undefined ? { index: c.index } : {}),
+      index: c.index,
     }));
   } else {
     // Run collision detection
@@ -178,12 +188,26 @@ export function computePieLabels(
           : candidate.anchorX;
       return { ...candidate, anchorX: boxLeft };
     });
-    resolved = resolveCollisions(boxes);
-    for (const label of resolved) {
-      if (label.style.textAnchor === 'end') {
-        label.x += estimateTextWidth(label.text, LABEL_FONT_SIZE, LABEL_FONT_WEIGHT);
-      }
-    }
+    // Placed first, these bands keep a nudged line inside the plot. A box sits
+    // a half line below its drawn line, so each band edge moves down by that.
+    const half = LABEL_FONT_SIZE * 0.6;
+    const bandHeight = 4 * half; // Covers the 1.2-line vertical collision offset.
+    const edge = (y: number) => ({
+      ...boxes[0],
+      anchorX: chartArea.x - chartArea.width,
+      anchorY: y,
+      width: 3 * chartArea.width,
+      height: bandHeight,
+    });
+    resolved = resolveCollisions([
+      edge(chartArea.y + half - bandHeight - 1e-6),
+      edge(chartArea.y + chartArea.height + half + 1e-6),
+      ...boxes,
+    ]).slice(2);
+    // Same priority throughout, so the results keep the boxes' order.
+    resolved.forEach((label, i) => {
+      if (label.style.textAnchor === 'end') label.x += boxes[i].width;
+    });
   }
 
   // Add connector lines from centroid to label. Resolve the mark through the

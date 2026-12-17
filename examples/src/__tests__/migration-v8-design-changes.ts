@@ -1,4 +1,5 @@
 import type { APPROVED_MAP_KEY_PLACEMENT } from './migration-v8-approved-changes';
+import { APPROVED_V10_ARC_LABELS } from './migration-v8-arc-labels';
 import { APPROVED_V10_BAR_ROWS } from './migration-v8-bar-rows';
 
 /**
@@ -7431,6 +7432,7 @@ for (const fixture of [
 export const APPROVED_V10_DESIGN: DesignApproval[] = [
   APPROVED_V10_GROUPED_VALUES,
   APPROVED_V10_BAR_ROWS,
+  APPROVED_V10_ARC_LABELS,
   overflow,
   sankeyLabels,
   APPROVED_V10_VALUE_LABEL_INK,

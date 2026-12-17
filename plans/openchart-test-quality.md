@@ -238,7 +238,7 @@ Demo: `bun run test:scripts`.
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | c | M | packages/core/src/accessibility/, packages/engine/src/charts/line/, packages/engine/src/sequence/ | aria labels | | opus | merged | t3/fix-accessibility-count-strings | singular and plural counts for reachable mark and category labels |
-| b | M | packages/engine/src/charts/pie/ | real long-label chart | | opus | running | deliver/openchart-test-quality-4b | preserve the complete top slice label at desktop widths |
+| b | M | packages/engine/src/charts/pie/ | real long-label chart | | opus | merged | t3/pie-top-label-clipping | preserve the complete top slice label at desktop widths |
 | d | M | packages/engine/src/legend/, packages/engine/src/layout/plan.ts, packages/engine/src/__tests__/layout-invariants.test.ts, packages/engine/src/__tests__/legend.test.ts, packages/vanilla/src/renderers/legend.ts, packages/vanilla/src/__tests__/known-bugs-render.test.ts, packages/vanilla/src/__tests__/legend-wrapping.test.ts | legend | | opus | running | deliver/openchart-test-quality-4d | fix and verify three expected failures |
 | a | M | scripts/test-layout.mjs, scripts/__tests__/test-layout.test.mjs, docs/test-map.md, .claude/rules/testing.md, AGENTS.md | OpenStudio map | | opus | merged | t3/test-layout-inventory-gate | CI checks folder map, names and 800-line cap |
 | e | S | packages/engine/src/charts/bar/__tests__/bar-stacking.test.ts | default, explicit and grouped bars | | opus | merged | t3/refine-bar-stacking-tests | consolidate repeated cases against the complete mark result |
@@ -524,6 +524,8 @@ The legend suppression test for disabled data labels and an explicit legend dupl
 4/i Reviewed 3d69ddbb. The leak probe found 42 observed chart elements and three graph elements before cleanup and none after, including on forced assertion failures. The six earlier mutations and two checks on observer delivery still fail. Preserved the host window for graph callbacks and the fake entrance clock during teardown. The combined theme and appearance run passed 128 cases with shuffle seed 721, typechecking and lint passed.
 
 4/k Reviewed f6c765ca. All three formerly surviving mutations failed their cases and passed 275 neighboring and earlier tests. The hover teardown restores opacity to 1 before cloning. The new check catches that inline style defeating the fade. For tile playback I also forced every seek to return to January. Both fresh and updated mounts agreed on the wrong frame, so the earlier test passed. Exact California, Texas and New York values now fail and the case passes alone on restoration. All 241 focused cases, types and lint passed. Direct test checks also pass with the shipped gifenc declarations included.
+
+4/b Merged b4ca33b1 and bounded collision guards by the plot and line size. Two extra donut cases failed at a 5.68px estimated gap and passed with half a line of clearance. Of 180 compiled layouts, only the 54 with clipped labels changed and all now fit. All 42 Chromium probes were clear. Reviewed the two corrected desktop images showing Renewables and Other. Across 526 migration fixtures only 23 label coordinates changed at 11 fixture widths. Recorded exact released-to-final pairs without changing the source capture. All 93 pie and 1,588 migration cases pass, plus the build, typecheck, lint and both bundle checks. The separate long top legend remains with 4/d.
 
 ## Follow-ups
 

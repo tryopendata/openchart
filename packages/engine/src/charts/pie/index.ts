@@ -46,10 +46,7 @@ function pieMarksWithLabels(
     const leftTexts: string[] = [];
     const rightTexts: string[] = [];
     for (const label of computePieLabels(marks, chartArea, 'all', theme.colors.text, options)) {
-      const mark = label.index !== undefined ? marks[label.index] : undefined;
-      if (!mark) continue;
-      const isRight = Math.sin((mark.startAngle + mark.endAngle) / 2) > 0;
-      (isRight ? rightTexts : leftTexts).push(label.text);
+      (label.style.textAnchor === 'end' ? leftTexts : rightTexts).push(label.text);
     }
     const fitted = computePieMarks(
       spec,
