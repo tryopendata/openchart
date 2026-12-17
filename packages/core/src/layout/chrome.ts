@@ -38,6 +38,7 @@ import {
   estimateCharWidth,
   estimateTextHeight,
 } from './text-measure';
+import { wrapText } from './text-wrap';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -283,6 +284,7 @@ function measuredWatermark(
  *   100-199px cramped height range: at that height a full-size compact title
  *   can push `chrome.topHeight` past the min-chart-height guardrail, which
  *   would strip the title back out via the hidden-chrome fallback.
+ * @throws Propagates errors from the supplied text measurer.
  */
 export function computeChrome(
   chrome: Chrome | undefined,
@@ -425,13 +427,19 @@ export function computeChrome(
     );
     const maxLines = titleNorm.style?.maxLines;
     const prefix = chromePrefix(titleNorm.text, theme.chrome.title.prefix);
-    const lineCount = estimateLineCount(
-      (prefix.prefix ?? '') + titleNorm.text,
-      style,
-      topMaxWidth,
-      measureChromeRun(measureTextFn, theme.fonts.family, 'title', style.letterSpacing),
-      maxLines,
+    const content = (prefix.prefix ?? '') + titleNorm.text;
+    const measureTitle = measureChromeRun(
+      measureTextFn,
+      fontFamily,
+      'title',
+      style.letterSpacing,
+      style.fontFamily,
     );
+    // A trailing space can reserve an empty row that wrapText omits from the SVG.
+    const rows = / (?:\n|$)/.test(content)
+      ? estimateLineCount(content, style, topMaxWidth, measureTitle)
+      : wrapText(content, style.fontSize, style.fontWeight, topMaxWidth, measureTitle).length;
+    const lineCount = Math.min(rows, maxLines ?? Infinity);
     const element: ResolvedChromeElement = {
       text: titleNorm.text,
       ...prefix,
