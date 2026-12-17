@@ -203,11 +203,14 @@ describe('sankey path highlighting', () => {
   it('restores the compiled opacities on mouseleave', () => {
     const instance = createSankey(container, branching, { autoResize: false });
 
+    const resting = linkOpacity('A', 'D');
+    expect(resting).toBeGreaterThan(0.12);
     hover('B');
+    expect(linkOpacity('A', 'D')).toBe(0.12);
     const el = container.querySelector('.oc-sankey-node[data-node-id="B"]');
     el?.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
 
-    expect(linkOpacity('A', 'D')).toBe(0.5);
+    expect(linkOpacity('A', 'D')).toBe(resting);
     expect(nodeOpacity('.oc-sankey-node', 'D')).toBe('1');
 
     instance.destroy();

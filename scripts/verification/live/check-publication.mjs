@@ -220,6 +220,7 @@ function reportSurfaces({ colors, chrome }, mode) {
 function checkMode(mode) {
   const darkMode = mode === 'dark';
   const theme = publicationTheme(darkMode);
+  assert.equal(theme.spacing?.chromeToChart, undefined, 'leave the gap available to automatic line guides');
   const resolved = darkMode ? adaptTheme(resolveTheme(theme)) : resolveTheme(theme);
   const { colors } = resolved;
   const reference = references[mode];

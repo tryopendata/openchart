@@ -199,10 +199,43 @@ function normalizeActual(root: Element, legacyRoot: Element, name: string): void
       .replace(/svg\.oc-race \{[^}]*\}\n/, '')
       .replace(/^\.oc-eyebrow, \.oc-title, [^{]+\{ font-variant-numeric: normal;\}\n/m, '');
   }
+  // The contrast treatment changes boundary paint and can reuse the same
+  // geometry twice. Keep the original path comparison and inventory binding.
+  if (name === 'map') {
+    const outline = root.querySelector('.oc-map-border-outline')!;
+    const prior = legacyRoot.querySelector('.oc-map-border-outline')!;
+    const path = outline.querySelector('path') ?? outline;
+    expect(path.getAttribute('d')).toBe(prior.getAttribute('d'));
+    outline.replaceWith(prior.cloneNode(true));
+    // A two-ink border consumes an id before the label clip.
+    const clip = root.querySelector('[id*="oc-map-label-clip"]')!;
+    const labels = root.querySelector('[clip-path*="oc-map-label-clip"]')!;
+    expect(labels.getAttribute('clip-path')).toBe(`url(#${clip.id})`);
+    clip.id = legacyRoot.querySelector('[id*="oc-map-label-clip"]')!.id;
+    labels.setAttribute('clip-path', `url(#${clip.id})`);
+    const desc = root.querySelector('desc[data-geo-label-inventory]');
+    if (desc) {
+      expect(root.getAttribute('aria-describedby')).toBe(desc.id);
+      desc.id = legacyRoot.querySelector('desc[data-geo-label-inventory]')!.id;
+      root.setAttribute('aria-describedby', desc.id);
+    }
+  }
   const legacyNodes = [legacyRoot, ...legacyRoot.querySelectorAll('*')];
   [root, ...root.querySelectorAll('*')].forEach((el, i) => {
     const legacy = legacyNodes[i];
     if (!legacy || legacy.tagName !== el.tagName) return; // the structural comparison reports it
+    // Tile ink, no-data fill and boundary contrast are pinned in both mode goldens.
+    if (name === 'tilemap' && el.localName === 'rect') {
+      for (const key of ['stroke', 'fill']) {
+        if (el.hasAttribute(key) && legacy.hasAttribute(key))
+          el.setAttribute(key, legacy.getAttribute(key)!);
+      }
+    }
+    if (name === 'tilemap' && el.localName === 'text') {
+      const fill = /fill:[^;]+/.exec(legacy.getAttribute('style') ?? '')?.[0];
+      if (fill && el.hasAttribute('style'))
+        el.setAttribute('style', el.getAttribute('style')!.replace(/fill:[^;]+/, fill));
+    }
     if (el.hasAttribute('data-mark')) {
       for (const attr of Array.from(el.attributes))
         if (attr.name.startsWith('data-') && !legacy.hasAttribute(attr.name))
