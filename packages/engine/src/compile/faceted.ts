@@ -386,6 +386,9 @@ export function compileFaceted(
       : computeAxes(panelScales, gridPanel.area, strategy, theme, options.measureText, {
           data: panelData,
           axisTitleHeader: grid.axisTitleHeader,
+          // The gutter and x extent were reserved at the plan's fitted sizes.
+          xTickSize: plan.xTickSize,
+          yTickSize: plan.yTickSize,
           encoding: panelSpecWithDomains.encoding as Encoding,
           markType: chartSpec.markType,
           // Tick positions are figure coordinates, so the label clamp's right

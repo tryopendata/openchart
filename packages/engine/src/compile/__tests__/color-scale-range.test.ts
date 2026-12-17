@@ -1,5 +1,10 @@
 import type { Encoding, ResolvedTheme } from '@opendata-ai/openchart-core';
-import { ACHROMATIC_RAMP, adaptTheme, resolveTheme } from '@opendata-ai/openchart-core';
+import {
+  adaptTheme,
+  CATEGORICAL_EXTENDED_PALETTE,
+  CATEGORICAL_PALETTE_DARK,
+  resolveTheme,
+} from '@opendata-ai/openchart-core';
 import { scaleLinear, scaleOrdinal } from 'd3-scale';
 import { describe, expect, it } from 'vitest';
 import type { ResolvedScales } from '../../layout/scales';
@@ -119,8 +124,8 @@ describe('applyColorScaleRange seriesStrategy', () => {
     applyColorScaleRange(scales, encoding, accentNeutralTheme);
     const range = ordinal.range();
     expect(range[0]).toBe(accentNeutralTheme.colors.categorical[0]);
-    expect(range[1]).toBe(ACHROMATIC_RAMP.fgFaint);
-    expect(range[2]).toBe(ACHROMATIC_RAMP.fgSubtle);
+    expect(range[1]).toBe('#44444d');
+    expect(range[2]).toBe('#6a6a73');
   });
 
   it('accent-neutral: dark surface reverses neutral prominence (brightest first)', () => {
@@ -128,8 +133,8 @@ describe('applyColorScaleRange seriesStrategy', () => {
     applyColorScaleRange(scales, encoding, darkAccentNeutralTheme);
     const range = ordinal.range();
     expect(range[0]).toBe(darkAccentNeutralTheme.colors.categorical[0]);
-    expect(range[1]).toBe(ACHROMATIC_RAMP.fgMuted);
-    expect(range[2]).toBe(ACHROMATIC_RAMP.fgSubtle);
+    expect(range[1]).toBe('#bcbcc5');
+    expect(range[2]).toBe('#888891');
   });
 
   it('accent-neutral: 4 series is the last accent-neutral count', () => {
@@ -137,17 +142,26 @@ describe('applyColorScaleRange seriesStrategy', () => {
     applyColorScaleRange(scales, encoding, accentNeutralTheme);
     const range = ordinal.range();
     expect(range[0]).toBe(accentNeutralTheme.colors.categorical[0]);
-    expect(range.slice(1)).toEqual([
-      ACHROMATIC_RAMP.fgFaint,
-      ACHROMATIC_RAMP.fgSubtle,
-      ACHROMATIC_RAMP.fgMuted,
-    ]);
+    expect(range.slice(1)).toEqual(['#44444d', '#6a6a73', '#93939c']);
   });
 
   it('accent-neutral: 5 series falls back to full palette', () => {
     const { scales, ordinal } = makeOrdinalScales(['a', 'b', 'c', 'd', 'e']);
     applyColorScaleRange(scales, encoding, accentNeutralTheme);
     expect(ordinal.range()).toEqual(accentNeutralTheme.colors.categorical);
+  });
+
+  it('a seventh series takes the first extended slot on a light surface', () => {
+    const { scales, ordinal } = makeOrdinalScales(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+    applyColorScaleRange(scales, encoding, theme);
+    expect(ordinal.range()).toEqual([...theme.colors.categorical, CATEGORICAL_EXTENDED_PALETTE[0]]);
+  });
+
+  it('a seventh series takes the dark extended slot on a dark surface', () => {
+    const darkTheme = adaptTheme(theme);
+    const { scales, ordinal } = makeOrdinalScales(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+    applyColorScaleRange(scales, encoding, darkTheme);
+    expect(ordinal.range()).toEqual([...CATEGORICAL_PALETTE_DARK, '#9bd2b4']);
   });
 
   it('accent-neutral: 6 series falls back to full palette', () => {

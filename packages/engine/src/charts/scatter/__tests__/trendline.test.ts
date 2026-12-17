@@ -175,6 +175,13 @@ describe('computeTrendLine', () => {
       expect(result).toBeNull();
     });
 
+    it('returns null for a shared fractional x where float sums do not cancel', () => {
+      // 5 * 287.3 squared and summed leaves a 4.7e-10 residue in the raw denominator.
+      const points = Array.from({ length: 5 }, (_, i) => makePoint(287.3, 100 + i));
+
+      expect(computeTrendLine(points)).toBeNull();
+    });
+
     it('handles points at the same location gracefully', () => {
       // All points are identical: zero variance in both x and y
       const points = [makePoint(100, 100), makePoint(100, 100)];

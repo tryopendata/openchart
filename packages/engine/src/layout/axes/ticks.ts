@@ -101,6 +101,17 @@ const TICK_COUNTS: Record<AxisLabelDensity, number> = {
 };
 
 /**
+ * The spacing a density tier aims for between x tick labels, and the most
+ * labels it allows, for checks on the ticks D3 actually returned.
+ */
+export function xTickSpacingTarget(density: AxisLabelDensity): {
+  pxPerTick: number;
+  maxCount: number;
+} {
+  return { pxPerTick: X_PX_PER_TICK[density], maxCount: X_TICK_COUNT_RANGE[density][1] };
+}
+
+/**
  * Compute a target tick count for a continuous axis from its pixel length and
  * density tier. Uses the Plot-style pixels-per-tick heuristic, then clamps
  * into the density's count range.
