@@ -830,7 +830,12 @@ export interface FacetChannel<TData extends DataRow = DataRow> {
   field: keyof TData & string;
   /** Must be categorical. */
   type: 'nominal' | 'ordinal';
-  /** Number of columns in the wrap grid. Auto-computed when omitted. */
+  /**
+   * Maximum panels per row. For `facet` it sets the wrap grid's columns
+   * (auto-computed when omitted); for `column` it caps the single row
+   * (default: every panel). Ignored on `row`, which is always one column.
+   * Panels narrower than the minimum panel width wrap to fewer columns.
+   */
   columns?: number;
   /** Sort order for panel values. Default ascending. */
   sort?: 'ascending' | 'descending' | null;
@@ -952,7 +957,9 @@ export interface Encoding<TData extends DataRow = DataRow> {
   /**
    * Column facet channel: partitions data into side-by-side panels.
    * Each unique value of the column field produces one panel, arranged in a
-   * single row. Shares the y-axis scale by default; x-axis is independent.
+   * single row when the width allows; panels that would fall below the
+   * minimum panel width wrap onto further rows. `columns` caps the panels per
+   * row. Shares the y-axis scale by default; x-axis is independent.
    * Mutually exclusive with `facet` and `row`.
    */
   column?: FacetChannel<TData>;

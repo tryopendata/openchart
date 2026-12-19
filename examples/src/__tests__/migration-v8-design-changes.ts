@@ -1,6 +1,7 @@
 import type { APPROVED_MAP_KEY_PLACEMENT } from './migration-v8-approved-changes';
 import { APPROVED_V10_ARC_LABELS } from './migration-v8-arc-labels';
 import { APPROVED_V10_BAR_ROWS } from './migration-v8-bar-rows';
+import { APPROVED_V10_FACET_AXIS_BANDS } from './migration-v8-facet-bands';
 
 /**
  * Integrated v10 design changes that a migrated v8 spec cannot opt out of.
@@ -7447,6 +7448,8 @@ const radialLegendBounds: DesignApproval = {
 };
 
 export const APPROVED_V10_DESIGN: DesignApproval[] = [
+  // First: it supersedes older facet approvals on the same paths.
+  APPROVED_V10_FACET_AXIS_BANDS,
   radialLegendBounds,
   APPROVED_V10_GROUPED_VALUES,
   APPROVED_V10_BAR_ROWS,

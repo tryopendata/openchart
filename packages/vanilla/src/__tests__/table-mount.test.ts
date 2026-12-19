@@ -352,6 +352,41 @@ describe('createTable', () => {
     }
   });
 
+  it('search announces the match count across all pages, not the current page', () => {
+    vi.useFakeTimers();
+    try {
+      const stops = (pagination: TableSpec['pagination']): TableSpec => ({
+        type: 'table',
+        search: true,
+        pagination,
+        columns: [{ key: 'Stop' }, { key: 'Trips' }],
+        data: ['East', 'Southeast', 'Northeast', 'West'].map((Stop, i) => ({ Stop, Trips: i + 1 })),
+      });
+      const searchFor = (query: string) => {
+        const input = container.querySelector('.oc-table-search input') as HTMLInputElement;
+        input.value = query;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        vi.advanceTimersByTime(200);
+        return container.querySelector('[role="status"]')?.textContent;
+      };
+
+      const paged = createTable(container, stops({ pageSize: 2 }));
+      expect(searchFor('East')).toBe('3 results found');
+      // The pager and the page itself are unchanged: two rows shown of three.
+      expect(container.querySelectorAll('tbody tr')).toHaveLength(2);
+      expect(container.textContent).toContain('Showing 1-2 of 3');
+      expect(searchFor('Northeast')).toBe('1 result found');
+      expect(searchFor('nowhere')).toBe('0 results found');
+      paged.destroy();
+
+      const unpaged = createTable(container, stops(false));
+      expect(searchFor('East')).toBe('3 results found');
+      unpaged.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('controlled mode: externalState used, onStateChange fires', () => {
     const onStateChange = vi.fn();
     const spec = makeSpec();

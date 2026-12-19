@@ -24,13 +24,25 @@ export interface FacetGridPanel {
   referenceReserve?: ReferenceReserve;
   row: number;
   col: number;
+  /**
+   * Whether this panel draws its x axis. Every panel does unless inner-row
+   * axes are off (a shared x scale), in which case only the lowest panel in
+   * each column does, including a panel above an empty slot in a ragged
+   * last row.
+   */
+  showsXAxis: boolean;
 }
 
 export interface FacetGridResult {
   panels: FacetGridPanel[];
   columns: number;
   rows: number;
-  minimumHeight?: number;
+  /**
+   * The totalArea height at which panels reach MIN_PANEL_HEIGHT. Like
+   * totalArea, it excludes the last row's x-axis band, which hangs below the
+   * area the way a single chart's axis hangs below its plot.
+   */
+  minimumHeight: number;
   valueLabelPlan?: BarLabelPlan;
   axisTitleHeader?: AxisTitleHeader;
 }
@@ -50,7 +62,13 @@ export function computeFacetGrid(
   facetValues: string[],
   requestedColumns: number | undefined,
   totalArea: Rect,
-  outerAxisReservation: { left: number; bottom: number },
+  /**
+   * `bottom` is the x-axis band each axis-bearing row reserves. The last row's
+   * band lies below totalArea, in the figure's bottom axis margin. With
+   * `innerRowAxes: false` (shared x), rows whose panels all have a panel
+   * below them reserve no band, since they draw no x axis.
+   */
+  outerAxisReservation: { left: number; bottom: number; innerRowAxes?: boolean },
   referenceInsets?: {
     measure: (width: number) => ReferenceReserve;
     innerAxisWidth: number;
@@ -62,7 +80,7 @@ export function computeFacetGrid(
   measureAxisHeader?: (width: number) => AxisTitleHeader | undefined,
 ): FacetGridResult {
   const n = facetValues.length;
-  if (n === 0) return { panels: [], columns: 0, rows: 0 };
+  if (n === 0) return { panels: [], columns: 0, rows: 0, minimumHeight: 0 };
 
   const usableWidth = totalArea.width - outerAxisReservation.left;
   let columns = Math.min(requestedColumns ?? autoColumns(n, usableWidth), n);
@@ -86,10 +104,22 @@ export function computeFacetGrid(
 
   const rows = Math.ceil(n / columns);
   const panelWidth = Math.max(0, (usableWidth - (columns - 1) * PANEL_GAP) / columns);
-  // Every row includes its own x-axis labels, so the bottom reservation
-  // applies per-row (as overhead), not just at the grid bottom.
-  const xAxisPerRow = outerAxisReservation.bottom;
-  const usableHeight = totalArea.height;
+  // A row reserves an x-axis band when any of its panels draws an axis: every
+  // row with inner-row axes on, otherwise the last row and, when the last row
+  // is ragged, the row above it. The last row's band is the figure's bottom
+  // axis margin, below totalArea, so the grid extends into it.
+  const innerRowAxes = outerAxisReservation.innerRowAxes ?? true;
+  const showsXAxis = (i: number) => innerRowAxes || i + columns >= n;
+  // showsXAxis only turns on later in the panel order, so a row's last panel decides.
+  const axisBands = Array.from({ length: rows }, (_, row) =>
+    showsXAxis(Math.min(n, (row + 1) * columns) - 1) ? outerAxisReservation.bottom : 0,
+  );
+  const totalAxisBands = axisBands.reduce((sum, band) => sum + band, 0);
+  // The reference-lane fit below reasons about one representative row: its
+  // height is the average row, but its lane cap is set against a row that
+  // carries an axis, so how many rows share an axis never changes what fits.
+  const averageAxisBand = totalAxisBands / rows;
+  const usableHeight = totalArea.height + axisBands[rows - 1];
   // The top lane is capped per grid row exactly as the single-chart lane is
   // capped per figure (fitReferenceLane): leading rows are admitted whole while
   // they fit the lane's share of the row height and leave the panel its
@@ -103,7 +133,7 @@ export function computeFacetGrid(
       panelWidth - (columns > 1 ? referenceInsets.innerAxisWidth : 0),
     );
     const cumulative = referenceLaneHeights(packReferenceRows(narrowest.labels));
-    const minRow = HEADER_HEIGHT + MIN_PANEL_HEIGHT + xAxisPerRow;
+    const minRow = HEADER_HEIGHT + MIN_PANEL_HEIGHT + outerAxisReservation.bottom;
     const minLane = cumulative.filter((c) => c <= REFERENCE_LANE_SHARE_MAX * (minRow + c)).at(-1);
     const rowHeight = (usableHeight - (rows - 1) * PANEL_GAP) / rows;
     // At or below the grown height (which a grown grid lands on up to float
@@ -114,13 +144,13 @@ export function computeFacetGrid(
         : fitReferenceLane(
             cumulative,
             rowHeight,
-            rowHeight - HEADER_HEIGHT - xAxisPerRow,
+            rowHeight - HEADER_HEIGHT - averageAxisBand,
             MIN_PANEL_HEIGHT,
           ).reserve;
   }
   const rawPanelHeight = Math.max(
     0,
-    (usableHeight - rows * (HEADER_HEIGHT + topInset + xAxisPerRow) - (rows - 1) * PANEL_GAP) /
+    (usableHeight - rows * (HEADER_HEIGHT + topInset) - totalAxisBands - (rows - 1) * PANEL_GAP) /
       rows,
   );
 
@@ -143,15 +173,19 @@ export function computeFacetGrid(
   const valueLeft = valueLabelPlan?.reserveLeft ?? 0;
   const valueRight = valueLabelPlan?.reserveRight ?? 0;
   const panelHeight = Math.max(0, rawPanelHeight - valueTop - valueBottom);
-  const rowStride =
-    HEADER_HEIGHT + topInset + valueTop + panelHeight + valueBottom + xAxisPerRow + PANEL_GAP;
+  const rowTops: number[] = [];
+  for (let row = 0, y = totalArea.y; row < rows; row++) {
+    rowTops.push(y);
+    y +=
+      HEADER_HEIGHT + topInset + valueTop + panelHeight + valueBottom + axisBands[row] + PANEL_GAP;
+  }
   const panels: FacetGridPanel[] = [];
 
   for (let i = 0; i < n; i++) {
     const col = i % columns;
     const row = Math.floor(i / columns);
     const x = totalArea.x + outerAxisReservation.left + col * (panelWidth + PANEL_GAP);
-    const y = totalArea.y + row * rowStride;
+    const y = rowTops[row];
 
     const leftInset = col > 0 ? innerAxisWidth : 0;
     const measured = referenceInsets?.measure(panelWidth - leftInset);
@@ -185,6 +219,7 @@ export function computeFacetGrid(
       },
       row,
       col,
+      showsXAxis: showsXAxis(i),
     });
   }
 
@@ -194,13 +229,10 @@ export function computeFacetGrid(
     rows,
     ...(valueLabelPlan ? { valueLabelPlan } : {}),
     ...(axisTitleHeader ? { axisTitleHeader } : {}),
-    ...(referenceInsets || valueInsets || axisTitleHeader
-      ? {
-          minimumHeight:
-            rows *
-              (MIN_PANEL_HEIGHT + HEADER_HEIGHT + topInset + valueTop + valueBottom + xAxisPerRow) +
-            (rows - 1) * PANEL_GAP,
-        }
-      : {}),
+    minimumHeight:
+      rows * (MIN_PANEL_HEIGHT + HEADER_HEIGHT + topInset + valueTop + valueBottom) +
+      totalAxisBands +
+      (rows - 1) * PANEL_GAP -
+      axisBands[rows - 1],
   };
 }
