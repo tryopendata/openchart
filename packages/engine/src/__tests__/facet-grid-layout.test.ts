@@ -1,6 +1,7 @@
 import type { ChartLayout, ChartSpec, Encoding } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../compile';
+import { validateSpec } from '../compiler/index';
 
 // Six countries by three sources: two rows of three panels at 800px.
 const countries = ['A', 'B', 'C', 'D', 'E', 'F'];
@@ -47,6 +48,18 @@ describe('column facet layout', () => {
       }).facet!.columns,
     ).toBe(6);
   });
+
+  it.each([0, -2, 1.5])('rejects columns: %s on row and column channels', (columns) => {
+    for (const channel of ['row', 'column'] as const) {
+      const { errors } = validateSpec(
+        bars({ [channel]: { field: 'country', type: 'nominal', columns } }),
+      );
+      expect(errors.map((e) => [e.path, e.code])).toContainEqual([
+        `/encoding/${channel}/columns`,
+        'INVALID_VALUE',
+      ]);
+    }
+  });
 });
 
 describe('shared x axes in a facet grid', () => {
@@ -60,7 +73,17 @@ describe('shared x axes in a facet grid', () => {
     );
 
   it('labels only the lowest panel in each column', () => {
-    expect(labelled(facet(countries))).toEqual([false, false, false, true, true, true]);
+    const layout = facet(countries);
+    expect(labelled(layout)).toEqual([false, false, false, true, true, true]);
+    // A stripped axis occupies nothing below its panel.
+    expect(layout.facet!.panels.map((p) => p.axes.x?.extent === 0)).toEqual([
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+    ]);
   });
 
   it('keeps the axis on a panel above an empty slot in a ragged last row', () => {
@@ -107,6 +130,46 @@ describe('facet grid height', () => {
     // The only axis band is the bottom row's, so hiding x saves exactly that.
     const extent = shown.facet!.panels.at(-1)!.axes.x!.extent;
     expect(shown.dimensions.height - hidden.dimensions.height).toBeCloseTo(extent);
+  });
+
+  it('keeps growing when the taller figure crosses a padding or label threshold', () => {
+    // 800px wide and under 500px tall: growing past 500 steps the padding up.
+    for (const chromeLayout of [undefined, 'grow'] as const) {
+      const layout = compileChart(
+        bars(
+          {
+            x: { field: 'share', type: 'quantitative' },
+            facet: { field: 'country', type: 'nominal', columns: 2 },
+          },
+          { ...(chromeLayout ? { chromeLayout } : {}), chrome: { title: 'T', source: 'S' } },
+        ),
+        { width: 800, height: 400 },
+      );
+      for (const panel of layout.facet!.panels) expect(panel.area.height).toBeCloseTo(100);
+    }
+    // Outside value labels are suppressed in the short grid and return once it grows.
+    const labelled = (height: number) =>
+      compileChart(
+        {
+          mark: 'bar',
+          data: ['A', 'B', 'C', 'D'].flatMap((g) => [
+            { g, k: 'x', v: 20 },
+            { g, k: 'y', v: -5 },
+          ]),
+          chromeLayout: 'grow',
+          encoding: {
+            x: { field: 'k', type: 'nominal' },
+            y: { field: 'v', type: 'quantitative' },
+            facet: { field: 'g', type: 'nominal' },
+          },
+          labels: { placement: 'outside', density: 'all' },
+        },
+        { width: 375, height, onWarn: () => {} },
+      );
+    for (const height of [400, 600]) {
+      for (const panel of labelled(height).facet!.panels)
+        expect(panel.area.height).toBeCloseTo(100);
+    }
   });
 
   it('leaves the same gap above the source line as a single chart', () => {

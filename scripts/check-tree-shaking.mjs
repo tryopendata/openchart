@@ -168,7 +168,7 @@ const IMPORT_BUDGETS = [
   vanilla('createChart', kB(885), NON_CHART_VALIDATORS),
   wrapper('react', 'Sankey', kB(260), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(241), [...CHART_ONLY, ...allBut('table')]),
-  wrapper('react', 'Chart', kB(927), NON_CHART_VALIDATORS),
+  wrapper('react', 'Chart', kB(928), NON_CHART_VALIDATORS),
   wrapper('vue', 'Sankey', kB(260), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('vue', 'Chart', kB(928), NON_CHART_VALIDATORS),
   wrapper('svelte', 'Chart', kB(926), NON_CHART_VALIDATORS),

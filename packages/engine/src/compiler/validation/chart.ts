@@ -729,6 +729,17 @@ function validateChartBody(
           suggestion: `Set encoding.${channel}.type to "nominal" or "ordinal"`,
         });
       }
+      if (facetCh.columns !== undefined) {
+        const cols = Number(facetCh.columns);
+        if (!Number.isInteger(cols) || cols < 1) {
+          errors.push({
+            message: `Spec error: encoding.${channel}.columns must be a positive integer`,
+            path: jsonPointer('encoding', channel, 'columns'),
+            code: 'INVALID_VALUE',
+            suggestion: 'Set columns to a positive integer (e.g. 3)',
+          });
+        }
+      }
       if (encoding.facet && typeof encoding.facet === 'object') {
         errors.push({
           message: `Spec error: encoding.${channel} and encoding.facet cannot be used together`,

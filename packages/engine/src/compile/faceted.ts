@@ -64,6 +64,9 @@ import type { FacetDirection } from './render-spec';
 import { buildSizeScale, sizeScaleDefaultsFor } from './size-scale';
 import { emitSpecWarnings } from './spec-sugar';
 
+/** Re-solves allowed while growing a short grid to its panel minimum. */
+const MAX_GROWTH_PASSES = 3;
+
 export function compileFaceted(
   chartSpec: NormalizedChartSpec,
   renderSpec: NormalizedChartSpec,
@@ -222,18 +225,23 @@ export function compileFaceted(
 
   let solved = solve(initial);
   // Panels too short: grow the container to the grid's minimum and re-solve
-  // the figure once at that height (strategy, watermark, reserve, plan, budget).
+  // the figure at that height (strategy, watermark, reserve, plan, budget).
+  // A taller figure can cross a threshold (padding step, restored chrome,
+  // admitted value-label bands) that takes back some of the growth, so keep
+  // growing by the remaining shortfall, a bounded number of times.
   let heightGrowth = 0;
-  if (
+  for (
+    let pass = 0;
+    pass < MAX_GROWTH_PASSES &&
     growTo &&
     solved.grid.panels.length > 0 &&
-    solved.grid.panels[0].area.height < MIN_PANEL_HEIGHT
+    solved.grid.panels[0].area.height < MIN_PANEL_HEIGHT - 1e-6;
+    pass++
   ) {
     const growth = solved.grid.minimumHeight - solved.dims.chartArea.height;
-    if (growth > 0) {
-      heightGrowth = growth;
-      solved = solve(growTo(initial.options.height + growth));
-    }
+    if (growth <= 1e-6) break;
+    heightGrowth += growth;
+    solved = solve(growTo(initial.options.height + heightGrowth));
   }
   const { plan, dims, grid } = solved;
   const { options, strategy, watermark, noteReserve } = solved.sizing;
@@ -406,6 +414,8 @@ export function compileFaceted(
         label: undefined,
         domainLine: false,
         tickMarks: false,
+        // Nothing is drawn past the panel edge any more.
+        extent: 0,
       };
     }
 
@@ -418,6 +428,8 @@ export function compileFaceted(
         label: undefined,
         domainLine: false,
         tickMarks: false,
+        // Nothing is drawn past the panel edge any more.
+        extent: 0,
       };
     }
 
