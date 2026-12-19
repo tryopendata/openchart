@@ -129,8 +129,15 @@ describe('facet grid height', () => {
             ...layout.facet!.panels.map((p) => p.area.y + p.area.height + (p.axes.x?.extent ?? 0)),
           )
         : layout.area.y + layout.area.height + (layout.axes.x?.extent ?? 0);
-      return layout.dimensions.height - layout.chrome.bottomHeight - plotBottom;
+      return {
+        gap: layout.dimensions.height - layout.chrome.bottomHeight - plotBottom,
+        // The renderer draws source and attribution from this anchor (renderChrome,
+        // renderBrand), so it must clear the bottom row's axis.
+        anchor: (layout.chrome.bottomAnchorY ?? layout.area.y + layout.area.height) - plotBottom,
+      };
     };
-    expect(gap(true)).toBeCloseTo(gap(false));
+    expect(gap(true).gap).toBeCloseTo(gap(false).gap);
+    expect(gap(true).anchor).toBeCloseTo(0);
+    expect(gap(false).anchor).toBeCloseTo(0);
   });
 });

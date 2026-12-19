@@ -519,6 +519,17 @@ export function compileFaceted(
     });
   }
 
+  // As in a single chart, the bottom row's x axis hangs below the chart area,
+  // so bottom chrome (source, notes, attribution) anchors below its measured
+  // extent rather than at the area's edge.
+  const bottomRowAxisExtent = Math.max(
+    0,
+    ...panelLayouts
+      .filter((_, index) => grid.panels[index].row === grid.rows - 1)
+      .map((panel) => panel.axes.x?.extent ?? 0),
+  );
+  dims.chrome.bottomAnchorY = chartArea.y + chartArea.height + bottomRowAxisExtent;
+
   // Facets share one note band. Outside the budget it holds the drawn notes,
   // added here; under a reserve this reconciles a measurement overflow. Either
   // way it happens once at figure level, never once per panel.

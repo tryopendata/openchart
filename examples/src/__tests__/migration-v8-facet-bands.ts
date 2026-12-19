@@ -7,7 +7,8 @@ export const APPROVED_V10_FACET_AXIS_BANDS: DesignApproval = {
     'only the lowest panel in each column draws it (a ragged row above an empty slot keeps it), ' +
     "and the last row's band is the figure's bottom axis margin instead of a second " +
     'reservation inside the grid (engine layout/facet.ts). v8 reserved a band on every row ' +
-    'plus the margin, leaving blank strips between rows and above the source line.',
+    'plus the margin, leaving blank strips between rows and above the source line. Bottom ' +
+    "chrome now anchors below the bottom row's axis (chrome.bottomAnchorY), as in a single chart.",
   promotion:
     'resolve.scale.x: "independent" restores an axis on every panel. No field restores the ' +
     'duplicated bottom band.',
@@ -28,6 +29,7 @@ export const APPROVED_V10_FACET_AXIS_BANDS: DesignApproval = {
           'facet[United States].y': [476.7, 428.7],
         },
         chrome: {
+          bottomAnchorY: [undefined, 554.7],
           'facet[Euro Area].header.y': [312.7, 288.7],
           'facet[United States].header.y': [468.7, 420.7],
         },
@@ -90,6 +92,9 @@ export const APPROVED_V10_FACET_AXIS_BANDS: DesignApproval = {
       reason:
         'Shared x: the upper row draws no x axis and gives up its band; the last row no longer reserves its axis twice, so panels grow into both.',
       changes: {
+        chrome: {
+          bottomAnchorY: [undefined, 321.2],
+        },
         area: {
           'facet[China].height': [145, 171],
           'facet[Euro Area].height': [145, 171],
@@ -142,6 +147,7 @@ export const APPROVED_V10_FACET_AXIS_BANDS: DesignApproval = {
           'facet[United States].y': [476.7, 428.7],
         },
         chrome: {
+          bottomAnchorY: [undefined, 554.7],
           'facet[Euro Area].header.y': [312.7, 288.7],
           'facet[United States].header.y': [468.7, 420.7],
         },
@@ -201,6 +207,9 @@ export const APPROVED_V10_FACET_AXIS_BANDS: DesignApproval = {
       reason:
         'Only y is independent, so x stays shared: inner rows drop the x axis and its band, and the last row no longer reserves it twice.',
       changes: {
+        chrome: {
+          bottomAnchorY: [undefined, 321.2],
+        },
         area: {
           'facet[China].height': [145, 171],
           'facet[Euro Area].height': [145, 171],
@@ -257,6 +266,7 @@ export const APPROVED_V10_FACET_AXIS_BANDS: DesignApproval = {
           'facet[2024-25].y': [323.7, 299.7],
         },
         chrome: {
+          bottomAnchorY: [undefined, 447.7],
           'facet[2024-25].header.y': [315.7, 291.7],
         },
         axes: {
@@ -351,6 +361,7 @@ export const APPROVED_V10_FACET_AXIS_BANDS: DesignApproval = {
           'facet[2024-25].y': [301.7, 278.2],
         },
         chrome: {
+          bottomAnchorY: [undefined, 423.2],
           'title.maxWidth': [1235, 1237],
           'title.x': [20, 19],
           'title.y': [20, 19],
@@ -529,6 +540,7 @@ export const APPROVED_V10_FACET_AXIS_BANDS: DesignApproval = {
           'facet[Renewables].y': [771.3, 675.3],
         },
         chrome: {
+          bottomAnchorY: [undefined, 801.3],
           'facet[Natural Gas].header.y': [295.3, 271.3],
           'facet[Nuclear].header.y': [451.3, 403.3],
           'facet[Oil].header.y': [607.3, 535.3],
@@ -637,6 +649,7 @@ export const APPROVED_V10_FACET_AXIS_BANDS: DesignApproval = {
           'facet[Renewables].y': [278.7, 280.7],
         },
         chrome: {
+          bottomAnchorY: [undefined, 402.2],
           'facet[Oil].header.y': [270.7, 272.7],
           'facet[Renewables].header.y': [270.7, 272.7],
         },

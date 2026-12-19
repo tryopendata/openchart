@@ -31,7 +31,9 @@ publish.
 
 Any version containing a `-` (e.g. `8.1.0-rc.1`) publishes under the npm `next`
 dist-tag instead of `latest`, so a bare `npm install` never picks up a release
-candidate. Install them explicitly:
+candidate. From a prerelease, `patch`/`minor`/`major` refuse to guess the
+next version; pass it explicitly (`node scripts/release.mjs 10.0.0-rc.2` or
+`10.0.0`). Install prereleases explicitly:
 
 ```bash
 npm install @opendata-ai/openchart-react@next
