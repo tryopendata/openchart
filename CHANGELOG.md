@@ -13,12 +13,12 @@ The second v10 release candidate. Install it with `npm install --save-exact @ope
 ### Changed
 
 - Wrapped facet grids with a shared x scale draw the x axis only on the lowest panel in each column, as row facets already did. A panel above an empty slot in a ragged last row keeps its axis. Rows without an axis no longer reserve space for one, so panels sit closer together ([#219](https://github.com/tryopendata/openchart/issues/219)). Set `resolve.scale.x: "independent"` to give every panel its own axis.
-- A `column` facet honors `columns` as the number of panels per row. Without it, panels stay in one row until they would fall under the 200px minimum width, then wrap ([#218](https://github.com/tryopendata/openchart/issues/218)).
+- A `column` facet honors `columns` as the number of panels per row. Without it, panels stay in one row until they would fall under the 200px minimum width, then wrap. Validation reports a `columns` value that isn't a positive integer at its path ([#218](https://github.com/tryopendata/openchart/issues/218)).
 
 ### Fixed
 
 - Faceted charts no longer leave extra blank space between the bottom row's axis and the source line ([#221](https://github.com/tryopendata/openchart/issues/221)).
-- A facet grid that grows to fit its panels grows to exactly the 100px panel minimum. Before this fix, panels could end up a few pixels under the minimum, and a hidden x axis still added height to every row ([#220](https://github.com/tryopendata/openchart/issues/220)).
+- A facet grid that grows to fit its panels grows to exactly the 100px panel minimum. Before this fix, panels could end up a few pixels under the minimum, and a hidden x axis still added height to every row. Auto-height browser mounts no longer add their own estimate on top of the engine's growth ([#220](https://github.com/tryopendata/openchart/issues/220)).
 - Searching a paginated table announces the number of matches across all pages, not just the current page ([#216](https://github.com/tryopendata/openchart/issues/216)).
 
 ## [10.0.0-rc.1] - 2026-12-17
