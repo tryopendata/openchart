@@ -49,16 +49,18 @@ describe('column facet layout', () => {
     ).toBe(6);
   });
 
-  it.each([0, -2, 1.5])('rejects columns: %s on row and column channels', (columns) => {
-    for (const channel of ['row', 'column'] as const) {
-      const { errors } = validateSpec(
-        bars({ [channel]: { field: 'country', type: 'nominal', columns } }),
-      );
-      expect(errors.map((e) => [e.path, e.code])).toContainEqual([
-        `/encoding/${channel}/columns`,
-        'INVALID_VALUE',
-      ]);
-    }
+  it.each([0, -2, 1.5])('rejects columns: %s on a column facet, as on facet', (columns) => {
+    const { errors } = validateSpec(
+      bars({ column: { field: 'country', type: 'nominal', columns } }),
+    );
+    expect(errors.map((e) => [e.path, e.code])).toContainEqual([
+      '/encoding/column/columns',
+      'INVALID_VALUE',
+    ]);
+    // A row facet is always one column, so it ignores the value rather than rejecting it.
+    expect(
+      validateSpec(bars({ row: { field: 'country', type: 'nominal', columns } })).errors,
+    ).toEqual([]);
   });
 });
 

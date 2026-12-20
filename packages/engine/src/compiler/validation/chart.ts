@@ -729,7 +729,8 @@ function validateChartBody(
           suggestion: `Set encoding.${channel}.type to "nominal" or "ordinal"`,
         });
       }
-      if (facetCh.columns !== undefined) {
+      // A row facet is always one column and ignores `columns`.
+      if (channel === 'column' && facetCh.columns !== undefined) {
         const cols = Number(facetCh.columns);
         if (!Number.isInteger(cols) || cols < 1) {
           errors.push({

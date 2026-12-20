@@ -117,7 +117,9 @@ export function computeFacetGrid(
   const totalAxisBands = axisBands.reduce((sum, band) => sum + band, 0);
   // The reference-lane fit below reasons about one representative row: its
   // height is the average row, but its lane cap is set against a row that
-  // carries an axis, so how many rows share an axis never changes what fits.
+  // carries an axis band. Lanes were capped that way when every row had a band;
+  // a shared x only removes blank space below the inner rows, and must not
+  // also take their reference lanes away (docs/migrating-v9.md).
   const averageAxisBand = totalAxisBands / rows;
   const usableHeight = totalArea.height + axisBands[rows - 1];
   // The top lane is capped per grid row exactly as the single-chart lane is
