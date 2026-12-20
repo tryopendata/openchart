@@ -172,13 +172,21 @@ test("stops after a decline on another steamfield.io site, on the next page load
   expect(named(sent, "$$heatmap", since)).toEqual([]);
 });
 
+/** The pageviews sent from the playground, with or without a query or fragment. */
+const playgroundViews = (sent: Sent[]) =>
+  named(sent, "$pageview").filter((view) =>
+    String(view.properties.$current_url).includes("/playground/"),
+  );
+
 test("a minute of fragment rewrites on the playground sends one pageview", async ({
   page,
   siteURL,
 }) => {
   const sent = await open(page, siteURL);
   await page.goto(`${siteURL}/playground/`);
-  await expect.poll(() => named(sent, "$pageview").length, delivery).toBeGreaterThan(1);
+  // Wait on the playground's own pageview: the home page that open() loaded may be left
+  // before posthog-js starts there, so it can send none.
+  await expect.poll(() => playgroundViews(sent).length, delivery).toBeGreaterThan(0);
   // The playground rewrites the address bar with replaceState as the text changes.
   for (let edit = 0; edit < 5; edit++) {
     await page.evaluate((n) => history.replaceState(null, "", `#spec=edit${n}`), edit);
@@ -186,17 +194,16 @@ test("a minute of fragment rewrites on the playground sends one pageview", async
   await page.goto(`${siteURL}/`);
   // The flush sentinel: web vitals are sent as the page unloads.
   await expect.poll(() => named(sent, "$web_vitals").length, delivery).toBeGreaterThan(0);
-  const playgroundViews = named(sent, "$pageview").filter((view) =>
-    String(view.properties.$current_url).includes("/playground/"),
-  );
-  expect(playgroundViews).toHaveLength(1);
+  expect(playgroundViews(sent)).toHaveLength(1);
 });
 
 test("playground events carry the URL without its src parameter", async ({ page, siteURL }) => {
   const sent = await open(page, siteURL);
   const privateSource = encodeURIComponent("https://private.example/spec.json?token=abc");
   await page.goto(`${siteURL}/playground/?src=${privateSource}`);
-  await expect.poll(() => named(sent, "$pageview").length, delivery).toBeGreaterThan(1);
+  // Wait on the playground's own pageview: the home page that open() loaded may be left
+  // before posthog-js starts there, so it can send none.
+  await expect.poll(() => playgroundViews(sent).length, delivery).toBeGreaterThan(0);
   await page.goto(`${siteURL}/`);
   await expect.poll(() => named(sent, "$web_vitals").length, delivery).toBeGreaterThan(0);
   const playgroundEvents = sent.filter((item) =>
