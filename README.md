@@ -39,9 +39,9 @@ const spec = {
     y: { field: "language", type: "nominal" },
   },
   chrome: {
-    title: "Python leads developer mindshare",
-    subtitle: "2024 developer survey results",
-    source: "Source: Stack Overflow",
+    title: "Python leads in this sample",
+    subtitle: "Share of respondents, %",
+    source: "Source: Illustrative data",
   },
 };
 
