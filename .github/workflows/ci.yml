@@ -60,7 +60,9 @@ jobs:
     if: "!startsWith(github.event.head_commit.message || '', 'release:')"
     # Playwright 1.59 does not support Ubuntu 26.04 yet.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # The suite alone runs 11-15 minutes (483 tests across projects); a 15 minute
+    # job limit cancelled a run whose tests had all passed.
+    timeout-minutes: 25
 
     permissions:
       contents: read
