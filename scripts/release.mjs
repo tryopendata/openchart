@@ -45,6 +45,13 @@ function getCurrentVersion() {
 }
 
 function bumpVersion(current, bump) {
+  // A keyword bump from a prerelease is ambiguous (10.0.0-rc.1 could become
+  // 10.0.0-rc.2 or 10.0.0), and splitting its suffix as a number gives NaN.
+  if (['patch', 'minor', 'major'].includes(bump) && current.includes('-')) {
+    console.error(`Current version ${current} is a prerelease; pass the next version explicitly,`);
+    console.error('e.g. node scripts/release.mjs 10.0.0-rc.2 or node scripts/release.mjs 10.0.0');
+    process.exit(1);
+  }
   const [major, minor, patch] = current.split('.').map(Number);
   switch (bump) {
     case 'patch': return `${major}.${minor}.${patch + 1}`;

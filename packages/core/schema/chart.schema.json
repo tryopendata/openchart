@@ -2426,7 +2426,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
       "required": [
@@ -3416,7 +3416,7 @@
         },
         "columns": {
           "type": "number",
-          "description": "Number of columns in the wrap grid. Auto-computed when omitted."
+          "description": "Maximum panels per row. For `facet` it sets the wrap grid's columns (auto-computed when omitted); for `column` it caps the single row (default: every panel). Ignored on `row`, which is always one column. Panels narrower than the minimum panel width wrap to fewer columns."
         },
         "sort": {
           "type": [
@@ -6405,7 +6405,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
       "required": [
@@ -6528,7 +6528,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
       "required": [
@@ -6651,7 +6651,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         },
         "time": {
           "$ref": "#/definitions/EncodingChannel%3CDataRow%3E",
@@ -6778,7 +6778,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         },
         "order": {
           "$ref": "#/definitions/OrderEncoding",
@@ -6951,7 +6951,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         },
         "time": {
           "$ref": "#/definitions/EncodingChannel%3CDataRow%3E",
@@ -7078,7 +7078,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         },
         "time": {
           "$ref": "#/definitions/EncodingChannel%3CDataRow%3E",
@@ -7205,7 +7205,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
       "required": [
@@ -7328,7 +7328,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
       "additionalProperties": false,
@@ -7447,7 +7447,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
       "required": [
@@ -7566,7 +7566,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
       "required": [
@@ -7688,7 +7688,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
       "required": [
@@ -7810,7 +7810,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
       "required": [
@@ -7933,7 +7933,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
       "required": [
@@ -8056,7 +8056,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
       "additionalProperties": false
@@ -8164,7 +8164,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
       "required": [
@@ -8284,7 +8284,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
       "required": [
@@ -8406,7 +8406,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         }
       },
       "required": [
@@ -8702,7 +8702,7 @@
         },
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
-          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+          "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
         },
         "order": {
           "$ref": "#/definitions/OrderEncoding",

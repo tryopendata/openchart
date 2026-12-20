@@ -710,8 +710,8 @@ export function createTable(
 
       if (!isControlled) {
         rerender();
-        // Announce search result count
-        const rowCount = currentLayout?.rows?.length ?? 0;
+        // Announce the filtered count across all pages; rows holds one page.
+        const rowCount = currentLayout?.pagination?.totalRows ?? currentLayout?.rows?.length ?? 0;
         if (query) {
           announce(`${rowCount} result${rowCount !== 1 ? 's' : ''} found`);
         }

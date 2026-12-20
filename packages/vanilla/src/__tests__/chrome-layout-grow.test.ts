@@ -142,6 +142,39 @@ it('auto-height facets consume engine growth once across updates', async () => {
   chart.destroy();
 });
 
+it.each([
+  undefined,
+  'grow',
+  'subtract',
+] as const)('auto-height facets give back a hidden x axis (chromeLayout %s)', async (chromeLayout) => {
+  const { createAutoHeightContainer } = await import('../__test-fixtures__/dom');
+  const { createChart } = await import('../mount');
+  const heightWith = (axis: boolean) => {
+    const spec: ChartSpec = {
+      mark: 'bar',
+      animation: false,
+      ...(chromeLayout ? { chromeLayout } : {}),
+      data: ['A', 'B', 'C', 'D', 'E', 'F'].flatMap((country, i) =>
+        ['Coal', 'Gas', 'Nuclear'].map((source, j) => ({ country, source, share: 10 + i + j })),
+      ),
+      encoding: {
+        y: { field: 'source', type: 'nominal' },
+        x: { field: 'share', type: 'quantitative', ...(axis ? {} : { axis: false }) },
+        facet: { field: 'country', type: 'nominal', columns: 2 },
+      },
+      chrome: { title: 'Test title', source: 'Source: test' },
+    };
+    const chart = createChart(createAutoHeightContainer(800), spec);
+    const { dimensions, facet } = chart.layout;
+    chart.destroy();
+    // The engine grows the grid to its panel minimum; the mount adds nothing on top.
+    for (const panel of facet!.panels) expect(panel.area.height).toBeCloseTo(100);
+    return dimensions.height;
+  };
+  // Only the bottom row draws the shared x axis, so hiding it saves that one band.
+  expect(heightWith(false)).toBeLessThan(heightWith(true));
+});
+
 it('reserves the note band in edit mode so an edit never resizes the figure', async () => {
   const { createChart } = await import('../mount');
   const spec: ChartSpec = {

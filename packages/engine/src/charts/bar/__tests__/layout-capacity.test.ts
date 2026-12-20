@@ -87,8 +87,15 @@ it('includes authored header and chrome bands in outside-label capacity', () => 
 });
 
 it.each([
-  400, 440, 480, 520, 560, 600,
-])('faceted outside labels retain the minimum plot after each measured header at %ipx', (height) => {
+  [400, false],
+  [440, false],
+  [480, false],
+  [520, false],
+  [560, false],
+  // Only the lower panel reserves an x-axis band (x is shared), so at 600px the
+  // upper panel has room for both label bands above the minimum plot.
+  [600, true],
+])('faceted outside labels retain the minimum plot after each measured header at %ipx', (height, labelled) => {
   const layout = compileChart(
     {
       ...columns,
@@ -109,16 +116,17 @@ it.each([
     },
     { width: 390, height },
   );
-  // 32px labels above the positive bar and below the negative one would leave each
-  // panel under the 60px minimum, so both panels keep their bars and drop the labels.
+  // 32px labels above the positive bar and below the negative one keep their
+  // bands only while each panel stays at the 60px minimum; below that, both panels
+  // keep their bars and drop the labels.
   expect(
     layout.facet!.panels.map((panel) => [
       panel.area.height >= 60,
-      panel.marks.flatMap((mark) => (mark.type === 'rect' ? [mark.label] : [])),
+      panel.marks.flatMap((mark) => (mark.type === 'rect' ? [mark.label?.visible === true] : [])),
     ]),
   ).toEqual([
-    [true, [undefined, undefined]],
-    [true, [undefined, undefined]],
+    [true, [labelled, labelled]],
+    [true, [labelled, labelled]],
   ]);
 });
 

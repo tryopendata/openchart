@@ -48,7 +48,7 @@ import {
 } from '../layout/budget';
 import { computeDimensions } from '../layout/dimensions';
 import { applyDomainEnds } from '../layout/domain-ends';
-import { computeFacetGrid, facetMinHeight, MIN_PANEL_HEIGHT } from '../layout/facet';
+import { computeFacetGrid, MIN_PANEL_HEIGHT } from '../layout/facet';
 import { computeGridlines } from '../layout/gridlines';
 import { createMeasureFn, resolveLayoutPlan } from '../layout/plan';
 import { computeScales } from '../layout/scales';
@@ -63,6 +63,9 @@ import { type HeightContext, isCompactContainer } from './height-context';
 import type { FacetDirection } from './render-spec';
 import { buildSizeScale, sizeScaleDefaultsFor } from './size-scale';
 import { emitSpecWarnings } from './spec-sugar';
+
+/** Re-solves allowed while growing a short grid to its panel minimum. */
+const MAX_GROWTH_PASSES = 3;
 
 export function compileFaceted(
   chartSpec: NormalizedChartSpec,
@@ -121,10 +124,23 @@ export function compileFaceted(
     const dir = facetChannel.sort === 'descending' ? -1 : 1;
     facetValues.sort((a, b) => dir * a.localeCompare(b));
   }
-  const effectiveColumns = facetDirection === 'column' ? facetValues.length : facetChannel.columns;
+  const effectiveColumns =
+    facetDirection === 'column'
+      ? (facetChannel.columns ?? facetValues.length)
+      : facetChannel.columns;
   const hasOutsideReferences = chartSpec.annotations.some(
     (a) => a.type === 'refline' && a.labelPlacement === 'outside' && !!a.label,
   );
+
+  // Resolve scale: defaults depend on facet direction.
+  // row: x shared (comparable values), y independent (different categories)
+  // column: y shared (comparable values), x independent (different categories)
+  // wrap: both shared (original facet behavior)
+  const resolveConfig = chartSpec.resolve;
+  const xDefault: ResolveMode = facetDirection === 'column' ? 'independent' : 'shared';
+  const yDefault: ResolveMode = facetDirection === 'row' ? 'independent' : 'shared';
+  const yResolve = resolveConfig?.scale?.y ?? yDefault;
+  const xResolve = resolveConfig?.scale?.x ?? xDefault;
 
   // Figure-level plan, budget and grid for one container height. Chrome and
   // legend are measured against a representative single-panel spec over the
@@ -185,26 +201,18 @@ export function compileFaceted(
                 availableHeight: height,
                 measureText: measureLabel,
               }),
-            innerAxisWidth:
-              (chartSpec.resolve?.scale?.y ??
-                (facetDirection === 'row' ? 'independent' : 'shared')) === 'independent'
-                ? plan.leftGutter
-                : 0,
+            innerAxisWidth: yResolve === 'independent' ? plan.leftGutter : 0,
           }
         : undefined;
     const grid = computeFacetGrid(
       facetValues,
       effectiveColumns,
       dims.chartArea,
-      { left: 0, bottom: plan.xAxisExtent },
+      { left: 0, bottom: plan.xAxisExtent, innerRowAxes: xResolve === 'independent' },
       hasOutsideReferences
         ? {
             measure: sizing.reserves.referenceAt,
-            innerAxisWidth:
-              (chartSpec.resolve?.scale?.y ??
-                (facetDirection === 'row' ? 'independent' : 'shared')) === 'independent'
-                ? plan.leftGutter
-                : 0,
+            innerAxisWidth: yResolve === 'independent' ? plan.leftGutter : 0,
           }
         : undefined,
       valueInsets,
@@ -217,20 +225,23 @@ export function compileFaceted(
 
   let solved = solve(initial);
   // Panels too short: grow the container to the grid's minimum and re-solve
-  // the figure once at that height (strategy, watermark, reserve, plan, budget).
+  // the figure at that height (strategy, watermark, reserve, plan, budget).
+  // A taller figure can cross a threshold (padding step, restored chrome,
+  // admitted value-label bands) that takes back some of the growth, so keep
+  // growing by the remaining shortfall, a bounded number of times.
   let heightGrowth = 0;
-  if (
+  for (
+    let pass = 0;
+    pass < MAX_GROWTH_PASSES &&
     growTo &&
     solved.grid.panels.length > 0 &&
-    solved.grid.panels[0].area.height < MIN_PANEL_HEIGHT
+    solved.grid.panels[0].area.height < MIN_PANEL_HEIGHT - 1e-6;
+    pass++
   ) {
-    const neededChartHeight =
-      solved.grid.minimumHeight ?? facetMinHeight(facetValues.length, solved.grid.columns);
-    const growth = neededChartHeight - solved.dims.chartArea.height;
-    if (growth > 0) {
-      heightGrowth = growth;
-      solved = solve(growTo(initial.options.height + growth));
-    }
+    const growth = solved.grid.minimumHeight - solved.dims.chartArea.height;
+    if (growth <= 1e-6) break;
+    heightGrowth += growth;
+    solved = solve(growTo(initial.options.height + heightGrowth));
   }
   const { plan, dims, grid } = solved;
   const { options, strategy, watermark, noteReserve } = solved.sizing;
@@ -246,16 +257,6 @@ export function compileFaceted(
     plan.xAxisExtent,
     dims.effectiveAxisGap,
   );
-
-  // Resolve scale: defaults depend on facet direction.
-  // row: x shared (comparable values), y independent (different categories)
-  // column: y shared (comparable values), x independent (different categories)
-  // wrap: both shared (original facet behavior)
-  const resolveConfig = chartSpec.resolve;
-  const xDefault: ResolveMode = facetDirection === 'column' ? 'independent' : 'shared';
-  const yDefault: ResolveMode = facetDirection === 'row' ? 'independent' : 'shared';
-  const yResolve = resolveConfig?.scale?.y ?? yDefault;
-  const xResolve = resolveConfig?.scale?.x ?? xDefault;
 
   // Compute shared scale domains from the full dataset (when shared)
   const fullScales = computeScales(panelSpec, chartArea, renderSpec.data, theme.locale);
@@ -413,18 +414,22 @@ export function compileFaceted(
         label: undefined,
         domainLine: false,
         tickMarks: false,
+        // Nothing is drawn past the panel edge any more.
+        extent: 0,
       };
     }
 
-    // Strip x-axis tick labels from non-bottom panels for row faceting.
-    const isBottomRow = gridPanel.row === grid.rows - 1;
-    if (xResolve === 'shared' && facetDirection === 'row' && !isBottomRow && panelAxes.x) {
+    // Strip x-axis tick labels from panels the grid gave no axis band: with a
+    // shared x, only the lowest panel in each column draws it (gridlines stay).
+    if (!gridPanel.showsXAxis && panelAxes.x) {
       panelAxes.x = {
         ...panelAxes.x,
         ticks: [],
         label: undefined,
         domainLine: false,
         tickMarks: false,
+        // Nothing is drawn past the panel edge any more.
+        extent: 0,
       };
     }
 
@@ -525,6 +530,17 @@ export function compileFaceted(
       },
     });
   }
+
+  // As in a single chart, the bottom row's x axis hangs below the chart area,
+  // so bottom chrome (source, notes, attribution) anchors below its measured
+  // extent rather than at the area's edge.
+  const bottomRowAxisExtent = Math.max(
+    0,
+    ...panelLayouts
+      .filter((_, index) => grid.panels[index].row === grid.rows - 1)
+      .map((panel) => panel.axes.x?.extent ?? 0),
+  );
+  dims.chrome.bottomAnchorY = chartArea.y + chartArea.height + bottomRowAxisExtent;
 
   // Facets share one note band. Outside the budget it holds the drawn notes,
   // added here; under a reserve this reconciles a measurement overflow. Either

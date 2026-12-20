@@ -64,6 +64,25 @@ for (const reviewed of [true, false]) {
   });
 }
 
+test('a keyword bump from a prerelease asks for the version instead of guessing', async () => {
+  const repo = await releaseRepo();
+  try {
+    for (const name of PACKAGES)
+      await writeFile(join(repo.root, 'packages', name, 'package.json'), '{"version":"8.9.0-rc.1"}\n');
+    for (const bump of ['patch', 'minor', 'major']) {
+      const { status, stdout, stderr } = repo.release({ CI: 'true' }, [bump, '--dry-run']);
+      assert.equal(status, 1, stdout);
+      assert.match(stderr, /8\.9\.0-rc\.1 is a prerelease; pass the next version explicitly/);
+      assert.doesNotMatch(stdout, /NaN/);
+    }
+    const explicit = repo.release({ CI: 'true' }, ['8.9.0-rc.2', '--dry-run']);
+    assert.equal(explicit.status, 0, explicit.stderr);
+    assert.match(explicit.stdout, /Releasing: 8\.9\.0-rc\.1 -> 8\.9\.0-rc\.2 \(dry run\)/);
+  } finally {
+    await repo.cleanup();
+  }
+});
+
 test('untracked files do not block a release', async () => {
   const repo = await releaseRepo();
   try {

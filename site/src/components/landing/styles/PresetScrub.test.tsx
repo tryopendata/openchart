@@ -134,14 +134,21 @@ describe("the house-style scrub", () => {
     const user = userEvent.setup();
     const { container } = render(scrub());
     // Wait for GSAP to load and reach the island, then change stop.
-    await act(() => loadMotionTools());
+    const { gsap } = await act(() => loadMotionTools());
     expect(screen.getByRole("button", { name: "Wire" })).toBeEnabled();
-    await user.click(screen.getByRole("button", { name: "Wire" }));
-    expect(container.querySelector("[data-pinned]")).toBeNull();
-    expect(presetName(container)).toEqual(["Wire"]);
-    const outgoing = container.querySelectorAll(".scrub-out");
-    expect(outgoing.length).toBe(2);
-    expect(within(outgoing[0] as HTMLElement).getByText("Essay")).toBeInTheDocument();
+    // Hold GSAP's clock so the crossfade can't finish before the old copy is checked:
+    // the fade runs on real time, and a runner that stalls for one beat would end it.
+    gsap.globalTimeline.pause();
+    try {
+      await user.click(screen.getByRole("button", { name: "Wire" }));
+      expect(container.querySelector("[data-pinned]")).toBeNull();
+      expect(presetName(container)).toEqual(["Wire"]);
+      const outgoing = container.querySelectorAll(".scrub-out");
+      expect(outgoing.length).toBe(2);
+      expect(within(outgoing[0] as HTMLElement).getByText("Essay")).toBeInTheDocument();
+    } finally {
+      gsap.globalTimeline.resume();
+    }
     await waitFor(() => expect(container.querySelectorAll(".scrub-out")).toHaveLength(0), {
       timeout: 2000,
     });

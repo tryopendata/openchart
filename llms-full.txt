@@ -2122,7 +2122,7 @@ Three encoding channels drive faceting. They are mutually exclusive: `row` and `
 | ----------------- | ---------------------------------- | ------------------------------------------- |
 | `encoding.facet`  | Wrap grid (`columns` wide)         | x and y both shared                         |
 | `encoding.row`    | Vertical stack, one column         | x shared, y independent per panel           |
-| `encoding.column` | Single row of side-by-side panels  | y shared, x independent per panel           |
+| `encoding.column` | Side-by-side row, wraps below 200px | y shared, x independent per panel           |
 
 ### FacetChannel
 
@@ -2132,7 +2132,7 @@ Unlike positional channels, a facet channel carries no scale or axis config -- i
 | --------- | --------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------- |
 | `field`   | `string`                                | (required)    | Data field to partition by. Each unique value produces one panel. Must exist in the data.          |
 | `type`    | `'nominal' \| 'ordinal'`                | (required)    | Must be categorical. Other field types fail validation.                                            |
-| `columns` | `number`                                | auto          | Wrap grid width (`facet` channel only; `row` forces 1 column, `column` uses one panel per value). Must be a positive integer. Auto picks `min(ceil(sqrt(n)), what fits at the 200px panel minimum)`. |
+| `columns` | `number`                                | auto          | Panels per row. On `facet` it sets the wrap grid width; auto picks `min(ceil(sqrt(n)), what fits at the 200px panel minimum)`. On `column` it caps the row (default: one panel per value). `row` ignores it and always uses 1 column. Must be a positive integer. Panels that would fall under 200px wrap to fewer columns. |
 | `sort`    | `'ascending' \| 'descending' \| null`   | `'ascending'` | Panel order. `null` keeps data order (first appearance).                                           |
 
 ### resolve
@@ -2149,7 +2149,7 @@ interface ResolveConfig {
 
 The facet compile path currently honors `resolve.scale.x` and `resolve.scale.y`; the other keys exist on the type (Vega-Lite aligned) but are not yet consumed.
 
-Shared scales compute one domain from the full dataset so panels are directly comparable. Independent scales fit each panel's own domain so each panel fills its frame. When a scale is shared, redundant tick labels are stripped: y-axis labels render only on the leftmost column, and row-faceted panels show x-axis labels only on the bottom panel.
+Shared scales compute one domain from the full dataset so panels are directly comparable. Independent scales fit each panel's own domain so each panel fills its frame. When a scale is shared, redundant tick labels are stripped: y-axis labels render only on the leftmost column, and x-axis labels only on the lowest panel in each column (a panel above an empty slot in a ragged last row keeps its own). Rows without x-axis labels reserve no space for them.
 
 ### Layout behavior
 
@@ -6561,7 +6561,7 @@ Three facet channels, all taking the same `{ field, type, sort }` shape:
 
 - `encoding.facet` -- wrap grid. Panels flow left-to-right and wrap; `columns` controls the grid width (auto-computed when omitted). Both scales are shared by default.
 - `encoding.row` -- vertically stacked panels, one per value. Shares the x-axis by default; each panel gets its own y-axis. Good for directional comparisons like "same value axis, different categories per panel".
-- `encoding.column` -- side-by-side panels in a single row. Shares the y-axis by default; each panel gets its own x-axis.
+- `encoding.column` -- side-by-side panels in a single row, wrapping when panels would fall under the minimum width. `columns` caps the panels per row. Shares the y-axis by default; each panel gets its own x-axis.
 
 The channels are mutually exclusive: `row` + `column` together is rejected (no cross-product faceting yet), as is combining either with `facet`.
 
@@ -6580,7 +6580,7 @@ const spec = {
 };
 ```
 
-Shared scales keep panels directly comparable; independent scales let each panel fill its frame so the shape reads, not the level. When a scale is shared, redundant tick labels are stripped: y-axis labels render only on the leftmost column, and row-faceted panels show x-axis labels only on the bottom panel.
+Shared scales keep panels directly comparable; independent scales let each panel fill its frame so the shape reads, not the level. When a scale is shared, redundant tick labels are stripped: y-axis labels render only on the leftmost column, and x-axis labels only on the lowest panel in each column.
 
 Each panel compiles as a regular chart with a header showing the facet value. Panels have a 200px minimum width (columns degrade responsively below that) and the figure grows taller when panels would fall under 100px.
 

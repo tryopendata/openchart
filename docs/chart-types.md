@@ -785,7 +785,7 @@ Three facet channels, all taking the same `{ field, type, sort }` shape:
 
 - `encoding.facet` -- wrap grid. Panels flow left-to-right and wrap; `columns` controls the grid width (auto-computed when omitted). Both scales are shared by default.
 - `encoding.row` -- vertically stacked panels, one per value. Shares the x-axis by default; each panel gets its own y-axis. Good for directional comparisons like "same value axis, different categories per panel".
-- `encoding.column` -- side-by-side panels in a single row. Shares the y-axis by default; each panel gets its own x-axis.
+- `encoding.column` -- side-by-side panels in a single row, wrapping when panels would fall under the minimum width. `columns` caps the panels per row. Shares the y-axis by default; each panel gets its own x-axis.
 
 The channels are mutually exclusive: `row` + `column` together is rejected (no cross-product faceting yet), as is combining either with `facet`.
 
@@ -804,7 +804,7 @@ const spec = {
 };
 ```
 
-Shared scales keep panels directly comparable; independent scales let each panel fill its frame so the shape reads, not the level. When a scale is shared, redundant tick labels are stripped: y-axis labels render only on the leftmost column, and row-faceted panels show x-axis labels only on the bottom panel.
+Shared scales keep panels directly comparable; independent scales let each panel fill its frame so the shape reads, not the level. When a scale is shared, redundant tick labels are stripped: y-axis labels render only on the leftmost column, and x-axis labels only on the lowest panel in each column.
 
 Each panel compiles as a regular chart with a header showing the facet value. Panels have a 200px minimum width (columns degrade responsively below that) and the figure grows taller when panels would fall under 100px.
 

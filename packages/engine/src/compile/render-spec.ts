@@ -108,12 +108,10 @@ export function desugarRowColumn(
   const desugared = { ...renderSpec.encoding } as Record<string, unknown>;
   delete desugared.row;
   delete desugared.column;
-  desugared.facet = {
-    field: channel.field,
-    type: channel.type,
-    sort: channel.sort,
-    ...(direction === 'row' ? { columns: 1 } : {}),
-  };
+  // Carry the whole channel so no authored option is lost in translation. A
+  // row facet is one column by definition; a column facet keeps `columns` as
+  // its per-row cap (compileFaceted defaults it to every panel).
+  desugared.facet = { ...channel, ...(direction === 'row' ? { columns: 1 } : {}) };
   const chartDesugared = { ...chartSpec.encoding } as Record<string, unknown>;
   delete chartDesugared.row;
   delete chartDesugared.column;

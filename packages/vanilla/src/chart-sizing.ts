@@ -12,12 +12,7 @@ import type {
   LayerSpec,
 } from '@opendata-ai/openchart-core';
 import { isLayerSpec } from '@opendata-ai/openchart-core';
-import {
-  compileChart,
-  compileLayer,
-  facetMinHeight,
-  legendGap,
-} from '@opendata-ai/openchart-engine';
+import { compileChart, compileLayer, legendGap } from '@opendata-ai/openchart-engine';
 
 /**
  * Fallback height when the container doesn't constrain height. For
@@ -308,9 +303,9 @@ function recordSinks(options: Sinks): { sinks: Sinks; replay: () => void } {
  * the KPI metrics bar. topPad and the axis gap are plot clearance, not
  * chrome — they stay inside the budget.
  *
- * For faceted charts, extra rows beyond what the base budget can fit
- * also contribute: each additional row needs space for the panel itself
- * plus its header and gap.
+ * A facet grid too tall for the budget needs nothing here: the engine grows
+ * the grid to its panel minimum itself (compileFaceted) and returns the
+ * figure at that height, so estimating rows again would count them twice.
  */
 function verticalOverheads(layout: ChartLayout, width: number): number {
   // Sum EVERY top legend, not just the primary. A chart can carry a color
@@ -326,23 +321,12 @@ function verticalOverheads(layout: ChartLayout, width: number): number {
     if (hasContent) topLegendBlock += legend.bounds.height + legendGap(width);
   }
 
-  let facetGrowth = 0;
-  if (layout.facet) {
-    const needed = facetMinHeight(layout.facet.panels.length, layout.facet.columns);
-    const budgetForPanels =
-      FALLBACK_HEIGHT - layout.chrome.topHeight - layout.chrome.bottomHeight - topLegendBlock;
-    if (needed > budgetForPanels) {
-      facetGrowth = needed - budgetForPanels;
-    }
-  }
-
   return Math.max(
     0,
     layout.chrome.topHeight +
       layout.chrome.bottomHeight +
       topLegendBlock +
       (layout.metrics?.height ?? 0) +
-      facetGrowth +
       (layout.chrome.grownHeight !== undefined ? (layout.chrome.noteBandHeight ?? 0) : 0) -
       (layout.chrome.grownHeight ?? 0),
   );

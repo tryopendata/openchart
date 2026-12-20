@@ -166,13 +166,15 @@ describe('packed release consumers', () => {
     assert.deepEqual(types.diagnostics, []);
     assert.deepEqual(types.unpackagedFiles, []);
     const { result, loadedFiles } = runConsumer(bare, 'automatic-height.mts');
-    // Each sizing pass subtracts an extra pixel of facet growth with 13px ticks.
+    // The engine grows this grid only to its 100px panel minimum (the last row's
+    // axis band is the bottom margin, not a second reservation), so the caller's
+    // two passes settle at the same height for 12px and 13px ticks.
     assert.deepEqual(result, {
       facetMinHeight: 300,
       legendGap: [0, 8],
       facetPanels: 4,
-      automaticHeight: 465,
-      heightWithV9Ticks: 467,
+      automaticHeight: 492.5,
+      heightWithV9Ticks: 492.5,
     });
     assert.deepEqual(unpackagedFiles(loadedFiles, bare), []);
   });

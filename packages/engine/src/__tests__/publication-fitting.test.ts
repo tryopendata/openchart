@@ -186,19 +186,19 @@ describe('faceted panels draw ticks at the plan’s fitted sizes', () => {
     const faceted = compileChart(columns(), { width: 360, height: 500 });
     const single = compileChart(columns(undefined, false), { width: 360, height: 500 });
     expect(single.axes.x?.tickLabelStyle.fontSize).toBe(12);
-    for (const panel of faceted.facet!.panels) {
-      expect(panel.axes.x?.tickLabelStyle.fontSize).toBe(12);
-      expect(panel.axes.x?.ticks.map((tick) => tick.label)).toEqual(regions);
-    }
+    // The stacked panels share x, so only the lower one draws tick labels.
+    const [upper, lower] = faceted.facet!.panels;
+    expect(upper.axes.x?.ticks).toEqual([]);
+    expect(lower.axes.x?.tickLabelStyle.fontSize).toBe(12);
+    expect(lower.axes.x?.ticks.map((tick) => tick.label)).toEqual(regions);
   });
 
   it('thins an explicit 13px x axis instead of shrinking it', () => {
     const layout = compileChart(columns(sizedTheme(13)), { width: 360, height: 500 });
-    for (const panel of layout.facet!.panels) {
-      expect(panel.axes.x?.tickLabelStyle.fontSize).toBe(13);
-      expect(panel.axes.x?.ticks.map((tick) => tick.label)).toEqual(
-        regions.filter((_, index) => index % 2 === 1),
-      );
-    }
+    const lower = layout.facet!.panels.at(-1)!;
+    expect(lower.axes.x?.tickLabelStyle.fontSize).toBe(13);
+    expect(lower.axes.x?.ticks.map((tick) => tick.label)).toEqual(
+      regions.filter((_, index) => index % 2 === 1),
+    );
   });
 });

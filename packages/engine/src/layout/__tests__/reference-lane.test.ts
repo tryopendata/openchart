@@ -405,9 +405,10 @@ describe('facet grid lane admission', () => {
     // Too short for the panel minimum: the lane is what fits a minimum-height
     // row (20 + 100 + 24 + lane, lane <= 25%): 10px labels give 42 (fits 46.5),
     // then 60 (over 51). minimumHeight includes it, and the grown grid agrees.
+    // The one row's 24px axis band hangs below the grid area, outside it.
     const { panels, minimumHeight } = grid(100, 10);
     expect(panels[0].referenceReserve!.rows.map((r) => r.members)).toEqual([[0]]);
-    expect(minimumHeight).toBeCloseTo(20 + 100 + 24 + 42);
+    expect(minimumHeight).toBeCloseTo(20 + 100 + 42);
     const grown = grid(minimumHeight!, 10);
     expect(grown.panels[0].area.height).toBeCloseTo(100);
     expect(grown.panels[0].referenceReserve!.rows.map((r) => r.members)).toEqual([[0]]);

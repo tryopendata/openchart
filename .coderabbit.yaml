@@ -3,7 +3,6 @@ language: "en-US"
 enable_free_tier: true
 reviews:
   profile: "chill" # Options: "assertive", "chill", "friendly"
-  request_reviews_from_completions: true
   auto_review:
     enabled: true
     ignore_title_keywords: ["WIP", "draft"]
