@@ -18,7 +18,9 @@ jobs:
     # Skip on release commits - publish job already runs build/typecheck/test
     if: "!startsWith(github.event.head_commit.message || '', 'release:')"
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # Green runs take 7-9.5 minutes (the unit suite alone up to ~8); a 10 minute
+    # limit cancelled a run whose tests had all passed.
+    timeout-minutes: 20
 
     permissions:
       contents: read
