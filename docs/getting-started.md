@@ -194,7 +194,8 @@ const spec = {
   },
   chrome: {
     title: "Language popularity",
-    subtitle: "2024 developer survey results",
+    subtitle: "Share of respondents, %",
+    source: "Source: Illustrative data",
   },
 };
 ```
