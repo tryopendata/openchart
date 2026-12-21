@@ -38,6 +38,7 @@ import { resolveChromeLayout } from '../layout/shared';
 import { scopeTooltipContent } from '../tooltips/metadata';
 import { compilePreparedChart } from './chart';
 import type { InternalCompileOptions, LeafContext } from './internal-options';
+import { buildLayerA11y } from './layer-accessibility';
 import { type DomainSources, type LayerDocument, layerDiagnosticRouter } from './layer-diagnostics';
 import { sharePositions } from './layer-scales';
 import { type PreparedChart, prepareCheckedChart } from './prepare';
@@ -262,6 +263,7 @@ export function compileLayer(
       shared.leaves,
       primaryContext.plan?.endpointNamesOnlyWidth !== undefined,
     ),
+    a11y: buildLayerA11y(shared.leaves, allMarks, primaryLayout),
     marks: allMarks,
     tooltipDescriptors,
   };
@@ -708,8 +710,8 @@ function compileLayerIndependent(
       y: layout0.axes.y,
       y2: y2Axis,
     },
+    a11y: buildLayerA11y(prepared, marks, layout0),
     marks,
-
     tooltipDescriptors: mergedTooltips,
   };
 }
