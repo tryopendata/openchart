@@ -24,7 +24,7 @@ All types are importable from `@opendata-ai/openchart-core` or from the convenie
 - [Marks](reference/marks.md): the channels each mark takes, a complete spec for each common chart, and canvas mark mode.
 - [Chrome, labels and legends](reference/chrome.md): title, subtitle, source, byline and footer, value labels, endpoint labels and the legend.
 - [Transforms](reference/transforms.md): filter, bin, calculate, timeUnit, aggregate, joinaggregate, fold, window and density.
-- [Annotations](reference/annotations.md): text callouts, ranges and reference lines.
+- [Annotations](reference/annotations.md): text callouts, solid or hatched ranges, reference lines and responsive editing.
 - [Animation](reference/animation.md): presets, entrance and update phases, and data-update transitions.
 - [Theme](reference/theme.md): `ThemeConfig` overrides and the `DarkMode` setting.
 - [TableSpec](reference/table-spec.md): data tables, `ColumnConfig` and the column visual types.
@@ -108,7 +108,7 @@ All builders accept field names as strings (auto-infer type from data) or full `
 | `color`       | `FieldRef`     | Color encoding for series differentiation. |
 | `size`        | `FieldRef`     | Size encoding (bubble charts).             |
 | `chrome`      | `Chrome`       | Editorial chrome.                          |
-| `annotations` | `Annotation[]` | Annotations.                               |
+| `annotations` | `Annotation[]` | [Callouts, ranges and reference lines](reference/annotations.md). |
 | `responsive`  | `boolean`      | Responsive behavior.                       |
 | `theme`       | `ThemeConfig`  | Theme overrides.                           |
 | `watermark`   | `boolean`      | Whether to show the OpenChart watermark. Mount/compile options take precedence over the spec; defaults to `true`. |

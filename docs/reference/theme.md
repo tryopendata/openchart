@@ -47,12 +47,12 @@ Single colors accept `TokenValue` (`string | { light: string; dark: string }`). 
 | `colors.gridline` | `rgba(0,0,0,0.05)` | Grid lines |
 | `colors.hairline` | `rgba(0,0,0,0.14)` | Axis domain lines and structural separators |
 | `colors.axis` | `#71717a` | Tick label text |
-| `colors.annotationLabel` | `#333333` | Primary callout ink |
-| `colors.annotationMuted` | `#6b7280` | Subtitle and note ink |
-| `colors.annotationLeader` | `#8f8f8f` | Quiet connector ink |
-| `colors.annotationRule` | `#888888` / `#9ca3af` | Reference line ink, light/dark |
-| `colors.annotationRangeFill` | `#f0c040` | Range fill before opacity |
-| `colors.annotationMarkerFill` / `annotationPlate` | Resolved neutral surface | Marker interior and label plate; explicit colors win |
+| `colors.annotationLabel` | `#27272a` / `#d1d5db` | Callout text and numbered discs |
+| `colors.annotationMuted` | `#52525b` / `#9ca3af` | Subtitles and automatic line and range labels |
+| `colors.annotationLeader` | `#85858a` / `#9aa0a6` | Leaders without arrowheads and open rings |
+| `colors.annotationRule` | `#6b6b70` / `#9ca3af` | Reference line stroke |
+| `colors.annotationRangeFill` | `#09090b` / `#fafafa` | Range tint or hatch color before opacity |
+| `colors.annotationMarkerFill` / `annotationPlate` | Resolved neutral surface | Open ring interior or series dot outline, and label background |
 
 Generic `annotationFill` and `annotationText` retain their other uses. See [Theming tokens](../theming-tokens.md) for the complete token and dark-mode mapping.
 

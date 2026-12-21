@@ -29,10 +29,10 @@ v10 checks authored options before it expands shorthand or lays out a chart. A m
 
 When a sequence rejects an update through `onSequenceDiagnostic`, `chart.update()` returns `false` and keeps the previous view. Successful updates still return `undefined`. If you maintain your own adapter, check for `=== false` before saving a draft as accepted.
 
-Run `migrateSpecV9` on a copy of each saved document and keep the original until you have reviewed the result. In this example, correcting a typo preserves the subtitle.
+If you have saved callout offsets, run [`migrateSpecV10` once on the original v9 document](#annotations). Pass its copy to `migrateSpecV9` for structural repairs. For other documents, use `migrateSpecV9` directly. In this example a callout needs repositioning and a misspelled subtitle needs a manual correction.
 
 ```ts
-import { migrateSpecV9 } from '@opendata-ai/openchart-engine';
+import { migrateSpecV9, migrateSpecV10 } from '@opendata-ai/openchart-engine';
 
 const saved = {
   mark: 'bar',
@@ -41,23 +41,31 @@ const saved = {
     x: { field: 'place', type: 'nominal' },
     y: { field: 'change', type: 'quantitative' },
   },
+  annotations: [
+    { type: 'text', x: 'North', y: 12, text: '**Peak**', anchor: 'top', offset: { dy: -8 } },
+  ],
   chrome: { subtitel: 'Change since 2020, in percent' },
 };
 
-const report = migrateSpecV9(saved);
+const offsets = migrateSpecV10(saved);
+console.log(offsets.repairs, offsets.notices ?? []);
+const report = migrateSpecV9(offsets.spec);
 for (const issue of report.errors) {
   console.log(issue.path, issue.message, issue.suggestion);
 }
 
+if (!report.spec || typeof report.spec !== 'object') throw new Error('Expected a chart');
 const corrected = migrateSpecV9({
-  ...saved,
+  ...report.spec,
   chrome: { subtitle: saved.chrome.subtitel },
 });
 if (!corrected.valid) throw new Error(JSON.stringify(corrected.errors));
 console.log(corrected.spec, corrected.repairs);
 ```
 
-The helper leaves your input untouched. Inspect `repairs` for each changed path, its previous and new values, and the reason. Save the returned `spec` only after checking `valid` and reviewing those changes. The helper can move a chart’s top-level string `source` into `chrome.source` when the destination is free. Resolve conflicting credits yourself. Even with `stripUnknown`, the helper keeps credits on nested layers and marks for review. Decide which sources belong in the shared `chrome.source`.
+Both helpers leave your input untouched. Inspect `repairs` for each changed path, its previous and new values, and the reason. Save the returned `spec` only after checking `valid` and reviewing those changes.
+
+`migrateSpecV9` can move a chart’s top-level string `source` into `chrome.source` when the destination is free. Resolve conflicting credits yourself. Even with `stripUnknown`, the helper keeps credits on nested layers and marks for review. Decide which sources belong in the shared `chrome.source`.
 
 - **Unknown options** stay in the copy by default. Use `{ stripUnknown: true }` only after confirming that you want to discard the values. In this example it would delete the subtitle. The helper can remove confirmed unknown fields in closed configuration objects. It leaves data columns, arbitrary metadata and ambiguous alternatives alone. It never guesses a replacement for an invalid enum.
 - **Charts** use `mark` or `layer` to identify the document. Remove `type: 'chart'` from saved chart objects. Keep the family discriminator on tables, graphs and other typed families.
@@ -66,6 +74,65 @@ The helper leaves your input untouched. Inspect `repairs` for each changed path,
 - **Sequences** use `migrateSpecV9(companion, { kind: 'sequence' })`. Check the base chart separately, then prepare the sequence with that chart to catch problems that depend on its data.
 
 The published schema checks structure. A valid structure can still fail `validateSpec` if a field references a column absent from the data.
+
+## Annotations
+
+Check saved callouts with `anchor: 'top'` or `'bottom'` and an `offset`. In v9 the text block straddled the point. In v10 its left edge starts there, so keeping the same offset moves the label right by half its width.
+
+Run `migrateSpecV10` **once on the original v9 document**. The helper returns a copy without a version marker. Running it on the repaired copy shifts the label a second time. It only adjusts offsets. If you also need the structural repairs above, run `migrateSpecV9` on the adjusted copy and review both reports.
+
+For a single line estimated to be narrower than 14 em, the helper subtracts half the estimated width from `offset.dx` (initially zero if omitted). It skips drop-lines, which already sat beside the point. A subtitle, an explicit `maxWidth`, a line break or an uncertain fit leaves the offset unchanged and adds a path to `notices`.
+
+Review `notices` even when `valid` is true. Check repaired labels at the original chart width too. A narrow v9 chart could wrap even a short note.
+
+The helper checks chart annotations, layer children and breakpoint overrides. Run `migrateSpecV10(originalCompanion, { kind: 'sequence' })` separately for each v9 sequence companion. Check `errors` before saving. The offset repair ignores `stripUnknown`.
+
+### Callouts and notes
+
+| Setting | v9 | v10 | To keep a v9 choice |
+| --- | --- | --- | --- |
+| Leader attachment | A ray from the block center | A side leader aligns with the first or last line. A vertical leader follows the aligned edge. | Adjust `connectorOffset.from` by hand. There is no center-ray setting. |
+| Leader shape | Straight by default | Straight within 10 degrees of either axis, otherwise a curve | Set `connector: 'straight'`. |
+| Top and bottom anchors | Centered block | Left edge on the point. An unpinned block can flip to its right edge near the plot boundary. | Subtract half the block width from `offset.dx`, or use the repair above for saved offsets. |
+| Wrap width | Up to 240px | Up to 14 em (182px at 13px), with a 4 em minimum | Set `maxWidth: 240` for a fixed width. |
+| Default marker | Open ring | A single line or area path within 6px supplies the dot color. A scatter ring clears the point. | Set `dot: true` for the standard ring or `dot: { fill: '#fff' }` for a white center. |
+| Automatic placement | Diagonals had no extra cost | Favors short horizontal and vertical leaders | Set `anchor` and `offset` to keep a particular position. |
+| Numbered notes | Number in a ring at the point | A 16px disc beside the marker repeats in the list. In a fixed `subtract` layout the list disc can shrink to fit. | The old number style has no switch. Set `responsive: false` on a callout to keep it inline. |
+
+At crossings and on a dual-axis chart's secondary series, the default marker stays an open ring. A dot on an existing endpoint marker still takes its colors.
+
+### Reference lines and ranges
+
+| Setting | v9 | v10 | To keep a v9 choice |
+| --- | --- | --- | --- |
+| Quantitative scale | Dashed, 1px | Dotted, 1.4px | Set `style: 'dashed'`. |
+| Time, UTC, band or point scale | Dashed, 1px | Solid, 1px | Set `style: 'dashed'`. |
+| `style: 'dotted'` | Square-ended 2px dashes with 2px gaps | Round dots | Set `strokeDash: [2, 2]`. |
+| Horizontal line label | Could slide along the line | Tries right then left above the line, then both ends below | Set `labelAnchor: 'left'` or pin with `labelOffset`. |
+| Vertical line label | Inside the plot by default | Beside the line in a row above the plot, inside when space runs out | Set `labelAnchor: 'top'` alone for the old inside position. |
+| Plate and connector | A plate could cover the line and a displaced label could have a connector | Automatic labels have neither | Use `labelPlacement: 'outside'` on a horizontal line for a plate and connector in the right gutter. |
+| Range tint | Yellow at 10% in both modes | Neutral at 6.5% in light mode and 10% in dark mode | Set `fill: '#f0c040'` on one band or `theme: { colors: { annotationRangeFill: '#f0c040' } }` on the chart. |
+| Translucent fill | Another 10% opacity by default | Uses the fill's own alpha | Set `opacity: 0.1` to multiply that alpha again. |
+| Range label | Centered | Top left, or above the plot for a narrow band | Set `labelAnchor: 'top'` to center it. |
+| Range paint order | Above the marks | Below SVG gridlines and marks. Canvas charts keep the previous order. | Set `zIndex: 0` to keep the band in the annotation stack. |
+
+Bar lists still use their own reference strokes. The default is solid, with `4,4` for dashed and `1,3` for dotted.
+
+For a forecast, `fillPattern: 'hatch'` replaces the flat range tint with diagonal lines.
+
+Edits now target the active breakpoint's annotation array. Moving a callout writes its anchor and offset and sets `responsive: false`. Dragging a labeled range moves its label without changing the interval. See [responsive placement and editing](reference/annotations.md#responsive-placement-and-editing) for how to restore automatic placement.
+
+### Annotation colors
+
+Set these fields under `theme.colors`. An opaque range color you supply still gets 10% opacity unless you set `opacity` on the range.
+
+| Field | v9 light / dark | v10 light / dark | To restore v9 |
+| --- | --- | --- | --- |
+| `annotationLabel` | `#333333` / `#d1d5db` | `#27272a` / `#d1d5db` | `{ light: '#333333', dark: '#d1d5db' }` |
+| `annotationMuted` | `#6b7280` / `#9ca3af` | `#52525b` / `#9ca3af` | `{ light: '#6b7280', dark: '#9ca3af' }` |
+| `annotationLeader` | `#8f8f8f` / `#9aa0a6` | `#85858a` / `#9aa0a6` | `{ light: '#8f8f8f', dark: '#9aa0a6' }` |
+| `annotationRule` | `#888888` / `#9ca3af` | `#6b6b70` / `#9ca3af` | `{ light: '#888888', dark: '#9ca3af' }` |
+| `annotationRangeFill` | `#f0c040` / `#f0c040` | `#09090b` / `#fafafa` | `'#f0c040'` |
 
 ## Check custom themes
 
