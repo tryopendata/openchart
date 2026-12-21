@@ -32,7 +32,7 @@ export const annotationsCallout = defineDemo({
       x: {
         field: "gdpPerCapita",
         type: "quantitative",
-        axis: { title: "GDP per person (PPP, constant international $)", format: "$,.0f" },
+        axis: { title: "GDP per person (PPP)", format: "$.2s" },
       },
       y: {
         field: "lifeExpectancy",
@@ -46,15 +46,13 @@ export const annotationsCallout = defineDemo({
         type: "text",
         x: 75489,
         y: 79.2,
-        text: "**United States**\n$75,489 per person, 79.2 years",
-        anchor: "bottom",
-        offset: { dx: -40, dy: 40 },
-        connector: "curve",
+        text: "**United States**\n79.2 years",
       },
     ],
     chrome: {
-      title: "The US has the highest income of these 12 countries, but six of them live longer",
-      subtitle: "GDP per person against life expectancy at birth in 12 large economies",
+      title: "Life expectancy is higher in six countries than in the US",
+      subtitle:
+        "GDP per person in constant international dollars and life expectancy at birth in 12 economies",
     },
   },
 });
@@ -85,14 +83,11 @@ export const annotationsRefline = defineDemo({
       {
         type: "refline",
         y: meanHigh,
-        label: `Average of the monthly highs, ${meanHigh.toFixed(1)}°C`,
-        style: "dashed",
-        strokeWidth: 1.5,
+        label: `Mean **${meanHigh.toFixed(1)}°C**`,
       },
     ],
     chrome: {
-      title:
-        "Seven months of 2023 averaged highs above 18.2°C, the average of Central Park's 12 monthly highs",
+      title: "Monthly highs beat the yearly mean from April through October",
       subtitle: `Average daily high by month, ${CENTRAL_PARK_2023}`,
     },
   },
@@ -122,16 +117,18 @@ export const annotationsRange = defineDemo({
         x1: "2021-07-01",
         x2: "2023-01-01",
         label: "Above 5%",
-        opacity: 0.12,
       },
     ],
     chrome: {
-      title:
-        "US inflation stayed above 5% for seven straight quarters, from mid-2021 to early 2023",
+      title: "US inflation stayed above 5% for seven straight quarters",
       subtitle: INFLATION_SUBTITLE,
     },
   },
 });
+
+const shortCoalNote = {
+  annotations: [{ type: "text" as const, x: "2020", y: 19.6, text: "Coal **19.6%**" }],
+};
 
 export const annotationsHighlight = defineDemo({
   id: "framing/annotations-highlight",
@@ -158,14 +155,11 @@ export const annotationsHighlight = defineDemo({
         x: "2020",
         y: 19.6,
         text: "Coal fell below **20%** in 2020",
-        anchor: "bottom",
-        offset: { dx: 0, dy: 28 },
-        connector: true,
       },
     ],
+    overrides: { compact: shortCoalNote, medium: shortCoalNote },
     chrome: {
-      title:
-        "Coal's share of generation from the six main sources nearly halved between 2016 and 2023",
+      title: "Coal’s share of US electricity nearly halved in seven years",
       subtitle: `${ELECTRICITY_SUBTITLE}. Coal went from 31.2% in 2016 to 16.2% in 2023.`,
     },
   },
