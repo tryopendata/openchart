@@ -46,6 +46,77 @@ for (const [name, encoding] of [
     }
   });
 
+  const axis = name === 'vertical' ? 'y' : 'x';
+  const signed = [
+    { cat: 'A', team: 'red', v: -3 },
+    { cat: 'A', team: 'red', v: 1 },
+    { cat: 'A', team: 'blue', v: 8 },
+    { cat: 'A', team: 'gold', v: -4 },
+    { cat: 'A', team: 'gray', v: 3 },
+    { cat: 'A', team: 'gray', v: -3 },
+  ];
+  function splitSums(stack?: boolean | 'normalize' | 'center' | null) {
+    return compileChart(
+      {
+        mark: 'bar',
+        data: signed,
+        encoding: {
+          ...encoding,
+          color: team,
+          [axis]: stack === undefined ? total : { ...total, stack },
+        },
+      },
+      options,
+    );
+  }
+
+  it.each([undefined, true])(`keeps both signs and zero in ${name} sums with stack %s`, (stack) => {
+    const layout = splitSums(stack);
+    const scale = name === 'vertical' ? layout.yInvert : layout.xInvert;
+    expect([scale?.topData, scale?.bottomData]).toEqual([-6, 8]);
+    // Compare endpoints in data units, including the second negative segment.
+    const { x, y, width, height } = layout.area;
+    expect(
+      layout.marks.map((mark) => {
+        if (mark.type !== 'rect') throw new Error('Expected a bar');
+        const start =
+          name === 'vertical' ? (y + height - mark.y - mark.height) / height : (mark.x - x) / width;
+        const length = name === 'vertical' ? mark.height / height : mark.width / width;
+        return [mark.aria?.label, 14 * start - 6, 14 * (start + length) - 6];
+      }),
+    ).toEqual([
+      ['A, red: −2', expect.closeTo(-2, 6), expect.closeTo(0, 6)],
+      ['A, blue: 8', expect.closeTo(0, 6), expect.closeTo(8, 6)],
+      ['A, gold: −4', expect.closeTo(-6, 6), expect.closeTo(-2, 6)],
+      ['A, gray: 0', expect.closeTo(8, 6), expect.closeTo(8, 6)],
+    ]);
+  });
+
+  it.each([
+    'normalize',
+    'center',
+  ] as const)(`reports unsupported signed ${name} %s stacks and keeps grouped sums`, (stack) => {
+    expect(() => splitSums(stack)).toThrow(
+      expect.objectContaining({
+        code: 'INVALID_SPEC',
+        errors: [
+          {
+            code: 'ENCODING_MISMATCH',
+            path: `/encoding/${axis}/stack`,
+            message: `Stack "${stack}" requires nonnegative bar totals, received -2.`,
+            suggestion: `Set stack: null on encoding.${axis} to show signed values separately.`,
+          },
+        ],
+      }),
+    );
+    expect(splitSums(null).marks.map((m) => m.aria?.label)).toEqual([
+      'A, red: −2',
+      'A, blue: 8',
+      'A, gold: −4',
+      'A, gray: 0',
+    ]);
+  });
+
   it(`rejects a detail-only split on a ${name} bar`, () => {
     const spec = { mark: 'bar', data, encoding: { ...encoding, detail: team } };
     expect(validateSpec(spec).errors).toEqual([

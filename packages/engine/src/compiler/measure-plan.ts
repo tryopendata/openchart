@@ -163,9 +163,10 @@ function barDimensions(chart: NormalizedChartSpec) {
   const names = ['facet', 'row', 'column', 'time', band];
   if (binned) names.push('x2');
   const color = encoding.color;
-  if (color && 'field' in color && (color.type === 'nominal' || color.type === 'ordinal'))
-    names.push('color');
-  return names.flatMap((name) => {
+  const hasSeries =
+    color && 'field' in color && (color.type === 'nominal' || color.type === 'ordinal');
+  if (hasSeries) names.push('color');
+  const dimensions = names.flatMap((name) => {
     const channel = (encoding as Input)[name];
     const field = channelField(channel);
     if (!field) return [];
@@ -180,9 +181,10 @@ function barDimensions(chart: NormalizedChartSpec) {
     }
     return [{ name, field, coordinate }];
   });
+  return { dimensions, band, hasSeries };
 }
 
-/** Reject aggregate rows that occupy the same panel, band or interval, and series. */
+/** Check stack compatibility and visible bar identities on the actual aggregate rows. */
 export function validatePreparedMeasures(
   chart: NormalizedChartSpec,
   expanded: Input,
@@ -190,9 +192,23 @@ export function validatePreparedMeasures(
   if (chart.markType !== 'bar') return [];
   const step = finalAggregate(expanded);
   if (!step) return [];
-  const dimensions = barDimensions(chart);
+  const { dimensions, band, hasSeries } = barDimensions(chart);
+  const axis = band === 'x' ? 'y' : 'x';
+  const value = chart.encoding[axis];
+  const checkSign = hasSeries && (value?.stack === 'normalize' || value?.stack === 'center');
   const seen = new Map<string, DataRow>();
   for (const row of chart.data) {
+    if (checkSign) {
+      const total = finiteNumber(row[value.field]);
+      if (total !== undefined && total < 0)
+        return [
+          mismatch(
+            jsonPointer('encoding', axis, 'stack'),
+            `Stack "${value.stack}" requires nonnegative bar totals, received ${total}.`,
+            `Set stack: null on encoding.${axis} to show signed values separately.`,
+          ),
+        ];
+    }
     const key = JSON.stringify(dimensions.map(({ field, coordinate }) => coordinate(row[field])));
     const prior = seen.get(key);
     if (!prior) {

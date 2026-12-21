@@ -150,6 +150,52 @@ describe('binned bar (histogram)', () => {
     }
   });
 
+  it.each([
+    [true, 0, 4, 0.25],
+    ['normalize', 0, 1, 1],
+    ['center', -2, 2, 0.25],
+  ] as const)('fits each bin to its cumulative counts with stack %s and overlaps by default', (stack, min, max, secondHeight) => {
+    const data = [
+      { amount: 0, candidate: 'red' },
+      { amount: 1, candidate: 'red' },
+      { amount: 2, candidate: 'blue' },
+      { amount: 3, candidate: 'blue' },
+      { amount: 12, candidate: 'red' },
+    ];
+    const encoding = {
+      x: { field: 'amount', type: 'quantitative', bin: { step: 10 } },
+      color: { field: 'candidate', type: 'nominal' },
+    };
+    const layout = compile(
+      histogram({ encoding: { ...encoding, y: { aggregate: 'count', stack } } }, data),
+    );
+    expect([layout.yInvert?.topData, layout.yInvert?.bottomData]).toEqual([min, max]);
+    const { x, y, width, height } = layout.area;
+    const bars = layout.marks.filter((m) => m.type === 'rect');
+    for (const bar of bars) {
+      expect(bar.x).toBeGreaterThanOrEqual(x - 1e-6);
+      expect(bar.x + bar.width).toBeLessThanOrEqual(x + width + 1e-6);
+      expect(bar.y).toBeGreaterThanOrEqual(y - 1e-6);
+      expect(bar.y + bar.height).toBeLessThanOrEqual(y + height + 1e-6);
+    }
+    expect(bars.map((b) => [b.aria?.label, (b.y - y) / height, b.height / height])).toEqual([
+      ['red, 0 to 10: 2', expect.closeTo(0.5), expect.closeTo(0.5)],
+      [
+        'red, 10 to 20: 1',
+        expect.closeTo(stack === 'center' ? 0.375 : 1 - secondHeight),
+        expect.closeTo(secondHeight),
+      ],
+      ['blue, 0 to 10: 2', expect.closeTo(0), expect.closeTo(0.5)],
+    ]);
+    const overlap = compile(histogram({ encoding }, data));
+    expect([overlap.yInvert?.topData, overlap.yInvert?.bottomData]).toEqual([0, 2]);
+    expect(overlap.marks.map((m) => m.type === 'rect' && m.height / overlap.area.height)).toEqual([
+      expect.closeTo(1),
+      expect.closeTo(0.5),
+      expect.closeTo(1),
+    ]);
+  });
+
   it('extends the x domain to cover the last bin end', () => {
     const layout = compile(histogram());
     const bars = layout.marks.filter((m): m is RectMark => m.type === 'rect');
