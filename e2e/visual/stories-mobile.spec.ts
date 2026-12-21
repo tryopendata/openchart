@@ -17,6 +17,12 @@ import { captureStory } from './capture';
  */
 
 const stories = [
+  { name: 'v10-annotation-hero', slug: 'features--annotation-hero' },
+  { name: 'v10-annotation-events', slug: 'features--annotation-events' },
+  { name: 'v10-annotation-forecast', slug: 'features--annotation-forecast' },
+  { name: 'v10-annotation-compact', slug: 'features--annotation-compact' },
+  { name: 'v10-annotation-facets', slug: 'features--annotation-facets' },
+  { name: 'v10-annotation-no-lane', slug: 'features--annotation-no-lane' },
   { name: 'v9-reference-labels', slug: 'features--annotation-reference-labels' },
   { name: 'v9-crowded-callouts', slug: 'features--annotation-crowded-callouts' },
   { name: 'v9-notes-sizing', slug: 'features--annotation-notes-sizing' },
