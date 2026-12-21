@@ -10,6 +10,8 @@
 
 | Looking for... | File |
 |---|---|
+| Landing page electricity charts | `site/src/landing/hero.ts` → `buildHeroSpec` supplies the four forms and fuel highlights. `site/src/components/landing/hero/HeroStage.tsx` mounts the live view. |
+| Landing page chart types by purpose | `site/src/landing/vocabulary.ts` selects demos. `site/src/components/shared/tiles/tile-spec.ts` builds compact specs and `site/src/scripts/demo-mount.ts` mounts the live tiles. |
 | Renderer imports | `packages/core/src/internal.ts` exports measured spacing constants. `packages/engine/src/internal.ts` exports connector and flow geometry. Use named imports through the corresponding package's `/internal` entry. |
 | v10 document migration | `packages/engine/src/migration/v9.ts` preflights specs and sequences with `migrateSpecV9`. Repairs live in `v9-repairs.ts`, with pointer and copy logic in `document.ts`. |
 | Installed framework apps and WebGL | `bun run test:packed-browser` runs `scripts/verification/consumers/browser.mjs`. It bundles React, Vue, Svelte and the optional 3D entry from the release tarballs in an isolated consumer. |
