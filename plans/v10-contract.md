@@ -17,15 +17,21 @@ Keep core types independent. Engine owns validation, immutable input planning an
 ## Phases
 
 ### Phase 1: Complete figures and safe public boundaries
+Scaffold: 974c0a3f
 
 Demo: bun run test -- figure-routing renderer-lifetime authored-offsets point-fit
 Test cases: full nested line and points through both compilers with diagnostics, first-leaf inspection warning, rejection of faceted overlays at the author, root and child zero reference lines, structured fixes, wrong families. Exercise all four offsets at zero, one, either edge and invalid integers. Check missing roles, unknown questions and generated figures. Clear and dispose nested identical and stale overrides, reach all keys, reject unknowns. Check explicit fit on and off, bar fill and overall alpha in both orientations and exports.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/engine/src/charts/registry.ts, packages/engine/src/charts/builtin.ts, packages/engine/src/charts/__tests__/registry.test.ts, packages/engine/src/charts/__tests__/renderer-keys.test.ts, packages/engine/src/compile/chart.ts, packages/engine/src/compile/faceted.ts, packages/engine/src/compile/series-summary.ts, packages/engine/src/charts/scatter/playback-frames.ts, packages/engine/src/playback/__tests__/chart-playback.test.ts, packages/engine/README.md | G1 | packages/engine/src/charts/__tests__/renderer-lifetime.test.ts | astra | pending | | overrides survive interleaving |
-| b | M | packages/engine/src/transforms/, packages/engine/src/design/recommend.ts, packages/engine/src/design/__tests__/, packages/engine/src/compiler/validation/chart.ts, packages/engine/src/compiler/validation/raw-chart.ts, packages/engine/src/compiler/validation/__tests__/ | B | packages/engine/src/compiler/__tests__/authored-offsets.test.ts | astra | pending | | correct guard at both boundaries |
-| c | M | packages/engine/src/charts/bar/, packages/engine/src/charts/column/, packages/engine/src/charts/scatter/index.ts, packages/engine/src/charts/scatter/__tests__/, packages/engine/src/charts/post-process.ts, packages/core/src/helpers/, packages/core/src/types/mark.ts, packages/vanilla/src/, packages/engine/src/__tests__/, examples/src/ | E | packages/engine/src/compile/__tests__/point-fit.test.ts | astra | pending | | paint and explicit fit |
+| a | M | packages/engine/src/charts/registry.ts, packages/engine/src/charts/builtin.ts, packages/engine/src/charts/__tests__/registry.test.ts, packages/engine/src/charts/__tests__/renderer-keys.test.ts, packages/engine/src/compile/chart.ts, packages/engine/src/compile/faceted.ts, packages/engine/src/compile/series-summary.ts, packages/engine/src/charts/scatter/playback-frames.ts, packages/engine/src/playback/__tests__/chart-playback.test.ts, packages/engine/README.md | G1 | packages/engine/src/charts/__tests__/renderer-lifetime.test.ts | astra | running | t3/renderer-lifetime-contract | overrides survive interleaving |
+| b | M | packages/engine/src/transforms/, packages/engine/src/design/recommend.ts, packages/engine/src/design/__tests__/, packages/engine/src/compiler/validation/chart.ts, packages/engine/src/compiler/validation/raw-chart.ts, packages/engine/src/compiler/validation/__tests__/ | B | packages/engine/src/compiler/__tests__/authored-offsets.test.ts | astra | running | t3/offset-recommendation-guards | correct guard at both boundaries |
+| c | M | packages/engine/src/charts/bar/, packages/engine/src/charts/column/, packages/engine/src/charts/scatter/index.ts, packages/engine/src/charts/scatter/__tests__/, packages/engine/src/charts/post-process.ts, packages/core/src/helpers/, packages/vanilla/src/, packages/engine/src/__tests__/, examples/src/ | E | packages/engine/src/compile/__tests__/point-fit.test.ts | astra | running | t3/v10-regression-fill-opacity | paint and explicit fit |
+| d | M | packages/core/src/types/, packages/core/src/index.ts, packages/core/src/__tests__/ | F | | astra | running | t3/core-input-types | authored input prototype |
+
+#### Lane d brief
+
+Implement core's input types and guard overloads in F, including tests. No consumer edits. Preserve canonical calls. Mutations: drop wrapper, require inherited child encoding, narrow wrapper to array. Review: lane because public authoring types.
 
 #### Lane a brief
 

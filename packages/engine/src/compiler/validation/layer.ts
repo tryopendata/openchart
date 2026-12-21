@@ -1,20 +1,36 @@
 /** Layer spec validation, with errors re-rooted from merged leaves to the authored parent. */
 import { jsonPointer, MARK_TYPES } from '@opendata-ai/openchart-core';
+import { inheritLayer, type LayerScope } from '../layer-scope';
 import type { ValidationError } from '../types';
 import { validateSpecDimensions } from './dimensions';
 import { validateFrame } from './frame';
-import { inheritLayer, validateLayerLeaf } from './layer-scope';
+import { validateLayerLeaf } from './layer-scope';
 
 /** Validate the authored layer hierarchy and inherited inputs before flattening. */
 export function validateLayerSpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
-  validateLayer(spec, errors, '');
+  const leaves: LayerScope[] = [];
+  validateLayer(spec, errors, '', leaves);
+  if (leaves.length < 2) return;
+  for (const leaf of leaves) {
+    for (const channel of ['facet', 'row', 'column']) {
+      const owner = leaf.channels.get(channel);
+      if (owner !== undefined)
+        errors.push({
+          path: owner + jsonPointer('encoding', channel),
+          code: 'INVALID_VALUE',
+          message: 'Faceted panels cannot render more than one layer.',
+          suggestion: 'Use one faceted mark or split the layers into separate figures.',
+        });
+    }
+  }
 }
 
 function validateLayer(
   spec: Record<string, unknown>,
   errors: ValidationError[],
   prefix: string,
-  parent?: ReturnType<typeof inheritLayer>,
+  leaves: LayerScope[],
+  parent?: LayerScope,
 ): void {
   const scope = inheritLayer(parent, spec, prefix);
   validateSpecDimensions(spec, errors, prefix);
@@ -40,8 +56,12 @@ function validateLayer(
       continue;
     }
     const childObj = child as Record<string, unknown>;
-    if (Array.isArray(childObj.layer)) validateLayer(childObj, errors, path, scope);
-    else validateLayerLeaf(scope, childObj, path, errors);
+    if (Array.isArray(childObj.layer)) validateLayer(childObj, errors, path, leaves, scope);
+    else {
+      const leaf = inheritLayer(scope, childObj, path);
+      leaves.push(leaf);
+      validateLayerLeaf(leaf, childObj, path, errors);
+    }
   }
 }
 

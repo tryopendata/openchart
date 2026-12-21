@@ -4,25 +4,23 @@
  * Each family imports only its compiler, which its mount already bundles. Sinks are silent
  * because the mount reports warnings again for the draft it accepts.
  */
-import {
-  type BarListSpec,
-  type ChartSpec,
-  type CompileOptions,
-  type GeoMapSpec,
-  type GraphSpec,
-  isLayerSpec,
-  type LayerSpec,
-  type RaceSpec,
-  type SankeySpec,
-  type TableSpec,
-  type TileMapSpec,
+import type {
+  BarListSpec,
+  ChartSpec,
+  CompileOptions,
+  GeoMapSpec,
+  GraphSpec,
+  LayerSpec,
+  RaceSpec,
+  SankeySpec,
+  TableSpec,
+  TileMapSpec,
 } from '@opendata-ai/openchart-core';
 import {
   compileBarList,
   compileChart,
   compileGeoMap,
   compileGraph,
-  compileLayer,
   compileSankey,
   compileTable,
   compileTileMap,
@@ -39,8 +37,7 @@ const PREFLIGHT: CompileOptions = {
 
 /** @throws The engine's INVALID_SPEC error for a draft a chart mount would refuse. */
 export function preflightChart(spec: ChartSpec | LayerSpec): void {
-  if (spec && typeof spec === 'object' && isLayerSpec(spec)) compileLayer(spec, PREFLIGHT);
-  else compileChart(spec, PREFLIGHT);
+  compileChart(spec, PREFLIGHT);
 }
 
 /** @throws The engine's INVALID_SPEC error for a draft a table mount would refuse. */

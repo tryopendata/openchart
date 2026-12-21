@@ -16,6 +16,7 @@ import { getBreakpoint, resolveChromeEconomy } from '@opendata-ai/openchart-core
 import { mirrorSidesWarning } from '../charts/bar/mirror-sides';
 import { assertChartInput, normalizeCheckedChart } from '../compiler/chart-kind';
 import type { NormalizedChartSpec } from '../compiler/types';
+import { invalidSpecError } from '../compiler/validation/collect';
 import { validatePreparedLabelPlacement } from '../compiler/validation/label-placement';
 import { runTransforms } from '../transforms';
 import {
@@ -164,10 +165,7 @@ export function prepareCheckedChart(
 
   chartSpec = applySparklineLabelDefault(chartSpec);
   const placementErrors = validatePreparedLabelPlacement(chartSpec);
-  if (placementErrors.length)
-    throw new Error(
-      `Invalid spec:\n${placementErrors.map((error) => `${error.path}: ${error.message}`).join('\n')}`,
-    );
+  if (placementErrors.length) throw invalidSpecError(placementErrors);
   const resolvedAnimation = resolveChartAnimation(rawSpec, bp, chartSpec);
   const crosshair = resolveCrosshair(rawSpec, bp, chartSpec);
 

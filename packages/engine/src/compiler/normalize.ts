@@ -48,6 +48,7 @@ import { normalizeRaceSpec } from '../race/normalize';
 import type { NormalizedSankeySpec } from '../sankey/types';
 import { STATE_CODE_SET } from '../tilemap/layout';
 import type { NormalizedTileMapSpec } from '../tilemap/types';
+import { inheritLayer, type LayerScope } from './layer-scope';
 import { isAreaOrderMark } from './removed-spec-fields';
 import type {
   NormalizedChartSpec,
@@ -784,13 +785,17 @@ export function normalizeChartFamilySpec(
   if (leaves.length === 0) {
     throw new Error('LayerSpec has no leaf chart specs after flattening');
   }
+  warnings.push(
+    'Layer inspection returns only the first mark. Use compileChart to render the whole figure.',
+  );
   return normalizeChartSpec(leaves[0], warnings);
 }
 
 /**
- * Normalize a validated VizSpec, filling in all defaults.
+ * Fill defaults on a canonical spec with unwrapped rows and resolved shorthand.
+ * For layers this inspects only the first leaf. Use compileChart for a complete figure.
  *
- * @param spec - A validated VizSpec (must pass validateSpec first).
+ * @param spec - A canonical VizSpec. Use compile for raw authored inputs.
  * @param warnings - Mutable array to collect non-fatal warnings.
  * @returns A NormalizedSpec with all optionals filled.
  */
@@ -844,12 +849,23 @@ export function flattenLayers(
   parentEndpointLabels?: boolean | import('@opendata-ai/openchart-core').EndpointLabelsConfig,
   parentFigure?: Pick<LayerSpec, 'display' | 'a11y' | 'frame' | 'labels'>,
 ): ChartSpec[] {
-  const resolvedData = spec.data ?? parentData;
-  const resolvedEncoding: Encoding | undefined =
-    parentEncoding && spec.encoding
-      ? { ...parentEncoding, ...spec.encoding }
-      : (spec.encoding ?? parentEncoding);
-  const resolvedTransforms = [...(parentTransforms ?? []), ...(spec.transform ?? [])];
+  const parent = inheritLayer(
+    undefined,
+    { data: parentData, encoding: parentEncoding, transform: parentTransforms },
+    '',
+  );
+  return flattenBranch(spec, parent, '', parentWatermark, parentEndpointLabels, parentFigure);
+}
+
+function flattenBranch(
+  spec: LayerSpec,
+  parent: LayerScope,
+  path: string,
+  parentWatermark?: boolean,
+  parentEndpointLabels?: LayerSpec['endpointLabels'],
+  parentFigure?: Pick<LayerSpec, 'display' | 'a11y' | 'frame' | 'labels'>,
+): ChartSpec[] {
+  const scope = inheritLayer(parent, spec, path);
   // Layer-level watermark propagates to children (child can still override)
   const resolvedWatermark = spec.watermark ?? parentWatermark;
   const resolvedEndpointLabels = spec.endpointLabels ?? parentEndpointLabels;
@@ -862,18 +878,18 @@ export function flattenLayers(
 
   const leaves: ChartSpec[] = [];
 
-  for (const child of spec.layer) {
+  for (const [index, child] of spec.layer.entries()) {
+    const childPath = `${path}/layer/${index}`;
     if (isRaceSpec(child)) {
       throw new Error('Race specs cannot be layered. Render the race in its own container.');
     }
     if (isLayerSpec(child)) {
       // Nested layer: recurse with merged context
       leaves.push(
-        ...flattenLayers(
+        ...flattenBranch(
           child,
-          resolvedData,
-          resolvedEncoding,
-          resolvedTransforms,
+          scope,
+          childPath,
           resolvedWatermark,
           resolvedEndpointLabels,
           figure,
@@ -881,20 +897,20 @@ export function flattenLayers(
       );
     } else {
       // Leaf ChartSpec: merge inherited properties
-      const mergedData = child.data ?? resolvedData ?? [];
-      const mergedEncoding = resolvedEncoding
-        ? { ...resolvedEncoding, ...child.encoding }
-        : child.encoding;
+      const effective = inheritLayer(scope, child, childPath);
+      const mergedData = Array.isArray(effective.data) ? effective.data : [];
+      let mergedEncoding = effective.encoding;
       if (
-        resolvedEncoding &&
+        scope.encoding &&
         mergedEncoding &&
         'order' in mergedEncoding &&
         !Object.hasOwn(child.encoding ?? {}, 'order') &&
         !isAreaOrderMark(resolveMarkType(child.mark))
       ) {
-        delete mergedEncoding.order;
+        const { order: _order, ...rest } = mergedEncoding;
+        mergedEncoding = rest;
       }
-      const mergedTransforms = [...resolvedTransforms, ...(child.transform ?? [])];
+      const mergedTransforms = effective.transforms;
 
       leaves.push({
         ...child,

@@ -15,17 +15,11 @@ import type {
 import {
   isBarListSpec,
   isGeoMapSpec,
-  isLayerSpec,
   isRaceSpec,
   isTableSpec,
   isTileMapSpec,
 } from '@opendata-ai/openchart-core';
-import {
-  compileChart,
-  compileGeoMap,
-  compileLayer,
-  compileTileMap,
-} from '@opendata-ai/openchart-engine';
+import { compileChart, compileGeoMap, compileTileMap } from '@opendata-ai/openchart-engine';
 import { compileSizedBarList } from '@opendata-ai/openchart-engine/internal';
 import { drawBarListSVG } from './barlist-renderer';
 import { applyMapCamera, cameraForTarget } from './map-camera';
@@ -181,9 +175,7 @@ function drawStaticParts(
     svg = drawBarListSVG(layout, { context: ctx });
     theme = layout.theme;
   } else {
-    const layout = isLayerSpec(candidate)
-      ? compileLayer(candidate, compileOpts)
-      : compileChart(spec, compileOpts);
+    const layout = compileChart(spec, compileOpts);
     return renderStaticChartParts(layout, options, ctx);
   }
   finishStaticRoot(svg, theme, options);

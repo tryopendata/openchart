@@ -5,6 +5,7 @@
 import { jsonPointer, MARK_TYPES } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
 import { validateChartSpec } from './chart';
+import { isSpecObject } from './collect';
 import { layerChildError, validateLayerSpec } from './layer';
 import type { TargetedDiagnostic } from './structural';
 
@@ -28,12 +29,55 @@ function chartMarkError(spec: Record<string, unknown>): ValidationError | undefi
   };
 }
 
+/** Name the supported grammar when a familiar shorthand has no equivalent here. */
+function chartRepairs(
+  spec: Record<string, unknown>,
+  prefix: string,
+  found: TargetedDiagnostic[],
+): void {
+  function repair(path: string, message: string, suggestion: string) {
+    const scope = prefix + path;
+    found.push({ scope, error: { path: scope, code: 'INVALID_VALUE', message, suggestion } });
+  }
+  if (isSpecObject(spec.legend) && 'orient' in spec.legend)
+    repair(
+      '/legend/orient',
+      'Unknown legend option "orient".',
+      'Use legend.position, for example { position: "right" }.',
+    );
+  if (Array.isArray(spec.transform))
+    spec.transform.forEach((step, index) => {
+      if (typeof step?.filter === 'string')
+        repair(
+          jsonPointer('transform', index, 'filter'),
+          'String expressions are unsupported.',
+          'Use a structured predicate such as { field: "amount", gt: 0 }.',
+        );
+    });
+  if (authoredMarkType(spec.mark) === 'rule' && isSpecObject(spec.encoding)) {
+    for (const axis of ['x', 'y']) {
+      const channel = spec.encoding[axis];
+      if (
+        isSpecObject(channel) &&
+        !('field' in channel) &&
+        ('value' in channel || 'datum' in channel)
+      )
+        repair(
+          jsonPointer('encoding', axis),
+          'A rule position requires a field.',
+          `For a constant target use annotations: [{ type: "refline", ${axis}: 0 }].`,
+        );
+    }
+  }
+}
+
 function layerDispatch(
   spec: Record<string, unknown>,
   prefix: string,
   ancestors: ReadonlySet<object>,
   found: TargetedDiagnostic[],
 ): void {
+  chartRepairs(spec, prefix, found);
   if (!Array.isArray(spec.layer)) return;
   const within = new Set(ancestors).add(spec);
   spec.layer.forEach((child: unknown, index: number) => {
@@ -57,7 +101,7 @@ export function chartDispatchDiagnostics(
 ): TargetedDiagnostic[] {
   if (family === 'chart') {
     const error = chartMarkError(spec);
-    return error ? [{ error, scope: '' }] : [];
+    if (error) return [{ error, scope: '' }];
   }
   const found: TargetedDiagnostic[] = [];
   layerDispatch(spec, '', new Set(), found);

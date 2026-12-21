@@ -25,7 +25,7 @@ import { AXIS_TITLE_TRAILING_PAD, TICK_LABEL_OFFSET } from '@opendata-ai/opencha
 import { scaleLinear } from 'd3-scale';
 import { curveMonotoneX, area as d3area, line as d3line } from 'd3-shape';
 import { annotationNoteLineCount } from '../annotations/notes';
-import { flattenLayers } from '../compiler/index';
+import { flattenLayers } from '../compiler/normalize';
 import { isLocaleWarning } from '../compiler/validation/locale';
 import { finiteNumber } from '../data/finite-number';
 import { ENDPOINT_LEADER_THRESHOLD } from '../endpoint-labels/constants';
@@ -40,7 +40,7 @@ import { resolveChromeLayout } from '../layout/shared';
 import { resolveTemporalInterval } from '../layout/temporal-interval';
 import { scopeTooltipContent } from '../tooltips/metadata';
 import type { InternalCompileOptions, LeafContext } from './internal-options';
-import { type DomainSources, layerDiagnosticRouter } from './layer-diagnostics';
+import { type DomainSources, type LayerDocument, layerDiagnosticRouter } from './layer-diagnostics';
 import { prepareCheckedChart } from './prepare';
 import { buildRenderSpec } from './render-spec';
 import { emitSpecWarnings } from './spec-sugar';
@@ -117,7 +117,7 @@ export function compileLayer(
   spec: LayerSpec,
   options: CompileOptions,
   compileChart: ChartCompiler,
-  authored: LayerSpec,
+  authored: LayerDocument,
 ): ChartLayout {
   const onWarn = options.onWarn;
   const emittedLocaleWarnings = new Set<string>();

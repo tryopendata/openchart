@@ -28,6 +28,7 @@ import { compileBarList as compileBarListImpl } from './barlist/compile-barlist'
 import { compileChartInternal } from './compile/chart';
 import { resolveHeadlessPaint } from './compile/headless-paint';
 import { compileLayer as compileLayerImpl } from './compile/layer';
+import type { LayerDocument } from './compile/layer-diagnostics';
 import { applySpecSize } from './compile/prepare';
 import { emitSpecWarnings, expandCheckedSpecSugar } from './compile/spec-sugar';
 import {
@@ -81,6 +82,8 @@ export type { RaceModel } from './race/types';
  * @throws Error if spec is invalid or not a chart type.
  */
 export function compileChart(spec: unknown, optionsInput: CompileOptions): ChartLayout {
+  if (isSpecObject(spec) && specFamily(spec) === 'layer')
+    return compileLayerDocument(spec, optionsInput);
   // The raw document is checked once here; every internal compile it starts trusts it.
   assertChartInput(spec);
   return reportThemeSources(
@@ -121,6 +124,10 @@ function chartViewport(layout: Pick<ChartLayout, 'dimensions'>) {
  *   spec belongs to another typed family.
  */
 export function compileLayer(spec: LayerSpec, options: CompileOptions): ChartLayout {
+  return compileLayerDocument(spec, options);
+}
+
+function compileLayerDocument(spec: unknown, options: CompileOptions): ChartLayout {
   assertLayerInput(spec);
   return reportThemeSources(
     options,
@@ -135,7 +142,7 @@ export function compileLayer(spec: LayerSpec, options: CompileOptions): ChartLay
 }
 
 function compileCheckedLayer(
-  spec: LayerSpec,
+  spec: LayerDocument,
   expanded: LayerSpec,
   options: CompileOptions,
 ): ChartLayout {
@@ -163,7 +170,7 @@ function compileCheckedLayer(
 }
 
 /** Check a layer document at the authored boundary, in context. */
-function assertLayerInput(spec: unknown): asserts spec is Record<string, unknown> {
+function assertLayerInput(spec: unknown): asserts spec is Record<string, unknown> & LayerDocument {
   if (isSpecObject(spec) && specFamily(spec) === 'chart')
     throw new Error(
       'compileLayer received a chart spec without a layer array. Use compileChart instead.',

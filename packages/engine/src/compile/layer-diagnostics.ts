@@ -1,12 +1,14 @@
-import {
-  type CompileOptions,
-  type DesignDiagnostic,
-  isLayerSpec,
-  type LayerSpec,
-} from '@opendata-ai/openchart-core';
+/** Route leaf diagnostics to the properties a reader can edit in the source document. */
+import type { CompileOptions, DesignDiagnostic } from '@opendata-ai/openchart-core';
+import { inheritLayer, type LayerScope } from '../compiler/layer-scope';
 import { patchPrecondition } from '../design/patch-precondition';
 
-type Scope = { node: LayerSpec['layer'][number]; path: string };
+/** A checked layer document before expansion, with inherited inputs still at their authors. */
+export interface LayerDocument {
+  layer: object[];
+}
+type Scope = { node: object; path: string };
+type Origin = { scopes: Scope[]; input: LayerScope };
 type Axis = 'x' | 'y';
 export type DomainSources = Partial<Record<Axis, number>>;
 
@@ -21,11 +23,15 @@ const FIGURE_FIELDS = new Set([
 ]);
 const INHERITED_FIGURE_FIELDS = new Set(['labels', 'endpointLabels', 'frame']);
 
-function leafScopes(node: LayerSpec, ancestors: Scope[]): Scope[][] {
+function leafScopes(node: LayerDocument, ancestors: Scope[], parent?: LayerScope): Origin[] {
   const path = ancestors[0].path;
+  const scope = inheritLayer(parent, node, path);
   return node.layer.flatMap((child, i) => {
-    const scopes = [{ node: child, path: `${path}/layer/${i}` }, ...ancestors];
-    return isLayerSpec(child) ? leafScopes(child, scopes) : [scopes];
+    const childPath = `${path}/layer/${i}`;
+    const scopes = [{ node: child, path: childPath }, ...ancestors];
+    if ('layer' in child && Array.isArray(child.layer))
+      return leafScopes(child as LayerDocument, scopes, scope);
+    return [{ scopes, input: inheritLayer(scope, child, childPath) }];
   });
 }
 
@@ -44,20 +50,23 @@ function valueAt(node: unknown, tokens: string[]): unknown {
   return node;
 }
 
-function channelScope(scopes: Scope[], axis: string): Scope | undefined {
-  return scopes.find(({ node }) => valueAt(node, ['encoding', axis]) !== undefined);
+function channelScope(origin: Origin, axis: string): Scope | undefined {
+  const author = origin.input.channels.get(axis);
+  return origin.scopes.find((scope) => scope.path === author);
 }
 
-function domainScope(scopes: Scope[], axis: Axis): Scope | undefined {
+function domainScope(origin: Origin, axis: Axis): Scope | undefined {
   // Channels inherit whole. A local y without a scale replaces a parent's y.
-  const scope = channelScope(scopes, axis);
-  const scale = scope?.node.encoding?.[axis]?.scale;
+  const scope = channelScope(origin, axis);
+  const scale = valueAt(scope?.node, ['encoding', axis, 'scale']) as
+    | Record<string, unknown>
+    | undefined;
   if (scale?.domain || scale?.domainMin !== undefined || scale?.domainMax !== undefined)
     return scope;
 }
 
 /** Route checks from synthetic compile inputs back to the document the reader can edit. */
-export function layerDiagnosticRouter(spec: LayerSpec, emit: CompileOptions['onDiagnostic']) {
+export function layerDiagnosticRouter(spec: LayerDocument, emit: CompileOptions['onDiagnostic']) {
   if (!emit) return undefined;
   const root = { node: spec, path: '' };
   const leaves = leafScopes(spec, [root]);
@@ -73,12 +82,13 @@ export function layerDiagnosticRouter(spec: LayerSpec, emit: CompileOptions['onD
   }
 
   return (index: number, from: 'leaf' | 'figure' | 'both', sharedDomains: DomainSources = {}) => {
-    const scopes = leaves[index];
+    const origin = leaves[index];
+    const { scopes } = origin;
     const leaf = scopes[0];
     const scopeFor = (tokens: string[]) => {
       const [field, channel] = tokens;
       if (FIGURE_FIELDS.has(field)) return figureScope(scopes, field);
-      if (field === 'encoding' && channel) return channelScope(scopes, channel) ?? leaf;
+      if (field === 'encoding' && channel) return channelScope(origin, channel) ?? leaf;
       return scopes.find(({ node }) => valueAt(node, [field]) !== undefined) ?? leaf;
     };
 
@@ -91,7 +101,7 @@ export function layerDiagnosticRouter(spec: LayerSpec, emit: CompileOptions['onD
         const axis = tokens[1] === 'x' ? 'x' : 'y';
         const source = sharedDomains[axis];
         const owner =
-          domainScope(scopes, axis) ??
+          domainScope(origin, axis) ??
           (source === undefined ? undefined : domainScope(leaves[source], axis));
         // Inferred unions and dual-axis alignment also write synthetic domains.
         if (!owner) return;

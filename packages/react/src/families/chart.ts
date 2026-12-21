@@ -9,7 +9,7 @@ import type {
   CompileOptions,
   LayerSpec,
 } from '@opendata-ai/openchart-core';
-import { compileChart, compileLayer } from '@opendata-ai/openchart-engine';
+import { compileChart } from '@opendata-ai/openchart-engine';
 import {
   type ChartInstance,
   createChart,
@@ -72,8 +72,7 @@ const HANDLERS = [
  * @throws The engine's `INVALID_SPEC` error for an unusable draft, null root included.
  */
 export function preflightChart(spec: ChartDocument): void {
-  if (spec && typeof spec === 'object' && 'layer' in spec) compileLayer(spec, PREFLIGHT);
-  else compileChart(spec, PREFLIGHT);
+  compileChart(spec, PREFLIGHT);
 }
 
 /** Creates the chart family for one container. */
