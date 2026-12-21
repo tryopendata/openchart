@@ -161,7 +161,9 @@ The boundary between "compute" and "render" is the layout type. Everything befor
 
 ## Compile warnings
 
-The engine surfaces non-fatal problems (deprecated spec forms, accessibility contrast issues, ambiguous encodings) as a structured warnings array on its output, never by calling `console.*` itself. Keeping the engine free of side-effect logging is what lets it stay isomorphic and testable. The vanilla adapter is the single boundary that emits these to the console, deduped per compile, so a warning appears once no matter how many internal stages produced it. Deprecation warnings name both the deprecated form and its replacement so the message is self-documenting.
+Each invocation owns a warning scope. Preparation, layout and playback keep the warning code, authored path, leaf and occurrence together until delivery. Repeated passes over one observation report it once. A second field, leaf or series can produce the same message independently. The next invocation starts fresh even if the caller reuses its logger.
+
+Callbacks still receive strings. The engine uses `console.warn` when no callback is supplied. The deprecated tile map `valueFormat` alias warns once per callback. Returned warning arrays remain local to the operation. Validation errors and design diagnostics have separate channels.
 
 ## Interaction layers
 

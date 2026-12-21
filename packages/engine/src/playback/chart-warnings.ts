@@ -4,6 +4,7 @@
  * oversized matrix, autoplay without controls, and bars ranked by value.
  */
 import type { ChartInput, EncodingChannel } from '@opendata-ai/openchart-core';
+import { advise, type WarningTarget } from '../compile/warnings';
 import { presentCountsByPeriod } from './freeze';
 import type { PlaybackChannel, PlaybackMatrix } from './matrix';
 import type { ResolvedPlayback } from './options';
@@ -37,13 +38,16 @@ function isValueSort(sort: EncodingChannel['sort']): boolean {
  * ranks the categories once over every period's rows, so the order holds still while the
  * values move, and bars never overtake one another.
  */
-export function warnFrozenValueSort(spec: ChartInput, warn: (message: string) => void): void {
+export function warnFrozenValueSort(spec: ChartInput, warn: WarningTarget): void {
   const markType = typeof spec.mark === 'string' ? spec.mark : spec.mark.type;
   if (markType !== 'bar') return;
   for (const name of ['x', 'y'] as const) {
     const channel = spec.encoding[name];
     if (!channel || !('field' in channel) || !isValueSort(channel.sort)) continue;
-    warn(
+    advise(
+      warn,
+      'frozen-sort',
+      `/encoding/${name}/sort`,
       `Bars sorted by value (${name} sort ${JSON.stringify(channel.sort)}) keep one category order ranked over all periods, so they don't re-rank during playback. Use type: 'race' for bars that re-rank each period.`,
     );
   }
@@ -77,24 +81,30 @@ function periodSpacing(periods: PlaybackPeriod[]): { gaps: number[]; unit: strin
   };
 }
 
-function warnIrregularSpacing(input: WarningInput, warn: (message: string) => void): void {
+function warnIrregularSpacing(input: WarningInput, warn: WarningTarget): void {
   if ((input.time.type ?? 'temporal') !== 'temporal' || input.matrix.periods.length < 3) return;
   const { gaps, unit } = periodSpacing(input.matrix.periods);
   const smallest = Math.min(...gaps);
   const largest = Math.max(...gaps);
   if (smallest === largest) return;
-  warn(
+  advise(
+    warn,
+    'period-spacing',
+    '/encoding/time',
     `Periods are spaced evenly in playback, but the gaps between them range from ${smallest} to ${largest} ${unit}.`,
   );
 }
 
 /** Values a log axis drops, too few periods with values, and too many marks per period. */
-function warnAboutValues(input: WarningInput, warn: (message: string) => void): void {
+function warnAboutValues(input: WarningInput, warn: WarningTarget): void {
   const { matrix, channels, time } = input;
   for (const channel of channels) {
     const count = matrix.nonPositiveCounts[channel.name];
     if (count > 0) {
-      warn(
+      advise(
+        warn,
+        'log-values',
+        `/encoding/${channel.name}/scale/type`,
         `${count} values <= 0 in '${channel.field}' can't sit on a log scale, so playback treats them as missing.`,
       );
     }
@@ -102,13 +112,19 @@ function warnAboutValues(input: WarningInput, warn: (message: string) => void): 
   const counts = presentCountsByPeriod(matrix);
   const periodsWithValues = counts.filter((count) => count > 0).length;
   if (periodsWithValues < 2) {
-    warn(
+    advise(
+      warn,
+      'few-periods',
+      '/encoding/time',
       `Playback needs at least two periods with values in '${time.field}' and found ${periodsWithValues}, so the chart renders as a static chart.`,
     );
   }
   const perPeriod = Math.max(0, ...counts);
   if (perPeriod > MAX_MARKS_PER_PERIOD) {
-    warn(
+    advise(
+      warn,
+      'many-marks',
+      '/encoding/time',
       `${perPeriod} marks in one period of '${time.field}' is more than the ${MAX_MARKS_PER_PERIOD.toLocaleString('en')} that playback draws smoothly in SVG. Filter the data to fewer keys.`,
     );
   }
@@ -118,10 +134,7 @@ function warnAboutValues(input: WarningInput, warn: (message: string) => void): 
  * Send every advisory warning about a chart playback's data and timing to `warn`.
  * Never throws: these are advice, not errors.
  */
-export function collectPlaybackWarnings(
-  input: WarningInput,
-  warn: (message: string) => void,
-): void {
+export function collectPlaybackWarnings(input: WarningInput, warn: WarningTarget): void {
   const { matrix, channels, timing, time, spec } = input;
   const periodCount = matrix.periods.length;
   warnAboutValues(input, warn);
@@ -129,18 +142,27 @@ export function collectPlaybackWarnings(
   warnIrregularSpacing(input, warn);
   const msPerPeriod = periodCount >= 2 ? timing.durationMs / (periodCount - 1) : Infinity;
   if (msPerPeriod < MIN_MS_PER_PERIOD) {
-    warn(
+    advise(
+      warn,
+      'period-duration',
+      '/playback',
       `Playback gives each period ${Math.round(msPerPeriod)}ms, under ${MIN_MS_PER_PERIOD}ms. Set a longer playback.duration or a coarser timeUnit on '${time.field}'.`,
     );
   }
   const cells = matrix.keys.length * periodCount * channels.length;
   if (cells > MAX_MATRIX_CELLS) {
-    warn(
+    advise(
+      warn,
+      'matrix-size',
+      '/encoding',
       `The playback matrix holds ${cells.toLocaleString('en')} cells (${matrix.keys.length} keys x ${periodCount} periods x ${channels.length} channels). Filter keys or coarsen '${time.field}' to keep playback responsive.`,
     );
   }
   if (!timing.controls && timing.autoplay !== false) {
-    warn(
+    advise(
+      warn,
+      'autoplay-controls',
+      '/playback/controls',
       'Playback autoplay is enabled with controls disabled. Set playback.controls to true or playback.autoplay to false so viewers can pause motion (WCAG 2.2.2).',
     );
   }

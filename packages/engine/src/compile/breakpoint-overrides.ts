@@ -7,12 +7,12 @@
  */
 
 import type { Breakpoint, ChartSpecOverride } from '@opendata-ai/openchart-core';
+import { getBreakpoint } from '@opendata-ai/openchart-core';
 import { normalizeAnnotations } from '../compiler/normalize';
 import type { NormalizedChartSpec } from '../compiler/types';
 import type { InternalCompileOptions } from './internal-options';
 import { mergeEncoding } from './merge-encoding';
-
-import { emitSpecWarnings } from './spec-sugar';
+import { WARNINGS } from './warnings';
 
 /** One breakpoint's override block, with the encoding left open for merging. */
 export type BreakpointOverride = ChartSpecOverride & { encoding?: unknown };
@@ -118,12 +118,14 @@ export function applyBreakpointOverride(
     };
   }
   if (bp.annotations) {
-    const annotationWarnings: string[] = [];
     chartSpec = {
       ...chartSpec,
-      annotations: normalizeAnnotations(bp.annotations, annotationWarnings),
+      annotations: normalizeAnnotations(
+        bp.annotations,
+        options[WARNINGS] ?? options.onWarn ?? console.warn,
+        `/overrides/${getBreakpoint(options.width)}/annotations`,
+      ),
     };
-    emitSpecWarnings(annotationWarnings, options.onWarn);
     // User explicitly provided annotations at this breakpoint — override the
     // responsive strategy so they render inline instead of being stripped.
     annotationsInline = true;

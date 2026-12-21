@@ -129,6 +129,31 @@ describe('carried numeric fields', () => {
 });
 
 describe('spec sugar warnings', () => {
+  it('keeps separate channels and highlights but emits each once across the envelope', () => {
+    const spec = {
+      mark: 'point',
+      data: bubbleRows().map((row, i) => ({ ...row, deprecatedGdp: i === 0 ? 0 : row.gdp })),
+      encoding: {
+        x: { field: 'deprecatedGdp', type: 'quantitative', scale: { type: 'log' } },
+        y: { field: 'deprecatedGdp', type: 'quantitative', scale: { type: 'log' } },
+        color: { field: 'region', type: 'nominal', highlight: ['A', 'B'] },
+        key: { field: 'country', type: 'nominal' },
+        time: { field: 'year', type: 'temporal' },
+      },
+    } satisfies ChartSpec;
+    const sent: string[] = [];
+    const options = { ...compileOptions, onWarn: (message: string) => sent.push(message) };
+    const expected = [
+      '[openchart] encoding.color.highlight value "A" does not match any value in the "region" data column',
+      '[openchart] encoding.color.highlight value "B" does not match any value in the "region" data column',
+      "1 values <= 0 in 'deprecatedGdp' can't sit on a log scale, so playback treats them as missing.",
+      "1 values <= 0 in 'deprecatedGdp' can't sit on a log scale, so playback treats them as missing.",
+    ];
+    expect(compileChartPlayback(spec, options).warnings).toEqual(expected);
+    compileChart(spec, options);
+    expect(sent).toEqual([...expected, ...expected]);
+  });
+
   it('sends a sugar warning once', () => {
     const spec = { ...bubbleSpec(), $schema: 'https://vega.github.io/schema/vega-lite/v5.json' };
     const { sent } = compileCollecting(spec as ChartSpec);

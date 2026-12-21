@@ -6,9 +6,9 @@
  * NormalizedSpec that the rest of the engine can work with safely.
  */
 
-import type { VizSpec } from '@opendata-ai/openchart-core';
 import { expandCheckedSpecSugar } from '../compile/spec-sugar';
-import { authoredChartErrors } from './chart-kind';
+import { warningScope } from '../compile/warnings';
+import { authoredChartErrors, normalizeCheckedChart } from './chart-kind';
 import { normalizeSpec } from './normalize';
 import { specFamily } from './spec-family';
 import type { CompileResult } from './types';
@@ -24,9 +24,9 @@ function compileChartFamilyDocument(
   const errors = authoredChartErrors(spec, family);
   if (errors.length) throw invalidSpecError(errors);
   const warnings: string[] = [];
-  const expanded = expandCheckedSpecSugar(spec, warnings);
-  const normalized = normalizeSpec(expanded as unknown as VizSpec, warnings);
-  return { spec: normalized, warnings: [...new Set(warnings)] };
+  const scope = warningScope((message) => warnings.push(message));
+  const expanded = expandCheckedSpecSugar(spec, scope);
+  return { spec: normalizeCheckedChart(expanded, scope).spec, warnings };
 }
 
 /**

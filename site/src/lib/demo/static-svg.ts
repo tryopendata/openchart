@@ -3,7 +3,7 @@
  * library's own static renderer. The demo figure shows it until the live chart
  * mounts, and it is all a reader without JavaScript sees.
  */
-import type { ThemeConfig, VizSpec } from "@opendata-ai/openchart-core";
+import type { ThemeConfig, VizInput } from "@opendata-ai/openchart-core";
 import { isGraphSpec, isRaceSpec, isSankeySpec, isTableSpec } from "@opendata-ai/openchart-core";
 import { renderRaceStaticSVG, renderStaticSVG } from "@opendata-ai/openchart-vanilla/static";
 import { chartTheme } from "./chart-theme";
@@ -26,8 +26,6 @@ export type StaticSvgOptions = {
   theme?: ThemeConfig;
 };
 
-type StaticSpec = Parameters<typeof renderStaticSVG>[0];
-
 const STATIC_CLASS = DEMO_CLASS.static;
 /** The wrapper demo.css switches drawings inside, by their `data-static-size`. */
 const STATIC_SET_CLASS = "demo-static-set";
@@ -36,10 +34,6 @@ const STATIC_SET_CLASS = "demo-static-set";
  * so a tenth of a unit never shows, and the library's default of 3 adds weight.
  */
 const STATIC_PRECISION = 1;
-
-function hasStaticRenderer(spec: VizSpec): spec is StaticSpec {
-  return !isTableSpec(spec) && !isGraphSpec(spec) && !isSankeySpec(spec);
-}
 
 /** Adds the class the demo CSS keys on to the root `<svg>`, keeping any class it already has. */
 function markStatic(svg: string): string {
@@ -56,8 +50,8 @@ function markStatic(svg: string): string {
  * without the data attributes and ids only a live chart reads (slim-svg.ts), or
  * null when the spec type has no static renderer (table, graph, sankey).
  */
-export function staticSvg(spec: VizSpec, options: StaticSvgOptions): string | null {
-  if (!hasStaticRenderer(spec)) return null;
+export function staticSvg(spec: VizInput, options: StaticSvgOptions): string | null {
+  if (isTableSpec(spec) || isGraphSpec(spec) || isSankeySpec(spec)) return null;
   const race = isRaceSpec(spec);
   const siteTheme = chartTheme(options.dark);
   const theme = options.theme ?? siteTheme;
@@ -89,10 +83,10 @@ export function staticSvg(spec: VizSpec, options: StaticSvgOptions): string | nu
  * The light and then the dark static SVG as one string, with element ids under
  * `${idPrefix}-l` and `${idPrefix}-d`; demo.css shows the one for the page's
  * theme. Null when the spec type has no static renderer. Each render gets its
- * own copy of the spec, since rendering writes defaults into it.
+ * own copy of the demo data.
  */
 export function staticSvgPair(
-  spec: VizSpec,
+  spec: VizInput,
   options: Omit<StaticSvgOptions, "dark">,
 ): string | null {
   const render = (dark: boolean) =>
@@ -146,7 +140,7 @@ function checkRangesCovered(drawings: readonly StaticDrawing[]): void {
  * for the viewport's range. Null when the spec type has no static renderer.
  * Throws when the drawings do not name every range exactly once.
  */
-export function staticSvgSet(spec: VizSpec, drawings: readonly StaticDrawing[]): string | null {
+export function staticSvgSet(spec: VizInput, drawings: readonly StaticDrawing[]): string | null {
   checkRangesCovered(drawings);
   const children: string[] = [];
   for (const { ranges, ...options } of drawings) {

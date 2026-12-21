@@ -10,6 +10,7 @@ import type {
   GeoMapLayout,
   GeoMapPointsLayer,
 } from '@opendata-ai/openchart-core';
+import type { WarningScope } from '../compile/warnings';
 import { GEO_MAP_KIND, GEO_MAP_WRONG_TYPE } from '../geo/compile-geo-map';
 import { isPointFeatureKey } from '../geo/point-anchors';
 import { pointShapeDomain } from '../geo/point-shapes';
@@ -55,7 +56,7 @@ export interface GeoPlaybackContext {
 
 function pointChannels(points: GeoMapPointsLayer): PlaybackChannel[] {
   const channels: PlaybackChannel[] = [];
-  if (points.latitude) channels.push({ name: 'lat', field: points.latitude.field });
+  if (points.latitude) channels.push({ name: 'latitude', field: points.latitude.field });
   if (points.size?.type === 'quantitative')
     channels.push({ name: 'size', field: points.size.field });
   if (
@@ -74,7 +75,7 @@ function pivotFeaturePoints(
   featureField: string,
   options: MapSeriesOptions,
   gaps: PlaybackGaps,
-  warn: (message: string) => void,
+  warn: WarningScope,
   periods: unknown[],
 ): MapSeries {
   const matrixFields = new Set([
@@ -107,10 +108,16 @@ function pivotGeoPoints(
   identity: string,
   time: MapSeriesOptions['time'],
   gaps: PlaybackGaps,
-  warn: (message: string) => void,
+  warn: WarningScope,
   periods: unknown[],
 ): MapSeries {
-  const options = { identity, time, channels: pointChannels(points), noun: 'points' };
+  const options = {
+    identity,
+    time,
+    channels: pointChannels(points),
+    noun: 'points',
+    path: '/points',
+  };
   return points.feature
     ? pivotFeaturePoints(points.data, points.feature.field, options, gaps, warn, periods)
     : pivotMapSeries(points.data, options, gaps, warn, periods);
@@ -126,10 +133,10 @@ function pivotGeoPoints(
  */
 export function planGeoPlayback(
   spec: unknown,
-  warn: (message: string) => void,
+  warn: WarningScope,
   options: CompileOptions,
 ): GeoPlan {
-  const prepared = prepareMapSpec(spec, GEO_MAP_KIND, GEO_MAP_WRONG_TYPE, options);
+  const prepared = prepareMapSpec(spec, GEO_MAP_KIND, GEO_MAP_WRONG_TYPE, options, warn);
   const { encoding, data, points } = prepared.normalized;
   const gaps = prepared.block?.gaps ?? 'interpolate';
   const featureTime = encoding.time && seriesTime(encoding.time);

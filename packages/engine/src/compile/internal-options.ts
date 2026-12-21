@@ -10,6 +10,7 @@ import type { NormalizedChartSpec } from '../compiler/types';
 import type { FigureBudget } from '../layout/budget';
 import type { LayoutPlan } from '../layout/plan';
 import type { ResolvedScales } from '../layout/scales';
+import { WARNINGS, type WarningScope } from './warnings';
 
 /**
  * A layer assembly's resolved plot, shared by every leaf it compiles so their
@@ -52,6 +53,8 @@ export interface FrameCapture {
  * compiles; they are not part of the public `CompileOptions` contract.
  */
 export interface InternalCompileOptions extends CompileOptions {
+  /** One advisory scope shared across all passes of this invocation. */
+  [WARNINGS]?: WarningScope;
   /** Maximum stroke/cap/dot reserve across a sparkline layer's leaves. */
   sparklinePad?: { left: number; right: number; top: number; bottom: number };
   /**

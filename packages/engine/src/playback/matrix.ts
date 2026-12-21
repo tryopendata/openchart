@@ -3,6 +3,7 @@
  * applied, per-key static fields resolved, and data problems warned about or thrown.
  */
 import type { DataRow } from '@opendata-ai/openchart-core';
+import { advise, type WarningTarget } from '../compile/warnings';
 import { PlaybackDataError } from './errors';
 import { fillInteriorGaps } from './gaps';
 import { collectObservations, type Observation, type ObservationTable } from './observations';
@@ -127,18 +128,34 @@ function warnAboutValues(
   table: ObservationTable,
   options: PlaybackMatrixOptions,
   keyCount: number,
-  warn: (message: string) => void,
+  warn: WarningTarget,
+  path: string,
 ): void {
   options.channels.forEach((channel, index) => {
     const count = table.nonFiniteCounts[index];
-    if (count > 0) warn(`Dropped ${count} non-finite values from '${channel.field}'.`);
+    if (count > 0) {
+      const name =
+        'source' in channel && typeof channel.source === 'string' ? channel.source : channel.name;
+      advise(
+        warn,
+        'non-finite',
+        `${path}/${name}/field`,
+        `Dropped ${count} non-finite values from '${channel.field}'.`,
+        channel.field,
+      );
+    }
   });
   if (keyCount <= MANY_KEYS_LIMIT) return;
   const noun = options.noun ?? 'keys';
   const advice =
     options.manyKeysAdvice ??
     `can slow playback precomputation. Filter the data to the ${noun} you need.`;
-  warn(`${keyCount} distinct ${noun} in '${options.identity}' ${advice}`);
+  advise(
+    warn,
+    'many-keys',
+    path,
+    `${keyCount} distinct ${noun} in '${options.identity}' ${advice}`,
+  );
 }
 
 function throwOnNoValues(
@@ -167,12 +184,29 @@ export function buildPlaybackMatrix(
   gaps: PlaybackGaps,
   warn: (message: string) => void,
 ): PlaybackMatrix {
+  return pivotPlaybackMatrix(rows, options, gaps, warn);
+}
+
+/**
+ * Pivot one authored series, retaining the source of matrix warnings.
+ * @throws {PlaybackDataError} For the same data errors as buildPlaybackMatrix.
+ */
+export function pivotPlaybackMatrix(
+  rows: DataRow[],
+  options: PlaybackMatrixOptions,
+  gaps: PlaybackGaps,
+  warn: WarningTarget,
+  path = '/encoding',
+): PlaybackMatrix {
   const { time, channels, requireTwoPeriods = false } = options;
   const timeType = time.type ?? 'temporal';
   const table = collectObservations(rows, options, timeType);
   if (table.firstSkipped) {
     const rowsLabel = table.skippedCount === 1 ? 'row' : 'rows';
-    warn(
+    advise(
+      warn,
+      'skipped-rows',
+      path,
       `Skipped ${table.skippedCount} ${rowsLabel}. In the first skipped row, ${table.firstSkipped}.`,
     );
   }
@@ -196,7 +230,7 @@ export function buildPlaybackMatrix(
     lastStatics(table.byKey.get(key), periods, options.staticFields ?? []),
   );
 
-  warnAboutValues(table, options, keys.length, warn);
+  warnAboutValues(table, options, keys.length, warn, path);
   if (requireTwoPeriods && finiteCount === 0) throwOnNoValues(rows.length, periods.length, options);
   return { periods, keys, values, statics, nonPositiveCounts };
 }

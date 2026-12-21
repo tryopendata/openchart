@@ -37,8 +37,13 @@ function encodedChannels(encoding: Encoding): Array<[string, EncodingChannel]> {
   const entries: Array<[string, EncodingChannel]> = [];
   for (const [name, value] of Object.entries(encoding)) {
     if (IDENTITY_CHANNELS.has(name)) continue;
-    for (const candidate of Array.isArray(value) ? value : [value]) {
-      const channel = fieldChannel(candidate);
+    if (Array.isArray(value)) {
+      value.forEach((candidate, index) => {
+        const channel = fieldChannel(candidate);
+        if (channel) entries.push([`${name}/${index}`, channel]);
+      });
+    } else {
+      const channel = fieldChannel(value);
       if (channel) entries.push([name, channel]);
     }
   }
@@ -76,17 +81,21 @@ export function matrixChannelEncoding(
  */
 export function playbackChannels(markType: MarkType, encoding: Encoding): PlaybackChannel[] {
   const drawnNames = markType === 'bar' ? BAR_DRAWN_CHANNELS : POINT_DRAWN_CHANNELS;
-  const channels: PlaybackChannel[] = [];
+  const channels: (PlaybackChannel & { source?: string })[] = [];
   for (const name of drawnNames) {
     const channel = fieldChannel(encoding[name]);
     if (!channel || channel.type !== 'quantitative') continue;
     channels.push({ name, field: channel.field, log: channel.scale?.type === 'log' });
   }
   const used = new Set(channels.map(({ field }) => field));
-  for (const [, channel] of encodedChannels(encoding)) {
+  for (const [source, channel] of encodedChannels(encoding)) {
     if (channel.type !== 'quantitative' || used.has(channel.field)) continue;
     used.add(channel.field);
-    channels.push({ name: `${CARRIED_CHANNEL_PREFIX}${channel.field}`, field: channel.field });
+    channels.push({
+      name: `${CARRIED_CHANNEL_PREFIX}${channel.field}`,
+      field: channel.field,
+      source,
+    });
   }
   return channels;
 }
