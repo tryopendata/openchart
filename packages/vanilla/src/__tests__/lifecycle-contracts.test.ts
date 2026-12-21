@@ -7,6 +7,7 @@ import type {
   TileMapSpec,
 } from '@opendata-ai/openchart-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { inheritedOverlay, overlayMarks } from '../__test-fixtures__/specs';
 import { createBarList } from '../barlist-mount';
 import { createGeoMap } from '../map-mount';
 import { createChart } from '../mount';
@@ -448,4 +449,83 @@ it.each([
   const exported = new DOMParser().parseFromString(instance.export('svg'), 'image/svg+xml');
   expect(exported.querySelector(selector)?.getAttribute('d')).toBe(target.path);
   instance.destroy();
+});
+
+it('keeps inherited series selection and source rows after a rejected nested update', () => {
+  const host = container();
+  const instance = createChart(host.element, inheritedOverlay(), {
+    interaction: 'select',
+    autoResize: false,
+    onWarn() {},
+  });
+  try {
+    instance.select({ type: 'series', series: 'A' });
+    const selected = { type: 'series', series: 'A', path: '/encoding/color' };
+    expect(instance.getSelectedElement()).toEqual(selected);
+    const drawn = host.element.innerHTML;
+    expect(() =>
+      instance.update(inheritedOverlay('missing'), { appearance: { darkMode: 'force' } }),
+    ).toThrow('/layer/1/layer/0/encoding/y/field');
+    expect(host.element.innerHTML).toBe(drawn);
+    expect(document.activeElement).toBe(host.element.querySelector('svg'));
+    const exported = new DOMParser().parseFromString(instance.export('svg'), 'image/svg+xml');
+    expect(overlayMarks(exported)).toEqual([
+      ['line-0', 'A'],
+      ['point-1', 'A'],
+      ['point-2', 'A'],
+    ]);
+    host.width(390);
+    instance.resize();
+    instance.setTheme({ darkMode: 'force' });
+    expect(instance.layout.dimensions.width).toBe(390);
+    expect(instance.getSelectedElement()).toEqual(selected);
+    expect(instance.export('csv')).toBe('x,value,group\n1,4,A\n2,7,A');
+    instance.update({ ...chart, data: { values: rows }, animation: false });
+    expect(instance.export('csv')).toBe('name,value\nAlpha,10\nBeta,20');
+  } finally {
+    instance.destroy();
+  }
+});
+
+it.each([
+  'create',
+  'update',
+  'manual',
+])('keeps wrapped rows accepted by %s after an in-place edit is rejected', (path) => {
+  const host = container();
+  const values = rows.map((row, id): { name: string; value?: number; id: bigint } => ({
+    ...row,
+    id: BigInt(id),
+  }));
+  const draft = { ...chart, data: { values }, animation: false };
+  const instance = createChart(
+    host.element,
+    path === 'create' ? draft : { ...chart, animation: false },
+    { autoResize: false },
+  );
+  try {
+    if (path === 'update') instance.update(draft);
+    if (path === 'manual') instance.beginManualUpdate(draft);
+    function checkAccepted() {
+      expect(instance.export('csv')).toBe('name,value,id\nAlpha,10,0\nBeta,20,1');
+      expect(instance.layout.marks.filter((m) => m.type === 'rect').map((m) => m.data)).toEqual([
+        { name: 'Alpha', value: 10, id: 0n },
+        { name: 'Beta', value: 20, id: 1n },
+      ]);
+    }
+    for (const row of values) delete row.value;
+    expect(() => instance.update(draft)).toThrow('/encoding/x/field');
+    checkAccepted();
+    host.width(390);
+    instance.resize();
+    instance.setTheme({ darkMode: 'force' });
+    expect(instance.layout.dimensions.width).toBe(390);
+    checkAccepted();
+    values[0].value = 30;
+    values[1].value = 40;
+    instance.update(draft);
+    expect(instance.export('csv')).toBe('name,id,value\nAlpha,0,30\nBeta,1,40');
+  } finally {
+    instance.destroy();
+  }
 });

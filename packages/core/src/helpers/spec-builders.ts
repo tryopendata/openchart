@@ -27,6 +27,7 @@ import type {
   TileMapEncoding,
   TileMapPalette,
   TileMapSpec,
+  TrendlineConfig,
 } from '../types/spec';
 import type { ColumnConfig } from '../types/table';
 
@@ -93,19 +94,19 @@ const DATE_STRING_RES = [
 /**
  * Infer the encoding field type from data values.
  *
- * Samples 50 rows, ignoring nulls; more than 80% numeric or temporal values
+ * Samples up to 50 non-null own values. More than 80% numeric or temporal values
  * establish a type. Numeric strings (including ISO years) are quantitative.
  * Strings count as temporal only when date-shaped and parseable.
  */
 export function inferFieldType(data: DataRow[], field: string): FieldType {
-  // Sample up to 50 rows for more reliable inference on mixed/messy data
-  const sampleSize = Math.min(50, data.length);
   let numericCount = 0;
   let dateCount = 0;
   let totalNonNull = 0;
 
-  for (let i = 0; i < sampleSize; i++) {
-    const value = data[i][field];
+  for (const row of data) {
+    if (totalNonNull === 50) break;
+    if (row == null || !Object.hasOwn(row, field)) continue;
+    const value = row[field];
     if (value == null) continue;
     totalNonNull++;
 
@@ -203,7 +204,7 @@ function buildChartSpec(
  * Create a line chart spec.
  *
  * @param data - Array of data rows.
- * @param x - X-axis field (typically temporal or ordinal).
+ * @param x - X-axis field (temporal, ordinal or quantitative).
  * @param y - Y-axis field (typically quantitative).
  * @param options - Optional color, size, chrome, annotations, theme, etc.
  */
@@ -370,7 +371,8 @@ export function dotChart(
 }
 
 /**
- * Create a scatter chart spec.
+ * Create a scatter chart without a fit by default.
+ * Set `trendline` to true or a style object to fit the rendered points in screen coordinates.
  *
  * @param data - Array of data rows.
  * @param x - X-axis field (quantitative).
@@ -381,12 +383,14 @@ export function scatterChart(
   data: DataRow[],
   x: FieldRef,
   y: FieldRef,
-  options?: ChartBuilderOptions,
+  options?: ChartBuilderOptions & { trendline?: boolean | TrendlineConfig },
 ): ChartSpec {
   const xChannel = resolveField(x, data);
   const yChannel = resolveField(y, data);
   const encoding = buildEncoding({ x: xChannel, y: yChannel }, options, data);
-  return buildChartSpec('point', data, encoding, options);
+  const trendline = options?.trendline;
+  const mark: MarkDef | 'point' = trendline === undefined ? 'point' : { type: 'point', trendline };
+  return buildChartSpec(mark, data, encoding, options);
 }
 
 /**

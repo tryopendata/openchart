@@ -2,7 +2,7 @@
  * The static compile of a chart with `encoding.time`: what `compileChart`, MCP renderers and
  * `renderStaticSVG` return for a playback spec.
  */
-import type { ChartLayout, ChartSpec, Mark } from '@opendata-ai/openchart-core';
+import type { ChartInput, ChartLayout, Mark } from '@opendata-ai/openchart-core';
 import type { InternalCompileOptions } from './compile/internal-options';
 import type { NormalizedChartSpec } from './compiler/types';
 import { compilePaintedChartPlayback } from './playback/chart-playback';
@@ -37,7 +37,7 @@ function dataTooltips(spec: NormalizedChartSpec, marks: Mark[]) {
  * @throws The validation error `compileChart` throws for an invalid spec.
  * @throws {PlaybackDataError} DUPLICATE_KEY_PERIOD when two rows share a key and period.
  */
-export function compileTimeChart(spec: ChartSpec, options: InternalCompileOptions): ChartLayout {
+export function compileTimeChart(spec: ChartInput, options: InternalCompileOptions): ChartLayout {
   const { playback, frameMarksAt } = compilePaintedChartPlayback(spec, options);
   const t = options.playbackT ?? playback.periods.length - 1;
   const trails = trailMarks(playback.trailsAt(t), trailColorsByKey(playback.base));

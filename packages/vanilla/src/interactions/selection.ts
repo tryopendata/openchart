@@ -1,10 +1,10 @@
 import type {
   Annotation,
+  ChartInput,
   ChartLayout,
-  ChartSpec,
   ChromeKey,
   ElementRef,
-  LayerSpec,
+  LayerInput,
   TextAnnotation,
 } from '@opendata-ai/openchart-core';
 import { elementRef } from '@opendata-ai/openchart-core';
@@ -81,7 +81,7 @@ export function encodePointerToken(token: string): string {
 export function buildElementRef(
   element: Element,
   _specAnnotations: Annotation[],
-  spec?: ChartSpec | LayerSpec,
+  spec?: ChartInput | LayerInput,
 ): ElementRef | null {
   const annotationEl = element.closest('[data-annotation-index]');
   if (annotationEl) {
@@ -137,8 +137,8 @@ export function buildElementRef(
   return null;
 }
 
-function hasColorEncoding(spec: ChartSpec | LayerSpec): boolean {
-  return 'layer' in spec ? spec.layer.some(hasColorEncoding) : spec.encoding.color !== undefined;
+function hasColorEncoding(spec: ChartInput | LayerInput | LayerInput['layer'][number]): boolean {
+  return spec.encoding?.color !== undefined || !!spec.layer?.some(hasColorEncoding);
 }
 
 function seriesElements(svg: SVGElement, series: string | null): SVGElement[] {
@@ -153,7 +153,7 @@ function seriesElements(svg: SVGElement, series: string | null): SVGElement[] {
  * Chrome refs use `/chrome/<key>`; legend and legend-entry refs use `/legend`
  * (entries are derived from data, so the legend config is their authored object).
  */
-export function withElementPath(ref: ElementRef, spec: ChartSpec | LayerSpec): ElementRef {
+export function withElementPath(ref: ElementRef, spec: ChartInput | LayerInput): ElementRef {
   if (ref.type === 'series') {
     const colored = hasColorEncoding(spec);
     return { ...ref, path: ref.path ?? (colored ? '/encoding/color' : '/mark') };
@@ -179,7 +179,7 @@ export function withElementPath(ref: ElementRef, spec: ChartSpec | LayerSpec): E
  * Get an ordered list of all editable ElementRefs from the current spec and layout.
  */
 export function getEditableElements(
-  spec: ChartSpec | LayerSpec,
+  spec: ChartInput | LayerInput,
   layout: ChartLayout,
 ): ElementRef[] {
   const refs: ElementRef[] = [];
@@ -236,7 +236,7 @@ export function isTextEditable(ref: ElementRef, specAnnotations: Annotation[]): 
 /**
  * Get the current text content for an element ref.
  */
-export function getElementText(ref: ElementRef, spec: ChartSpec | LayerSpec): string | null {
+export function getElementText(ref: ElementRef, spec: ChartInput | LayerInput): string | null {
   if (ref.type === 'chrome') {
     const chromeConfig = 'chrome' in spec ? spec.chrome : undefined;
     const entry = chromeConfig?.[ref.key] ?? (spec as unknown as Record<string, unknown>)[ref.key];

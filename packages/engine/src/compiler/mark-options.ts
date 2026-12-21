@@ -86,7 +86,10 @@ export function collectMarkOptionErrors(
           code: 'INVALID_VALUE',
           path: `${path}${jsonPointer('mark', key)}`,
           message: `Unknown mark option "${key}".`,
-          suggestion: `Remove ${key}.`,
+          suggestion:
+            key === 'color'
+              ? 'Use encoding.color for a data field, mark.fill for a solid fill or mark.stroke for a line.'
+              : `Remove ${key}.`,
         });
       }
     }

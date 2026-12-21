@@ -263,7 +263,7 @@ describe('scatter points', () => {
     }) as ChartSpec;
 
   it.each([
-    ['default (trendline drawn first)', undefined],
+    ['default (points only)', undefined],
     ['trendline on', true],
     ['trendline off', false],
   ])('fade in place, never as line points: %s', (_, trendline) => {

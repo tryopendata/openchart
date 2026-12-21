@@ -348,7 +348,7 @@ describe('compileLayer', () => {
       ],
     };
 
-    expect(() => compileLayer(spec, compileOpts)).toThrow(/at most 2 layers/);
+    expect(() => compileLayer(spec, compileOpts)).toThrow(/exactly two flattened leaves/);
   });
 
   it('shares one temporal x-domain across dual-axis layers with disjoint ranges', () => {

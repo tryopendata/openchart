@@ -11,7 +11,6 @@
  * to drive it externally; omit for self-driving scroll.
  */
 
-import type { ChartSpec, GeoMapSpec, LayerSpec } from '@opendata-ai/openchart-core';
 import type { MountOptions } from '@opendata-ai/openchart-vanilla';
 import {
   type ChartStoryInstance,
@@ -32,7 +31,7 @@ import {
 import { useMountAppearance } from './binding/appearance';
 
 export interface ChartStoryProps {
-  spec: ChartSpec | LayerSpec | GeoMapSpec;
+  spec: ChartStoryOptions['spec'];
   steps: ChartStoryOptions['steps'];
   narrative?: VNode[];
   step?: number;
@@ -68,7 +67,7 @@ export const ChartStory = /* @__PURE__ */ defineComponent({
   name: 'ChartStory',
   props: {
     spec: {
-      type: Object as PropType<ChartSpec | LayerSpec | GeoMapSpec>,
+      type: Object as PropType<ChartStoryOptions['spec']>,
       required: true,
     },
     steps: {

@@ -33,7 +33,14 @@ function measure(spec, valid) {
   return { medianUs: durations[25], p95Us: durations[48], failures };
 }
 
+const spare = Object.fromEntries(Array.from({ length: 160 }, (_, i) => [`spare${i}`, i]));
 const cases = {
+  sparse: {
+    mark: 'point',
+    data: Array.from({ length: 6000 }, (_, i) => i % 100 === 99 ? { x: i, y: i / 2 } : {}),
+    encoding: { x: { field: 'x' }, y: { field: 'y' } },
+  },
+  wide: { ...series, data: dense.data.slice(0, 100).map(row => ({ ...spare, ...row })) },
   small: chart('comparison/bar-basic'),
   dense,
   layered: chart('composition/layer-bars-rule'),

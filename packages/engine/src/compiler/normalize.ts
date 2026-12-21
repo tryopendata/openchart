@@ -1,4 +1,5 @@
 import { SOURCE_MARK_TYPE, type SourceMarkSpec } from '../compile/source-mark';
+import { advise, chartWarnings, type WarningTarget } from '../compile/warnings';
 import type { NormalizedMarkDef } from './types';
 /**
  * Spec normalization: fill in defaults and infer types.
@@ -18,6 +19,7 @@ import type {
   ChromeText,
   DataRow,
   Encoding,
+  EncodingChannel,
   GeoMapSpec,
   GraphLayoutConfig,
   GraphSpec,
@@ -29,7 +31,6 @@ import type {
   VizSpec,
 } from '@opendata-ai/openchart-core';
 import {
-  inferFieldType,
   isBarListSpec,
   isChartSpec,
   isGeoMapSpec,
@@ -48,6 +49,8 @@ import { normalizeRaceSpec } from '../race/normalize';
 import type { NormalizedSankeySpec } from '../sankey/types';
 import { STATE_CODE_SET } from '../tilemap/layout';
 import type { NormalizedTileMapSpec } from '../tilemap/types';
+import { transformedColumns } from '../transforms/columns';
+import { inheritLayer, type LayerScope, LEAF_ORIGIN, type LeafOrigin } from './layer-scope';
 import { isAreaOrderMark } from './removed-spec-fields';
 import type {
   NormalizedChartSpec,
@@ -56,6 +59,7 @@ import type {
   NormalizedSpec,
   NormalizedTableSpec,
 } from './types';
+import { resolveChannelTypes } from './validation/position-types';
 
 // ---------------------------------------------------------------------------
 // Chrome normalization
@@ -88,38 +92,52 @@ function normalizeChrome(chrome: Chrome | undefined): NormalizedChrome {
 // ---------------------------------------------------------------------------
 
 /** Infer types for encoding channels that don't have one specified. */
-function inferEncodingTypes(encoding: Encoding, data: DataRow[], warnings: string[]): Encoding {
-  const result = { ...encoding };
-
-  for (const channel of ['x', 'y', 'color', 'size', 'detail', 'key'] as const) {
-    const spec = result[channel];
-    if (!spec) continue;
-
-    // Skip conditional value definitions - they don't have field/type at the top level
-    if ('condition' in spec) continue;
-    // Skip bare value defs (no field). The sugar expansion moves these to
-    // mark-level properties before normalize runs on the compile path.
-    if (!('field' in spec)) continue;
-
-    if (!spec.type) {
-      const inferred = inferFieldType(data, spec.field);
-      (result as Record<string, unknown>)[channel] = { ...spec, type: inferred };
-      warnings.push(
-        `Inferred encoding.${channel}.type as "${inferred}" from data values for field "${spec.field}"`,
+function inferEncodingTypes(spec: ChartSpec, warnings: WarningTarget): Encoding {
+  const columns = transformedColumns(spec.data, spec.transform ?? []);
+  const result = resolveChannelTypes(
+    spec.encoding as Record<string, unknown>,
+    columns,
+    resolveMarkType(spec.mark),
+  );
+  function reportType(
+    channel: string,
+    authored: EncodingChannel,
+    resolved: Record<string, unknown>,
+    index?: number,
+  ) {
+    if (typeof resolved.field !== 'string') return;
+    const path = index === undefined ? channel : `${channel}/${index}`;
+    if (!authored.type && resolved.type) {
+      const name = index === undefined ? channel : `${channel}[${index}]`;
+      advise(
+        warnings,
+        'inferred-type',
+        `/encoding/${path}/field`,
+        `Inferred encoding.${name}.type as "${resolved.type}" from data values for field "${resolved.field}"`,
       );
-    } else {
-      // Check for potential mismatches and warn
-      const actualType = inferFieldType(data, spec.field);
-      if (spec.type === 'nominal' && actualType === 'temporal') {
-        warnings.push(`Field "${spec.field}" looks temporal but was declared as nominal`);
-      }
-      if (spec.type === 'nominal' && actualType === 'quantitative') {
-        warnings.push(`Field "${spec.field}" looks quantitative but was declared as nominal`);
-      }
+    } else if (authored.type === 'nominal') {
+      const actual = columns.get(resolved.field)?.type;
+      if (actual === 'temporal' || actual === 'quantitative')
+        advise(
+          warnings,
+          'nominal-type',
+          `/encoding/${path}/type`,
+          `Field "${resolved.field}" looks ${actual} but was declared as nominal`,
+        );
     }
   }
-
-  return result;
+  const channels = spec.encoding as Record<string, EncodingChannel | EncodingChannel[]>;
+  for (const [channel, resolved] of Object.entries(result)) {
+    // Arc, waffle and parliament sugar mirrors theta into y for layout.
+    if (!resolved || (channel === 'y' && result.theta)) continue;
+    const authored = channels[channel];
+    if (!Array.isArray(authored)) reportType(channel, authored, resolved);
+    else if (channel === 'tooltip' && Array.isArray(resolved)) {
+      for (const [index, entry] of resolved.entries())
+        reportType(channel, authored[index], entry, index);
+    }
+  }
+  return result as Encoding;
 }
 
 // ---------------------------------------------------------------------------
@@ -129,12 +147,13 @@ function inferEncodingTypes(encoding: Encoding, data: DataRow[], warnings: strin
 /** Apply default styles to annotations that don't have them. */
 export function normalizeAnnotations(
   annotations: Annotation[] | undefined,
-  warnings: string[],
+  warnings: WarningTarget,
+  path = '/annotations',
 ): Annotation[] {
   if (!annotations || annotations.length === 0) return [];
 
   // Retired aliases are rejected before normalization; migration accepts v8 input.
-  return annotations.map((ann) => {
+  return annotations.map((ann, index) => {
     switch (ann.type) {
       case 'text':
         if (
@@ -143,7 +162,12 @@ export function normalizeAnnotations(
           ann.connector.type !== 'curve' &&
           ann.connector.bend !== undefined
         ) {
-          warnings.push('Annotation connector.bend is ignored unless connector.type is curve.');
+          advise(
+            warnings,
+            'ignored-bend',
+            `${path}/${index}/connector/bend`,
+            'Annotation connector.bend is ignored unless connector.type is curve.',
+          );
         }
         // The annotation layer owns typography so authored values remain
         // distinguishable from theme/default choices.
@@ -198,7 +222,11 @@ function normalizeLabels(labels?: LabelSpec): NormalizedChartSpec['labels'] {
  * Normalize `encoding.color.highlight` to a flat string array.
  * Warns when highlight values don't appear in the data.
  */
-function normalizeHighlight(encoding: Encoding, data: DataRow[], warnings: string[]): string[] {
+function normalizeHighlight(
+  encoding: Encoding,
+  data: DataRow[],
+  warnings: WarningTarget,
+): string[] {
   const color = encoding.color;
   if (!color || !('field' in color)) return [];
   const raw = (color as { highlight?: string | string[] }).highlight;
@@ -210,9 +238,12 @@ function normalizeHighlight(encoding: Encoding, data: DataRow[], warnings: strin
     const colorField = color.field;
     const knownValues = new Set<string>();
     for (const row of data) knownValues.add(String(row[colorField]));
-    for (const v of highlight) {
+    for (const [index, v] of highlight.entries()) {
       if (!knownValues.has(v)) {
-        warnings.push(
+        advise(
+          warnings,
+          'unknown-highlight',
+          Array.isArray(raw) ? `/encoding/color/highlight/${index}` : '/encoding/color/highlight',
           `[openchart] encoding.color.highlight value "${v}" does not match any value in the "${colorField}" data column`,
         );
       }
@@ -234,7 +265,7 @@ function normalizeHighlight(encoding: Encoding, data: DataRow[], warnings: strin
 function normalizeSeriesSearch(
   spec: ChartSpec,
   encoding: Encoding,
-  warnings: string[],
+  warnings: WarningTarget,
 ): import('@opendata-ai/openchart-core').SeriesSearchConfig | undefined {
   if (!spec.seriesSearch) return undefined;
   const color = encoding.color;
@@ -245,7 +276,10 @@ function normalizeSeriesSearch(
     !!color.field &&
     color.type !== 'quantitative';
   if (!hasCategoricalColor) {
-    warnings.push(
+    advise(
+      warnings,
+      'ignored-search',
+      '/seriesSearch',
       '[openchart] seriesSearch requires a categorical color encoding (encoding.color.field with a nominal/ordinal type); ignoring seriesSearch.',
     );
     return undefined;
@@ -296,7 +330,7 @@ function warnParliamentMajorityRange(
   markDef: NormalizedMarkDef,
   encoding: Encoding,
   data: DataRow[],
-  warnings: string[],
+  warnings: WarningTarget,
 ): void {
   const majorityLine = markDef.majorityLine;
   if (!majorityLine || typeof majorityLine !== 'object') return;
@@ -315,7 +349,10 @@ function warnParliamentMajorityRange(
 
   if (!Number.isFinite(requested) || requested < 1 || requested > totalSeats) {
     const fallback = Math.floor(totalSeats / 2) + 1;
-    warnings.push(
+    advise(
+      warnings,
+      'majority-range',
+      '/mark/majorityLine/seats',
       `[openchart] parliament mark.majorityLine.seats (${requested}) is outside the valid range 1..${totalSeats}; using the default majority threshold of ${fallback}.`,
     );
   }
@@ -350,92 +387,39 @@ function withMirrorStackDefault(encoding: Encoding): Encoding {
   return { ...encoding, x: { ...x, stack: null } };
 }
 
-/** Resolved form of the opt-in `other` bucketing option. */
-function resolveOtherOption(
-  other: number | { threshold: number; label?: string } | undefined,
-): { threshold: number; label: string } | null {
-  if (other == null) return null;
-  const threshold = typeof other === 'number' ? other : other.threshold;
-  if (!Number.isFinite(threshold) || threshold <= 0) return null;
-  return { threshold, label: (typeof other === 'object' && other.label) || 'Other' };
-}
-
-/**
- * Bucket sub-threshold waffle categories into one trailing "Other" category.
- *
- * Rewrites the rows rather than the marks so the color scale, the legend and
- * the grid can't disagree about which categories exist. Opt-in: a waffle
- * without `mark.other` still emits every category, however small.
- */
-function applyWaffleOther(
-  spec: ChartSpec,
-  encoding: Encoding,
-  markDef: NormalizedMarkDef,
-  warnings: string[],
-): DataRow[] {
-  const option = resolveOtherOption(markDef.other);
-  const colorField = encoding.color && 'field' in encoding.color ? encoding.color.field : undefined;
-  const valueField = (encoding.y ?? encoding.x)?.field;
-  if (!option || !colorField || !valueField) return spec.data;
-
-  const totals = new Map<string, number>();
-  for (const row of spec.data) {
-    const value = Number(row[valueField] ?? 0);
-    if (!Number.isFinite(value) || value < 0) continue;
-    const cat = String(row[colorField] ?? '');
-    totals.set(cat, (totals.get(cat) ?? 0) + value);
-  }
-  let grandTotal = 0;
-  for (const value of totals.values()) grandTotal += value;
-  if (grandTotal <= 0) return spec.data;
-
-  const merged = new Set<string>();
-  for (const [cat, value] of totals) {
-    if (value / grandTotal < option.threshold) merged.add(cat);
-  }
-  if (merged.size < 2) return spec.data;
-
-  const kept: DataRow[] = [];
-  const bucketed: DataRow[] = [];
-  for (const row of spec.data) {
-    const cat = String(row[colorField] ?? '');
-    if (merged.has(cat)) {
-      bucketed.push({ ...row, [colorField]: option.label });
-    } else {
-      kept.push(row);
-    }
-  }
-  warnings.push(
-    `[openchart] WAFFLE_OTHER_BUCKET: merged ${merged.size} categories under ${
-      option.threshold * 100
-    }% of the total into "${option.label}" (${[...merged].join(', ')})`,
-  );
-  return [...kept, ...bucketed];
-}
-
 /**
  * Warn about options playback bars ignore: the crosshair on mirrored bars and time specs
  * (tooltips use element hit-testing there), and `encoding.key` on a bar (bars are matched
  * by color and category).
  */
-function warnIgnoredBarOptions(spec: ChartSpec, markDef: NormalizedMarkDef, warnings: string[]) {
+function warnIgnoredBarOptions(
+  spec: ChartSpec,
+  markDef: NormalizedMarkDef,
+  warnings: WarningTarget,
+) {
   const isBar = markDef.type === 'bar';
   const mirrored = isBar && markDef.mirror === true;
   const timed = (spec.encoding as Record<string, unknown> | undefined)?.time !== undefined;
   if (spec.crosshair === true && (mirrored || timed)) {
-    warnings.push(
+    advise(
+      warnings,
+      'ignored-crosshair',
+      '/crosshair',
       `[openchart] crosshair: true is ignored on ${mirrored ? 'mirrored bars' : 'specs with encoding.time'}, which use element hit-testing for tooltips.`,
     );
   }
   if (isBar && spec.encoding?.key !== undefined) {
-    warnings.push(
+    advise(
+      warnings,
+      'ignored-key',
+      '/encoding/key',
       '[openchart] encoding.key is ignored on bars: bars are matched across data updates and periods by color and category.',
     );
   }
 }
 
-function normalizeChartSpec(spec: ChartSpec, warnings: string[]): NormalizedChartSpec {
-  const inferred = inferEncodingTypes(spec.encoding, spec.data, warnings);
+function normalizeChartSpec(spec: ChartSpec, warnings: WarningTarget): NormalizedChartSpec {
+  const inferred = inferEncodingTypes(spec, warnings);
   const markType = resolveMarkType(spec.mark);
   const markDef = resolveMarkDef(spec.mark);
   const encoding =
@@ -444,8 +428,6 @@ function normalizeChartSpec(spec: ChartSpec, warnings: string[]): NormalizedChar
       : markDef.type === 'bar' && markDef.mirror === true
         ? withMirrorStackDefault(inferred)
         : inferred;
-  const data =
-    markType === 'waffle' ? applyWaffleOther(spec, encoding, markDef, warnings) : spec.data;
   const display = spec.display ?? 'full';
   warnIgnoredBarOptions(spec, markDef, warnings);
 
@@ -457,13 +439,19 @@ function normalizeChartSpec(spec: ChartSpec, warnings: string[]): NormalizedChar
     markType !== 'point' &&
     markType !== 'errorbar'
   ) {
-    warnings.push(
+    advise(
+      warnings,
+      'sparkline-mark',
+      '/mark',
       `[openchart] display: 'sparkline' works best with mark: 'line' | 'area' | 'bar' | 'point'. Got mark: '${markType}' — rendering may degrade.`,
     );
   }
 
   if (markType === 'beeswarm' && spec.data.length > BEESWARM_POINT_BUDGET) {
-    warnings.push(
+    advise(
+      warnings,
+      'beeswarm-budget',
+      '/data',
       `[openchart] beeswarm received ${spec.data.length} data points, past the ~${BEESWARM_POINT_BUDGET}-point budget where individual dots stop being readable and the swarm collapses into a solid band. Sample the data down, or summarize the distribution with mark: 'tick' (strip plot) or a binned histogram (bin transform + mark: 'bar').`,
     );
   }
@@ -474,13 +462,18 @@ function normalizeChartSpec(spec: ChartSpec, warnings: string[]): NormalizedChar
 
   const highlight = normalizeHighlight(encoding, spec.data, warnings);
   if (typeof spec.labels === 'object' && spec.labels.highlightedOnly && !highlight.length) {
-    warnings.push('labels.highlightedOnly has no effect without encoding.color.highlight.');
+    advise(
+      warnings,
+      'highlight-only',
+      '/labels/highlightedOnly',
+      'labels.highlightedOnly has no effect without encoding.color.highlight.',
+    );
   }
   return {
     markType,
     sourceMarkType: (spec as SourceMarkSpec)[SOURCE_MARK_TYPE] ?? markType,
     markDef,
-    data,
+    data: spec.data,
     encoding,
     chrome: normalizeChrome(spec.chrome),
     chromeLayout: spec.chromeLayout ?? 'notes',
@@ -755,14 +748,17 @@ export function normalizeBarListSpec(
 // Public API
 // ---------------------------------------------------------------------------
 
-export function warnAboutAnnotationIds(annotations: unknown, warnings: string[]): void {
+export function warnAboutAnnotationIds(annotations: unknown, warnings: WarningTarget): void {
   if (Array.isArray(annotations)) {
     const ids = annotations.map((a) => a.id).filter((id) => id !== undefined);
     // A spec with no IDs at all is the common read-only case and gets source
     // indices silently. Partial IDs signal intended identity, so diagnose them.
     const partial = ids.length > 0 && ids.length !== annotations.length;
     if (partial || new Set(ids).size !== ids.length)
-      warnings.push(
+      advise(
+        warnings,
+        'annotation-ids',
+        '/annotations',
         '[openchart] Missing or duplicate annotation IDs use revision-local source indices; provide unique IDs for durable identity.',
       );
   }
@@ -777,20 +773,32 @@ export function warnAboutAnnotationIds(annotations: unknown, warnings: string[])
  */
 export function normalizeChartFamilySpec(
   spec: ChartSpec | LayerSpec,
-  warnings: string[],
+  warnings: WarningTarget,
 ): NormalizedChartSpec {
   if (!isLayerSpec(spec)) return normalizeChartSpec(spec, warnings);
   const leaves = flattenLayers(spec);
   if (leaves.length === 0) {
     throw new Error('LayerSpec has no leaf chart specs after flattening');
   }
-  return normalizeChartSpec(leaves[0], warnings);
+  advise(
+    warnings,
+    'layer-inspection',
+    '/layer',
+    'Layer inspection returns only the first mark. Use compileChart to render the whole figure.',
+  );
+  const origin = (leaves[0] as { [LEAF_ORIGIN]?: LeafOrigin })[LEAF_ORIGIN];
+  const target =
+    Array.isArray(warnings) || typeof warnings === 'function'
+      ? warnings
+      : chartWarnings(warnings, origin);
+  return normalizeChartSpec(leaves[0], target);
 }
 
 /**
- * Normalize a validated VizSpec, filling in all defaults.
+ * Fill defaults on a canonical spec with unwrapped rows and resolved shorthand.
+ * For layers this inspects only the first leaf. Use compileChart for a complete figure.
  *
- * @param spec - A validated VizSpec (must pass validateSpec first).
+ * @param spec - A canonical VizSpec. Use compile for raw authored inputs.
  * @param warnings - Mutable array to collect non-fatal warnings.
  * @returns A NormalizedSpec with all optionals filled.
  */
@@ -844,12 +852,37 @@ export function flattenLayers(
   parentEndpointLabels?: boolean | import('@opendata-ai/openchart-core').EndpointLabelsConfig,
   parentFigure?: Pick<LayerSpec, 'display' | 'a11y' | 'frame' | 'labels'>,
 ): ChartSpec[] {
-  const resolvedData = spec.data ?? parentData;
-  const resolvedEncoding: Encoding | undefined =
-    parentEncoding && spec.encoding
-      ? { ...parentEncoding, ...spec.encoding }
-      : (spec.encoding ?? parentEncoding);
-  const resolvedTransforms = [...(parentTransforms ?? []), ...(spec.transform ?? [])];
+  const parent = inheritLayer(
+    undefined,
+    { data: parentData, encoding: parentEncoding, transform: parentTransforms },
+    '',
+  );
+  return flattenBranch(spec, parent, '', parentWatermark, parentEndpointLabels, parentFigure);
+}
+
+/** Keep authored paths for value-dependent diagnostics during layout. */
+export function flattenForLayout(spec: LayerSpec): ChartSpec[] {
+  return flattenBranch(
+    spec,
+    inheritLayer(undefined, {}, ''),
+    '',
+    undefined,
+    undefined,
+    undefined,
+    true,
+  );
+}
+
+function flattenBranch(
+  spec: LayerSpec,
+  parent: LayerScope,
+  path: string,
+  parentWatermark?: boolean,
+  parentEndpointLabels?: LayerSpec['endpointLabels'],
+  parentFigure?: Pick<LayerSpec, 'display' | 'a11y' | 'frame' | 'labels'> & { framePath?: string },
+  trackOrigins = false,
+): ChartSpec[] {
+  const scope = inheritLayer(parent, spec, path);
   // Layer-level watermark propagates to children (child can still override)
   const resolvedWatermark = spec.watermark ?? parentWatermark;
   const resolvedEndpointLabels = spec.endpointLabels ?? parentEndpointLabels;
@@ -857,47 +890,59 @@ export function flattenLayers(
     display: spec.display ?? parentFigure?.display,
     a11y: spec.a11y ?? parentFigure?.a11y,
     frame: spec.frame ?? parentFigure?.frame,
+    framePath: spec.frame ? path : parentFigure?.framePath,
     labels: spec.labels ?? parentFigure?.labels,
   };
 
   const leaves: ChartSpec[] = [];
 
-  for (const child of spec.layer) {
+  for (const [index, child] of spec.layer.entries()) {
+    const childPath = `${path}/layer/${index}`;
     if (isRaceSpec(child)) {
       throw new Error('Race specs cannot be layered. Render the race in its own container.');
     }
     if (isLayerSpec(child)) {
       // Nested layer: recurse with merged context
       leaves.push(
-        ...flattenLayers(
+        ...flattenBranch(
           child,
-          resolvedData,
-          resolvedEncoding,
-          resolvedTransforms,
+          scope,
+          childPath,
           resolvedWatermark,
           resolvedEndpointLabels,
           figure,
+          trackOrigins,
         ),
       );
     } else {
       // Leaf ChartSpec: merge inherited properties
-      const mergedData = child.data ?? resolvedData ?? [];
-      const mergedEncoding = resolvedEncoding
-        ? { ...resolvedEncoding, ...child.encoding }
-        : child.encoding;
+      const effective = inheritLayer(scope, child, childPath);
+      const mergedData = Array.isArray(effective.data) ? effective.data : [];
+      let mergedEncoding = effective.encoding;
       if (
-        resolvedEncoding &&
+        scope.encoding &&
         mergedEncoding &&
         'order' in mergedEncoding &&
         !Object.hasOwn(child.encoding ?? {}, 'order') &&
         !isAreaOrderMark(resolveMarkType(child.mark))
       ) {
-        delete mergedEncoding.order;
+        const { order: _order, ...rest } = mergedEncoding;
+        mergedEncoding = rest;
       }
-      const mergedTransforms = [...resolvedTransforms, ...(child.transform ?? [])];
+      const mergedTransforms = effective.transforms;
 
       leaves.push({
         ...child,
+        ...(trackOrigins
+          ? {
+              [LEAF_ORIGIN]: {
+                path: childPath,
+                scope: effective,
+                labels: effective.labelsPath ?? childPath,
+                frame: child.frame ? childPath : figure.framePath,
+              },
+            }
+          : {}),
         display: child.display ?? figure.display,
         a11y: child.a11y ?? figure.a11y,
         frame: child.frame ?? figure.frame,

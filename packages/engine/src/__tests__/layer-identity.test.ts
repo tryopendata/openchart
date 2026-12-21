@@ -1,6 +1,6 @@
 import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { compileLayer } from '../compile';
+import { compileChart, compileLayer } from '../compile';
 
 const dimensions = { width: 640, height: 420 };
 
@@ -168,5 +168,178 @@ describe('layered observation identity', () => {
       ],
     ]);
     expect(series[0].pointKeys?.[0]).not.toBe(series[1].pointKeys?.[0]);
+  });
+});
+
+describe('accessible observations in a layered figure', () => {
+  const data = [
+    { region: 'A', sales: 2 },
+    { region: 'B', sales: 8 },
+  ];
+  const x = { field: 'region', type: 'ordinal' } as const;
+  const y = { field: 'sales', type: 'quantitative' } as const;
+  const encoding = { x, y };
+  const point = { mark: 'point' } as const;
+
+  it.each([
+    'shared',
+    'independent',
+  ] as const)('describes the only painted leaf with %s y scales', (scale) => {
+    const input = {
+      data,
+      encoding,
+      chrome: { title: 'Sales by region' },
+      resolve: { scale: { y: scale } },
+      layer: [
+        { ...point, transform: [{ filter: { field: 'sales', gt: 10 } }] },
+        { layer: [{ ...point, transform: [{ filter: { field: 'sales', gt: 5 } }] }] },
+      ],
+    };
+    for (const compile of [compileChart, compileLayer]) {
+      const layout = compile(input, dimensions);
+      expect(layout.marks.map((mark) => mark.type === 'point' && mark.data)).toEqual([data[1]]);
+      expect(layout.a11y).toEqual({
+        altText: 'Scatter plot showing Sales by region across 1 category (1 data point)',
+        dataTableFallback: [
+          ['region', 'sales'],
+          ['B', 8],
+        ],
+        role: 'img',
+        keyboardNavigable: true,
+      });
+    }
+  });
+
+  it('adds unseen points once without counting labels, repeated vertices or an average rule', () => {
+    const layout = compileChart(
+      {
+        layer: [
+          { mark: 'line', encoding, data },
+          { ...point, encoding, data: [...data].reverse(), zIndex: -1 },
+          { ...point, encoding, data: [data[1], { region: 'C', sales: 5 }] },
+          { mark: 'text', data: [data[1]], encoding: { ...encoding, text: x } },
+          { mark: 'rule', data: [{ average: 5 }], encoding: { y: { ...y, field: 'average' } } },
+        ],
+      },
+      dimensions,
+    );
+    expect(layout.a11y).toEqual({
+      altText: 'Line chart across 3 categories (3 data points)',
+      dataTableFallback: [
+        ['region', 'sales'],
+        ['A', 2],
+        ['B', 8],
+        ['C', 5],
+      ],
+      role: 'img',
+      keyboardNavigable: true,
+    });
+  });
+
+  it('keeps both prepared measures under public headers and honors the dual-axis description', () => {
+    const input = {
+      data: [...data, data[0]].map((row) => ({ ...row, __count: 99 })),
+      encoding: { x },
+      locale: 'de-DE',
+      a11y: { description: 'Regional sales and orders.', hidden: true },
+      resolve: { scale: { y: 'independent' } },
+      transform: [{ calculate: { field: 'sales', op: '*', value: 1.125 }, as: 'sales' }],
+      layer: [
+        { mark: 'bar', encoding: { y: { ...y, aggregate: 'sum' } } },
+        { ...point, zIndex: -1, encoding: { y: { aggregate: 'count' } } },
+      ],
+    };
+    const before = structuredClone(input);
+    expect(compileChart(input, dimensions).a11y).toEqual({
+      altText: 'Regional sales and orders.',
+      dataTableFallback: [
+        ['region', 'Sum of sales', 'Count'],
+        ['A', '4,5', ''],
+        ['B', '9', ''],
+        ['A', '', '2'],
+        ['B', '', '1'],
+      ],
+      role: 'img',
+      keyboardNavigable: true,
+      hidden: true,
+    });
+    expect(input).toEqual(before);
+  });
+
+  it('uses measure names for empty titles without exposing generated field aliases', () => {
+    const layout = compileChart(
+      {
+        data: data.map((row) => ({ ...row, __count: 99, __sum_sales: 33 })),
+        encoding: { x },
+        layer: [
+          { mark: 'bar', encoding: { y: { ...y, aggregate: 'sum', axis: { title: '' } } } },
+          { ...point, encoding: { y: { aggregate: 'count', title: '' } } },
+        ],
+      },
+      dimensions,
+    );
+    expect(layout.a11y).toEqual({
+      altText:
+        'Bar chart across 2 categories (2 data points). Scatter plot across 2 categories (2 data points)',
+      dataTableFallback: [
+        ['region', 'Sum of sales', 'Count'],
+        ['A', 2, ''],
+        ['B', 8, ''],
+        ['A', '', 1],
+        ['B', '', 1],
+      ],
+      role: 'img',
+      keyboardNavigable: true,
+    });
+  });
+
+  it('keeps distinct fields with the same authored title in separate columns', () => {
+    const layout = compileChart(
+      {
+        data: [{ region: 'A', sales: 2, target: 8 }],
+        encoding: { x },
+        layer: [
+          { mark: 'bar', encoding: { y: { ...y, title: 'Units' } } },
+          { ...point, encoding: { y: { ...y, field: 'target', title: 'Units' } } },
+        ],
+      },
+      dimensions,
+    );
+    expect(layout.a11y).toEqual({
+      altText:
+        'Bar chart across 1 category (1 data point). Scatter plot across 1 category (1 data point)',
+      dataTableFallback: [
+        ['region', 'Units', 'Units'],
+        ['A', 2, ''],
+        ['A', '', 8],
+      ],
+      role: 'img',
+      keyboardNavigable: true,
+    });
+  });
+
+  it('preserves repeated source rows and caps the combined table after matching overlays', () => {
+    const rows = Array.from({ length: 1001 }, (_, sales) => ({ region: 'A', sales }));
+    const layout = compileChart(
+      {
+        encoding,
+        layer: [
+          { ...point, data: [rows[0], ...rows.slice(0, 2)] },
+          { ...point, data: rows },
+        ],
+      },
+      dimensions,
+    );
+    expect(layout.a11y).toEqual({
+      altText: 'Scatter plot across 1 category (1002 data points)',
+      dataTableFallback: [
+        ['region', 'sales'],
+        ['A', 0],
+        ...rows.slice(0, 999).map((row) => ['A', row.sales]),
+      ],
+      totalRows: 1002,
+      role: 'img',
+      keyboardNavigable: true,
+    });
   });
 });

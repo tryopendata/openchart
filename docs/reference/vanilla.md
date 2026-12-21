@@ -23,7 +23,7 @@ Each function takes a container element, a spec and optional mount options, and 
 
 | Function | Spec | Options | Returns |
 | --- | --- | --- | --- |
-| `createChart` | `ChartSpec \| LayerSpec` | `MountOptions` | `ChartInstance` |
+| `createChart` | `ChartInput \| LayerInput` | `MountOptions` | `ChartInstance` |
 | `createTable` | `TableSpec` | `TableMountOptions` | `TableInstance` |
 | `createGraph` | `GraphSpec` | `GraphMountOptions` | `GraphInstance` |
 | `createSankey` | `SankeySpec` | `SankeyMountOptions` | `SankeyInstance` |

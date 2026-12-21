@@ -32,6 +32,7 @@ import {
 import type { InternalCompileOptions } from '../compile/internal-options';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { hasLegendContent } from '../legend/compute';
+import { SIZE_LEGEND_GAP } from '../legend/size';
 import { legendGap } from '../legend/wrap';
 import { type BudgetReserves, createFrame, type FramePlacement, MIN_CHART_WIDTH } from './frame';
 import { createMeasureFn, type LayoutPlan } from './plan';
@@ -441,8 +442,12 @@ export function resolveFigureBudget(
       bottom: bands.bottom,
       left: sparkPad.left + yAxisSpace,
     };
-    if (legend && (legendLayout.position === 'right' || legendLayout.position === 'bottom-right'))
-      margins.right += legendLayout.bounds.width + 8;
+    const rightColor =
+      legend && (legendLayout.position === 'right' || legendLayout.position === 'bottom-right');
+    margins.right += Math.max(
+      rightColor ? legendLayout.bounds.width + 8 : 0,
+      plan.sizeLegendContent ? plan.sizeLegendContent.width + SIZE_LEGEND_GAP : 0,
+    );
 
     margins.left = spec.frame?.left ?? margins.left;
     margins.right = spec.frame?.right ?? margins.right;

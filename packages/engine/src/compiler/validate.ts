@@ -1,5 +1,5 @@
 /** Public validation dispatch across all visualization families. */
-import type { VizSpec } from '@opendata-ai/openchart-core';
+import type { VizInput } from '@opendata-ai/openchart-core';
 import { visualizationChecks } from './authored/visualization';
 import { authoredChartErrors } from './chart-kind';
 import { specFamily, type TypedSpecFamily } from './spec-family';
@@ -66,7 +66,7 @@ function typedSpecErrors(
  */
 export function validateSpec(spec: unknown): ValidationResult {
   if (!isSpecObject(spec)) {
-    return { valid: false, errors: [nonObjectSpecError()], normalized: null };
+    return { valid: false, errors: [nonObjectSpecError()], spec: null };
   }
   const family = specFamily(spec);
   const errors =
@@ -74,6 +74,6 @@ export function validateSpec(spec: unknown): ValidationResult {
       ? authoredChartErrors(spec, family)
       : typedSpecErrors(family, spec);
   return errors.length
-    ? { valid: false, errors, normalized: null }
-    : { valid: true, errors: [], normalized: spec as unknown as VizSpec };
+    ? { valid: false, errors, spec: null }
+    : { valid: true, errors: [], spec: spec as unknown as VizInput };
 }

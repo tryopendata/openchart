@@ -53,7 +53,7 @@ describe('race registration', () => {
   });
 
   it('accepts race mark options without chart validation', () => {
-    expect(validateSpec(spec)).toEqual({ valid: true, errors: [], normalized: spec });
+    expect(validateSpec(spec)).toEqual({ valid: true, errors: [], spec: spec });
     expect(isChartSpec(spec)).toBe(false);
   });
 
@@ -70,7 +70,7 @@ describe('race registration', () => {
   it('reports a race layer child at its type field', () => {
     expect(validateSpec(layered)).toEqual({
       valid: false,
-      normalized: null,
+      spec: null,
       errors: [
         {
           code: 'INVALID_VALUE',

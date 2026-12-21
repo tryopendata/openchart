@@ -31,7 +31,7 @@ Put the category on `y` and the bounds on `x` and `x2` for a horizontal interval
 
 ## An estimate inside its interval
 
-To show the estimate itself, use a layer spec with two children on the same data: an `errorbar` mark and a `point` mark. The point mark draws a fitted trend line by default, so set `trendline: false` on that layer.
+To show the estimate itself, use a layer spec with two children on the same data: an `errorbar` mark and a `point` mark. Both layers share the category positions so each point lines up with its interval.
 
 <Demo id="distribution/errorbars-estimate" />
 

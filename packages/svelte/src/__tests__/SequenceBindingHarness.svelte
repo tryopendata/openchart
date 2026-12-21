@@ -1,12 +1,12 @@
 <script lang="ts">
-import type { ChartSpec } from '@opendata-ai/openchart-core';
+import type { ChartInput } from '@opendata-ai/openchart-core';
 import type { ChartInstance } from '@opendata-ai/openchart-vanilla';
 import type { SequenceBinding } from '@opendata-ai/openchart-vanilla/sequence';
 import { untrack } from 'svelte';
 import Chart from '../Chart.svelte';
 
-let { spec, initial }: { spec: ChartSpec; initial: SequenceBinding } = $props();
-const highlight = ['North'];
+let { spec, initial }: { spec: ChartInput; initial: SequenceBinding } = $props();
+const highlight = ['North'] as const;
 const binding = untrack(() => initial);
 let options = $state<{ sequence?: SequenceBinding; dark: boolean }>({
   sequence: binding,

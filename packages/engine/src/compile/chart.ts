@@ -36,7 +36,7 @@ import {
   isBinnedBarEncoding,
   resolveRendererKey,
 } from '../charts/post-process';
-import { getChartRenderer } from '../charts/registry';
+import { requireChartRenderer } from '../charts/registry';
 import { collectContrastWarnings, seriesIdentificationWarnings } from '../compiler/a11y-warnings';
 import { resolveMarkRenderMode } from '../compiler/mark-render-mode';
 import type { NormalizedChartSpec } from '../compiler/types';
@@ -63,7 +63,7 @@ import { computeGridlines } from '../layout/gridlines';
 import { createMeasureFn, endpointLabelsDemotedAt, resolveLayoutPlan } from '../layout/plan';
 import { computeScales, type PartitionedSpec, type ResolvedScales } from '../layout/scales';
 import { resolveChromeLayout } from '../layout/shared';
-import { placeLegend } from '../legend/compute';
+import { placeLegend, visibleLegends } from '../legend/compute';
 import { placeSizeLegend } from '../legend/size';
 import { computeTooltipDescriptors } from '../tooltips/compute';
 import { buildChartA11y } from './accessibility';
@@ -78,12 +78,15 @@ import { type PreparedChart, prepareCheckedChart } from './prepare';
 import { buildRenderSpec, desugarRowColumn } from './render-spec';
 import { resolveScaleInvert } from './scale-invert';
 import { previewSeriesSummary } from './series-summary';
-import { emitSpecWarnings } from './spec-sugar';
 import { applyThemeScheme } from './theme-scheme';
 import { resolveCompileTheme } from './theme-sources';
+import { advise, layoutWarnings, WARNINGS } from './warnings';
 import { resolveYouDrawIt } from './you-draw-it';
 
-/** Internal passes use options validated at the public authored boundary. */
+/**
+ * Compile an internal spec with options validated at the public authored boundary.
+ * @throws Error if the engine has no renderer for the selected key.
+ */
 export function compileChartInternal(
   spec: unknown,
   optionsInput: InternalCompileOptions,
@@ -97,7 +100,10 @@ export function compileChartInternal(
   );
 }
 
-/** Lay out an already transformed, breakpoint-specific chart without replaying its transforms. */
+/**
+ * Lay out an already transformed, breakpoint-specific chart without replaying its transforms.
+ * @throws Error if the engine has no renderer for the selected key.
+ */
 export function compilePreparedChart(
   spec: unknown,
   optionsInput: InternalCompileOptions,
@@ -115,16 +121,21 @@ export function compilePreparedChart(
   chartSpec = applyThemeScheme(chartSpec, theme);
 
   // Emitted once the layout resolves (facets emit them with their panels).
-  const seriesWarnings = [
-    ...seriesIdentificationWarnings(chartSpec),
-    ...localeWarnings(
+  const reportSeries = () => {
+    layoutWarnings(options, 'series-identity', '/legend', seriesIdentificationWarnings(chartSpec));
+    const path =
       chartSpec.locale !== undefined
-        ? chartSpec.locale
+        ? '/locale'
         : options.theme?.locale !== undefined
-          ? options.theme.locale
-          : chartSpec.theme?.locale,
-    ),
-  ];
+          ? '/options/theme/locale'
+          : '/theme/locale';
+    layoutWarnings(
+      options,
+      'locale',
+      path,
+      localeWarnings(chartSpec.locale ?? options.theme?.locale ?? chartSpec.theme?.locale),
+    );
+  };
 
   const heightContext = heightContextResolver({
     options,
@@ -171,7 +182,7 @@ export function compilePreparedChart(
       theme,
       prepared.resolvedAnimation,
       prepared.crosshair,
-      seriesWarnings,
+      reportSeries,
       sizing,
       fixedHeight
         ? undefined
@@ -181,6 +192,7 @@ export function compilePreparedChart(
             return { ...grown, noteReserve: Math.max(sizing.noteReserve, grown.noteReserve) };
           },
       options.onDiagnostic,
+      prepared.panelRanks,
     );
     const diagnostic = noteCapacityDiagnostic(layout);
     if (diagnostic) options.onDiagnostic?.(diagnostic);
@@ -203,16 +215,16 @@ export function compilePreparedChart(
     layout.marks.some((mark) => mark.type === 'arc') &&
     layout.marks.every((mark) => mark.type !== 'arc' || mark.label === undefined)
   ) {
-    return compileChartInternal(spec, optionsInput, true);
+    return compilePreparedChart(spec, optionsInput, prepared, true);
   }
-  emitSpecWarnings(seriesWarnings, options.onWarn);
+  reportSeries();
   if (options.onDiagnostic) {
     // Diagnostics inspect the same rows/fields as the compiled scene, including
     // data.values and derived channels. Fixes still target the authored document.
     // A playback envelope (one row per key and period) is judged per authored period.
     const time = options.periodChannel;
     const diagnosticSpec = {
-      ...(prepared.expandedSpec as ChartSpec),
+      ...prepared.expandedSpec,
       data: chartSpec.data,
       encoding: time ? { ...chartSpec.encoding, time } : chartSpec.encoding,
     } as ChartSpec;
@@ -375,12 +387,9 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     chartSpec.labels?.density !== 'none' &&
     isBinnedBarEncoding(chartSpec.markType, renderSpec.encoding)
   ) {
-    emitSpecWarnings(
-      [
-        "[openchart] `labels` has no effect on a histogram (binned bar): a value over every bin obscures the distribution. Remove it, or use mark: 'bar' over pre-aggregated categories if you need per-bar values.",
-      ],
-      options.onWarn,
-    );
+    layoutWarnings(options, 'histogram-labels', '/labels', [
+      "[openchart] `labels` has no effect on a histogram (binned bar): a value over every bin obscures the distribution. Remove it, or use mark: 'bar' over pre-aggregated categories if you need per-bar values.",
+    ]);
   }
 
   const { scales, warnings: paletteWarnings } = computeChartScales(
@@ -389,12 +398,17 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     theme,
     chartSpec,
   );
-  emitSpecWarnings(paletteWarnings, options.onWarn);
+  layoutWarnings(options, 'scale', '/encoding', paletteWarnings);
 
   // Dev-mode WCAG contrast diagnostics. Host-gated via options.dev (never an
   // env sniff; the engine is isomorphic). Advisory console.warn only.
   if (options.dev) {
-    emitSpecWarnings(collectContrastWarnings(scales, chartSpec.markType, theme), options.onWarn);
+    layoutWarnings(
+      options,
+      'contrast',
+      '/theme',
+      collectContrastWarnings(scales, chartSpec.markType, theme),
+    );
   }
 
   // Axisless marks (arc, waffle, calendar, parliament) don't use axes or
@@ -459,10 +473,9 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     );
     axes.y.ticks = fitted.ticks;
     if (fitted.shortened)
-      emitSpecWarnings(
-        ['[openchart] Y-axis labels were shortened to fit frame.left.'],
-        options.onWarn,
-      );
+      layoutWarnings(options, 'frame-labels', '/frame/left', [
+        '[openchart] Y-axis labels were shortened to fit frame.left.',
+      ]);
   }
 
   offsetValueLabelAxes(axes, plan.valueLabelPlan);
@@ -581,7 +594,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   const sizeLegend = plan.sizeLegendContent
     ? placeSizeLegend(plan.sizeLegendContent, chartArea, theme, finalLegend)
     : null;
-  const allLegends: LegendLayout[] = [finalLegend, ...(sizeLegend ? [sizeLegend] : [])];
+  const allLegends: LegendLayout[] = visibleLegends(finalLegend, sizeLegend);
 
   // Compute annotations from spec, passing legend + mark + brand bounds as obstacles
   const obstacles = collectAnnotationObstacles({
@@ -601,6 +614,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   const annotationMeasure = annotationMeasureFn(options.measureText);
 
   const unplaced: number[] = [];
+  let annotationWarning = 0;
   let annotations: ResolvedAnnotation[] = computeAnnotations(chartSpec, {
     onUnplaced: (i) => unplaced.push(i),
     hiddenNotes: options.observationWindow?.hiddenNotes,
@@ -616,7 +630,14 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     authoredColors: theme._authored?.colors,
     padding: theme.spacing.padding,
     smallFontSize: theme.fonts.sizes.small,
-    onWarn: (message) => emitSpecWarnings([message], options.onWarn),
+    onWarn: (message) =>
+      advise(
+        options[WARNINGS] ?? options.onWarn ?? console.warn,
+        'annotation',
+        '/annotations',
+        message,
+        annotationWarning++,
+      ),
     autoThin: chartSpec.autoThin,
     referenceReserve,
     // Hand-placed blocks skip every nudge pass, so the clamp is the only lever
@@ -628,14 +649,16 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   // Dev-mode diagnostic: hand-placed annotations that sit on the data. Advisory
   // only -- a pinned block is never moved by the engine, so the fix is authorial.
   if (options.dev) {
-    emitSpecWarnings(
+    layoutWarnings(
+      options,
+      'pinned-overlap',
+      '/annotations',
       collectPinnedOverlapWarnings(
         annotations,
         chartSpec.annotations,
         obstacles,
         annotationMeasure,
       ),
-      options.onWarn,
     );
   }
 
@@ -768,26 +791,23 @@ function computeChartMarks(
   options: InternalCompileOptions,
   valueLabelPlan?: BarLabelPlan,
 ): { marks: Mark[]; markRenderMode: ReturnType<typeof resolveMarkRenderMode> } {
-  // Get chart renderer and compute marks (using filtered data).
   const rendererKey = resolveRendererKey(
     renderSpec.markType,
     renderSpec.encoding,
     renderSpec.markDef,
   );
-  const renderer = getChartRenderer(rendererKey);
+  const renderer = requireChartRenderer(rendererKey);
   const markWarnings: string[] = [];
-  const marks: Mark[] = renderer
-    ? renderer(
-        { ...renderSpec, markWarnings },
-        scales,
-        chartArea,
-        strategy,
-        theme,
-        options.width,
-        valueLabelPlan,
-        options.measureText,
-      )
-    : [];
+  const marks = renderer(
+    { ...renderSpec, markWarnings },
+    scales,
+    chartArea,
+    strategy,
+    theme,
+    options.width,
+    valueLabelPlan,
+    options.measureText,
+  );
 
   const metadataWarnings: string[] = [];
   attachMarkMetadata(
@@ -797,7 +817,8 @@ function computeChartMarks(
     metadataWarnings,
     theme.locale,
   );
-  emitSpecWarnings([...markWarnings, ...metadataWarnings], options.onWarn);
+  layoutWarnings(options, 'mark', '/mark', markWarnings);
+  layoutWarnings(options, 'description', '/encoding/description', metadataWarnings);
 
   // Opt-in per-series fill patterns (mark.fillPattern: 'auto'). Mutates
   // filled marks in place; assignment is deterministic and theme-aware.
@@ -818,6 +839,6 @@ function computeChartMarks(
     },
     markRenderModeWarnings,
   );
-  emitSpecWarnings(markRenderModeWarnings, options.onWarn);
+  layoutWarnings(options, 'renderer', '/options/renderer', markRenderModeWarnings);
   return { marks, markRenderMode };
 }

@@ -8,7 +8,7 @@ import type { DataRow, Mark, MeasureTextFn } from '@opendata-ai/openchart-core';
 import type { FrameMark, FrozenChartFrame } from '../../playback/chart-types';
 import type { FrameSampler } from '../../playback/frame-sampler';
 import { resolveRendererKey } from '../post-process';
-import { type ChartRenderer, getChartRenderer } from '../registry';
+import { requireChartRenderer } from '../registry';
 
 /** Draws a frame's rows into marks keyed by `mark.key`. */
 export type FrameDrawer = (rows: DataRow[]) => Map<string, Mark>;
@@ -18,7 +18,7 @@ export type FrameDrawer = (rows: DataRow[]) => Map<string, Mark>;
  * matched to the DOM by key only. `measureText` is the compile's own, so text-sized layout
  * (a pyramid's gutter) matches the frozen axes, which were placed with it.
  *
- * @throws {Error} When no renderer is registered for the frame's mark type.
+ * @throws {Error} If the engine has no renderer for the selected frame key.
  */
 export function createFrameDrawer(
   frame: FrozenChartFrame,
@@ -27,12 +27,7 @@ export function createFrameDrawer(
 ): FrameDrawer {
   const { spec } = frame;
   const rendererKey = resolveRendererKey(spec.markType, spec.encoding, spec.markDef);
-  const renderer: ChartRenderer | undefined = getChartRenderer(rendererKey);
-  if (!renderer) {
-    throw new Error(
-      `No chart renderer is registered for '${rendererKey}', so playback can't draw frames.`,
-    );
-  }
+  const renderer = requireChartRenderer(rendererKey);
   return (rows) => {
     const marks = renderer(
       { ...spec, data: rows },

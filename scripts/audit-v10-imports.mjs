@@ -3,7 +3,7 @@
  * Read-only audit of application source for OpenChart names that v10 removes from the public
  * package roots. It parses each file with the TypeScript syntax tree, resolves named, aliased,
  * type-only, re-exported, namespace and dynamic uses, and lists the supported replacement from
- * docs/migrating-v10.md. Uses it cannot follow are reported for review. It never writes files
+ * docs/migrating-v10.md. Validation and renderer contracts and uses it cannot follow are reported for review. It never writes files
  * and never suggests the version-locked `/internal` entries.
  *
  * Usage: node scripts/audit-v10-imports.mjs [--json] <file-or-directory>...

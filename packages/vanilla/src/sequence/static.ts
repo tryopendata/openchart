@@ -4,7 +4,7 @@ import {
   type SequenceDiagnostic,
   type SequenceResult,
 } from '@opendata-ai/openchart-core';
-import { resolveLayerTheme } from '@opendata-ai/openchart-engine';
+import { draftLayerTheme } from '@opendata-ai/openchart-engine/internal';
 import {
   readStaticPrecision,
   StaticIdError,
@@ -72,7 +72,7 @@ function validateStaticOptions(options: StaticRenderOptions): SequenceResult<num
 function chartTheme(base: unknown): unknown {
   if (!isObject(base)) return undefined;
   const spec = base as Record<string, unknown>;
-  return isLayerSpec(spec) ? resolveLayerTheme(spec) : spec.theme;
+  return isLayerSpec(spec) ? draftLayerTheme(spec) : spec.theme;
 }
 
 /** Render the named settled destination, including intro, without starting playback. */

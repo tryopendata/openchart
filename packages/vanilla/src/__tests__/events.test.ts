@@ -150,40 +150,76 @@ describe('chart event handlers', () => {
       chart.destroy();
     });
 
-    it('refuses to hide the last visible series', () => {
-      // Two-series chart: hide one, then attempt to hide the other.
-      // The second click should be a no-op (no toggle callback for the hide).
-      const onLegendToggle = vi.fn();
+    it.each([
+      { source: 'wrapped rows', input: { data: { values: lineSpec.data } } },
+      {
+        source: 'filtered-out series',
+        input: {
+          data: [...lineSpec.data, { date: '2020-01-01', value: 0, country: 'CA' }],
+          transform: [{ filter: { field: 'value', gt: 0 } }],
+        },
+      },
+    ])('keeps the last series visible when toggling a chart with $source', ({ input }) => {
+      const toggles: [string, boolean][] = [];
       const chart = createChart(
         container,
-        { ...lineSpec, legend: { show: true } },
-        { onLegendToggle },
+        { ...lineSpec, ...input, legend: { show: true }, animation: false },
+        { onLegendToggle: (series, visible) => toggles.push([series, visible]) },
       );
+      try {
+        for (const label of ['US', 'UK']) {
+          container
+            .querySelector(`[data-legend-label="${label}"]`)!
+            .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        }
+        expect(toggles).toEqual([
+          ['US', false],
+          ['UK', true],
+        ]);
+        expect(
+          Array.from(container.querySelectorAll('.oc-mark-line'), (el) =>
+            el.getAttribute('data-series'),
+          ),
+        ).toEqual(['UK']);
+      } finally {
+        chart.destroy();
+      }
+    });
 
-      const entries = container.querySelectorAll('[data-legend-label]');
-      expect(entries.length).toBeGreaterThanOrEqual(2);
-      const firstLabel = (entries[0] as HTMLElement).getAttribute('data-legend-label')!;
-
-      // Hide the first one.
-      (entries[0] as HTMLElement).dispatchEvent(new MouseEvent('click', { bubbles: true }));
-      expect(onLegendToggle).toHaveBeenCalledTimes(1);
-
-      // Click the *other* (still-visible) series. The guard should refuse.
-      const remaining = Array.from(container.querySelectorAll('[data-legend-label]')).find(
-        (el) => (el as HTMLElement).getAttribute('data-legend-label') !== firstLabel,
-      ) as HTMLElement | undefined;
-      expect(remaining).toBeTruthy();
-      remaining!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-
-      // The handler still fires (the click bubbled and the wired listener ran),
-      // but the visible flag should report that nothing was actually hidden.
-      // Implementation detail: we expect the second call to report visible=true
-      // (the series is still visible because the toggle was refused).
-      expect(onLegendToggle).toHaveBeenCalledTimes(2);
-      const [, visibleAfter] = onLegendToggle.mock.calls[1];
-      expect(visibleAfter).toBe(true);
-
-      chart.destroy();
+    it('can hide the only listed waffle series when another category remains drawn', () => {
+      const toggles: [string, boolean][] = [];
+      const chart = createChart(
+        container,
+        {
+          mark: 'waffle',
+          data: [
+            { k: 'A', v: 5 },
+            { k: 'B', v: 5 },
+          ],
+          encoding: {
+            theta: { field: 'v', type: 'quantitative' },
+            color: { field: 'k', type: 'nominal' },
+          },
+          legend: { show: true, exclude: ['B'] },
+          animation: false,
+        },
+        { onLegendToggle: (label, visible) => toggles.push([label, visible]) },
+      );
+      try {
+        container
+          .querySelector('[data-legend-label="A"]')!
+          .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        expect(toggles).toEqual([['A', false]]);
+        expect(
+          new Set(
+            Array.from(container.querySelectorAll('.oc-mark-rect'), (el) =>
+              el.getAttribute('data-series'),
+            ),
+          ),
+        ).toEqual(new Set(['B']));
+      } finally {
+        chart.destroy();
+      }
     });
 
     it('refuses to hide the last visible series of a strokeDash-only legend', () => {

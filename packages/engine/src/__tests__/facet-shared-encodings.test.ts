@@ -88,6 +88,28 @@ describe('faceted size and color scales', () => {
     }
   });
 
+  it.each([
+    ['color', 'size'],
+    ['size', 'continuous'],
+  ] as const)('omits only the independent %s key and keeps panel mappings', (channel, remaining) => {
+    const layout = compileChart(
+      { ...spec, legend: { show: true }, resolve: { scale: { [channel]: 'independent' } } },
+      { width: 800, height: 400 },
+    );
+    const a = byPop(points(layout, 0), 30);
+    const b = byPop(points(layout, 1), 3000);
+    expect(layout.legends.map((key) => key.type)).toEqual([remaining]);
+    if (channel === 'color') {
+      expect(a.fill).toBe(b.fill);
+      expect(a.r).toBeLessThan(b.r);
+      expect(layout.legend).toMatchObject({ entries: [] });
+    } else {
+      expect(a.r).toBeCloseTo(b.r);
+      expect(a.fill).not.toBe(b.fill);
+      expect(layout.legend).toMatchObject({ ticks: [{ value: 1 }, { value: 300 }] });
+    }
+  });
+
   it('fit each panel on its own with resolve independent', () => {
     const layout = compileChart(
       {
@@ -96,6 +118,7 @@ describe('faceted size and color scales', () => {
       },
       { width: 800, height: 400 },
     );
+    expect(layout.legends).toEqual([]);
     expect(byPop(points(layout, 0), 30).r).toBeCloseTo(byPop(points(layout, 1), 3000).r);
     expect(byPop(points(layout, 0), 30).fill).toBe(byPop(points(layout, 1), 3000).fill);
   });
@@ -135,7 +158,7 @@ describe('faceted trendline', () => {
     ];
     const layout = compileChart(
       {
-        mark: 'point' as const,
+        mark: { type: 'point', trendline: true } as const,
         data: rows,
         encoding: {
           x: { field: 'x', type: 'quantitative' as const },

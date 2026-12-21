@@ -12,7 +12,7 @@ import {
   isSankeySpec,
   isTableSpec,
   isTileMapSpec,
-  type VizSpec,
+  type VizInput,
 } from '@opendata-ai/openchart-core';
 import { preflightBarList } from './barlist.js';
 import { preflightChart } from './chart.js';
@@ -46,7 +46,7 @@ const PREFLIGHT: Record<VizFamily, (spec: unknown) => void> = {
 };
 
 /** Reads the family from a draft, which may be malformed or not an object at all. */
-export function familyOf(spec: VizSpec): VizFamily {
+export function familyOf(spec: VizInput): VizFamily {
   if (!spec || typeof spec !== 'object') return 'chart';
   if (isTableSpec(spec)) return 'table';
   if (isGraphSpec(spec)) return 'graph';

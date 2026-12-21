@@ -13,7 +13,9 @@ See it: [Transforms](https://openchart.steamfield.io/docs/the-spec/transforms/),
 
 ## Transforms
 
-`transform` is an ordered array run against the data before scales and layout. Each entry produces a new array that feeds the next. Source: `engine/src/transforms/`.
+`transform` is an ordered array run against the data before scales and layout. Each entry produces a new array that feeds the next. Check each field against the columns available at that step. `aggregate` and `density` retain only grouping columns and their outputs. `fold` replaces the folded fields with a key and value. `joinaggregate` and `window` keep the input columns. Sibling operations in one step read the same input.
+
+OpenChart supports the following subset of [Vega-Lite transforms](https://vega.github.io/vega-lite/docs/transform.html). Use structured predicates such as `{ filter: { field: "status", equal: "open" } }`. String expressions are unsupported.
 
 | Transform | Shape | What it does |
 | --------- | ----- | ------------ |
@@ -25,7 +27,12 @@ See it: [Transforms](https://openchart.steamfield.io/docs/the-spec/transforms/),
 | `joinaggregate` | `{ joinaggregate: [{ op, field, as }], groupby }` | Same ops, but keeps every row and writes the group's summary onto each. This is what expresses "this row's share of its group's total". |
 | `fold` | `{ fold: [fields], as }` | Wide to long: one row per (row, field) pair. |
 | `window` | `{ window: [{ op, field, as }], groupby, sort, frame }` | Running/ordered computations over a moving frame. |
+| `downsample` | `{ downsample: { points, x, y, groupby? } }` | Thins a series to a target of at least three points. |
 | `density` | `{ density, groupby?, bandwidth?, extent?, cumulative?, counts?, steps?, as? }` | Gaussian kernel density estimate. Replaces the rows with one row per evaluation point per group, defaulting to fields `value` and `density`. Groups share one extent so the curves are comparable. |
+
+For `lag`, `lead`, `diff` and `pct_change`, `offset` must be a nonnegative safe integer. It defaults to 1. Zero selects the current row. A position outside the group gives `null`, as does a percentage change with a zero denominator. Window frame bounds can be signed.
+
+Encoding bins and time units run after the transform array. A histogram can use a calculated column. If a transform needs the bin edges, add an earlier explicit bin and name both outputs. The compiler chooses unused names for automatic outputs, so avoid referring to generated aliases.
 
 For `aggregate` and `joinaggregate`, `variance` and `stdev` describe the population of valid values in each group. The variance divides the sum of squared deviations by the number of valid values. For 100 and 200, the variance is 2,500 and the standard deviation is 50. Both operations return zero for one valid value and `null` for a group with none.
 
@@ -38,7 +45,7 @@ A histogram is a bin plus a count aggregate, which is what `mark: 'histogram'` d
 ```ts
 transform: [
   { bin: { maxbins: 24 }, field: "amount", as: ["bin_amount", "bin_amount_end"] },
-  { aggregate: [{ op: "count", field: "amount", as: "__count" }], groupby: ["bin_amount", "bin_amount_end"] },
+  { aggregate: [{ op: "count", field: "amount", as: "frequency" }], groupby: ["bin_amount", "bin_amount_end"] },
 ];
 ```
 

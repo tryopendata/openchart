@@ -16,7 +16,7 @@
  * .svelte components.
  */
 
-import type { ChartLayout, ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
+import type { ChartInput, ChartLayout, LayerInput } from '@opendata-ai/openchart-core';
 import type { ChartInstance, MountOptions } from '@opendata-ai/openchart-vanilla';
 import { providedAppearance } from '../binding/appearance.js';
 import { chartFamily } from '../binding/chart.js';
@@ -64,7 +64,7 @@ export interface UseChartReturn {
  *   the last valid chart and its layout stay.
  */
 export function useChart(
-  spec: () => ChartSpec | LayerSpec,
+  spec: () => ChartInput | LayerInput,
   options?: () => UseChartOptions | undefined,
 ): UseChartReturn {
   let chart = $state.raw<ChartInstance | null>(null);

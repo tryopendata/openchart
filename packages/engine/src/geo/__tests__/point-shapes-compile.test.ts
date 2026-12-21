@@ -627,14 +627,14 @@ describe('shape keys, spike sizing and shaped playback', () => {
   ])('rejects %s before compiling geometry', (_label, shape, path, code) => {
     const spec = map();
     const input = { ...spec, points: { ...spec.points, shape } };
-    const { valid, errors, normalized } = validateSpec(input);
-    expect({ valid, errors, normalized }).toEqual({
+    const result = validateSpec(input);
+    expect(result).toEqual({
       valid: false,
       errors: [{ path, code, message: expect.any(String), suggestion: expect.any(String) }],
-      normalized: null,
+      spec: null,
     });
     expect(() => compileGeoMap(input, options)).toThrow(
-      `Invalid spec:\n${path}: ${errors[0].message}`,
+      `Invalid spec:\n${path}: ${result.errors[0].message}`,
     );
   });
 

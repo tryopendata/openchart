@@ -432,7 +432,13 @@ describe('design contracts', () => {
     const authored = {
       ...spec,
       transform: [
-        { aggregate: [{ op: 'sum', field: 'value', as: 'total' }], groupby: ['category'] },
+        {
+          aggregate: [
+            { op: 'sum', field: 'value', as: 'total' },
+            { op: 'max', field: 'value', as: 'value' },
+          ],
+          groupby: ['category'],
+        },
       ],
       encoding: {
         x: { field: 'value', type: 'quantitative' },

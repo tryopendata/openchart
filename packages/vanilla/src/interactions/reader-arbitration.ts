@@ -1,5 +1,5 @@
 /** Coordinate exclusive reader ownership with the mounted chart's navigation. */
-import type { ChartSpec, GeoMapSpec, LayerSpec } from '@opendata-ai/openchart-core';
+import type { ChartInput, GeoMapSpec, LayerInput } from '@opendata-ai/openchart-core';
 /** Private instance bridge. No global selection state or DOM interception. */
 export type ReaderHostEvent = {
   kind: 'layout' | 'editing' | 'gesture-start' | 'gesture-end' | 'camera' | 'destroy';
@@ -10,7 +10,9 @@ export interface ReaderInteractionHost {
   isEditing(): boolean;
   /** Sequence views allow inspection only while settled. */
   sequenceMode?(): 'moving' | 'settled' | undefined;
-  getSpec?(): ChartSpec | LayerSpec | GeoMapSpec;
+  /** The mount may detach edited caller rows without accepting a new data revision. */
+  acceptedCopy?<T extends object>(value: T): T | undefined;
+  getSpec?(): ChartInput | LayerInput | GeoMapSpec;
   subscribe(listener: (event: ReaderHostEvent) => void): () => void;
 }
 interface Registration {
@@ -54,6 +56,7 @@ export function acquireReaderHost(instance: object, owner: object) {
       );
     },
     getSpec: () => registration.host.getSpec?.(),
+    acceptedCopy: <T extends object>(value: T) => registration.host.acceptedCopy?.(value),
     subscribe: registration.host.subscribe,
     release() {
       if (released) return;

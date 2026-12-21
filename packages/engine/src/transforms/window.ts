@@ -8,9 +8,11 @@
  */
 
 import type { DataRow, WindowTransform } from '@opendata-ai/openchart-core';
+import { invalidSpecError } from '../compiler/validation/collect';
 import { finiteNumber } from '../data/finite-number';
 import { groupKey } from './aggregate';
 import { frameAggregate, isWindowFrame, windowFrameErrorDetail } from './window-frame';
+import { windowOffsetErrors } from './window-offset';
 
 /**
  * Try to parse a value as a date, returning its timestamp if valid.
@@ -53,10 +55,14 @@ function compareValues(
  *
  * @param data - Input rows.
  * @param transform - Window transform definition.
+ * @param path - JSON Pointer to this transform when called as part of a pipeline.
  * @returns Rows with computed window fields appended.
  * @throws {TypeError} If the frame is invalid.
+ * @throws {Error} If a comparison offset is invalid.
  */
-export function runWindow(data: DataRow[], transform: WindowTransform): DataRow[] {
+export function runWindow(data: DataRow[], transform: WindowTransform, path = ''): DataRow[] {
+  const errors = windowOffsetErrors(transform.window, path);
+  if (errors.length) throw invalidSpecError(errors);
   if (transform.frame !== undefined && !isWindowFrame(transform.frame))
     throw new TypeError(`Window frame ${windowFrameErrorDetail(transform.frame)}`);
   if (data.length === 0) return [];

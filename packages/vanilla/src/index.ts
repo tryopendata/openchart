@@ -9,6 +9,7 @@
  */
 
 // Re-export core types for convenience
+export type { ChartInput, LayerInput, VizInput } from '@opendata-ai/openchart-core';
 export type {
   A11yDescriptionConfig,
   AnnotationPlacementTool,

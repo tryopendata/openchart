@@ -1,4 +1,5 @@
 import type {
+  ChartInput,
   ChartSpec,
   CompileOptions,
   DataRow,
@@ -109,6 +110,57 @@ describe('bars', () => {
 });
 
 describe('carried numeric fields', () => {
+  it('samples inferred tooltip numbers at each period alongside categorical labels', () => {
+    const spec = {
+      mark: 'point',
+      data: [
+        { key: 'A', year: 2000, x: 1, y: 2, population: 10, city: 'Paris' },
+        { key: 'A', year: 2001, x: 2, y: 3, population: 20, city: 'Paris' },
+      ],
+      encoding: {
+        x: { field: 'x', type: 'quantitative' },
+        y: { field: 'y', type: 'quantitative' },
+        key: { field: 'key', type: 'nominal' },
+        time: { field: 'year', type: 'temporal' },
+        tooltip: [{ field: 'city' }, { field: 'population' }],
+      },
+    } satisfies ChartInput;
+    const playback = compileChartPlayback(spec, compileOptions);
+    expect([0, 1].map((t) => playback.observedAt('A', t))).toEqual([
+      {
+        periodLabel: '2000',
+        filled: false,
+        values: { x: '1', y: '2', city: 'Paris', population: '10' },
+      },
+      {
+        periodLabel: '2001',
+        filled: false,
+        values: { x: '2', y: '3', city: 'Paris', population: '20' },
+      },
+    ]);
+  });
+
+  it('warns for each authored tooltip reading the same non-finite field on each compile', () => {
+    const spec = bubbleSpec(
+      bubbleRows().map((row, i) => ({ ...row, deprecatedGdp: i === 0 ? Infinity : 20 })),
+    );
+    const tooltip = [
+      { field: 'deprecatedGdp', type: 'quantitative', title: 'GDP' },
+      { field: 'deprecatedGdp', type: 'quantitative', title: 'GDP (USD)' },
+    ] satisfies NonNullable<ChartSpec['encoding']['tooltip']>;
+    const input = { ...spec, encoding: { ...spec.encoding, tooltip } } as ChartSpec;
+    const sent: string[] = [];
+    const options = { ...compileOptions, onWarn: (message: string) => sent.push(message) };
+    const warning = "Dropped 1 non-finite values from 'deprecatedGdp'.";
+    const first = compileChartPlayback(input, options);
+    const second = compileChartPlayback(input, options);
+    expect([first.warnings, second.warnings, sent]).toEqual([
+      [warning, warning],
+      [warning, warning],
+      [warning, warning, warning, warning],
+    ]);
+  });
+
   it("reports a tooltip number at the period's own value, frozen-formatted", () => {
     const rows = bubbleRows().map((row) => ({
       ...row,
@@ -129,6 +181,31 @@ describe('carried numeric fields', () => {
 });
 
 describe('spec sugar warnings', () => {
+  it('keeps separate channels and highlights but emits each once across the envelope', () => {
+    const spec = {
+      mark: 'point',
+      data: bubbleRows().map((row, i) => ({ ...row, deprecatedGdp: i === 0 ? 0 : row.gdp })),
+      encoding: {
+        x: { field: 'deprecatedGdp', type: 'quantitative', scale: { type: 'log' } },
+        y: { field: 'deprecatedGdp', type: 'quantitative', scale: { type: 'log' } },
+        color: { field: 'region', type: 'nominal', highlight: ['A', 'B'] },
+        key: { field: 'country', type: 'nominal' },
+        time: { field: 'year', type: 'temporal' },
+      },
+    } satisfies ChartSpec;
+    const sent: string[] = [];
+    const options = { ...compileOptions, onWarn: (message: string) => sent.push(message) };
+    const expected = [
+      '[openchart] encoding.color.highlight value "A" does not match any value in the "region" data column',
+      '[openchart] encoding.color.highlight value "B" does not match any value in the "region" data column',
+      "1 values <= 0 in 'deprecatedGdp' can't sit on a log scale, so playback treats them as missing.",
+      "1 values <= 0 in 'deprecatedGdp' can't sit on a log scale, so playback treats them as missing.",
+    ];
+    expect(compileChartPlayback(spec, options).warnings).toEqual(expected);
+    compileChart(spec, options);
+    expect(sent).toEqual([...expected, ...expected]);
+  });
+
   it('sends a sugar warning once', () => {
     const spec = { ...bubbleSpec(), $schema: 'https://vega.github.io/schema/vega-lite/v5.json' };
     const { sent } = compileCollecting(spec as ChartSpec);

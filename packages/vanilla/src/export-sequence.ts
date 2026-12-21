@@ -17,7 +17,12 @@
  * `gifenc` is an optional peer dependency, loaded dynamically.
  */
 
-import type { ChartSpec, LayerSpec, ResolvedTheme, ThemeConfig } from '@opendata-ai/openchart-core';
+import type {
+  ChartInput,
+  LayerInput,
+  ResolvedTheme,
+  ThemeConfig,
+} from '@opendata-ai/openchart-core';
 import {
   embedFonts,
   ensureSVGDimensions,
@@ -75,7 +80,7 @@ export interface SpecSequenceOptions {
  * would drop fields like `update.maxMarks`, so a spec that deliberately raised
  * the tween cap above 500 marks would silently swap instead of tween on export.
  */
-export function settleAnimation(spec: ChartSpec | LayerSpec): ChartSpec | LayerSpec {
+export function settleAnimation(spec: ChartInput | LayerInput): ChartInput | LayerInput {
   const authored = spec.animation;
   const update =
     typeof authored === 'object' && typeof authored.update === 'object'
@@ -90,7 +95,7 @@ export function settleAnimation(spec: ChartSpec | LayerSpec): ChartSpec | LayerS
  * transitions are enabled so `beginManualUpdate` can tween between specs.
  */
 function mountOffscreen(
-  spec: ChartSpec | LayerSpec,
+  spec: ChartInput | LayerInput,
   width: number,
   height: number,
   darkMode: 'auto' | 'force' | 'off',
@@ -142,7 +147,7 @@ function mountOffscreen(
  * @returns A Promise resolving to the GIF Blob.
  */
 export async function exportSpecSequence(
-  specs: Array<ChartSpec | LayerSpec>,
+  specs: readonly (ChartInput | LayerInput)[],
   options: SpecSequenceOptions,
 ): Promise<Blob> {
   if (specs.length === 0) {

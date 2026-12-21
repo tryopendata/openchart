@@ -7,6 +7,7 @@
 import { strokeDashPatterns } from '../charts/line/compute';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { createAreaStackCache } from '../data/area-stack';
+import { applyCategoricalSort } from '../layout/scales';
 import { seriesField } from '../legend/suppression';
 import { filterClippedDomains } from './data-clip';
 
@@ -59,7 +60,7 @@ export function buildRenderSpec(chartSpec: NormalizedChartSpec): NormalizedChart
     const colorField = colorEnc.field;
     const stableDomainSet = new Set<string>();
     for (const row of chartSpec.data) stableDomainSet.add(String(row[colorField]));
-    const stableDomain = Array.from(stableDomainSet);
+    const stableDomain = applyCategoricalSort(Array.from(stableDomainSet), colorEnc.sort);
     renderSpec = {
       ...renderSpec,
       encoding: {

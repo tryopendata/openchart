@@ -73,6 +73,32 @@ function feature(layout: ReturnType<typeof compileGeoMap>, id: string) {
 }
 
 describe('compileGeoMapPlayback', () => {
+  it('preserves identical feature and point data warnings on each invocation', () => {
+    const data = RATES.map((row, i) => ({ ...row, rate: i === 0 ? Infinity : row.rate }));
+    const spec = geoSpec({
+      data,
+      points: {
+        data: data.map((row) => ({ ...row, lon: -118, lat: 34 })),
+        longitude: { field: 'lon', type: 'quantitative' },
+        latitude: { field: 'lat', type: 'quantitative' },
+        color: { field: 'rate', type: 'quantitative' },
+        key: { field: 'state', type: 'nominal' },
+        time: { field: 'month', type: 'temporal' },
+      },
+    });
+    const sent: string[] = [];
+    const options = { ...OPTIONS, onWarn: (message: string) => sent.push(message) };
+    const dropped = "Dropped 1 non-finite values from 'rate'.";
+    const expected = [
+      dropped,
+      dropped,
+      '1 geo feature(s) have no matching data and will use neutral fill.',
+    ];
+    expect(compileGeoMapPlayback(spec, options).warnings).toEqual(expected);
+    compileGeoMap(spec, options);
+    expect(sent).toEqual([...expected, ...expected]);
+  });
+
   it('keeps one legend for every period, its classes covering every period', () => {
     const legends = [0, 1, 2].map(
       (t) => compileGeoMap(geoSpec(), { ...OPTIONS, playbackT: t }).continuousLegend,
@@ -250,6 +276,24 @@ describe('compileTileMapPlayback', () => {
       time: { field: 'month', type: 'temporal' },
     },
   };
+
+  it('returns the deprecated format advisory every run and sends it once per callback', () => {
+    const spec = { ...tileSpec, valueFormat: '.1f' };
+    const sent: string[] = [];
+    const options = { ...OPTIONS, onWarn: (message: string) => sent.push(message) };
+    const message = '[openchart] valueFormat is deprecated; use encoding.value.format.';
+    expect(() => compileTileMapPlayback({ ...spec, data: [] }, options)).toThrow('/data:');
+    expect(sent).toEqual([]);
+    expect(compileTileMapPlayback(spec, options).warnings).toEqual([message]);
+    expect(compileTileMapPlayback(spec, options).warnings).toEqual([message]);
+    compileTileMap(spec, options);
+    const { time: _time, ...encoding } = spec.encoding!;
+    compileTileMap({ ...spec, encoding }, options);
+    expect(sent).toEqual([message]);
+    const other: string[] = [];
+    compileTileMap({ ...spec, encoding }, { ...OPTIONS, onWarn: (text) => other.push(text) });
+    expect(other).toEqual([message]);
+  });
 
   it('keeps the legend labels and shades each period as its static compile does', () => {
     const playback = compileTileMapPlayback(tileSpec, OPTIONS);

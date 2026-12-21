@@ -21,7 +21,7 @@
  * - every channel its mark requires is present after merging ancestor
  *   encodings, every inherited channel suits the leaf's mark, and a layer
  *   contains at least one leaf;
- * - a fieldless count compiles only on `x` and `y`;
+ * - a fieldless count compiles on `x`, `y` and matching tooltips;
  * - fields name columns in the data, and `type` matches the values.
  */
 
@@ -62,7 +62,7 @@ function acceptDataWrapper(owner, label) {
 }
 
 /**
- * Field types may be inferred. Only x and y have a transformation that
+ * Field types may be inferred. Positions and matching tooltips use a transformation that
  * synthesizes a field from a count aggregate.
  *
  * @throws {Error} When a new channel shape needs its own inheritance rules.
@@ -74,6 +74,10 @@ function positionChannels(defs, marks) {
     throw new Error('EncodingChannel<DataRow> no longer requires field and type.');
   }
   channel.required = ['field'];
+  const facet = defs['FacetChannel<DataRow>'];
+  if (JSON.stringify(facet.required) !== JSON.stringify(['field', 'type']))
+    throw new Error('Review inferred facet channels after the facet definition changed.');
+  facet.required = ['field'];
   const { required: _required, ...position } = channel;
   defs.PositionChannel = {
     ...position,
@@ -90,6 +94,10 @@ function positionChannels(defs, marks) {
   const encodings = marks.map(({ encodingRef }) => defs[definitionName(encodingRef)]);
   if (defs['Encoding<DataRow>']) encodings.push(defs['Encoding<DataRow>']);
   for (const encoding of encodings) {
+    for (const option of encoding.properties.tooltip?.anyOf ?? []) {
+      const item = option.items ?? option;
+      if (item.$ref === ref) item.$ref = definitionRef('PositionChannel');
+    }
     for (const key of ['x', 'y']) {
       const property = encoding.properties[key];
       if (property?.$ref === ref) property.$ref = definitionRef('PositionChannel');

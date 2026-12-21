@@ -2,7 +2,7 @@
  * The chart mount family, shared by `<Chart>` and `useChart` so both make the same update,
  * restyle and recreation decisions.
  */
-import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
+import type { ChartInput, LayerInput } from '@opendata-ai/openchart-core';
 import {
   type ChartInstance,
   createChart,
@@ -16,7 +16,7 @@ import type { DiagnosticCallbacks } from './diagnostics';
 import { preflightChart } from './preflight';
 import { mountTarget } from './use-mount-binding';
 
-export type ChartFamilySpec = ChartSpec | LayerSpec;
+export type ChartFamilySpec = ChartInput | LayerInput;
 
 /** Controlled update options: a series highlight and the companion sequence. */
 export type ChartCues = Pick<UpdateOptions, 'highlight' | 'sequence'>;

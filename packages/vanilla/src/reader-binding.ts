@@ -1,9 +1,9 @@
 /** Framework lifecycle bridge; reader state survives a renderer-only remount. */
 import type {
-  ChartSpec,
+  ChartInput,
   GeoMapSpec,
   GeoReaderSelection,
-  LayerSpec,
+  LayerInput,
   ReaderChangeMeta,
   ReaderSelection,
   ReaderSliceSelection,
@@ -28,7 +28,7 @@ export type ChartReaderProps =
 export function createChartReaderBinding() {
   let controller: ReaderController | SliceReaderController | undefined,
     lastInstance: ChartInstance | undefined,
-    lastSpec: ChartSpec | LayerSpec | undefined,
+    lastSpec: ChartInput | LayerInput | undefined,
     mode: 'observations' | 'slices' | undefined;
   let retained: ChartReaderSelection | undefined;
   let callback: ((selection: ChartReaderSelection, meta: ReaderChangeMeta) => void) | undefined;
@@ -44,7 +44,7 @@ export function createChartReaderBinding() {
     sync(
       container: HTMLElement,
       instance: ChartInstance,
-      spec: ChartSpec | LayerSpec,
+      spec: ChartInput | LayerInput,
       options: ReaderPresentationOptions | false | undefined,
       selection: ChartReaderSelection | undefined,
       onChange?: (selection: ChartReaderSelection, meta: ReaderChangeMeta) => void,

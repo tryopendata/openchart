@@ -4,8 +4,9 @@
  * playhead, and every present cell at once for the frozen scales.
  */
 import type { DataRow } from '@opendata-ai/openchart-core';
+import type { WarningScope } from '../compile/warnings';
 import { createFrameSampler, type FrameSampler, type KeyState } from './frame-sampler';
-import { buildPlaybackMatrix, type PlaybackChannel, type PlaybackGaps } from './matrix';
+import { type PlaybackChannel, type PlaybackGaps, pivotPlaybackMatrix } from './matrix';
 import { type PlaybackTimeEncoding, readPeriod } from './periods';
 
 /** What one layer pivots on. */
@@ -16,6 +17,7 @@ export interface MapSeriesOptions {
   channels: PlaybackChannel[];
   /** Noun for the many-keys warning, e.g. `features`. */
   noun: string;
+  path?: string;
 }
 
 /** One layer's gap-filled matrix plus the source rows behind each cell. */
@@ -67,11 +69,11 @@ export function pivotMapSeries(
   rows: DataRow[],
   options: MapSeriesOptions,
   gaps: PlaybackGaps,
-  warn: (message: string) => void,
+  warn: WarningScope,
   sharedPeriods: unknown[] = [],
 ): MapSeries {
   const seeded = [...rows, ...periodSeedRows(options, sharedPeriods)];
-  const observed = buildPlaybackMatrix(
+  const observed = pivotPlaybackMatrix(
     seeded,
     {
       identity: options.identity,
@@ -81,6 +83,7 @@ export function pivotMapSeries(
     },
     'drop',
     warn,
+    options.path,
   );
   const sampler = createFrameSampler(observed, options.channels, gaps);
   const keyIndex = new Map<string, number>();

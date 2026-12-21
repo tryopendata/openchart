@@ -278,14 +278,9 @@ export interface ValidationError {
 }
 
 /** Result of spec validation. */
-export interface ValidationResult {
-  /** Whether the spec is valid. */
-  valid: boolean;
-  /** Validation errors (empty if valid). */
-  errors: ValidationError[];
-  /** The validated spec cast to VizSpec, or null if invalid. */
-  normalized: import('@opendata-ai/openchart-core').VizSpec | null;
-}
+export type ValidationResult =
+  | { valid: true; spec: import('@opendata-ai/openchart-core').VizInput; errors: [] }
+  | { valid: false; spec: null; errors: ValidationError[] };
 
 /** Result of the compile pipeline (validate + normalize). */
 export interface CompileResult {

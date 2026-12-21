@@ -6,33 +6,18 @@
   createChart() function.
 -->
 <script lang="ts">
-import type {
-  Annotation,
-  AnnotationPlacementTool,
-  ChartSpec,
-  DarkMode,
-  EditTransaction,
-  ElementRef,
-  LayerSpec,
-  MarkEvent,
-  MarkFocusEvent,
-  ReaderChangeMeta,
-  ThemeConfig,
-} from '@opendata-ai/openchart-core';
+import type { ElementRef } from '@opendata-ai/openchart-core';
 import {
   type ChartInstance,
-  type ChartReaderSelection,
   createChartReaderBinding,
-  type InteractionMode,
-  type MountOptions,
-  type ReaderPresentationOptions,
   resolveInteractionMode,
   type SelectOptions,
 } from '@opendata-ai/openchart-vanilla';
 import { untrack } from 'svelte';
 import { providedAppearance } from './binding/appearance.js';
-import { type ChartMountSpec, chartFamily } from './binding/chart.js';
+import { chartFamily } from './binding/chart.js';
 import { bindMount } from './binding/mount.svelte.js';
+import type { ChartProps } from './types.js';
 
 let {
   spec,
@@ -67,49 +52,7 @@ let {
   highlight,
   class: className,
   style,
-}: {
-  reader?: false | ReaderPresentationOptions;
-  readerSelection?: ChartReaderSelection;
-  onreaderchange?: (selection: ChartReaderSelection, meta: ReaderChangeMeta) => void;
-  spec: ChartSpec | LayerSpec;
-  theme?: ThemeConfig;
-  darkMode?: DarkMode;
-  renderer?: 'auto' | 'svg' | 'canvas';
-  /** Optional binding from chartSequence. Replace it to change the sequence. */
-  sequence?: MountOptions['sequence'];
-  /** Receives diagnostics from the active chart. */
-  onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
-  /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
-  onWarn?: (message: string) => void;
-  /** Receives structured theme and layout diagnostics in place of `onWarn`. */
-  onDiagnostic?: MountOptions['onDiagnostic'];
-  /** Quiet row inspection for simple horizontal bars. Changing it recreates the chart. */
-  rowHover?: boolean;
-  autoResize?: boolean;
-  revision?: string | number;
-  onedit?: (tx: EditTransaction) => void;
-  onmarkclick?: (event: MarkEvent) => void;
-  onmarkhover?: (event: MarkEvent) => void;
-  onmarkfocus?: (event: MarkFocusEvent) => void;
-  onmarkleave?: () => void;
-  onlegendtoggle?: (series: string, visible: boolean) => void;
-  onannotationclick?: (annotation: Annotation, event: MouseEvent, element: ElementRef) => void;
-  onhighlightchange?: (values: string[]) => void;
-  onreveal?: (guess: Array<{ x: string | number; y: number }>) => void;
-  onselect?: (element: ElementRef) => void;
-  ondeselect?: (element: ElementRef) => void;
-  /** Reports engine changes to the armed placement tool. */
-  onplacementtoolchange?: (tool: AnnotationPlacementTool | null) => void;
-  /** Interaction mode; inferred from listeners when omitted. Changes switch modes in place. */
-  interaction?: InteractionMode;
-  /** Selection outline color. Changing it recreates the chart. */
-  selectionColor?: string;
-  selectedElement?: ElementRef;
-  /** Controlled highlight. Null clears it once; undefined leaves the chart's own highlight. */
-  highlight?: string[] | null;
-  class?: string;
-  style?: string;
-} = $props();
+}: ChartProps = $props();
 
 let containerEl: HTMLDivElement;
 const readerBinding = createChartReaderBinding();
@@ -170,7 +113,7 @@ const mount = bindMount(
 /** Keep the reader on the live chart and the spec it accepted, never a rejected draft. */
 function syncReader() {
   const chart = mount.instance;
-  const accepted = mount.binding.accepted?.spec as ChartMountSpec | undefined;
+  const accepted = mount.binding.accepted?.spec;
   if (!chart || !accepted || !containerEl) return;
   readerBinding.sync(containerEl, chart, accepted, reader, readerSelection, (state, meta) =>
     untrack(() => onreaderchange)?.(state, meta),

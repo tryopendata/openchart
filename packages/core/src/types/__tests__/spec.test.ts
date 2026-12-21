@@ -8,12 +8,19 @@ import type {
   VizSpec,
 } from '../spec';
 import {
+  isBarListSpec,
   isChartSpec,
+  isEncodingChannel,
+  isGeoMapSpec,
   isGraphSpec,
+  isLayerSpec,
+  isRaceSpec,
   isRangeAnnotation,
   isRefLineAnnotation,
+  isSankeySpec,
   isTableSpec,
   isTextAnnotation,
+  isTileMapSpec,
   MARK_TYPES,
 } from '../spec';
 
@@ -122,14 +129,56 @@ describe('isGraphSpec', () => {
 });
 
 describe('type guard mutual exclusivity', () => {
-  it('exactly one guard returns true for each spec type', () => {
-    const specs: VizSpec[] = [makeChartSpec(), makeTableSpec(), makeGraphSpec()];
+  const families = {
+    chart: isChartSpec,
+    layer: isLayerSpec,
+    table: isTableSpec,
+    graph: isGraphSpec,
+    sankey: isSankeySpec,
+    map: isGeoMapSpec,
+    tilemap: isTileMapSpec,
+    barlist: isBarListSpec,
+    race: isRaceSpec,
+  };
 
-    for (const spec of specs) {
-      const guards = [isChartSpec(spec), isTableSpec(spec), isGraphSpec(spec)];
-      const trueCount = guards.filter(Boolean).length;
-      expect(trueCount).toBe(1);
-    }
+  it.each([
+    [makeChartSpec(), ['chart']],
+    [makeTableSpec(), ['table']],
+    [makeGraphSpec(), ['graph']],
+    [{ mark: 'line', data: { values: [] } }, ['chart']],
+    [{ layer: [{ mark: 'point' }] }, ['layer']],
+    [{ type: 'race', mark: 'bar' }, ['race']],
+    [{ type: 'sankey' }, ['sankey']],
+    [{ type: 'map' }, ['map']],
+    [{ type: 'tilemap' }, ['tilemap']],
+    [{ type: 'barlist' }, ['barlist']],
+    [{ type: 'unknown' }, []],
+    [{ layer: {} }, []],
+    [null, []],
+    ['line', []],
+    [[], []],
+  ] as const)('identifies only the family of %j', (spec, expected) => {
+    const matches = Object.entries(families)
+      .filter(([, guard]) => guard(spec))
+      .map(([name]) => name);
+    expect(matches).toEqual(expected);
+  });
+});
+
+describe('authored field channels', () => {
+  it.each([
+    [{ field: 'amount' }, true],
+    [{ field: 'amount', type: 'quantitative' }, true],
+    [{ aggregate: 'count' }, false],
+    [{ value: 'red' }, false],
+    [{ condition: {}, field: 'amount' }, false],
+    [{ field: 'amount', value: 1 }, false],
+    [{ field: 123 }, false],
+    [{ field: '' }, false],
+    [null, false],
+    ['amount', false],
+  ] as const)('recognizes a field in %j', (channel, expected) => {
+    expect(isEncodingChannel(channel)).toBe(expected);
   });
 });
 

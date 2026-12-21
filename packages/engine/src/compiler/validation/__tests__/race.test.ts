@@ -159,7 +159,7 @@ describe('race spec validation', () => {
 
     expect(validateSpec({ ...spec, encoding })).toEqual({
       valid: false,
-      normalized: null,
+      spec: null,
       errors: [
         {
           code: 'DATA_FIELD_MISSING',

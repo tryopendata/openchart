@@ -2,7 +2,6 @@ import type {
   CompileOptions,
   EncodingChannel,
   LayoutStrategy,
-  LegendEntry,
   Mark,
   Rect,
 } from '@opendata-ai/openchart-core';
@@ -11,6 +10,7 @@ import type { NormalizedChartSpec } from '../compiler/types';
 import type { FigureBudget } from '../layout/budget';
 import type { LayoutPlan } from '../layout/plan';
 import type { ResolvedScales } from '../layout/scales';
+import { WARNINGS, type WarningScope } from './warnings';
 
 /**
  * A layer assembly's resolved plot, shared by every leaf it compiles so their
@@ -31,8 +31,6 @@ export interface LeafContext {
   budget?: FigureBudget;
   /** The layout plan the budget was resolved from (provisional plot height). */
   plan?: LayoutPlan;
-  /** Eligible entries collected from transformed rows before per-leaf truncation. */
-  categoricalLegend?: { entries: LegendEntry[]; config: NormalizedChartSpec['legend'] };
 }
 
 /**
@@ -55,6 +53,8 @@ export interface FrameCapture {
  * compiles; they are not part of the public `CompileOptions` contract.
  */
 export interface InternalCompileOptions extends CompileOptions {
+  /** One advisory scope shared across all passes of this invocation. */
+  [WARNINGS]?: WarningScope;
   /** Maximum stroke/cap/dot reserve across a sparkline layer's leaves. */
   sparklinePad?: { left: number; right: number; top: number; bottom: number };
   /**
@@ -63,8 +63,8 @@ export interface InternalCompileOptions extends CompileOptions {
    * charts because the layer layout concatenates marks from several compiles.
    */
   layered?: boolean;
-  /** Complete eligible categorical legend for an independent-layer figure. */
-  categoricalLegend?: { entries: LegendEntry[]; config: NormalizedChartSpec['legend'] };
+  /** Measure both figure guides from the prepared leaves before freezing the plot. */
+  layerGuides?: NormalizedChartSpec[];
   /** Right-margin reserve for a dual-axis secondary y-axis. */
   rightAxisReserve?: number;
   /** Share the measured title band between independent y-axis headers. */

@@ -46,6 +46,13 @@ import { applySpecSize } from '../compile/prepare';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveThemeScheme } from '../compile/theme-scheme';
 import { resolveCompileTheme } from '../compile/theme-sources';
+import {
+  deferWarnings,
+  layoutWarnings,
+  WARNINGS,
+  type WarningScope,
+  warningScope,
+} from '../compile/warnings';
 import { resolveAnimation } from '../compiler/animation';
 import { checkTileMap } from '../compiler/authored';
 import { assertAuthoredKind, assertKindType, normalizeCheckedKind } from '../compiler/kind';
@@ -167,7 +174,7 @@ export function compileTileMap(spec: unknown, options: CompileOptions): TileMapL
  */
 export function compileTileMapFrame(
   authored: unknown,
-  optionsInput: CompileOptions,
+  optionsInput: CompileOptions & { [WARNINGS]?: WarningScope },
   scope?: TileMapPlaybackScope,
 ): TileMapLayout {
   // 1. Check authored input against the tile map grammar before deprecated top-level sugar
@@ -186,16 +193,16 @@ export function compileTileMapFrame(
     : resolveHeadlessPaint(authored, optionsInput);
   const { spec } = painted;
   const options = applySpecSize(spec, painted.options);
-  const sugarWarnings: string[] = [];
-  const expandedSpec = expandTypedSpecSugar(spec, sugarWarnings);
+  const sugar = deferWarnings(options[WARNINGS] ?? warningScope(options.onWarn));
+  const expandedSpec = expandTypedSpecSugar(spec, sugar);
   const { spec: tilemapSpec, warnings } = normalizeCheckedKind(expandedSpec, TILE_MAP_KIND);
-  emitSpecWarnings(
-    [
-      ...sugarWarnings,
-      ...warnings,
-      ...localeWarnings(tilemapSpec.locale ?? options.theme?.locale ?? tilemapSpec.theme?.locale),
-    ],
-    options.onWarn,
+  sugar.release();
+  layoutWarnings(options, 'tile-normalization', '/data', warnings);
+  layoutWarnings(
+    options,
+    'locale',
+    '/locale',
+    localeWarnings(tilemapSpec.locale ?? options.theme?.locale ?? tilemapSpec.theme?.locale),
   );
 
   // Resolve watermark: explicit spec value wins, then options fallback, then default true.

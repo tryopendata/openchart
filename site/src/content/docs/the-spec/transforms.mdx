@@ -27,6 +27,8 @@ The source has 12 rows, one per month, each with a `low` and a `high` column. A 
 
 Transforms run in order, each on the output of the one before. The source has 48 rows, six sources for each of eight years. `filter` with `oneOf: ["Wind", "Solar"]` keeps 16 of them. `aggregate` with `op: "sum"` and `groupby: ["year"]` collapses those to eight rows, one per year, holding the two shares added together: 5.7% plus 1.4% gives the 7.1% for 2016.
 
+For a total that only the chart needs, put `aggregate: "sum"` on the quantitative position, as in [the regional revenue example](/docs/agents/agent-patterns/#10-aggregation). Use an explicit transform when a later step needs a named total. An aggregate keeps only the grouping fields and the requested outputs.
+
 ## Bin values into ranges
 
 <Demo id="the-spec/transforms-bin" />

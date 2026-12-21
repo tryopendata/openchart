@@ -96,7 +96,6 @@ const interval: ChartSpec = {
   },
 };
 
-// A point mark draws a trend line by default, which would cross the two estimates.
 const estimate: ChartSpec = {
   mark: { type: "point", trendline: false },
   data: passRates,

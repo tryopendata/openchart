@@ -1,8 +1,8 @@
 /** The ordinary mount knows only this opaque opt-in contract. The factory lives in /sequence. */
 import type {
-  ChartSpec,
+  ChartInput,
   CompileOptions,
-  LayerSpec,
+  LayerInput,
   SequenceDiagnostic,
   SequenceResult,
   SequenceSpec,
@@ -21,7 +21,7 @@ export interface SequenceBinding {
   readonly [sequenceKey]: {
     readonly annotations?: SequenceSpec['annotations'];
     stage(
-      base: ChartSpec | LayerSpec,
+      base: ChartInput | LayerInput,
       options: CompileOptions,
       annotations?: SequenceSpec['annotations'],
     ): SequenceResult<PreparedSequence>;

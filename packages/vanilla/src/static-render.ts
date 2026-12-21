@@ -1,11 +1,11 @@
 /** Dispatch standalone SVG renders and serialize settled chart layouts. */
 import type {
   BarListSpec,
+  ChartInput,
   ChartLayout,
-  ChartSpec,
   CompileOptions,
   GeoMapSpec,
-  LayerSpec,
+  LayerInput,
   RaceSpec,
   Rect,
   ResolvedTheme,
@@ -15,17 +15,11 @@ import type {
 import {
   isBarListSpec,
   isGeoMapSpec,
-  isLayerSpec,
   isRaceSpec,
   isTableSpec,
   isTileMapSpec,
 } from '@opendata-ai/openchart-core';
-import {
-  compileChart,
-  compileGeoMap,
-  compileLayer,
-  compileTileMap,
-} from '@opendata-ai/openchart-engine';
+import { compileChart, compileGeoMap, compileTileMap } from '@opendata-ai/openchart-engine';
 import { compileSizedBarList } from '@opendata-ai/openchart-engine/internal';
 import { drawBarListSVG } from './barlist-renderer';
 import { applyMapCamera, cameraForTarget } from './map-camera';
@@ -50,8 +44,8 @@ import { drawTileMapSVG } from './tilemap-renderer';
 export type { StaticRenderOptions } from './static-common';
 /** Every spec `renderStaticSVG` draws. */
 export type StaticSpec =
-  | ChartSpec
-  | LayerSpec
+  | ChartInput
+  | LayerInput
   | TileMapSpec
   | GeoMapSpec
   | BarListSpec
@@ -138,8 +132,8 @@ function drawStaticParts(
 ) {
   const precision = readStaticPrecision(options);
   // Non-object inputs still reach compileChart for the normal root diagnostic.
-  const candidate = spec && typeof spec === 'object' ? spec : {};
-  const type = (candidate as { type?: unknown }).type;
+  const candidate = spec;
+  const type = (spec as { type?: unknown })?.type;
   if (type === 'graph' || type === 'sankey')
     throw new Error(
       `renderStaticSVG does not render "${type}"; supported: chart, layer, barlist, tilemap, geomap, race, table`,
@@ -181,9 +175,7 @@ function drawStaticParts(
     svg = drawBarListSVG(layout, { context: ctx });
     theme = layout.theme;
   } else {
-    const layout = isLayerSpec(candidate)
-      ? compileLayer(candidate, compileOpts)
-      : compileChart(spec, compileOpts);
+    const layout = compileChart(spec, compileOpts);
     return renderStaticChartParts(layout, options, ctx);
   }
   finishStaticRoot(svg, theme, options);

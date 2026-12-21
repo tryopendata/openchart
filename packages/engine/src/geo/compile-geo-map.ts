@@ -51,6 +51,7 @@ import { applySpecSize } from '../compile/prepare';
 import { buildSizeScale, SIZE_SCALE_DEFAULTS } from '../compile/size-scale';
 import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveCompileTheme } from '../compile/theme-sources';
+import { layoutWarnings, WARNINGS, type WarningScope } from '../compile/warnings';
 import { resolveAnimation } from '../compiler/animation';
 import { checkMap } from '../compiler/authored';
 import { assertAuthoredKind, assertKindType, normalizeCheckedKind } from '../compiler/kind';
@@ -577,15 +578,15 @@ function compileGeoMapImpl(
   );
   const lines = mapSpec.lines;
   const colorEncoding = lines && mapSpec.data.length === 0 ? undefined : mapSpec.encoding.color;
-  if (!useSizeGutter)
-    emitSpecWarnings(
-      [
-        ...sugarWarnings,
-        ...warnings,
-        ...localeWarnings(mapSpec.locale ?? options.theme?.locale ?? mapSpec.theme?.locale),
-      ],
-      options.onWarn,
+  if (!useSizeGutter) {
+    layoutWarnings(options, 'map-normalization', '/annotations', [...sugarWarnings, ...warnings]);
+    layoutWarnings(
+      options,
+      'locale',
+      '/locale',
+      localeWarnings(mapSpec.locale ?? options.theme?.locale ?? mapSpec.theme?.locale),
     );
+  }
 
   // 2. Infer from the authored extent before conversion can change the measured bounds.
   const projectionSpec = mapSpec.geo.projection ?? resolveDefaultProjection(mapSpec.geo.features);
@@ -3127,11 +3128,7 @@ function compileGeoMapImpl(
     noteHeight;
 
   // 22. Emit compile warnings
-  for (const w of compileWarnings) {
-    if (options.onWarn) {
-      options.onWarn(w.message);
-    }
-  }
+  reportMapWarnings(options, compileWarnings);
 
   return {
     area: mapArea,
@@ -3756,6 +3753,16 @@ function appendSentence(text: string, sentence: string): string {
   return text.endsWith('.') ? `${text} ${sentence}` : `${text}. ${sentence}`;
 }
 
+function reportMapWarnings(
+  options: CompileOptions & { [WARNINGS]?: WarningScope },
+  warnings: CompileWarning[],
+): void {
+  warnings.forEach(({ code, message }, occurrence) => {
+    if (options[WARNINGS]) options[WARNINGS].report({ code, path: '/geo', message, occurrence });
+    else options.onWarn?.(message);
+  });
+}
+
 function emptyLayout(
   chrome: ReturnType<typeof computeChrome>,
   theme: ResolvedTheme,
@@ -3764,7 +3771,7 @@ function emptyLayout(
   altText: string,
   warnings: CompileWarning[],
 ): GeoMapLayout {
-  for (const warning of warnings) options.onWarn?.(warning.message);
+  reportMapWarnings(options, warnings);
   return {
     area: { x: 0, y: 0, width: 0, height: 0 },
     chrome,
