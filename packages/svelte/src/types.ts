@@ -7,55 +7,74 @@
 
 import type {
   Annotation,
+  AnnotationPlacementTool,
   BarListSpec,
-  ChartSpec,
+  ChartInput,
   DarkMode,
   EditTransaction,
   ElementRef,
   GeoMapSpec,
   GraphSpec,
-  LayerSpec,
+  LayerInput,
   MarkEvent,
+  MarkFocusEvent,
+  ReaderChangeMeta,
   SankeySpec,
   SortState,
   TableSpec,
   ThemeConfig,
   TileMapSpec,
-  VizSpec,
+  VizInput,
 } from '@opendata-ai/openchart-core';
-import type { InteractionMode, MountOptions } from '@opendata-ai/openchart-vanilla';
+import type {
+  ChartReaderSelection,
+  InteractionMode,
+  MountOptions,
+  ReaderPresentationOptions,
+} from '@opendata-ai/openchart-vanilla';
 import type { Snippet } from 'svelte';
 
 export interface ChartProps {
-  /** The chart spec. Graph specs render through `<Graph />` or `<Visualization />`. */
-  spec: ChartSpec | LayerSpec;
-  /** Chart only. Attach a companion from the vanilla sequence entry. */
-  sequence?: MountOptions['sequence'];
-  onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
+  reader?: false | ReaderPresentationOptions;
+  readerSelection?: ChartReaderSelection;
+  onreaderchange?: (selection: ChartReaderSelection, meta: ReaderChangeMeta) => void;
+  /** Render a chart or a layered figure. */
+  spec: ChartInput | LayerInput;
   theme?: ThemeConfig;
   darkMode?: DarkMode;
-  /** Rendering backend for point marks; see the vanilla `MountOptions.renderer`. */
   renderer?: 'auto' | 'svg' | 'canvas';
+  /** Optional binding from chartSequence. Replace it to change the sequence. */
+  sequence?: MountOptions['sequence'];
+  /** Receives diagnostics from the active chart. */
+  onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
   /** Receives compile warnings instead of the console; see the vanilla `MountOptions.onWarn`. */
   onWarn?: (message: string) => void;
   /** Receives structured theme and layout diagnostics in place of `onWarn`. */
   onDiagnostic?: MountOptions['onDiagnostic'];
-  onmarkclick?: (event: MarkEvent) => void;
-  onmarkhover?: (event: MarkEvent) => void;
-  onmarkleave?: () => void;
-  onlegendtoggle?: (series: string, visible: boolean) => void;
+  /** Quiet row inspection for simple horizontal bars. Changing it recreates the chart. */
+  rowHover?: boolean;
   autoResize?: boolean;
   revision?: string | number;
-  /** Interaction mode; inferred from `onedit`/`onselect`/`ondeselect` when omitted. */
-  interaction?: InteractionMode;
-  selectedElement?: ElementRef;
-  highlight?: string[] | null;
-  onedit?: (transaction: EditTransaction) => void;
-  onselect?: (element: ElementRef) => void;
-  ondeselect?: (element: ElementRef) => void;
+  onedit?: (tx: EditTransaction) => void;
+  onmarkclick?: (event: MarkEvent) => void;
+  onmarkhover?: (event: MarkEvent) => void;
+  onmarkfocus?: (event: MarkFocusEvent) => void;
+  onmarkleave?: () => void;
+  onlegendtoggle?: (series: string, visible: boolean) => void;
   onannotationclick?: (annotation: Annotation, event: MouseEvent, element: ElementRef) => void;
   onhighlightchange?: (values: string[]) => void;
   onreveal?: (guess: Array<{ x: string | number; y: number }>) => void;
+  onselect?: (element: ElementRef) => void;
+  ondeselect?: (element: ElementRef) => void;
+  /** Reports engine changes to the armed placement tool. */
+  onplacementtoolchange?: (tool: AnnotationPlacementTool | null) => void;
+  /** Interaction mode; inferred from listeners when omitted. Changes switch modes in place. */
+  interaction?: InteractionMode;
+  /** Selection outline color. Changing it recreates the chart. */
+  selectionColor?: string;
+  selectedElement?: ElementRef;
+  /** Controlled highlight. Null clears it once; undefined leaves the chart's own highlight. */
+  highlight?: readonly string[] | null;
   class?: string;
   style?: string;
 }
@@ -177,7 +196,7 @@ export interface BarListProps {
 }
 
 export interface VisualizationProps {
-  spec: VizSpec;
+  spec: VizInput;
   /** Chart only. Attach a companion from the vanilla sequence entry. */
   sequence?: MountOptions['sequence'];
   onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];

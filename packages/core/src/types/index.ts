@@ -48,6 +48,7 @@ export type {
   GeoProjectionContext,
   GeoViewLayout,
 } from './geo-views';
+export type { ChartInput, LayerInput, VizInput } from './input';
 // Layout types (engine output)
 export type {
   A11yMetadata,

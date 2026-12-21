@@ -25,6 +25,7 @@ import {
   type MountOptions,
   resolveInteractionMode,
 } from '../mount';
+import { chartRows } from '../mount-types';
 import {
   CANVAS_DEFAULT_UPDATE_MAX_MARKS,
   canTransitionSpecShape,
@@ -99,10 +100,7 @@ function morphWithinMarkCap(
   const markType = typeof mark === 'string' ? mark : mark?.type;
   if (markType !== 'point' && markType !== 'beeswarm') return true;
 
-  const rowCount = (s: StorySpec): number => {
-    const data = (s as { data?: unknown }).data;
-    return Array.isArray(data) ? data.length : 0;
-  };
+  const rowCount = (s: StorySpec) => chartRows(s.data).length;
   const count = Math.max(rowCount(prevSpec), rowCount(nextSpec));
 
   const animation = (nextSpec as { animation?: unknown }).animation;
@@ -135,16 +133,11 @@ export function createChartStory<TData extends DataRow = DataRow>(
   mountOptions?: MountOptions,
 ): ChartStoryInstance {
   const { spec, steps, triggerPosition = 0.4, cameraMode = 'step' } = options;
-  // The story machinery is spec-shape agnostic (it only deep-merges patches
-  // and hands specs to `update()`, which accepts the non-generic union).
-  // Widen once here so the internal helpers don't have to thread `TData`
-  // through a discriminated union that TS can't narrow across variants.
   // Animation is on by default, but a story's scroll position is its entrance:
   // when the author omits `animation`, skip the entrance and keep updates so
   // steps still morph.
-  const baseSpec = (
-    (spec as StorySpec).animation === undefined ? { ...spec, animation: { enter: false } } : spec
-  ) as StorySpec;
+  const baseSpec: StorySpec =
+    spec.animation === undefined ? { ...spec, animation: { enter: false } } : spec;
   const isMap = isGeoMapSpec(baseSpec);
 
   if (isMap && cameraMode === 'scrub') {

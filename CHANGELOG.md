@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Breaking changes
+
+- `validateSpec` returns the original document in `spec` after `valid` succeeds. The `normalized` property is removed. Use `ChartInput`, `LayerInput` and `VizInput` for wrapped rows, inferred types and inherited layers. Family guards on unknown records only identify the discriminator.
+- Inline measures now group observations. Sorts use the records left by authored transforms. Check totals, bin edges, category order, and any field consumed after grouping. The compiler rejects ambiguous aggregate bars, unsupported intervals, incompatible scales, invalid window offsets and multi-mark faceted layers.
+- Scatter fits require `mark.trendline: true` or a configuration object. Bar fill opacity multiplies the existing paint alpha and mark opacity. Channel legends hide independently.
+- `registerChartRenderer` accepts reachable keys and returns a disposer. `clearRenderers` clears overrides and retains built-ins. Ordinary warnings recur on the next operation, even when the callback is reused.
+
+### Fixed
+
+- `compileChart` renders the complete layer. Shared axes align categories, band centers and temporal positions. Prepared observations are reused during measurement, including independent y layouts.
+- Validation identifies the original field for inherited and overridden errors. Reference lines require one coordinate. Recommendation inputs are checked before composing charts.
+- Chart mounts keep the accepted rows and sequence when an edit fails. Resizing and exporting continue to use those rows. A rejected edit also preserves reader pins.
+- Shared quantitative keys use the same values as their marks. Independent facet scales omit the corresponding figure key. Accessibility tables include observations from later layers.
+- Playback preserves category ranks and resolves tooltip values and legend toggles against the active frame.
+
+See the [v10 migration guide](docs/migrating-v10.md) before upgrading saved figures.
+
 ## [10.0.0-rc.2] - 2026-12-19
 
 The second v10 release candidate. Install it with `npm install --save-exact @opendata-ai/openchart-react@10.0.0-rc.2` (or the package you use). The `next` tag tracks prereleases. The `latest` tag stays on v9.

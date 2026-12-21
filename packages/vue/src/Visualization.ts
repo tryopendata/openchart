@@ -1,6 +1,6 @@
 /**
  * Visualization routing component: renders the component for the spec's family. Use this
- * when rendering arbitrary VizSpec values.
+ * when rendering arbitrary VizInput values.
  *
  * A change within one family goes to the mounted child, whose binding accepts or refuses
  * it. A change to another family is checked with the new family's compiler first: a
@@ -12,7 +12,7 @@
  * For event handlers, use the specific component (Chart, DataTable, Graph) directly.
  */
 
-import type { CompileOptions, DarkMode, ThemeConfig, VizSpec } from '@opendata-ai/openchart-core';
+import type { CompileOptions, DarkMode, ThemeConfig, VizInput } from '@opendata-ai/openchart-core';
 import {
   isBarListSpec,
   isGeoMapSpec,
@@ -43,7 +43,7 @@ import {
   preflightTable,
   preflightTileMap,
 } from './binding/preflight';
-import { Chart } from './Chart';
+import { Chart, type ChartProps } from './Chart';
 import { DataTable } from './DataTable';
 import { GeoMap } from './GeoMap';
 import { Graph } from './Graph';
@@ -52,7 +52,7 @@ import { Sankey } from './Sankey';
 import { TileMap } from './TileMap';
 
 export interface VisualizationProps {
-  spec: VizSpec;
+  spec: VizInput;
   /** Chart only. Use Chart directly to control playback through its instance. */
   sequence?: MountOptions['sequence'];
   onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
@@ -111,7 +111,7 @@ export const Visualization = /* @__PURE__ */ defineComponent({
     sequence: Object as PropType<MountOptions['sequence']>,
     onSequenceDiagnostic: Function as PropType<MountOptions['onSequenceDiagnostic']>,
     spec: {
-      type: Object as PropType<VizSpec>,
+      type: Object as PropType<VizInput>,
       required: true,
     },
     theme: {
@@ -143,6 +143,7 @@ export const Visualization = /* @__PURE__ */ defineComponent({
     const shown = shallowRef({
       family: familyOf(props.spec),
       spec: props.spec,
+      sequence: props.sequence,
       theme: props.theme,
       darkMode: props.darkMode,
     });
@@ -151,8 +152,8 @@ export const Visualization = /* @__PURE__ */ defineComponent({
 
     // Deep, so an edit made in place to a refused draft or its theme is checked again.
     watch(
-      [() => props.spec, () => props.theme, () => props.darkMode],
-      ([spec, theme, darkMode]) => {
+      [() => props.spec, () => props.theme, () => props.darkMode, () => props.sequence],
+      ([spec, theme, darkMode, sequence]) => {
         const family = familyOf(spec);
         const look = { theme, darkMode };
         if (family !== shown.value.family) {
@@ -172,7 +173,7 @@ export const Visualization = /* @__PURE__ */ defineComponent({
           }
         }
         held = undefined;
-        shown.value = { family, spec, ...look };
+        shown.value = { family, spec, sequence, ...look };
       },
       { deep: true },
     );
@@ -191,8 +192,8 @@ export const Visualization = /* @__PURE__ */ defineComponent({
       if (family !== 'chart') return h(components[family] as Component, shared);
       return h(Chart, {
         ...shared,
-        spec: spec as never,
-        sequence: props.sequence,
+        spec: spec as ChartProps['spec'],
+        sequence: shown.value.sequence,
         onSequenceDiagnostic: props.onSequenceDiagnostic,
       });
     };

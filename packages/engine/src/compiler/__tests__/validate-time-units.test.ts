@@ -141,6 +141,13 @@ describe('UTC timeUnit and downsample validation', () => {
       }).errors,
     ).toEqual([
       {
+        code: 'DATA_FIELD_MISSING',
+        path: '/transform/0/downsample/groupby/0',
+        message: 'Transform 0 reads "missing" before it is available.',
+        suggestion:
+          'Use an input column (date, value, country) or create "missing" in an earlier transform.',
+      },
+      {
         message:
           'Spec error: encoding.color.field "missing" does not exist in data. Available columns: date, value, country',
         path: '/encoding/color/field',

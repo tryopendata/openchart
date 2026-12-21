@@ -2,38 +2,23 @@
  * Series visibility on a playback chart: toggled series hide their keys' elements by style,
  * so axes, scales and color slots stay frozen, as in Gapminder.
  */
-import type { ChartLayout, ChartSpec } from '@opendata-ai/openchart-core';
+import type { ChartPlayback } from '@opendata-ai/openchart-engine';
 
-/** The color field a legend toggle hides by, if the spec has one. */
-function colorField(spec: ChartSpec): string | undefined {
-  const channel = spec.encoding.color;
-  if (!channel || typeof channel !== 'object' || !('field' in channel)) return undefined;
-  return typeof channel.field === 'string' ? channel.field : undefined;
-}
-
-/** Each base key's series value, read from its mark's data row. */
-function seriesByKey(base: ChartLayout, field: string): Map<string, string> {
-  const series = new Map<string, string>();
-  for (const mark of base.marks) {
-    if (mark.key === undefined || !('data' in mark)) continue;
-    const row = Array.isArray(mark.data) ? mark.data[0] : mark.data;
-    const value = (row as Record<string, unknown> | undefined)?.[field];
-    if (value != null) series.set(String(mark.key), String(value));
-  }
-  return series;
-}
-
-/** The base keys whose series is hidden. Empty when the spec has no color field. */
+/** Marks and name labels share the color field selected for this frame's breakpoint. */
 export function hiddenSeriesKeys(
-  base: ChartLayout,
-  spec: ChartSpec,
+  playback: ChartPlayback,
   hiddenSeries: readonly string[],
 ): Set<string> {
-  const field = colorField(spec);
+  const color = playback.frame.spec.encoding.color;
   const keys = new Set<string>();
-  if (!field || hiddenSeries.length === 0) return keys;
+  if (!color || !('field' in color) || hiddenSeries.length === 0) return keys;
   const hidden = new Set(hiddenSeries);
-  for (const [key, value] of seriesByKey(base, field)) if (hidden.has(value)) keys.add(key);
+  for (const mark of playback.base.marks) {
+    if (mark.key === undefined || !('data' in mark)) continue;
+    const row = Array.isArray(mark.data) ? mark.data[0] : mark.data;
+    const value = (row as Record<string, unknown> | undefined)?.[color.field];
+    if (value != null && hidden.has(String(value))) keys.add(String(mark.key));
+  }
   return keys;
 }
 

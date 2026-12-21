@@ -28,7 +28,7 @@ describe('locale warnings', () => {
     const authored = path === '/locale' ? { ...spec, locale } : { ...spec, theme: { locale } };
     expect(validateSpec(authored)).toEqual({
       valid: false,
-      normalized: null,
+      spec: null,
       errors: [
         {
           path,
@@ -91,6 +91,22 @@ describe('locale warnings', () => {
     ]);
   });
 
+  it('keeps identical unsupported locales authored on separate leaves', () => {
+    const warnings: string[] = [];
+    compileLayer(
+      {
+        data: spec.data,
+        encoding: { x: { field: 'x', type: 'nominal' }, y: { field: 'y', type: 'quantitative' } },
+        layer: [
+          { mark: 'bar', locale: 'xx-YY' },
+          { mark: 'point', locale: 'xx-YY' },
+        ],
+      },
+      { width: 600, height: 400, onWarn: (message) => warnings.push(message) },
+    );
+    expect(warnings).toEqual([warning('xx-YY'), warning('xx-YY')]);
+  });
+
   it('warns once for an unsupported root locale across two layer leaves', () => {
     const warnings: string[] = [];
     const chart = compileLayer(
@@ -117,7 +133,7 @@ describe('locale warnings', () => {
     expect(validateSpec({ ...spec, locale })).toEqual({
       valid: true,
       errors: [],
-      normalized: { ...spec, locale },
+      spec: { ...spec, locale },
     });
   });
   it('matches mixed case and aliases without warnings', () => {

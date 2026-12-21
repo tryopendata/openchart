@@ -9,11 +9,12 @@
 import type {
   Annotation,
   AnnotationPlacementTool,
-  ChartSpec,
+  ChartEventHandlers,
+  ChartInput,
   DarkMode,
   EditTransaction,
   ElementRef,
-  LayerSpec,
+  LayerInput,
   MarkEvent,
   MarkFocusEvent,
   ReaderChangeMeta,
@@ -43,11 +44,12 @@ import { chartFamily } from './binding/chart-family';
 import { diagnosticCallbacks, listensForDiagnostics } from './binding/diagnostics';
 import { useMountBinding } from './binding/use-mount-binding';
 
-export interface ChartProps {
+export interface ChartProps extends ChartEventHandlers {
   reader?: false | ReaderPresentationOptions;
   readerSelection?: ChartReaderSelection;
+  onReaderChange?: (selection: ChartReaderSelection, meta: ReaderChangeMeta) => void;
   /** The chart spec. Graph specs render through `<Graph />` or `<Visualization />`. */
-  spec: ChartSpec | LayerSpec;
+  spec: ChartInput | LayerInput;
   theme?: ThemeConfig;
   darkMode?: DarkMode;
   /** Rendering backend for point marks; see the vanilla `MountOptions.renderer`. */
@@ -63,20 +65,14 @@ export interface ChartProps {
   /** Quiet row inspection for simple horizontal bars. */
   rowHover?: boolean;
   autoResize?: boolean;
-  revision?: string | number;
   /** Interaction mode; inferred from listeners when omitted. Changes switch modes in place. */
   interaction?: InteractionMode;
   /** Controlled series highlight. Undefined leaves it to the spec and the reader; null clears it once. */
-  highlight?: string[] | null;
+  highlight?: readonly string[] | null;
   /** Controlled selected element. */
   selectedElement?: ElementRef;
   /** Selection outline color. Changing it recreates the chart. */
   selectionColor?: string;
-  /** Reports engine changes to the armed placement tool. */
-  onPlacementToolChange?: (tool: AnnotationPlacementTool | null) => void;
-  onEdit?: (tx: EditTransaction) => void;
-  onSelect?: (element: ElementRef) => void;
-  onDeselect?: (element: ElementRef) => void;
   class?: string;
   style?: string | CSSProperties;
 }
@@ -90,7 +86,7 @@ export const Chart = /* @__PURE__ */ defineComponent({
     },
     readerSelection: { type: Object as PropType<ChartReaderSelection>, default: undefined },
     spec: {
-      type: Object as PropType<ChartSpec | LayerSpec>,
+      type: Object as PropType<ChartInput | LayerInput>,
       required: true,
     },
     theme: {
@@ -118,6 +114,17 @@ export const Chart = /* @__PURE__ */ defineComponent({
       type: Function as PropType<MountOptions['onDiagnostic']>,
       default: undefined,
     },
+    // Vue derives hyphenated listener keys from emits. Expose their camel case
+    // names too so h(Chart, { onMarkClick: ... }) contextually types its callbacks.
+    onReaderChange: Function as PropType<ChartProps['onReaderChange']>,
+    onMarkClick: Function as PropType<ChartProps['onMarkClick']>,
+    onMarkHover: Function as PropType<ChartProps['onMarkHover']>,
+    onMarkFocus: Function as PropType<ChartProps['onMarkFocus']>,
+    onMarkLeave: Function as PropType<ChartProps['onMarkLeave']>,
+    onLegendToggle: Function as PropType<ChartProps['onLegendToggle']>,
+    onAnnotationClick: Function as PropType<ChartProps['onAnnotationClick']>,
+    onHighlightChange: Function as PropType<ChartProps['onHighlightChange']>,
+    onPlacementToolChange: Function as PropType<ChartProps['onPlacementToolChange']>,
     // Declared listener props make presence reactive. Vue excludes declared
     // emits listeners from update checks, which would leave the inferred
     // interaction mode stale when a parent adds or removes a listener.
@@ -150,7 +157,7 @@ export const Chart = /* @__PURE__ */ defineComponent({
       default: undefined,
     },
     highlight: {
-      type: [Array, null] as unknown as PropType<string[] | null>,
+      type: [Array, null] as unknown as PropType<readonly string[] | null>,
       default: undefined,
     },
     interaction: {

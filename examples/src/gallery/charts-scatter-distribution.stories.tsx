@@ -778,7 +778,7 @@ function parityScatterSpec(renderer: 'svg' | 'canvas'): ChartSpec {
     y: Math.round(rand() * 1000) / 10,
   }));
   return {
-    mark: 'point',
+    mark: { type: 'point', trendline: true },
     data,
     animation: false,
     encoding: {

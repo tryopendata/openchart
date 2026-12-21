@@ -3,6 +3,13 @@ import type { AppearanceOptions } from '../theme/appearance';
 import type { StableCallback } from './callbacks';
 import type { BindingCues } from './cues';
 
+// A private preflight for mounts whose companion can decline a structural change
+// without throwing. The initial mount still decides its own fallback.
+export const checkReplacement = /* @__PURE__ */ Symbol('check replacement');
+export interface ReplacementCheck<S, U, T> {
+  [checkReplacement]?(draft: AcceptedMount<S, U, T>): boolean;
+}
+
 /** Options the binding sends with an update: controlled cues, revision and appearance. */
 export type MountUpdate<U> = Partial<U> & {
   appearance?: AppearanceOptions;

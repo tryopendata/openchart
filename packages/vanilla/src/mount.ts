@@ -17,11 +17,11 @@ import { sampleLayout } from './transition/scene';
  */
 
 import type {
+  ChartInput,
   ChartLayout,
-  ChartSpec,
   DataRow,
   ElementRef,
-  LayerSpec,
+  LayerInput,
   SequenceSpec,
 } from '@opendata-ai/openchart-core';
 import { isLayerSpec } from '@opendata-ai/openchart-core';
@@ -29,6 +29,8 @@ import type { SequenceTarget } from '@opendata-ai/openchart-engine';
 import { resolveLayerTheme } from '@opendata-ai/openchart-engine';
 import { assertChartInput } from '@opendata-ai/openchart-engine/internal';
 import { cancelAnimations, computeAnimationDuration } from './animation';
+import { samePlainData, snapshotPlainData } from './binding/plain-data';
+import { checkReplacement, type ReplacementCheck } from './binding/types';
 import { type SequenceBinding, sequenceKey } from './sequence/bridge';
 import {
   type Appearance,
@@ -39,9 +41,9 @@ import {
 } from './theme/appearance';
 import { readPaint } from './theme/paint';
 
-type AppearanceCandidate = Appearance<ChartSpec | LayerSpec> & {
+type AppearanceCandidate = Appearance<ChartInput | LayerInput> & {
   notes?: SequenceSpec['annotations'];
-  noteIssues?: Appearance<ChartSpec>['unresolved'];
+  noteIssues?: Appearance<ChartInput>['unresolved'];
 };
 
 import { createEditSession } from './chart-editing';
@@ -111,14 +113,14 @@ export {
 // Series search helpers
 // ---------------------------------------------------------------------------
 
-function fieldColor(spec: ChartSpec | LayerSpec) {
-  if (isLayerSpec(spec)) return;
+function fieldColor(spec: ChartInput) {
   const color = spec.encoding?.color;
   return color && typeof color === 'object' && 'field' in color ? color : undefined;
 }
 
 /** The authored encoding.color.highlight as an array (empty when unset). */
-function authoredHighlight(spec: ChartSpec | LayerSpec): string[] {
+function authoredHighlight(spec: ChartInput | LayerInput): string[] {
+  if (isLayerSpec(spec)) return [];
   const raw = fieldColor(spec)?.highlight;
   if (raw == null) return [];
   return Array.isArray(raw) ? [...raw] : [raw];
@@ -126,28 +128,31 @@ function authoredHighlight(spec: ChartSpec | LayerSpec): string[] {
 
 // Compile the controlled highlight with the data. Restyling afterward would
 // cancel the transition that update just started.
-function withHighlight(spec: ChartSpec | LayerSpec, values?: string[] | null) {
+function withHighlight(spec: ChartInput | LayerInput, values?: readonly string[] | null) {
   if (values !== null && (!Array.isArray(values) || !values.every((v) => typeof v === 'string')))
     return spec;
+  if (isLayerSpec(spec)) return spec;
   const color = fieldColor(spec);
   if (!color) return spec;
   const next = { ...color };
-  if (values?.length) next.highlight = values;
+  if (values?.length) next.highlight = [...values];
   else if (next.highlight) delete next.highlight;
   else return spec;
-  return { ...spec, encoding: { ...(spec as ChartSpec).encoding, color: next } } as ChartSpec;
+  const highlighted = { ...spec };
+  highlighted.encoding = { ...spec.encoding, color: next };
+  return highlighted;
 }
 
 /** True when the spec enables the series search input. */
-function wantsSeriesSearch(spec: ChartSpec | LayerSpec): boolean {
+function wantsSeriesSearch(spec: ChartInput | LayerInput): boolean {
   if (isLayerSpec(spec)) return false;
-  return !!(spec as ChartSpec).seriesSearch;
+  return !!spec.seriesSearch;
 }
 
 /** True when the spec enables the "you draw it" interactive format. */
-function wantsYouDrawIt(spec: ChartSpec | LayerSpec): boolean {
+function wantsYouDrawIt(spec: ChartInput | LayerInput): boolean {
   if (isLayerSpec(spec)) return false;
-  return !!(spec as ChartSpec).youDrawIt;
+  return !!spec.youDrawIt;
 }
 
 /** Whether a layout draws any marks (a chart mounted before its data arrives has none). */
@@ -165,11 +170,33 @@ function layoutHasMarks(layout: ChartLayout): boolean {
  */
 export function createChart<TData extends DataRow = DataRow>(
   container: HTMLElement,
-  spec: ChartSpec<TData> | LayerSpec<TData>,
+  spec: ChartInput<TData> | LayerInput<TData>,
   options?: MountOptions,
 ): ChartInstance {
   if (!spec || typeof spec !== 'object') assertChartInput(spec);
-  let currentSpec: ChartSpec | LayerSpec = spec as ChartSpec | LayerSpec;
+  let currentSpec: ChartInput | LayerInput = spec;
+  function capture(look: AppearanceCandidate) {
+    const copies = new WeakMap<object, unknown>();
+    const saved = snapshotPlainData({ source: look.source, spec: look.spec }, copies);
+    return { copies, data: look.source.data, look: { ...look, ...saved } };
+  }
+
+  function inspectionSpec(source: ChartInput | LayerInput) {
+    // Readers use the array to identify a revision and individual rows to
+    // distinguish identical observations. Reuse them only while unchanged.
+    return input.data && source.data !== input.data && samePlainData(input.data, source.data)
+      ? { ...source, data: input.data }
+      : source;
+  }
+
+  function detachEditedRows() {
+    if (!input.data || samePlainData(input.data, currentSpec.data)) return;
+    // Reuse the row copies from acceptance even for marks that still reference
+    // the caller's rows. Do not render or cancel interactions on a refusal.
+    currentLayout = snapshotPlainData(currentLayout, input.copies);
+    input.data = undefined;
+  }
+
   let interaction = resolveInteractionMode(options);
   let selectable = interaction !== 'read';
   let editing = interaction === 'edit';
@@ -199,7 +226,7 @@ export function createChart<TData extends DataRow = DataRow>(
   // A restyle or publisher sample that the next compile applies and commits. It waits here
   // while a drag defers the render, and a sequence-bound chart takes it on its next reflow.
   let pendingAppearance: AppearanceCandidate | undefined;
-  let pendingHighlight: ChartSpec | undefined;
+  let pendingHighlight: ChartInput | undefined;
   let activeSlice: CrosshairController | null = null;
   let gestureWidth = 0;
 
@@ -270,7 +297,7 @@ export function createChart<TData extends DataRow = DataRow>(
   container.classList.add('oc-root');
 
   // The initial sample is taken once here and reused by every sizing pass of the first render.
-  const themeOf = (value: ChartSpec | LayerSpec) =>
+  const themeOf = (value: ChartInput | LayerInput) =>
     isLayerSpec(value) ? resolveLayerTheme(value) : value?.theme;
   function withCompanion(
     look: AppearanceCandidate,
@@ -304,6 +331,7 @@ export function createChart<TData extends DataRow = DataRow>(
     ),
     options?.sequence,
   );
+  let input = capture(accepted);
   let reportedSample: HostSample | undefined;
   /** The explicit options the next action applies: a queued restyle wins over the committed one. */
   const effectiveStyle = () => (pendingAppearance ?? accepted).options;
@@ -351,7 +379,7 @@ export function createChart<TData extends DataRow = DataRow>(
    * label or changes which labels fold into notes must not resize the figure.
    * seriesSearch suppresses edit gestures, so it has nothing to protect.
    */
-  function reservesNoteBand(candidate: ChartSpec | LayerSpec): boolean {
+  function reservesNoteBand(candidate: ChartInput | LayerInput): boolean {
     return editing && !wantsSeriesSearch(candidate);
   }
 
@@ -361,24 +389,27 @@ export function createChart<TData extends DataRow = DataRow>(
     runtime = true,
     stableNoteBand = reservesNoteBand(candidate),
     sizingOnly = false,
+    renderer = options?.renderer,
   ): ChartLayout {
+    const compiler = playback.compilerFor(look.spec);
+    const source = runtime && !compiler && !sizingOnly ? inspectionSpec(look.spec) : look.spec;
     return sizer.compile(
-      runtime ? visibility.apply(look.spec) : look.spec,
+      runtime ? visibility.apply(source) : source,
       {
         ...look.compile,
-        renderer: options?.renderer,
+        renderer,
         watermark: options?.watermark,
         // The accepted plan reports chart warnings once, after sizing has converged.
         onWarn: sizingOnly ? () => {} : options?.onWarn,
         onDiagnostic: sizingOnly ? () => {} : options?.onDiagnostic,
         stableNoteBand,
       },
-      playback.compilerFor(look.spec),
+      compiler,
     );
   }
 
   function toggleSeriesVisibility(series: string): boolean {
-    const hidden = visibility.toggle(currentSpec, series);
+    const hidden = visibility.toggle(currentSpec, currentLayout, series);
     if (hidden === null) return false;
     render();
     return hidden;
@@ -721,9 +752,8 @@ export function createChart<TData extends DataRow = DataRow>(
         track(wireAnchorDrag(svgElement, dragAnnotations, currentLayout, onEditFn, setDragging));
       }
 
-      const editSpec = currentSpec as ChartSpec;
-      track(wireChromeDrag(svgElement, editSpec, onEditFn, setDragging));
-      track(wireLegendDrag(svgElement, editSpec, onEditFn, setDragging));
+      track(wireChromeDrag(svgElement, currentSpec, onEditFn, setDragging));
+      track(wireLegendDrag(svgElement, currentSpec, onEditFn, setDragging));
     }
 
     // Wire selection and keyboard selection/edit events in select and edit modes
@@ -915,7 +945,7 @@ export function createChart<TData extends DataRow = DataRow>(
     if (!destroyed) render(true, undefined, true);
   }
 
-  function update(newSpec: ChartSpec | LayerSpec, updateOpts?: UpdateOptions): undefined | false {
+  function update(newSpec: ChartInput | LayerInput, updateOpts?: UpdateOptions): undefined | false {
     if (doUpdate(withHighlight(newSpec, updateOpts?.highlight), updateOpts, false) === false)
       return false;
   }
@@ -928,7 +958,7 @@ export function createChart<TData extends DataRow = DataRow>(
    * stepper) to sample the update tween deterministically. No rAF runs.
    * A playback chart pauses first and gets null: it has no update tween.
    */
-  function beginManualUpdate(newSpec: ChartSpec | LayerSpec): TransitionHandle | null {
+  function beginManualUpdate(newSpec: ChartInput | LayerInput): TransitionHandle | null {
     if (destroyed || sequenceMode) return null;
     playback.pause();
     return doUpdate(newSpec, undefined, true) || null;
@@ -940,14 +970,15 @@ export function createChart<TData extends DataRow = DataRow>(
     if (!focus || container.querySelector<HTMLElement>('[role=tooltip]')?.style.display !== 'block')
       return commit();
     // Responsive clipping can insert or remove dates before the active slice.
-    const field = (currentSpec as ChartSpec).encoding.x!.field;
+    const field = currentSpec.encoding?.x?.field;
+    if (!field) return commit();
     const emphasis = activeSlice!.emphasisKey;
     commit();
     activeSlice?.restoreSlice(field, focus.datum[field], emphasis);
   }
 
   function doUpdate(
-    newSpec: ChartSpec | LayerSpec,
+    newSpec: ChartInput | LayerInput,
     updateOpts: UpdateOptions | undefined,
     manual: boolean,
     layoutOnly = false,
@@ -977,18 +1008,26 @@ export function createChart<TData extends DataRow = DataRow>(
     }
     const binding = updateOpts?.sequence;
     const bound = binding !== null && (!!sequenceMode || binding !== undefined);
+    const draft = layoutOnly ? undefined : capture(look);
+    // Ordinary marks expose the authored rows for inspection. A sequence or
+    // playback also retains its compiled plan, so build it on private rows.
+    const candidate = draft && (bound || isPlaybackSpec(newSpec)) ? draft.look : look;
     let nextLayout: ChartLayout;
     try {
-      nextLayout = compile(newSpec, look, layoutOnly, reservesNoteBand(newSpec), bound);
+      nextLayout = compile(newSpec, candidate, layoutOnly, reservesNoteBand(newSpec), bound);
     } catch (cause) {
+      if (!layoutOnly) detachEditedRows();
       if (!bound || !layoutOnly) throw cause;
       sequence.suspend(cause);
       return null;
     }
     const commit = bound
-      ? sequence.stage(look.spec, sizer.options, binding, layoutOnly, look.notes)
+      ? sequence.stage(candidate.spec, sizer.options, binding, layoutOnly, candidate.notes)
       : undefined;
-    if (commit === null) return false;
+    if (commit === null) {
+      detachEditedRows();
+      return false;
+    }
     pendingAppearance = undefined;
     pendingHighlight = undefined;
     cancelDrag();
@@ -997,7 +1036,8 @@ export function createChart<TData extends DataRow = DataRow>(
     const prevLayout = currentLayout;
     const entranceWasRunning = entrance.playing;
     const settledAnnotations = edits.takeSettled(prevLayout, layoutOnly);
-    accepted = look;
+    if (draft) input = draft;
+    accepted = draft?.look ?? look;
     if (!layoutOnly) hostSubscription?.rebind();
     // Capture only after compilation succeeds, before render() cancels the
     // current motion. A rejected edit must not leave geometry for a later update.
@@ -1006,7 +1046,7 @@ export function createChart<TData extends DataRow = DataRow>(
       editRevision = updateOpts.revision;
       edits.setRevision(editRevision);
     }
-    currentSpec = newSpec;
+    currentSpec = accepted.source;
     if (!layoutOnly) {
       visibility.clear();
     }
@@ -1110,7 +1150,7 @@ export function createChart<TData extends DataRow = DataRow>(
       return;
     }
     if (!entrance.admitResize()) return;
-    doUpdate(currentSpec as ChartSpec, undefined, false, true);
+    doUpdate(currentSpec, undefined, false, true);
   }
 
   /**
@@ -1205,7 +1245,7 @@ export function createChart<TData extends DataRow = DataRow>(
     };
   }
 
-  function setHighlight(values: string[] | null): void {
+  function setHighlight(values: readonly string[] | null): void {
     if (destroyed) return;
     const spec = pendingHighlight ?? currentSpec;
     const next = withHighlight(spec, values);
@@ -1286,6 +1326,7 @@ export function createChart<TData extends DataRow = DataRow>(
     container.classList.remove('oc-root');
   }
 
+  if (options?.sequence !== undefined || isPlaybackSpec(currentSpec)) accepted = input.look;
   // Validate the base first. A refused companion leaves an ordinary chart.
   if (options?.sequence !== undefined) {
     compile(currentSpec, accepted, false, undefined, true);
@@ -1299,6 +1340,8 @@ export function createChart<TData extends DataRow = DataRow>(
     if (attach) attach();
     else render(false, undefined, true);
   } else render();
+  accepted = input.look;
+  currentSpec = accepted.source;
   mounted = true;
 
   // Subscribe only once the chart exists. Deliveries arrive after the document batches its
@@ -1316,7 +1359,16 @@ export function createChart<TData extends DataRow = DataRow>(
     });
   }
 
-  const instance: ChartInstance = {
+  const instance: ChartInstance &
+    ReplacementCheck<ChartInput | LayerInput, UpdateOptions, MountOptions> = {
+    [checkReplacement]({ spec, appearance, structure, cues }) {
+      if (cues.sequence == null) return true;
+      // Stage at the proposed renderer and measured size, without committing
+      // the candidate or interrupting the current playhead.
+      const look = sample(appearance, spec, cues.sequence);
+      compile(spec, look, false, undefined, true, structure?.renderer ?? 'auto');
+      return sequence.stage(look.spec, sizer.options, cues.sequence, false, look.notes) !== null;
+    },
     get sequence() {
       return sequence.session?.controller ?? null;
     },
@@ -1383,7 +1435,8 @@ export function createChart<TData extends DataRow = DataRow>(
   unregisterReaderHost = registerReaderHost(instance, {
     sequenceMode: () => sequenceMode,
     isEditing: () => selectable || edits.isTextEditing,
-    getSpec: () => currentSpec,
+    getSpec: () => inspectionSpec(currentSpec),
+    acceptedCopy: <T extends object>(value: T) => input.copies.get(value) as T | undefined,
     suspendNavigation() {
       readerOwnsNavigation = true;
       disposeNavigation?.();

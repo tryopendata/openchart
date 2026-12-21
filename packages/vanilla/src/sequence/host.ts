@@ -1,8 +1,8 @@
 /** Stage a companion before committing any change to the mounted chart. */
 import type {
-  ChartSpec,
+  ChartInput,
   CompileOptions,
-  LayerSpec,
+  LayerInput,
   SequenceDiagnostic,
   SequenceSpec,
 } from '@opendata-ai/openchart-core';
@@ -41,7 +41,7 @@ export function createSequenceHost(
   }
 
   function stage(
-    spec: ChartSpec | LayerSpec,
+    spec: ChartInput | LayerInput,
     size: CompileOptions,
     next: SequenceBinding | null | undefined = binding,
     reflow = false,

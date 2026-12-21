@@ -60,6 +60,24 @@ async function auditRows(cwd, paths = ['.']) {
   };
 }
 
+test('flags changed validation and renderer contracts for manual review without claiming removal', async (t) => {
+  const dir = await project(t, {
+    'calls.ts': [
+      `import { validateSpec as check, registerChartRenderer as register } from '${ENGINE}';`,
+      `import * as charts from '@opendata-ai/openchart-react';`,
+      'const result = check(input);',
+      'if (result.valid) render(result.normalized);',
+      'charts.clearRenderers();',
+      `export type { ValidationResult } from '${ENGINE}';`,
+    ].join('\n'),
+  });
+  const report = await auditRows(dir);
+  assert.deepEqual(report, {
+    code: 1, scanned: 1, findings: [],
+    review: [`calls.ts 1 ${ENGINE}`, `calls.ts 1 ${ENGINE}`, `calls.ts 5 @opendata-ai/openchart-react`, `calls.ts 6 ${ENGINE}`],
+  });
+});
+
 test('reports an aliased removed import from a framework root with its local name and guide section', async (t) => {
   const dir = await project(t, {
     'src/axis.tsx':
@@ -298,7 +316,7 @@ test('the TypeScript examples in the guide use only supported imports', async (t
   const blocks = [...guide.matchAll(/```ts\n([\s\S]*?)```/g)].map(([, code]) => code);
   const files = Object.fromEntries(blocks.map((code, index) => [`example-${index + 1}.mts`, code]));
   const dir = await project(t, files);
-  assert.deepEqual(await auditRows(dir), { code: 0, scanned: 8, findings: [], review: [] });
+  assert.deepEqual(await auditRows(dir), { code: 1, scanned: 9, findings: [], review: [`example-1.mts 2 ${ENGINE}`] });
 });
 
 test('distinguishes local names from namespace imports and handles TypeScript import assignments', async (t) => {

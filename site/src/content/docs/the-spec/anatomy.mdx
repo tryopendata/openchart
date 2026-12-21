@@ -72,7 +72,7 @@ The comments are for reading only; JSON does not allow them, so leave them out o
 | --- | --- |
 | `data` | An array of row objects. Every field a channel names must exist in the rows. |
 | `mark` | The shape: a string such as `"line"`, or an object that also sets stroke, fill and curve. |
-| `encoding` | Maps fields to channels (`x`, `y`, `color`, `size` and others). Each channel takes `field` and `type`. |
+| `encoding` | Maps fields to channels (`x`, `y`, `color`, `size` and others). A field channel names a column. Omit `type` to infer it or set it explicitly. |
 | `encoding.*.axis` | Axis title, tick format, tick count and gridlines for that channel. |
 | `chrome` | Title, subtitle, source, byline and footer. |
 | `annotations` | `text`, `refline` and `range` notes placed in data coordinates. |

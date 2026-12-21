@@ -12,7 +12,7 @@
     "mark": "bar",
     "data": [{ "cat": "A", "v": 1 }, { "cat": "A", "v": 2 }, { "cat": "B", "v": 3 }],
     "transform": [
-      { "aggregate": [{ "op": "count", "field": "__count", "as": "__count" }], "groupby": ["cat"] }
+      { "aggregate": [{ "op": "count", "field": "cat", "as": "__count" }], "groupby": ["cat"] }
     ],
     "encoding": {
       "x": { "field": "cat", "type": "nominal" },

@@ -92,6 +92,7 @@ import {
   type DesignApproval,
 } from './migration-v8-design-changes';
 import { APPROVED_CATEGORICAL_Y_ORDER } from './migration-v8-y-order-changes';
+import { fittedScatters, guidePlacement } from './migration-v10-comparisons';
 import {
   flatten,
   GEOMETRY_CATEGORIES,
@@ -128,9 +129,13 @@ const hydrate = (value: unknown): unknown =>
   );
 
 // biome-ignore lint/suspicious/noExplicitAny: fixtures are untyped v8 JSON.
-function compile(spec: any, width: number) {
+function compile(spec: any, { width, name }: Entry) {
   const options = { width, height: 400, onWarn: () => {} };
   if ('layer' in spec) return compileLayer(spec, options);
+  if (fittedScatters.has(name)) {
+    const mark = typeof spec.mark === 'string' ? { type: spec.mark } : spec.mark;
+    return compileChart({ ...spec, mark: { trendline: true, ...mark } }, options);
+  }
   if ('mark' in spec) return compileChart(spec, options);
   switch (spec.type) {
     case 'table':
@@ -306,7 +311,18 @@ const results = capture.entries.map((entry) => {
   let v9: Signature | undefined;
   let error: string | undefined;
   try {
-    v9 = signature(compile(migrated, entry.width));
+    const layout = compile(migrated, entry);
+    // v8 reserved slot zero even for an empty color guide. Compare the same
+    // geometry and sizes in their original slots without reviving an empty SVG key.
+    v9 = signature(
+      'legends' in layout &&
+        'legend' in layout &&
+        'entries' in layout.legend &&
+        !layout.legend.entries.length &&
+        !layout.legends.some((key) => key.type === 'categorical')
+        ? { ...layout, legends: [layout.legend, ...layout.legends] }
+        : layout,
+    );
   } catch (caught) {
     error = (caught as Error).message;
   }
@@ -323,6 +339,7 @@ type Result = (typeof results)[number];
 const keyOf = (result: Result) => `${result.name} @${result.width}`;
 /** Every exact geometry approval, in no particular order: any matching pair passes. */
 const GEOMETRY_APPROVALS = [
+  guidePlacement,
   APPROVED_ARC_LAYOUT,
   APPROVED_C7_ATTRIBUTION,
   APPROVED_CATEGORICAL_Y_ORDER,
@@ -343,6 +360,7 @@ const GEOMETRY_APPROVALS = [
  * design tables the earliest wins, as in the exact before/after checks below.
  */
 const STYLE_APPROVALS = [
+  guidePlacement,
   APPROVED_MAP_KEY_PLACEMENT,
   APPROVED_B3_MAP_LAYOUT,
   APPROVED_C7_ATTRIBUTION,
@@ -527,6 +545,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
   it('approved geometry exceptions match every exact before/final path value', () => {
     for (const [key, approval] of [
       ...Object.entries(APPROVED_ARC_LAYOUT),
+      ...Object.entries(guidePlacement),
       ...Object.entries(APPROVED_C7_ATTRIBUTION),
       ...Object.entries(APPROVED_CATEGORICAL_Y_ORDER),
       ...Object.entries(APPROVED_B3_MAP_LAYOUT),
@@ -554,6 +573,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
           // The new approval still guards the original v8 value and final v9 value.
           // v10 design approvals supersede every older table on the same path.
           const latestPair =
+            guidePlacement[key]?.changes[category]?.[path] ??
             APPROVED_V10_DESIGN.map(
               ({ approvals }) => approvals[key]?.changes[category]?.[path],
             ).find(Boolean) ??
@@ -651,7 +671,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
     );
     let lines = 0;
     const broken = arcs.flatMap((result) => {
-      const checked = arcLabelBreaks(compile(result.migrated, result.width) as ChartLayout);
+      const checked = arcLabelBreaks(compile(result.migrated, result) as ChartLayout);
       lines += checked.lines;
       return checked.broken.map((rule) => `${keyOf(result)} ${rule}`);
     });
@@ -705,6 +725,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
   it('map key corrections match exact before/after style values', () => {
     for (const [key, approval] of [
       ...Object.entries(APPROVED_MAP_KEY_PLACEMENT),
+      ...Object.entries(guidePlacement),
       ...Object.entries(APPROVED_C7_ATTRIBUTION),
       ...Object.entries(APPROVED_CATEGORICAL_Y_ORDER),
       ...Object.entries(APPROVED_B3_MAP_LAYOUT),

@@ -5,6 +5,7 @@ import { render } from '@testing-library/react';
 import { StrictMode, useRef, useState } from 'react';
 import { expect, it } from 'vitest';
 import fixtures from '../../../../scripts/verification/inputs.json';
+import { inheritedOverlay, overlayMarks } from '../../../vanilla/src/__test-fixtures__/specs';
 import { useChart } from '../hooks';
 import { useTable } from '../hooks/useTable';
 import { Visualization } from '../Visualization';
@@ -135,5 +136,22 @@ it.each(
     </StrictMode>,
   );
   expect(view.container.textContent).toContain(next);
+  view.unmount();
+});
+
+it('checks the second nested leaf before replacing the current family', () => {
+  const problems: string[] = [];
+  const onInvalidSpec = (error: Error) => problems.push(error.message.split('\n')[1].split(':')[0]);
+  const view = render(<Visualization spec={fixture('table', original)} />);
+  const before = view.container.innerHTML;
+  view.rerender(<Visualization spec={inheritedOverlay('missing')} onInvalidSpec={onInvalidSpec} />);
+  expect(problems).toEqual(['/layer/1/layer/0/encoding/y/field']);
+  expect(view.container.innerHTML).toBe(before);
+  view.rerender(<Visualization spec={inheritedOverlay()} onWarn={() => {}} />);
+  expect(overlayMarks(view.container)).toEqual([
+    ['line-0', 'A'],
+    ['point-1', 'A'],
+    ['point-2', 'A'],
+  ]);
   view.unmount();
 });

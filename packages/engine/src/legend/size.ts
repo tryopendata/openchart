@@ -43,6 +43,7 @@ import {
 
 import { scaleLinear, scaleSqrt } from 'd3-scale';
 
+import { hasSizeKey } from '../compile/channel-legend';
 import { buildSizeScale, type SizeCurve, sizeScaleDefaultsFor } from '../compile/size-scale';
 
 // ---------------------------------------------------------------------------
@@ -247,26 +248,11 @@ export function hasSizeChannel(encoding: { size?: unknown } | undefined): boolea
   return !!size && 'field' in size && !!size.field && size.type === 'quantitative';
 }
 
-/**
- * Marks whose `size` channel is a *keyed* encoding -- one a reader is meant to
- * decode back into a value, and which therefore earns a legend.
- *
- * `point` and `beeswarm` map size to circle area: keyable, and the graduated
- * circles below key it.
- *
- * `text` is deliberately absent. It maps size to *font size*, and no publication
- * legends font size -- a stack of type at 12/24/48px reads as a font-sample
- * sheet, not a key. Size on a text mark is emphasis, not a channel a reader
- * decodes. (Vega-Lite emits one only because its legend generation is
- * mechanical, not because anyone wants it.)
- */
-const KEYED_SIZE_MARKS = new Set(['point', 'beeswarm']);
-
 /** Size-scale options for a mark's legend, or null when its size channel gets none. */
 export function sizeLegendScaleFor(
   markType: string,
 ): { curve: SizeCurve; range: [number, number] } | null {
-  if (!KEYED_SIZE_MARKS.has(markType)) return null;
+  if (!hasSizeKey(markType)) return null;
   return sizeScaleDefaultsFor(markType);
 }
 
@@ -392,7 +378,7 @@ export function computeSizeLegendContent(
  * adds `bounds.x/y` to each.
  *
  * `colorLegend` is the ALREADY-PLACED color legend. When it also lives in the
- * right column, the two share ONE column and the size legend stacks BELOW it.
+ * right column, the two share one column. A bottom-aligned key leaves room above it.
  *
  * Side-by-side is the obvious placement and it is the wrong one. Two right-hand
  * legends cost `colorWidth + sizeWidth + 2*GAP` of gutter -- on a 934px bubble
@@ -420,9 +406,10 @@ export function placeSizeLegend(
   // keys them as one column; anchoring to `gutterX` would leave the narrower
   // one floating away from its partner.
   const x = sharesGutter ? colorLegend.bounds.x : gutterX;
-  const y = sharesGutter
-    ? colorLegend.bounds.y + colorLegend.bounds.height + SIZE_LEGEND_STACK_GAP
-    : chartArea.y;
+  const y =
+    sharesGutter && colorLegend.position === 'right'
+      ? colorLegend.bounds.y + colorLegend.bounds.height + SIZE_LEGEND_STACK_GAP
+      : chartArea.y;
 
   return {
     type: 'size',

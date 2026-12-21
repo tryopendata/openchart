@@ -32,9 +32,10 @@ function setup() {
     annotations: [{ type: 'text', id: 'anchor', text: 'Anchor', x: '2024-01-01', y: 51 }],
     overrides: { compact: { annotations: [] } },
   };
+  base.data = base.data.map((row) => ({ ...row, Reference: row.South }));
   base.encoding.tooltip = [
     { field: 'Rate', type: 'quantitative' },
-    { field: 'South', type: 'quantitative' },
+    { field: 'Reference', type: 'quantitative' },
   ];
   const story = sequence();
   story.steps[0].spec.annotations!.push({ ref: 'anchor', visible: false });

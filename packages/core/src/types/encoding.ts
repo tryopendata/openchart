@@ -60,7 +60,7 @@ function optional(...types: FieldType[]): ChannelRule {
  * The compiler uses this map to validate user specs at runtime.
  *
  * Key design decisions:
- * - line/area: x is temporal/ordinal (the axis), y is quantitative (the value)
+ * - line/area: x is temporal, ordinal or quantitative, y is quantitative (the value)
  * - bar: covers both horizontal and vertical orientations, so both axes accept
  *   all relevant types. The engine validates the combination later (one axis
  *   must be quantitative).
@@ -106,7 +106,7 @@ export const MARK_ENCODING_RULES: Record<MarkType, EncodingRule> = /* @__PURE__ 
     time: optional('temporal', 'ordinal', 'quantitative'),
   },
   line: {
-    x: required('temporal', 'ordinal'),
+    x: required('temporal', 'ordinal', 'quantitative'),
     y: required('quantitative'),
     color: optional('nominal', 'ordinal', 'quantitative'),
     size: optional(),

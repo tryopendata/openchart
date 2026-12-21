@@ -13,15 +13,57 @@ v10 also removes 25 renderer helpers from the public package roots. These includ
 
 If you are still on v8, work through [the v9 migration guide](migrating-v9.md) first.
 
-## Install the release candidate
+## Review charts that still validate
 
-Keep your v9 lockfile and original saved documents so you can roll back. Pin every directly installed OpenChart package to `10.0.0-rc.1`. For a React app that imports the migration helper from the engine, run
+These changes follow rc.2. A successful validation checks the authored input. It cannot tell whether a saved chart still answers your question. Keep the old version and lockfile, run `migrateSpecV9` on a copy, and retain its repair log. Render both versions at the same widths, with the same rows and theme. Compare the values in tooltips, accessible descriptions and exports as well as the image. Save the reviewed copy only after you have checked the following.
 
-```sh
-npm install --save-exact @opendata-ai/openchart-react@10.0.0-rc.1 @opendata-ai/openchart-engine@10.0.0-rc.1
+- **Measures.** A bar with `x.aggregate: "sum"` and a region on y draws one total per region. In [recipe 10](agent-patterns.md#10-aggregation), West is 80,000 from 42,000 and 38,000. Remove the aggregate only if you meant to draw the individual records. Use categorical color for visible series. To retain extra fields in a summary, declare an aggregate transform with named outputs and an intentional `groupby`. Do not rely on an observation ID or a tooltip to split a total.
+- **Stacks.** Positive and negative bar totals now extend from zero in opposite directions. Use `stack: null` for signed groups if your previous chart used `"normalize"` or `"center"`. For a stacked histogram, verify the axis includes each complete stack.
+- **Row identity.** When switching to a histogram or density curve, remove any inherited `encoding.key` that identifies a source row. A bin can contain many rows, and a density sample represents a position on a fitted curve. The compiler reports `/encoding/key/field` if a key disappears during aggregation. Keep the original IDs in your source data.
+- **Order and derived columns.** Authored transforms run in order, then encoding bins and time units, then inline grouping. If your transform needs a bin edge, declare a bin transform first. Calculate fields that read wide columns such as sales before a fold replaces those columns. When combining a recipe with your own transforms, keep only the fold you intend to run. Sorting by another channel uses its reducer on the transformed observations before series splits. A filtered-out category disappears unless the scale has an explicit domain. Verify both wide and narrow views when a breakpoint changes a field or scale.
+- **Inspecting sorted charts.** A derived sort such as `x.sort: "-y"` no longer writes the ordered categories into `compile(spec).spec.encoding.x.scale.domain`. Read `compileChart(spec, options).axes.x?.ticks.map(tick => tick.label)` for the labels shown in the rendered order. In a chart with A = 1 and B = 6, that order is B, A. An explicit scale domain stays in the authored spec.
+- **Layers.** Use `compileChart` for the entire figure. The inspection API `compile` warns and returns the first normalized leaf. Check that shared categories and dates align. Resolve conflicting domains and sort directions. Independent y axes require exactly two leaves. Split a multi-mark faceted layer into separate figures or use one faceted mark.
+- **Marks and keys.** Use `mark: {type: "range", style: "bar"}` for an interval between two quantitative endpoints on a category. Check both endpoints. A channel's `legend: null` hides only its own key. Set `legend.show: false` to hide every key. Inspect bars with translucent fills because color alpha, fill opacity and overall opacity now multiply.
+- **Shared keys.** Quantitative color and size now use values across layers. Check any explicit color domain against your data. Give a size range two nonnegative pixel values, such as `[3, 20]`, or omit it. Facets with independent color or size no longer display a single key for that channel.
+- **Regression.** For an ordinary scatter plot whose fitted line you want to retain, use `mark: {type: "point", trendline: true}` or add `trendline: true` to its mark object. Check layers, facets and sequence steps individually. Leave categorical points, time charts and explicit opt-outs alone. The fit is over rendered points in screen coordinates.
+- **Input errors.** Check each window offset for a nonnegative safe integer. Signed frame bounds remain valid. A reference line needs exactly one x or y coordinate, including zero. Use `mark.fill` or `mark.stroke` for constant paint, structured filter predicates and `legend.position` for placement.
+
+### Read the authored input after validation
+
+Replace `result.normalized` with `result.spec` after checking `result.valid`. A family guard on an arbitrary object checks its discriminator only. Validate external data before accessing a family’s fields. A valid chart can still wrap its rows and a child can inherit an encoding. Use `ChartInput`, `LayerInput` or `VizInput` for authored documents. Keep `ChartSpec`, `LayerSpec` and `VizSpec` for canonical inputs. Attach the host's rows to a data-stripped `StoredVizSpec` before validation.
+
+```ts
+import { isChartSpec, isLayerSpec } from '@opendata-ai/openchart-core';
+import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';
+
+export function inspectChart(input: unknown) {
+  const result = validateSpec(input);
+  if (!result.valid) return result.errors;
+  const { spec } = result;
+  if (isChartSpec(spec)) {
+    const rows = Array.isArray(spec.data) ? spec.data : spec.data.values;
+    return rows.map(row => Object.keys(row));
+  }
+  if (isLayerSpec(spec)) return compileChart(spec, { width: 660, height: 420 });
+  throw new Error('Choose the compiler for this visualization family.');
+}
 ```
 
-Use the same version for `@opendata-ai/openchart-core`, `@opendata-ai/openchart-vanilla`, `@opendata-ai/openchart-vue` and `@opendata-ai/openchart-svelte` if you import them. The `next` tag moves with each prerelease. An unversioned install still selects v9. For editors, use the [matching v10 JSON schema](https://unpkg.com/@opendata-ai/openchart-core@10.0.0-rc.1/schema/vizspec.schema.json).
+### Dispose renderer overrides
+
+Review calls to `registerChartRenderer` against the [renderer key table](../packages/engine/README.md). Use a supported `ChartRendererKey`. A histogram dispatches to `bar:binned`, which also draws other quantitative binned bars. A density chart dispatches to `area`, which also draws ordinary areas. Arbitrary strings cannot introduce new marks.
+
+Keep the disposer returned by registration and call it in `finally` or when the owner unmounts. Re-registering a saved function leaves older registrations live. Disposing the newest restores the previous active renderer. The deprecated `clearRenderers()` clears all overrides for that module instance and preserves built-ins. Avoid request-specific registrations on an SSR server where concurrent requests share the module.
+
+## Install the release candidate
+
+Keep your v9 lockfile and original saved documents so you can roll back. The following install pins rc.2 for comparison. It predates the authored input changes above. When upgrading, replace both versions with the same newer release candidate. For a React app that imports the migration helper from the engine, run
+
+```sh
+npm install --save-exact @opendata-ai/openchart-react@10.0.0-rc.2 @opendata-ai/openchart-engine@10.0.0-rc.2
+```
+
+Use the same version for `@opendata-ai/openchart-core`, `@opendata-ai/openchart-vanilla`, `@opendata-ai/openchart-vue` and `@opendata-ai/openchart-svelte` if you import them. The `next` tag moves with each prerelease. An unversioned install still selects v9. For editors, use the [matching v10 JSON schema](https://unpkg.com/@opendata-ai/openchart-core@10.0.0-rc.2/schema/vizspec.schema.json).
 
 ## Check saved charts before upgrading
 
@@ -197,7 +239,7 @@ It reads `.ts`, `.tsx`, `.mts`, `.cts`, `.js`, `.jsx`, `.mjs` and `.cjs` files p
 | Dynamic import or `require` | `const { cubicPath } = await import('@opendata-ai/openchart-engine')` | `dynamic` |
 | Internal entry | `import ... from '@opendata-ai/openchart-core/internal'` | `internal-entry` |
 
-Review the cases the audit could not resolve. These include a namespace object passed to a function, a computed member such as `core[key]`, `import(...).then(...)`, and `export *` from an OpenChart root, whose importers may read a removed name through your module. Supported names in the same import, including the [names that stay](#names-that-stay), are not reported.
+The audit lists validation and renderer imports for manual review, even when a use is already safe. It cannot infer which application stores a validation result or whether a custom renderer should persist. Review the cases the audit could not resolve. These include a namespace object passed to a function, a computed member such as `core[key]`, `import(...).then(...)`, and `export *` from an OpenChart root, whose importers may read a removed name through your module. Supported names in the same import, including the [names that stay](#names-that-stay), are not reported.
 
 In Vue and Svelte, the audit flags namespace bindings for review because the template or a second script block can read those names. Inspect those uses before upgrading.
 

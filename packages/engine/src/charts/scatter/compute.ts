@@ -184,8 +184,8 @@ export function computeScatterMarks(
     if (!Number.isFinite(radius) || radius < 0) continue;
 
     const labelParts = [
-      `${xChannel.field}=${typeof rawX === 'number' || xChannel.type === 'quantitative' ? formatRawNumber(String(rawX), theme?.locale) : String(rawX)}`,
-      `${yChannel.field}=${typeof rawY === 'number' || yChannel.type === 'quantitative' ? formatRawNumber(String(rawY), theme?.locale) : String(rawY)}`,
+      `${xChannel.title ?? xChannel.field}=${typeof rawX === 'number' || xChannel.type === 'quantitative' ? formatRawNumber(String(rawX), theme?.locale) : String(rawX)}`,
+      `${yChannel.title ?? yChannel.field}=${typeof rawY === 'number' || yChannel.type === 'quantitative' ? formatRawNumber(String(rawY), theme?.locale) : String(rawY)}`,
     ];
     if (category)
       labelParts.push(

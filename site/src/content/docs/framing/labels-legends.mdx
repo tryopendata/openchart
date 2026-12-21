@@ -37,7 +37,8 @@ A legend makes the reader match colors back to the plot. Here each band is named
 | `labels.prefix`, `labels.suffix` | Text before and after each value. |
 | `labels.placement` | `"inside"`, `"outside"` or `"adaptive"` for bar labels. |
 | `legend.position` | Where the legend goes. Omit it to let the width decide. |
-| `legend.show` | `false` hides the legend. |
+| `legend.show` | `false` hides all keys. |
+| `encoding.color.legend`, `encoding.size.legend` | Set one to `null` to hide just that key, even with `legend.show: true`. The scale still applies. |
 | `endpointLabels` | Names each line or band at its right end. Stacked areas need it set explicitly. |
 
 ## Related

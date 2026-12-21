@@ -54,6 +54,8 @@ Suffixes say how a file runs. `*.test.ts(x)` is Vitest: Node in core and engine,
 
 ## Find tests by feature
 
+For the v10 authoring contract, run `bun run test -- regional-totals inline-measures inline-grouping transform-ranking effective-positions shared-coordinates guide-visibility renderer-lifetime`. The shared literals in `scripts/verification/consumers/fixtures/authored-inputs.mts` run through schema and runtime checks in `scripts/__tests__/authored-schema.test.mjs` and installed declarations in `scripts/__tests__/packed-consumers.test.mjs`. The latter also checks registration and disposal through all three framework entry points.
+
 | Feature | Unit | Rendered (happy-dom) | Browser | Build and packages |
 | --- | --- | --- | --- | --- |
 | Spec validation and diagnostics | `packages/engine/src/compiler`, `packages/engine/src/compiler/validation`, `packages/engine/src/compiler/authored`, `packages/engine/src/design` | `packages/vanilla/src/__tests__` (`strict-update`, `specialized-authored-mistakes`, `mount-on-warn`) | | `scripts/__tests__` (`authored-schema`, `rule-generation`) |

@@ -13,19 +13,20 @@ See it: [Generating specs](../generating-specs.md) uses the schema as a tool def
 
 ## JSON Schema
 
-`@opendata-ai/openchart-core` ships three draft-07 schemas under its `schema` subpath:
+`@opendata-ai/openchart-core` ships four draft-07 schemas. Choose the import that matches the document you accept.
 
 | Import | Covers |
 | --- | --- |
-| `@opendata-ai/openchart-core/schema` | The full `VizSpec` union, every spec kind (the file is `vizspec.schema.json`). |
-| `@opendata-ai/openchart-core/schema/chart.schema.json` | `ChartSpec` only. |
+| `@opendata-ai/openchart-core/schema` | All visualization families, including charts and layers with inherited fields (`VizInput`). |
+| `@opendata-ai/openchart-core/schema/chart.schema.json` | A standalone chart (`ChartInput`). |
 | `@opendata-ai/openchart-core/schema/table.schema.json` | `TableSpec` only. |
+| `@opendata-ai/openchart-core/schema/sequence.schema.json` | A sequence companion. Prepare it with its base chart to check data-dependent rules. |
 
 ```ts
 import vizSchema from "@opendata-ai/openchart-core/schema" with { type: "json" };
 ```
 
-Without a local install, fetch the file from `https://unpkg.com/@opendata-ai/openchart-core@10.0.0-rc.1/schema/vizspec.schema.json`. The schema checks shape only; it can't know which fields your data has, so validate with `validateSpec` before rendering.
+Use the schema from the exact version you deploy. For example, `https://unpkg.com/@opendata-ai/openchart-core@10.0.0-rc.2/schema/vizspec.schema.json` is the historical rc.2 schema. A schema checks structure. Only runtime validation can check the supplied rows, transform order and effective channels.
 
 ## Validation
 
@@ -35,9 +36,12 @@ The engine validates specs at runtime. Source: `engine/src/compiler/validate.ts`
 import { validateSpec } from "@opendata-ai/openchart-engine";
 
 const result = validateSpec(spec);
-// result.valid: boolean
-// result.errors: ValidationError[]
-// result.normalized: VizSpec | null
+if (result.valid) {
+  // The authored input can still wrap rows or inherit channels.
+  console.log(result.spec);
+} else {
+  for (const error of result.errors) console.error(error.path, error.suggestion);
+}
 ```
 
 ### ValidationError

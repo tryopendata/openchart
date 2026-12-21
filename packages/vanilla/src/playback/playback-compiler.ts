@@ -4,8 +4,8 @@
  * series toggles never recompile: they only change the legend's hidden state.
  */
 import type {
+  ChartInput,
   ChartLayout,
-  ChartSpec,
   CompileOptions,
   LegendLayout,
 } from '@opendata-ai/openchart-core';
@@ -22,7 +22,7 @@ export interface PlaybackCompiler {
    * The compiler for one authored spec. It ignores the runtime-toggled spec the sizer
    * passes, except for that spec's `hiddenSeries`, which only marks legend entries hidden.
    */
-  compilerFor(authored: ChartSpec): ChartCompiler;
+  compilerFor(authored: ChartInput): ChartCompiler;
   /** The playback a rendered layout came from, or undefined for any other layout. */
   playbackFor(layout: ChartLayout): ChartPlayback | undefined;
   /** The series hidden in a rendered layout: authored plus runtime toggles. */
@@ -39,7 +39,7 @@ export interface PlaybackCompiler {
 const MAX_CACHED_PLAYBACKS = 6;
 
 interface CachedPlayback {
-  spec: ChartSpec;
+  spec: ChartInput;
   options: CompileOptions;
   playback: ChartPlayback;
 }
@@ -82,7 +82,7 @@ export function createPlaybackCompiler(): PlaybackCompiler {
   let warnedCanvas = false;
 
   /** @throws What `compileChartPlayback` throws for an invalid spec. */
-  function compileAuthored(spec: ChartSpec, options: CompileOptions): ChartPlayback {
+  function compileAuthored(spec: ChartInput, options: CompileOptions): ChartPlayback {
     if (options.renderer === 'canvas' && !warnedCanvas) {
       warnedCanvas = true;
       (options.onWarn ?? console.warn)(CANVAS_PLAYBACK_WARNING);

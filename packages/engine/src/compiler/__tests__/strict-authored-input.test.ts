@@ -386,7 +386,7 @@ it('rejects a null drawing configuration at the original field in every chart en
       suggestion: 'Provide object here.',
     },
   ];
-  expect(validateSpec(invalid)).toEqual({ valid: false, normalized: null, errors });
+  expect(validateSpec(invalid)).toEqual({ valid: false, spec: null, errors });
   for (const run of [() => compile(invalid), () => compileChart(invalid, size)]) {
     expect(run).toThrow(expect.objectContaining({ code: 'INVALID_SPEC', errors }));
   }

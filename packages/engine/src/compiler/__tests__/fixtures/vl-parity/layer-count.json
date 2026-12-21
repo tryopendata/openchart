@@ -20,7 +20,7 @@
         "mark": "bar",
         "transform": [
           {
-            "aggregate": [{ "op": "count", "field": "__count", "as": "__count" }],
+            "aggregate": [{ "op": "count", "field": "cat", "as": "__count" }],
             "groupby": ["cat"]
           }
         ],

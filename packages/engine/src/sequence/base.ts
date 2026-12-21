@@ -1,6 +1,5 @@
 /** Resolve the source chart once, before any destination is allowed to change its view. */
 import type {
-  ChartSpec,
   CompileOptions,
   SequenceDiagnostic,
   SequenceResult,
@@ -180,7 +179,7 @@ export function prepareBase(
         height: Math.abs(yi.bottomPixel - yi.topPixel),
       },
     };
-    const spec = paint.spec as unknown as ChartSpec;
+    const spec = prepared.expandedSpec;
     const motion = (spec.overrides?.[prepared.breakpoint]?.animation ?? spec.animation) !== false;
     return success(
       {

@@ -40,11 +40,12 @@ export { runWindow } from './window';
  * @param data - Input data rows.
  * @param transforms - Ordered array of transform definitions.
  * @returns Transformed data rows.
+ * @throws {Error} Invalid window offsets have JSON Pointers relative to the transform array.
  */
 export function runTransforms(data: DataRow[], transforms: Transform[]): DataRow[] {
   let result = data;
 
-  for (const transform of transforms) {
+  for (const [index, transform] of transforms.entries()) {
     if ('filter' in transform) {
       result = runFilter(result, transform.filter);
     } else if ('bin' in transform) {
@@ -64,7 +65,7 @@ export function runTransforms(data: DataRow[], transforms: Transform[]): DataRow
     } else if ('downsample' in transform) {
       result = runDownsample(result, transform);
     } else if ('window' in transform) {
-      result = runWindow(result, transform);
+      result = runWindow(result, transform, `/${index}`);
     }
   }
 

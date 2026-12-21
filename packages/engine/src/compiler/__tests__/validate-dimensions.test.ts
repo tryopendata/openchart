@@ -50,17 +50,17 @@ describe('spec dimensions', () => {
     { kind: 'race', spec: race },
   ])('$kind accepts optional positive dimensions and rejects invalid ones', ({ spec }) => {
     for (const input of [spec, { ...spec, width: 72, height: 18 }]) {
-      expect(validateSpec(input)).toEqual({ valid: true, errors: [], normalized: input });
+      expect(validateSpec(input)).toEqual({ valid: true, errors: [], spec: input });
     }
     expect(validateSpec({ ...spec, width: 0 })).toEqual({
       valid: false,
       errors: [dimensionError('width', 'INVALID_VALUE', '0')],
-      normalized: null,
+      spec: null,
     });
     expect(validateSpec({ ...spec, height: -1 })).toEqual({
       valid: false,
       errors: [dimensionError('height', 'INVALID_VALUE', '-1')],
-      normalized: null,
+      spec: null,
     });
     expect(validateSpec({ ...spec, width: NaN, height: Infinity })).toEqual({
       valid: false,
@@ -68,7 +68,7 @@ describe('spec dimensions', () => {
         dimensionError('width', 'INVALID_VALUE', 'NaN'),
         dimensionError('height', 'INVALID_VALUE', 'Infinity'),
       ],
-      normalized: null,
+      spec: null,
     });
     expect(validateSpec({ ...spec, width: '', height: null })).toEqual({
       valid: false,
@@ -76,7 +76,7 @@ describe('spec dimensions', () => {
         dimensionError('width', 'INVALID_TYPE', '""'),
         dimensionError('height', 'INVALID_TYPE', 'null'),
       ],
-      normalized: null,
+      spec: null,
     });
   });
 
@@ -96,7 +96,7 @@ describe('spec dimensions', () => {
         dimensionError('height', 'INVALID_VALUE', 'Infinity', '/layer/1'),
         dimensionError('width', 'INVALID_VALUE', '-1', '/layer/1/layer/0'),
       ],
-      normalized: null,
+      spec: null,
     });
   });
 
@@ -109,7 +109,7 @@ describe('spec dimensions', () => {
         dimensionError('width', 'INVALID_TYPE', 'bigint'),
         dimensionError('height', 'INVALID_TYPE', 'object'),
       ],
-      normalized: null,
+      spec: null,
     });
   });
 });

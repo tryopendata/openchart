@@ -1,6 +1,7 @@
 import type { DataRow, Mark, PointMark } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { getChartRenderer, registerChartRenderer } from '../../charts/registry';
+import { createFrameDrawer } from '../../charts/scatter/playback-frames';
 import { compileChartPlayback } from '../chart-playback';
 import type { ChartPlayback, FrameMark } from '../chart-types';
 import { bubbleRows, bubbleSpec, compileOptions, syntheticRows, YEARS } from './chart-fixtures';
@@ -26,6 +27,14 @@ function without(rows: DataRow[], country: string, years: number[]): DataRow[] {
 }
 
 describe('spike: the frozen frame', () => {
+  it('reports the missing key if a frozen frame reaches an unexpanded mark', () => {
+    const { frame } = compile();
+    const spec = { ...frame.spec, markType: 'density' as const };
+    expect(() => createFrameDrawer({ ...frame, spec }, compileOptions.width)).toThrow(
+      /invariant.*"density"/i,
+    );
+  });
+
   it('leaves the non-mark layout untouched and identical across frames', () => {
     const playback = compile();
     const layout = playback.frame.layout;
@@ -71,6 +80,32 @@ describe('spike: the frozen frame', () => {
 });
 
 describe('frames', () => {
+  it('plays wrapped observations with inferred positions without changing the source', () => {
+    const values = bubbleRows();
+    const input = {
+      mark: 'point',
+      data: { values },
+      encoding: {
+        x: { field: 'gdp' },
+        y: { field: 'life' },
+        time: { field: 'year', type: 'temporal' },
+        key: { field: 'country', type: 'nominal' },
+      },
+    } as const;
+    const original = structuredClone(input);
+    const playback = compileChartPlayback(input, compileOptions);
+    expect(playback.observedAt('Avalon', 1)).toEqual({
+      periodLabel: '2001',
+      filled: false,
+      values: { gdp: '400', life: '55' },
+    });
+    expect(playback.warnings).toEqual([
+      'Inferred encoding.x.type as "quantitative" from data values for field "gdp"',
+      'Inferred encoding.y.type as "quantitative" from data values for field "life"',
+    ]);
+    expect(input).toEqual(original);
+  });
+
   it('returns one entry per base key, in base order, at every t', () => {
     const playback = compile();
     // Largest peak population first, so small bubbles draw on top.
@@ -120,7 +155,7 @@ describe('frames', () => {
     const point = getChartRenderer('point');
     if (!point) throw new Error('point renderer missing');
     let passes = 0;
-    registerChartRenderer('point', (...args) => {
+    const dispose = registerChartRenderer('point', (...args) => {
       passes++;
       return point(...args);
     });
@@ -132,7 +167,7 @@ describe('frames', () => {
       playback.marksAt(6.5);
       expect(passes).toBe(2);
     } finally {
-      registerChartRenderer('point', point);
+      dispose();
     }
   });
 

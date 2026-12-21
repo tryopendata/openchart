@@ -44,7 +44,7 @@ import {
   computeContinuousLegendContent,
   hasContinuousColorScale,
 } from './continuous';
-import { countColorSeries, resolveSuppression, seriesField } from './suppression';
+import { countColorSeries, legendHidden, resolveSuppression, seriesField } from './suppression';
 import {
   ENTRY_GAP,
   ENTRY_GAP_COMPACT,
@@ -108,6 +108,16 @@ export interface LegendContent {
    * `entries` is empty and `height`/`legendWidth` describe the bar block.
    */
   continuous?: ContinuousLegendContent;
+}
+
+/**
+ * Collect the keys to render in order. The singular color slot keeps its empty
+ * layout for consumers that need bounds even when no color key is drawn.
+ */
+export function visibleLegends(color: LegendLayout, size?: LegendLayout | null): LegendLayout[] {
+  const legends = 'entries' in color && color.entries.length === 0 ? [] : [color];
+  if (size) legends.push(size);
+  return legends;
 }
 
 /**
@@ -383,7 +393,7 @@ export function computeLegendContent(
   const sparklineHidden = spec.display === 'sparkline' && !spec.userExplicit.legend;
 
   // Legend explicitly hidden via show: false, or height strategy says no legend
-  if (sparklineHidden || spec.legend?.show === false || strategy.legendMaxHeight === 0) {
+  if (sparklineHidden || legendHidden(spec, 'color') || strategy.legendMaxHeight === 0) {
     return emptyContent('top', theme);
   }
 

@@ -13,6 +13,7 @@ import { createContainer } from '../__test-fixtures__/dom';
 import { computeAnimationDuration } from '../animation';
 import { createChart } from '../mount';
 import { type CanvasStub, stubCanvas2D } from '../scatter-canvas/__tests__/canvas-stub';
+import { renderStaticSVG } from '../static';
 
 let stub: CanvasStub;
 
@@ -72,6 +73,40 @@ describe('canvas mark mode DOM contract', () => {
     expect(svg.querySelectorAll('.oc-axis').length).toBeGreaterThan(0);
 
     chart.destroy();
+  });
+
+  it.each([
+    'canvas',
+    'svg',
+  ] as const)('draws only requested fits in %s mode, vector export and static SVG', (renderer) => {
+    const container = createContainer();
+    const plain = { ...scatterSpec(3), animation: false } as const;
+    const fitted: ChartSpec = {
+      ...plain,
+      mark: { type: 'point', trendline: { layer: 'above', stroke: '#123456', strokeWidth: 3 } },
+    };
+    const chart = createChart(container, fitted, { renderer });
+    const parse = (svg: string) => new DOMParser().parseFromString(svg, 'image/svg+xml');
+    const lines = (root: ParentNode) =>
+      Array.from(root.querySelectorAll('.oc-mark-line path'), (line) => [
+        line.getAttribute('stroke'),
+        line.getAttribute('stroke-width'),
+        line.getAttribute('stroke-dasharray'),
+      ]);
+    const fits = (spec: ChartSpec) => [
+      lines(container),
+      lines(parse(chart.export('svg'))),
+      lines(parse(renderStaticSVG(spec, { idPrefix: 'fit' }))),
+    ];
+    try {
+      expect(!!container.querySelector('canvas')).toBe(renderer === 'canvas');
+      const styled = [['#123456', '3', '4 4']];
+      expect(fits(fitted)).toEqual([styled, styled, styled]);
+      chart.update(plain);
+      expect(fits(plain)).toEqual([[], [], []]);
+    } finally {
+      chart.destroy();
+    }
   });
 
   it('puts the canvas before the SVG in DOM order and positions both', () => {

@@ -68,7 +68,7 @@ const RESIDUE_ENTRIES = [
 ];
 
 /** Declarations that belong to charts; no other mount type may carry them. */
-const CHART_ONLY = ['barRenderer', 'lineRenderer', 'pieRenderer', 'validateChartSpec', 'expandChartSugar'];
+const CHART_ONLY = ['barRenderer', 'lineRenderer', 'pieRenderer', 'validateChartSpec', 'planChart', 'validateSharedPositions', 'validateMeasures'];
 const MAP_SIZE_KEY_ONLY = ['measureGeoShapeSizeKey', 'layoutSizeSymbols'];
 /** Declarations that belong to one non-chart type each. */
 const OTHER_TYPES = {
@@ -113,7 +113,9 @@ const HOST_ONLY = ['readHostTheme', 'readPaint', 'watchAppearance'];
  * needs the increase. The forbid lists exclude unrelated declarations.
  *
  * Charts need every chart renderer and only the chart validator. Shaped map size
- * keys belong only to geographic maps.
+ * keys belong only to geographic maps. The chart and static entry limits
+ * include ordered column checks, shared scales, aggregate planning and scoped
+ * warnings. See the v10 release report for the before/after measurements.
  */
 const IMPORT_BUDGETS = [
   {
@@ -134,7 +136,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderStaticSVG',
-    maxBytes: kB(1017),
+    maxBytes: kB(1045),
     forbid: [
       ...HOST_ONLY,
       'loadStaticFonts',
@@ -149,7 +151,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static-png`,
     name: 'renderStaticPNG',
-    maxBytes: kB(1027),
+    maxBytes: kB(1054),
     forbid: HOST_ONLY,
   },
   {
@@ -165,13 +167,13 @@ const IMPORT_BUDGETS = [
   vanilla('createGraph', kB(279), [...CHART_ONLY, ...allBut('graph')]),
   vanilla('createTileMap', kB(307), [...CHART_ONLY, ...allBut('tilemap')]),
   vanilla('createGeoMap', kB(590), [...CHART_ONLY, ...allBut('map')]),
-  vanilla('createChart', kB(885), NON_CHART_VALIDATORS),
+  vanilla('createChart', kB(904), NON_CHART_VALIDATORS),
   wrapper('react', 'Sankey', kB(260), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(241), [...CHART_ONLY, ...allBut('table')]),
-  wrapper('react', 'Chart', kB(928), NON_CHART_VALIDATORS),
+  wrapper('react', 'Chart', kB(956), NON_CHART_VALIDATORS),
   wrapper('vue', 'Sankey', kB(260), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('vue', 'Chart', kB(928), NON_CHART_VALIDATORS),
-  wrapper('svelte', 'Chart', kB(926), NON_CHART_VALIDATORS),
+  wrapper('vue', 'Chart', kB(957), NON_CHART_VALIDATORS),
+  wrapper('svelte', 'Chart', kB(955), NON_CHART_VALIDATORS),
 ];
 
 function packageOf(inputPath) {

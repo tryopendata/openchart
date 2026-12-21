@@ -1,6 +1,7 @@
 import type { ChartLayout, ChartSpec, Mark } from '@opendata-ai/openchart-core';
 import { generateAltText, generateDataTable, MAX_SR_TABLE_ROWS } from '@opendata-ai/openchart-core';
 import type { NormalizedChartSpec } from '../compiler/types';
+import { tableEncoding } from './inline-measures';
 
 /**
  * Accessibility for a chart. An author-provided description (a11y.description,
@@ -33,7 +34,7 @@ export function buildChartA11y(
     {
       mark: chartSpec.markType,
       data: chartSpec.data,
-      encoding: chartSpec.encoding,
+      encoding: tableEncoding(chartSpec.encoding),
     } as ChartSpec,
     chartSpec.data,
     locale,

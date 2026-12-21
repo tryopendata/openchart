@@ -1,6 +1,4 @@
-/**
- * Built-in chart renderers. The registry installs them on the first lookup.
- */
+/** Immutable default renderers for keys selected by the chart compiler. */
 
 import { barRenderer } from './bar';
 import { computeMirrorMarks } from './bar/mirror';
@@ -22,19 +20,8 @@ import { textRenderer } from './text';
 import { tickRenderer } from './tick';
 import { waffleRenderer } from './waffle';
 
-// Mark type mapping from old chart types:
-// - 'bar' -> barRenderer (horizontal bars, old 'bar')
-// - 'bar:vertical' is handled by columnRenderer (old 'column')
-// - 'arc' -> pieRenderer (old 'pie'); donutRenderer is also registered
-// - 'point' -> scatterRenderer (old 'scatter')
-// - 'circle' -> dotRenderer (old 'dot')
-// - 'line' and 'area' unchanged
-// - 'text', 'rule', 'tick' are new Vega-Lite mark types
-//
-// For 'bar', orientation is resolved at compile time to dispatch to the right
-// renderer. We register both barRenderer and columnRenderer; the compile
-// function picks based on orientation.
-export const builtinRenderers: Record<string, ChartRenderer> = {
+/** Every key here must be reachable after spec sugar expansion. */
+export const builtinRenderers = /* @__PURE__ */ Object.freeze({
   errorbar: errorbarRenderer,
   line: lineRenderer,
   area: areaRenderer,
@@ -42,12 +29,6 @@ export const builtinRenderers: Record<string, ChartRenderer> = {
   'bar:vertical': columnRenderer, // vertical bars (old 'column')
   'bar:binned': binnedBarRenderer, // histogram: rects sized from a linear x scale via x2
   'bar-mirror': computeMirrorMarks, // mirrored bars (population pyramid): halves around a gutter
-  // Safety net. `compileChart` always expands sugar before dispatch, so these
-  // keys should be unreachable — but an unregistered key yields zero marks
-  // with no error, i.e. a silently blank chart, which is the exact failure
-  // this whole mark family exists to remove.
-  histogram: binnedBarRenderer,
-  density: areaRenderer,
   point: scatterRenderer, // old 'scatter'
   arc: pieRenderer, // old 'pie' (donut handled via innerRadius)
   'arc:donut': donutRenderer, // old 'donut'
@@ -62,4 +43,4 @@ export const builtinRenderers: Record<string, ChartRenderer> = {
   waffle: waffleRenderer, // unit grid for part-to-whole counts
   calendar: calendarRenderer, // weeks x weekdays daily heatmap (no positional scales)
   parliament: parliamentRenderer, // hemicycle seat dots (no positional scales)
-};
+} satisfies Record<string, ChartRenderer>);

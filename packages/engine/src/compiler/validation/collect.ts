@@ -31,6 +31,18 @@ function validateAnnotationLayout(
   }
   if (Array.isArray(spec.annotations)) {
     for (const [index, annotation] of spec.annotations.entries()) {
+      if (
+        spec.type !== 'barlist' &&
+        annotation?.type === 'refline' &&
+        (annotation.x !== undefined) === (annotation.y !== undefined)
+      ) {
+        errors.push({
+          code: 'INVALID_VALUE',
+          path: prefix + jsonPointer('annotations', index),
+          message: 'A reference line needs a position on a single axis.',
+          suggestion: 'Specify exactly one of x or y, for example { type: "refline", y: 0 }.',
+        });
+      }
       for (const field of ['maxWidth', 'subtitleFontSize'] as const) {
         const value = annotation?.[field];
         if (value === undefined || (field === 'maxWidth' && value === null)) continue;
@@ -70,6 +82,16 @@ function validateAnnotationLayout(
     }
   }
 
+  if (isSpecObject(spec.overrides)) {
+    for (const [key, override] of Object.entries(spec.overrides)) {
+      if (isSpecObject(override) && Array.isArray(override.annotations))
+        validateAnnotationLayout(
+          { annotations: override.annotations },
+          errors,
+          prefix + jsonPointer('overrides', key),
+        );
+    }
+  }
   if (Array.isArray(spec.layer))
     for (const [index, child] of spec.layer.entries()) {
       if (child && typeof child === 'object' && !Array.isArray(child))

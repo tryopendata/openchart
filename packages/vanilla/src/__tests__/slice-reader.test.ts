@@ -197,7 +197,10 @@ it('clears unkeyed slices on options-only source revision and clears keyed slice
   const first = mount(unkeyed);
   first.key('ArrowRight');
   first.key('Enter');
-  expect(first.reader.selection.pinned).toHaveLength(1);
+  const pinned = first.reader.selection.pinned;
+  expect(pinned.map((slice) => slice.x)).toEqual([{ kind: 'number', value: 1 }]);
+  first.chart.update({ ...unkeyed, data: { values: unkeyed.data } });
+  expect(first.reader.selection.pinned).toEqual(pinned);
   first.reader.setOptions({ mode: 'slices', revision: 'source-2' });
   expect(first.reader.selection.pinned).toHaveLength(0);
   const keyed = mount();
@@ -211,4 +214,26 @@ it('clears unkeyed slices on options-only source revision and clears keyed slice
     binding: { dataset: 'replacement' },
   });
   expect(keyed.reader.selection.pinned).toHaveLength(0);
+});
+
+it('keeps an unkeyed slice across a rejected edit and resize', () => {
+  const initial: ChartSpec = {
+    ...spec,
+    encoding: { ...spec.encoding, key: undefined },
+    data: spec.data.map((row) => ({ ...row })),
+  };
+  const { reader, chart, key } = mount(initial);
+  key('ArrowRight');
+  key('Enter');
+  const pinned = structuredClone(reader.selection.pinned);
+  expect(pinned.map((slice) => slice.x)).toEqual([{ kind: 'number', value: 1 }]);
+  initial.data[0].y = 42;
+  expect(() =>
+    chart.update({
+      ...initial,
+      encoding: { ...initial.encoding, y: { field: 'missing', type: 'quantitative' } },
+    }),
+  ).toThrow('/encoding/y/field');
+  chart.resize();
+  expect(reader.selection.pinned).toEqual(pinned);
 });

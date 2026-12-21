@@ -690,7 +690,7 @@
                               "$ref": "#/definitions/TrendlineConfig"
                             }
                           ],
-                          "description": "Overlay a least-squares regression line on scatter (point) marks. Defaults to true when both axes are continuous; a chart with a category (band or point) axis gets no default line, but `true` forces one. Set `mark: { type: 'point', trendline: false }` to suppress it when the chart already carries its own reference line (e.g. a manual x=y diagonal in a separate layer), which would otherwise produce two competing diagonals. In a faceted chart each panel gets its own fit.\n\nPass an object to control stacking order: the line renders `below` the points by default, but a dense scatter (thousands of overlapping dots) fully occludes a line drawn underneath, so `{ layer: 'above' }` lifts the reference line over the cloud."
+                          "description": "Overlay a least-squares regression line on scatter (point) marks. Set `trendline: true` or pass a configuration object to opt in. Omitted and false leave the points alone. The fit uses the rendered points in screen coordinates, with a separate fit for each facet.\n\nPass an object to control stacking order: the line renders `below` the points by default, but a dense scatter (thousands of overlapping dots) fully occludes a line drawn underneath, so `{ layer: 'above' }` lifts the reference line over the cloud."
                         },
                         "type": {
                           "type": "string",
@@ -2433,12 +2433,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -2666,7 +2666,7 @@
               "type": "null"
             }
           ],
-          "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+          "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
         },
         "title": {
           "type": "string",
@@ -3464,8 +3464,7 @@
         }
       },
       "required": [
-        "field",
-        "type"
+        "field"
       ],
       "additionalProperties": false,
       "description": "Facet channel definition: partitions data into small-multiple panels.\n\nUnlike positional channels, facet only needs a field, a categorical type, and optional layout hints (columns, sort). It does not carry scale/axis config because it produces a grid, not a visual encoding."
@@ -6412,12 +6411,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -6535,12 +6534,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -6658,12 +6657,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -6785,12 +6784,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -6958,12 +6957,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -7085,12 +7084,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -7212,12 +7211,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -7335,12 +7334,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -7454,12 +7453,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -7573,12 +7572,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -7695,12 +7694,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -7817,12 +7816,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -7940,12 +7939,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -8063,12 +8062,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -8171,12 +8170,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -8291,12 +8290,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -8413,12 +8412,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -8608,7 +8607,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+              "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
             },
             "title": {
               "type": "string",
@@ -8709,12 +8708,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -10232,7 +10231,7 @@
               "type": "null"
             }
           ],
-          "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+          "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
         },
         "title": {
           "type": "string",
@@ -12016,7 +12015,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+              "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
             },
             "title": {
               "type": "string",
@@ -12197,7 +12196,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+              "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
             },
             "title": {
               "type": "string",
@@ -12379,7 +12378,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+              "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
             },
             "title": {
               "type": "string",
@@ -12562,7 +12561,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+                  "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
                 },
                 "title": {
                   "type": "string",
@@ -12758,7 +12757,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+              "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
             },
             "title": {
               "type": "string",
@@ -13373,7 +13372,7 @@
               "type": "null"
             }
           ],
-          "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+          "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
         },
         "title": {
           "type": "string",
@@ -13508,12 +13507,12 @@
         "tooltip": {
           "anyOf": [
             {
-              "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+              "$ref": "#/definitions/PositionChannel"
             },
             {
               "type": "array",
               "items": {
-                "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                "$ref": "#/definitions/PositionChannel"
               }
             }
           ],
@@ -13726,12 +13725,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],
@@ -13971,12 +13970,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],
@@ -14218,12 +14217,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],
@@ -14451,12 +14450,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],
@@ -14702,12 +14701,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],
@@ -14771,7 +14770,7 @@
                               "$ref": "#/definitions/TrendlineConfig"
                             }
                           ],
-                          "description": "Overlay a least-squares regression line on scatter (point) marks. Defaults to true when both axes are continuous; a chart with a category (band or point) axis gets no default line, but `true` forces one. Set `mark: { type: 'point', trendline: false }` to suppress it when the chart already carries its own reference line (e.g. a manual x=y diagonal in a separate layer), which would otherwise produce two competing diagonals. In a faceted chart each panel gets its own fit.\n\nPass an object to control stacking order: the line renders `below` the points by default, but a dense scatter (thousands of overlapping dots) fully occludes a line drawn underneath, so `{ layer: 'above' }` lifts the reference line over the cloud."
+                          "description": "Overlay a least-squares regression line on scatter (point) marks. Set `trendline: true` or pass a configuration object to opt in. Omitted and false leave the points alone. The fit uses the rendered points in screen coordinates, with a separate fit for each facet.\n\nPass an object to control stacking order: the line renders `below` the points by default, but a dense scatter (thousands of overlapping dots) fully occludes a line drawn underneath, so `{ layer: 'above' }` lifts the reference line over the cloud."
                         },
                         "type": {
                           "type": "string",
@@ -14926,12 +14925,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],
@@ -15139,12 +15138,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],
@@ -15352,12 +15351,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],
@@ -15667,12 +15666,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],
@@ -15915,12 +15914,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],
@@ -16154,12 +16153,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],
@@ -16363,12 +16362,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],
@@ -16584,12 +16583,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],
@@ -16888,12 +16887,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],
@@ -17131,12 +17130,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],
@@ -17368,12 +17367,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],
@@ -17700,7 +17699,7 @@
                               "type": "null"
                             }
                           ],
-                          "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+                          "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
                         },
                         "title": {
                           "type": "string",
@@ -17801,12 +17800,12 @@
                     "tooltip": {
                       "anyOf": [
                         {
-                          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                          "$ref": "#/definitions/PositionChannel"
                         },
                         {
                           "type": "array",
                           "items": {
-                            "$ref": "#/definitions/EncodingChannel%3CDataRow%3E"
+                            "$ref": "#/definitions/PositionChannel"
                           }
                         }
                       ],

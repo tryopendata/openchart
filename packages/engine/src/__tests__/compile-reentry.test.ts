@@ -126,10 +126,20 @@ describe('single-pass compile', () => {
     expect(entries.count).toBe(1);
   });
 
-  it('compiles each dual-axis leaf once to measure and once frozen', () => {
-    const layout = compileLayer(dualAxis, { width: 640, height: 400 });
-    expect(layout.endpointLabels?.entries.length).toBeGreaterThan(0);
-    expect(entries.count).toBe(4);
+  it('reuses the two prepared leaves while measuring and freezing dual axes', () => {
+    const layer = dualAxis.layer.map((leaf) => ({
+      ...leaf,
+      transform: [{ calculate: { op: '*', field: 'y', value: 2 }, as: 'y' }],
+    }));
+    const layout = compileLayer({ ...dualAxis, layer } as LayerSpec, { width: 640, height: 400 });
+    expect(layout.marks.filter((m) => m.type === 'rect').map((m) => m.data?.y)).toEqual([200, 300]);
+    expect(
+      layout.marks.filter((m) => m.type === 'line').map((m) => m.dataPoints?.map((p) => p.datum.y)),
+    ).toEqual([
+      [4, 10],
+      [12, 8],
+    ]);
+    expect(entries.count).toBe(2);
   });
 
   it('emits dual-axis leaf warnings once', () => {

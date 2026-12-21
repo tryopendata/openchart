@@ -7,6 +7,7 @@
 
 import type {
   Breakpoint,
+  ChartSpec,
   ChromeEconomy,
   CompileOptions,
   ResolvedAnimation,
@@ -15,13 +16,16 @@ import type {
 import { getBreakpoint, resolveChromeEconomy } from '@opendata-ai/openchart-core';
 import { mirrorSidesWarning } from '../charts/bar/mirror-sides';
 import { assertChartInput, normalizeCheckedChart } from '../compiler/chart-kind';
+import { authoredPath, LEAF_ORIGIN, type LeafOrigin } from '../compiler/layer-scope';
+import { validatePreparedMeasures } from '../compiler/measure-plan';
 import type { NormalizedChartSpec } from '../compiler/types';
+import { invalidSpecError } from '../compiler/validation/collect';
 import { validatePreparedLabelPlacement } from '../compiler/validation/label-placement';
 import { runTransforms } from '../transforms';
 import {
   applyBreakpointOverride,
-  type BreakpointOverride,
   collectUserExplicit,
+  effectiveChannels,
 } from './breakpoint-overrides';
 import {
   applySparklineLabelDefault,
@@ -30,18 +34,23 @@ import {
   watermarkResolver,
 } from './display-defaults';
 import type { InternalCompileOptions } from './internal-options';
-import { emitSpecWarnings, expandCheckedSpecSugar } from './spec-sugar';
+import { type PanelRanks, rankObservations } from './rank';
+import { planChart } from './spec-sugar';
+import { applyWaffleOther } from './waffle-other';
+import { advise, chartWarnings, WARNINGS, type WarningScope, warningScope } from './warnings';
 
 /** A chart spec resolved up to (but not including) theme and layout. */
 export interface PreparedChart {
   /** The authored spec after sugar expansion. */
-  expandedSpec: unknown;
+  expandedSpec: ChartSpec;
   /** `expandedSpec` viewed as a record, for authored-field lookups. */
   rawSpec: Record<string, unknown>;
   /** Compile options with the spec's fixed width/height applied. */
   options: InternalCompileOptions;
   chartSpec: NormalizedChartSpec;
   breakpoint: Breakpoint;
+  /** Local categorical orders for independent facet scales. */
+  panelRanks?: PanelRanks;
   /** How much chrome the container can afford. */
   economy: ChromeEconomy;
   /** A breakpoint override authored annotations, so they render inline. */
@@ -71,14 +80,11 @@ export function applySpecSize<T extends CompileOptions>(spec: unknown, options: 
 }
 
 /** Mirrored bars whose transformed rows don't split into two sides draw a lopsided chart. */
-function warnOnTransformedMirrorSides(
-  chartSpec: NormalizedChartSpec,
-  onWarn: CompileOptions['onWarn'],
-): void {
+function warnOnTransformedMirrorSides(chartSpec: NormalizedChartSpec, scope: WarningScope): void {
   const color = chartSpec.encoding.color;
   if (chartSpec.markDef.mirror !== true || !color || !('field' in color)) return;
   const warning = mirrorSidesWarning(chartSpec.data, color.field);
-  if (warning) emitSpecWarnings([warning], onWarn);
+  if (warning) advise(scope, 'mirror-sides', '/encoding/color/field', warning);
 }
 
 /**
@@ -105,23 +111,19 @@ export function prepareCheckedChart(
   spec: unknown,
   optionsInput: InternalCompileOptions,
 ): PreparedChart {
-  // Expand VL-idiom and encoding-level sugar (data {values}, top-level title,
-  // sort-by-value, value defs, scheme names, theta, bin/timeUnit, ...) before
-  // validation + normalization, surfacing any deprecation warnings.
-  const sugarWarnings: string[] = [];
-  const expandedSpec = expandCheckedSpecSugar(spec as Record<string, unknown>, sugarWarnings);
-
-  // Top-level width/height are fixed-size overrides (VL alignment): the
-  // authored size wins over the container-derived compile options.
-  const options = applySpecSize(expandedSpec, optionsInput);
-
-  // Normalize. Normalize-stage warnings (type mismatches,
-  // beeswarm point budget, sparkline mark advice) surface through the same
-  // console channel as the sugar warnings. Emit both together in one call so
-  // dedup spans the whole compile: a message produced by both a sugar pass and
-  // a normalize pass prints once, not once per stage.
-  const { spec: normalized, warnings: normalizeWarnings } = normalizeCheckedChart(expandedSpec);
-  emitSpecWarnings([...sugarWarnings, ...normalizeWarnings], options.onWarn);
+  const sized = applySpecSize(spec, optionsInput);
+  const breakpoint = getBreakpoint(sized.width);
+  const input = spec as Record<string, unknown>;
+  const { effective, bp } = effectiveChannels(input, breakpoint);
+  const origin = (spec as { [LEAF_ORIGIN]?: LeafOrigin })[LEAF_ORIGIN];
+  const scope = chartWarnings(
+    sized[WARNINGS] ?? warningScope(sized.onWarn),
+    origin,
+    bp && { breakpoint, encoding: bp.encoding },
+  );
+  const options = { ...sized, [WARNINGS]: scope };
+  const { expandedSpec, channels, beforeGrouping } = planChart(effective, scope);
+  const { spec: normalized, expanded } = normalizeCheckedChart(expandedSpec, scope);
 
   let chartSpec = normalized;
   const rawSpec = expandedSpec;
@@ -130,26 +132,48 @@ export function prepareCheckedChart(
   let watermark =
     options.watermark ?? (rawSpec.watermark !== undefined ? chartSpec.watermark : true);
 
-  // Run data transforms (filter, bin, calculate, timeUnit) before any other data processing.
-  // Transforms are defined on the expanded spec (which includes any auto-generated
-  // transforms from encoding-level bin/timeUnit sugar), not the normalized spec,
-  // since NormalizedChartSpec doesn't carry the transform field.
-  const rawTransforms = rawSpec.transform as Transform[] | undefined;
-  if (rawTransforms && rawTransforms.length > 0) {
-    chartSpec = { ...chartSpec, data: runTransforms(chartSpec.data, rawTransforms) };
-    warnOnTransformedMirrorSides(chartSpec, options.onWarn);
+  // Rank on the records that enter the aggregate, while all source fields
+  // and the relative weights of panel and series groups are still available.
+  const pipeline = (rawSpec.transform as Transform[] | undefined) ?? [];
+  const observed = beforeGrouping
+    ? runTransforms(chartSpec.data, pipeline.slice(0, beforeGrouping))
+    : chartSpec.data;
+  const { chart, panelRanks } = rankObservations(chartSpec, channels, observed);
+  chartSpec = {
+    ...chart,
+    data:
+      beforeGrouping < pipeline.length
+        ? runTransforms(observed, pipeline.slice(beforeGrouping))
+        : observed,
+  };
+  if (chartSpec.markType === 'waffle' && chartSpec.markDef.other !== undefined) {
+    chartSpec = { ...chartSpec, data: applyWaffleOther(chartSpec, scope) };
   }
+  const measureErrors = validatePreparedMeasures(chartSpec, rawSpec);
+  if (measureErrors.length) {
+    throw invalidSpecError(
+      measureErrors.map((error) => {
+        const [, section, channel, property] = error.path.split('/');
+        const patch = (bp?.encoding as Record<string, object> | undefined)?.[channel];
+        const path =
+          section === 'encoding' && patch && Object.hasOwn(patch, property)
+            ? `${origin?.path ?? ''}/overrides/${breakpoint}${error.path}`
+            : origin
+              ? authoredPath(origin.scope, origin.path, error.path)
+              : error.path;
+        return { ...error, path };
+      }),
+    );
+  }
+  if (pipeline.length) warnOnTransformedMirrorSides(chartSpec, scope);
 
   // Height-dependent responsive state (strategy, watermark, note reserve) is
   // resolved per height by the caller, so a faceted figure that grows to fit
   // its panels re-solves it at the grown height.
-  const breakpoint = getBreakpoint(options.width);
+
   // How much chrome the container can afford: a tile drops its grid, then its
   // axes, and caps x tick labels at compact widths. Explicit axis config wins.
   const economy = resolveChromeEconomy(options.width, options.height);
-
-  const overrides = rawSpec.overrides as Partial<Record<string, BreakpointOverride>> | undefined;
-  const bp = overrides?.[breakpoint];
 
   // Capture explicitness BEFORE applying any overrides.
   chartSpec = { ...chartSpec, userExplicit: collectUserExplicit(rawSpec, bp) };
@@ -164,10 +188,15 @@ export function prepareCheckedChart(
 
   chartSpec = applySparklineLabelDefault(chartSpec);
   const placementErrors = validatePreparedLabelPlacement(chartSpec);
-  if (placementErrors.length)
-    throw new Error(
-      `Invalid spec:\n${placementErrors.map((error) => `${error.path}: ${error.message}`).join('\n')}`,
+  if (placementErrors.length) {
+    const prefix =
+      typeof bp?.labels === 'object' && bp.labels.placement !== undefined
+        ? `${origin?.path ?? ''}/overrides/${breakpoint}`
+        : (origin?.labels ?? '');
+    throw invalidSpecError(
+      placementErrors.map((error) => ({ ...error, path: prefix + error.path })),
     );
+  }
   const resolvedAnimation = resolveChartAnimation(rawSpec, bp, chartSpec);
   const crosshair = resolveCrosshair(rawSpec, bp, chartSpec);
 
@@ -187,7 +216,8 @@ export function prepareCheckedChart(
   if (!watermark && baseWatermark) chartSpec = { ...chartSpec, watermark: false };
 
   return {
-    expandedSpec,
+    expandedSpec: expanded,
+    panelRanks,
     rawSpec,
     options,
     chartSpec,

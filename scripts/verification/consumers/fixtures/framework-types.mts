@@ -48,3 +48,20 @@ export type RejectedInputs = [
   Assert<Rejects<GIFExportOptions, { fps: 'fast' }>>,
   Assert<Rejects<Parameters<typeof createGraph3D>, []>>,
 ];
+
+// A layer can supply both required fields to grandchildren in every framework.
+const rows = [
+  { region: 'East', orders: 2 },
+  { region: 'West', orders: 3 },
+];
+const inherited = {
+  data: { values: rows },
+  encoding: { x: { field: 'region', type: 'ordinal' }, y: { field: 'orders' } },
+  layer: [{ mark: 'line' }, { layer: [{ mark: 'point' }] }],
+} satisfies import('@opendata-ai/openchart-core').LayerInput<(typeof rows)[number]>;
+
+export const authored = [
+  createElement(ReactChart, { spec: inherited } satisfies ReactChartProps),
+  h(VueChart, { spec: inherited } satisfies VueChartProps),
+  { spec: inherited } satisfies ComponentProps<typeof SvelteChart>,
+];

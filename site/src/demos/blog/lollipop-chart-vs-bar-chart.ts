@@ -160,7 +160,6 @@ export const educationLollipopTrimmed = defineDemo({
 });
 
 // The stemless version: dots alone encode position, so the same trimmed axis is fair.
-// `trendline: false` matters, since a point mark otherwise fits a line through the dots.
 export const educationDotPlot = defineDemo({
   id: "blog/education-dot-plot",
   title: "Median weekly earnings by education, dots on an axis from $600",

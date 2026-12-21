@@ -11,10 +11,10 @@ import { findNoteTarget } from './a11y/graphic-root';
 
 import type {
   Annotation,
+  ChartInput,
   ChartLayout,
-  ChartSpec,
   ElementRef,
-  LayerSpec,
+  LayerInput,
   TextAnnotation,
 } from '@opendata-ai/openchart-core';
 import { applyEditTransaction, cssTokenDefault } from '@opendata-ai/openchart-core';
@@ -45,7 +45,7 @@ function makeEditable(svg: SVGElement): void {
   }
 }
 
-function selectionLabel(ref: ElementRef, spec: ChartSpec | LayerSpec): string {
+function selectionLabel(ref: ElementRef, spec: ChartInput | LayerInput): string {
   switch (ref.type) {
     case 'chrome':
       return ref.key.charAt(0).toUpperCase() + ref.key.slice(1);
@@ -74,7 +74,7 @@ export interface EditSessionContext {
   options: MountOptions | undefined;
   selectable: boolean;
   editing: boolean;
-  spec(): ChartSpec | LayerSpec;
+  spec(): ChartInput | LayerInput;
   layout(): ChartLayout;
   svg(): SVGElement | null;
   destroyed(): boolean;

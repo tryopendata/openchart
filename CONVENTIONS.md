@@ -64,9 +64,9 @@ Some chart types have additional files for variants (e.g., `line/area.ts`, `scat
 3. Write `labels.ts` with a function that computes `ResolvedLabel[]` for the marks
 4. Write `index.ts` that:
    - Defines a `ChartRenderer` function composing compute + labels
-   - Calls `registerChartRenderer('<type>', renderer)`
+   - Exports its renderer without side effects
    - Exports the compute/label functions
-5. Add `import './charts/<type>/index'` to `packages/engine/src/index.ts` (the import triggers registration)
+5. Add the renderer to `builtinRenderers` in `packages/engine/src/charts/builtin.ts`
 6. Export the compute functions from `packages/engine/src/index.ts`
 7. Add the type string to `ChartType` union in `core/src/types/spec.ts`
 8. Add encoding rules in `core/src/types/encoding.ts`

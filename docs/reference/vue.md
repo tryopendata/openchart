@@ -25,8 +25,8 @@ import "@opendata-ai/openchart-vue/styles.css";
 
 ```vue
 <script setup lang="ts">
-import { Chart, type ChartSpec } from "@opendata-ai/openchart-vue";
-defineProps<{ spec: ChartSpec }>();
+import { Chart, type ChartInput } from "@opendata-ai/openchart-vue";
+defineProps<{ spec: ChartInput }>();
 </script>
 
 <template>
@@ -38,7 +38,7 @@ defineProps<{ spec: ChartSpec }>();
 
 | Component | Renders | Exposed through a template ref |
 | --- | --- | --- |
-| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `refreshTheme()`, `instance` |
+| `Chart` | `ChartInput` or `LayerInput` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `refreshTheme()`, `instance` |
 | `DataTable` | `TableSpec` | `refreshTheme()`, `instance` |
 | `Graph` | `GraphSpec` | search, selection, highlight and camera methods, `update(spec)`, `refreshTheme()`, `instance` |
 | `Sankey` | `SankeySpec` | `refreshTheme()`, `instance` |
@@ -46,7 +46,7 @@ defineProps<{ spec: ChartSpec }>();
 | `GeoMap` | `GeoMapSpec` | `refreshTheme()`, `instance` |
 | `Race` | `RaceSpec` | `refreshTheme()`, `instance` |
 | `BarList` | `BarListSpec` | `refreshTheme()`, `instance` |
-| `Visualization` | any `VizSpec`, routed to the component above by spec kind | nothing |
+| `Visualization` | any `VizInput`, routed to the component above by spec kind | nothing |
 | `ChartStory` | a chart or map driven through scroll steps | `goTo(index)`, `instance` |
 | `VizThemeProvider` | nothing; provides `theme` and `darkMode` to every component inside it | nothing |
 
@@ -62,7 +62,7 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 
 | Prop | Type | Maps to |
 | --- | --- | --- |
-| `spec` | `ChartSpec \| LayerSpec` | The mounted spec. A change calls `update()`. |
+| `spec` | `ChartInput \| LayerInput` | The mounted spec. A change calls `update()`. |
 | `theme` | `ThemeConfig` | `MountOptions.theme`, merged over the provider theme. |
 | `darkMode` | `'auto' \| 'force' \| 'off'` | `MountOptions.darkMode`. |
 | `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. A change calls `setInteraction()` in place. |

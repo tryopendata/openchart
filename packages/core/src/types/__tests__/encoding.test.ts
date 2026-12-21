@@ -136,10 +136,10 @@ describe('bar encoding rules', () => {
 });
 
 describe('line encoding rules', () => {
-  it('requires x (temporal/ordinal) and y (quantitative)', () => {
+  it('requires x (temporal/ordinal/quantitative) and y (quantitative)', () => {
     const rules = MARK_ENCODING_RULES.line;
     expect(rules.x.required).toBe(true);
-    expect(rules.x.allowedTypes).toEqual(['temporal', 'ordinal']);
+    expect(rules.x.allowedTypes).toEqual(['temporal', 'ordinal', 'quantitative']);
     expect(rules.y.required).toBe(true);
     expect(rules.y.allowedTypes).toEqual(['quantitative']);
   });

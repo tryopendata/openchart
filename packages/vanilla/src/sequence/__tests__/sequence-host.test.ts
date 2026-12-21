@@ -1,5 +1,5 @@
 /** Exercise sequence ownership through the live chart, including rejected reflows. */
-import type { ChartSpec, SequenceDiagnostic } from '@opendata-ai/openchart-core';
+import type { ChartInput, ChartSpec, SequenceDiagnostic } from '@opendata-ai/openchart-core';
 import { afterEach, expect, it, vi } from 'vitest';
 import { rates, sequence } from '../../../../../examples/src/data/chart-sequences';
 import {
@@ -20,7 +20,11 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function mount(base = rates(), options: MountOptions = {}, container = createContainer(640, 420)) {
+function mount(
+  base: ChartInput = rates(),
+  options: MountOptions = {},
+  container = createContainer(640, 420),
+) {
   const problems: SequenceDiagnostic[] = [];
   const chart = createChart(container, base, {
     sequence: manual(),
@@ -59,7 +63,8 @@ it('warns once for an unbranded companion, then permits attachment to the ordina
 });
 
 it('keeps the run on an incompatible base and retires the old commands on a valid edit', () => {
-  const { chart, container, problems, state } = mount();
+  const base = rates();
+  const { chart, container, problems, state } = mount({ ...base, data: { values: base.data } });
   const first = chart.sequence!;
   first.seek(7500);
   first.play();

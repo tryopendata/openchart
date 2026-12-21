@@ -1,9 +1,10 @@
 /** Inspect and pin individual chart observations across layout changes. */
 import type {
+  ChartInput,
   ChartLayout,
   ChartSpec,
   DataRow,
-  LayerSpec,
+  LayerInput,
   ReaderChangeMeta,
   ReaderObservation,
   ReaderSelection,
@@ -13,6 +14,7 @@ import {
   reconcileReaderSelection,
   resolveObservationIdentities,
 } from '@opendata-ai/openchart-engine';
+import { readerChart } from '@opendata-ai/openchart-engine/internal';
 import {
   acquireReaderHost,
   readerEventExcluded,
@@ -28,7 +30,7 @@ import { validSelection, visibleSelection } from './sequence/inspection';
 export interface ReaderController {
   readonly selection: ReaderSelection;
   /** Call after chart.update(). Without an override, visibility follows compiled marks. */
-  update(spec: ChartSpec | LayerSpec, visibleKeys?: ReadonlySet<string>): void;
+  update(spec: ChartInput | LayerInput, visibleKeys?: ReadonlySet<string>): void;
   pin(datum: DataRow): void;
   clear(): void;
   setSelection(next: ReaderSelection, options?: ReaderSetOptions): void;
@@ -43,17 +45,18 @@ const seriesField = (spec: ChartSpec) =>
 
 /**
  * Persistent reader interaction, separate from editor ElementRef selection.
- * Layered specs clear/disable inspection and announce the unsupported binding;
+ * Multi-mark specs clear/disable inspection and announce the unsupported binding;
  * updating back to a single chart resumes inspection without choosing a leaf.
  */
 export function createObservationReader(
   container: HTMLElement,
   instance: ChartInstance,
-  initial: ChartSpec | LayerSpec,
+  initial: ChartInput | LayerInput,
   onChange: (selection: ReaderSelection, meta: ReaderChangeMeta) => void,
   initialOptions: ReaderPresentationOptions = {},
 ): ReaderController {
-  let spec = 'layer' in initial ? null : initial;
+  let source = initial;
+  let spec = readerChart(initial, instance.layout.dimensions.width);
   let options = initialOptions;
   let destroyed = false;
   const originalTabindex = container.getAttribute('tabindex');
@@ -69,7 +72,7 @@ export function createObservationReader(
   }
   const owner = {};
   let lease = acquireReaderHost(instance, owner);
-  if ('layer' in initial) lease?.release();
+  if (!spec) lease?.release();
   else if (!instance.layout.a11y.hidden && lease?.active) {
     container.setAttribute('tabindex', '0');
     container.setAttribute('aria-label', instance.layout.a11y.altText);
@@ -445,7 +448,7 @@ export function createObservationReader(
     },
     pin,
     clear,
-    update(next, visibleKeys) {
+    update(input, visibleKeys) {
       if (destroyed) return;
       if (settleFrame !== null) {
         cancelAnimationFrame(settleFrame);
@@ -468,7 +471,9 @@ export function createObservationReader(
         container.setAttribute('tabindex', '0');
       }
       visibilityOverride = visibleKeys;
-      if ('layer' in next) {
+      const next = readerChart(input, instance.layout.dimensions.width);
+      source = input;
+      if (!next) {
         lease?.release();
         spec = null;
         identities = [];
@@ -491,8 +496,18 @@ export function createObservationReader(
             'Aggregate selection cleared because its grouping or transformation changed.',
         };
       }
+      const detached =
+        spec && next.data !== spec.data && next.data === lease?.acceptedCopy(spec.data);
+      if (detached) {
+        state.pinned = state.pinned.map((item) => ({
+          ...item,
+          datum: lease?.acceptedCopy(item.datum) ?? item.datum,
+        }));
+      }
       const replaced =
-        !spec || next.data !== spec.data || next.encoding.key?.field !== spec.encoding.key?.field;
+        !spec ||
+        (!detached && next.data !== spec.data) ||
+        next.encoding.key?.field !== spec.encoding.key?.field;
       const resuming = !spec || !lease;
       if (resuming) {
         lease = acquireReaderHost(instance, owner);
@@ -626,7 +641,7 @@ export function createObservationReader(
       }
       if (event.kind === 'layout') {
         const next = lease?.getSpec();
-        controller.update(next && !('type' in next) ? next : (spec ?? initial));
+        controller.update(next && !('type' in next) ? next : source);
       }
     });
   }
