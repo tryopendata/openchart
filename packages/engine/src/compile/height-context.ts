@@ -69,13 +69,21 @@ export function heightContextResolver(params: {
   return (height) => {
     const sized = height === options.height ? options : { ...options, height };
     const base = getLayoutStrategy(breakpoint, getHeightClass(height));
+    const strategy: LayoutStrategy = annotationsInline
+      ? { ...base, annotationPosition: 'inline' }
+      : base;
     const reserves = measureAuthoredReserves(chartSpec, sized.width, theme, sized.measureText, {
       compactNotes: isCompactContainer(sized) && chartSpec.compactAnnotationLimit != null,
       reserveNotes,
+      referenceVisibility: {
+        tooltipOnly: strategy.annotationPosition === 'tooltip-only',
+        autoThin: chartSpec.autoThin,
+        hiddenNotes: options.observationWindow?.hiddenNotes,
+      },
     });
     return {
       options: sized,
-      strategy: annotationsInline ? { ...base, annotationPosition: 'inline' } : base,
+      strategy,
       watermark: watermarkAt(height),
       reserves,
       noteReserve: options.frozenBudget

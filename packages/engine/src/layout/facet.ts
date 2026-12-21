@@ -115,12 +115,9 @@ export function computeFacetGrid(
     showsXAxis(Math.min(n, (row + 1) * columns) - 1) ? outerAxisReservation.bottom : 0,
   );
   const totalAxisBands = axisBands.reduce((sum, band) => sum + band, 0);
-  // The reference-lane fit below reasons about one representative row: its
-  // height is the average row, but its lane cap is set against a row that
-  // carries an axis band. Lanes were capped that way when every row had a band;
-  // a shared x only removes blank space below the inner rows, and must not
-  // also take their reference lanes away (docs/migrating-v9.md).
-  const averageAxisBand = totalAxisBands / rows;
+  // The last axis is outside the grid. It contributes to the drawing height
+  // but cannot increase the share of the grid reserved for annotations.
+  const innerAxisBand = (totalAxisBands - axisBands[rows - 1]) / rows;
   const usableHeight = totalArea.height + axisBands[rows - 1];
   // The top lane is capped per grid row exactly as the single-chart lane is
   // capped per figure (fitReferenceLane): leading rows are admitted whole while
@@ -135,9 +132,9 @@ export function computeFacetGrid(
       panelWidth - (columns > 1 ? referenceInsets.innerAxisWidth : 0),
     );
     const cumulative = referenceLaneHeights(packReferenceRows(narrowest.labels));
-    const minRow = HEADER_HEIGHT + MIN_PANEL_HEIGHT + outerAxisReservation.bottom;
+    const minRow = HEADER_HEIGHT + MIN_PANEL_HEIGHT + innerAxisBand;
     const minLane = cumulative.filter((c) => c <= REFERENCE_LANE_SHARE_MAX * (minRow + c)).at(-1);
-    const rowHeight = (usableHeight - (rows - 1) * PANEL_GAP) / rows;
+    const rowHeight = (totalArea.height - (rows - 1) * PANEL_GAP) / rows;
     // At or below the grown height (which a grown grid lands on up to float
     // error), the lane is exactly the rows that fit there.
     topInset =
@@ -146,7 +143,7 @@ export function computeFacetGrid(
         : fitReferenceLane(
             cumulative,
             rowHeight,
-            rowHeight - HEADER_HEIGHT - averageAxisBand,
+            rowHeight - HEADER_HEIGHT - innerAxisBand,
             MIN_PANEL_HEIGHT,
           ).reserve;
   }

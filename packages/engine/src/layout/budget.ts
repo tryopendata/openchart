@@ -27,6 +27,7 @@ import {
   admitReferenceRows,
   NO_REFERENCE_RESERVE,
   type ReferenceReserve,
+  type ReferenceVisibility,
   referenceLabelReserve,
 } from '../annotations/reference-layout';
 import type { InternalCompileOptions } from '../compile/internal-options';
@@ -86,6 +87,8 @@ export interface AuthoredReserveOptions {
   reserveNotes: boolean;
   /** Reserve outside reference lanes at the figure level (facets reserve per panel). */
   figureReferences?: boolean;
+  /** Visibility shared by the figure and its facet panels. */
+  referenceVisibility?: ReferenceVisibility;
   /** Series-summary lines, measured by the caller from the summary text. */
   summaryLines?: number;
 }
@@ -109,7 +112,14 @@ export function measureAuthoredReserves(
   const summaryLines = opts.summaryLines ?? 0;
   const measure = annotationMeasureFn(measureText);
   const referenceAt = (containerWidth: number) =>
-    referenceLabelReserve(spec.annotations, containerWidth, measure, theme.fonts.sizes.small);
+    referenceLabelReserve(
+      spec.annotations,
+      containerWidth,
+      measure,
+      theme.fonts.sizes.small,
+      undefined,
+      opts.referenceVisibility,
+    );
   return {
     noteLines,
     summaryLines,

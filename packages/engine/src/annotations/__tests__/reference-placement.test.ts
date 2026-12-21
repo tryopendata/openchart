@@ -75,7 +75,12 @@ describe('authored reference label placement', () => {
     for (const item of [a, b, c]) {
       expect(item.bounds!.x).toBeGreaterThanOrEqual(0);
       expect(item.bounds!.x + item.bounds!.width).toBeLessThanOrEqual(640);
+    }
+    expect(c.label!.connector).toBeUndefined();
+    expect(c.line!.start.y).toBeCloseTo(c.bounds!.y);
+    for (const item of [a, b]) {
       expect(item.label!.connector).toBeDefined();
+      expect(item.label!.background).toBe(layout.theme.colors.annotationPlate);
     }
   });
   it('keeps authored offsets pinned and reports overflow', () => {
@@ -119,33 +124,46 @@ it('keeps crowded outside labels inside the figure even near the bottom rule', (
     );
 });
 
-it('auto avoids both occupied ends by sliding while retaining the authored side', async () => {
+it.each([
+  [0, 'end', -6],
+  [1, 'start', -6],
+  [2, 'end', 15.6],
+  [3, 'start', 15.6],
+  [4, 'end', -6],
+] as const)('tries line ends in order with %i positions blocked', async (blocked, anchor, dy) => {
   const { placeReferenceLabel } = await import('../reference-layout');
   const { heuristicMeasure } = await import('../geometry');
-  const result = compile([
-    { type: 'refline', y: 5, label: 'Rule', labelAnchor: 'bottom', labelPlacement: 'end' },
-  ]);
-  const a = result.annotations[0];
-  const originalY = a.label!.y;
+  const {
+    area,
+    annotations: [rule],
+  } = compile([{ type: 'refline', y: 5, label: 'Rule' }]);
+  const { start, end } = rule.line!;
+  const warnings: string[] = [];
+  const corners = [end, start, end, start].slice(0, blocked).map(({ x, y }, index) => ({
+    kind: 'mark' as const,
+    x: x - 35,
+    width: 70,
+    y: y + (index < 2 ? -20 : 1),
+    height: 19,
+  }));
   placeReferenceLabel(
     { type: 'refline', y: 5, labelPlacement: 'auto' },
-    a,
-    result.area,
+    rule,
+    area,
     { x: 0, y: 0, width: 640, height: 600 },
     { top: 0, right: 0, labelWidth: 160, labels: [], rows: [] },
     {},
     heuristicMeasure,
-    result.theme.colors,
     undefined,
-    [
-      { kind: 'legend', x: 0, y: originalY - 20, width: 160, height: 40 },
-      { kind: 'endpoint-label', x: 450, y: originalY - 20, width: 190, height: 40 },
-    ],
+    (w) => warnings.push(w),
+    corners,
   );
-  expect(a.label!.y).toBe(originalY);
-  expect(a.bounds!.x).toBeGreaterThanOrEqual(160);
-  expect(a.bounds!.x + a.bounds!.width).toBeLessThanOrEqual(450);
-  expect(a.label!.connector).toBeUndefined();
+  expect(rule.label!.style.textAnchor).toBe(anchor);
+  expect(rule.label!.x).toBeCloseTo(rule.line![anchor].x);
+  expect(rule.label!.y).toBeCloseTo(start.y + dy);
+  expect(rule.label!.connector).toBeUndefined();
+  expect(rule.label!.background).toBeUndefined();
+  expect(warnings).toEqual(blocked === 4 ? [expect.stringContaining('use shorter text')] : []);
 });
 
 it('keeps outside references beyond dual-axis endpoints and the right legend', async () => {
@@ -215,26 +233,27 @@ it.each([
       expect(vertical.bounds!.y + vertical.bounds!.height).toBeLessThan(panel.area.y);
       expect(vertical.bounds!.y).toBeGreaterThan(panel.header.y);
       expect(panel.annotations).toHaveLength(2);
+      expect(vertical.label!.connector).toBeUndefined();
+      expect(vertical.line!.start.y).toBeCloseTo(vertical.bounds!.y);
+      expect(horizontal.label!.connector).toBeDefined();
       for (const annotation of panel.annotations) {
         const b = annotation.bounds!;
         expect(b.x).toBeGreaterThanOrEqual(panel.area.x);
         expect(b.y + b.height).toBeLessThanOrEqual(panel.area.y + panel.area.height);
-        expect(result.facet!.panels.filter((p) => p !== panel)).toHaveLength(3);
+        const leader = annotation.label!.connector;
+        const from = leader?.from ?? annotation.line!.start;
+        const to = leader?.to ?? annotation.line!.end;
         for (const other of result.facet!.panels.filter((p) => p !== panel)) {
           if (other.area.x > panel.area.x && other.area.y === panel.area.y) {
             expect(b.x + b.width).toBeLessThan(other.area.x);
             // Both endpoints stay on the owning side of the next panel.
-            expect(annotation.label!.connector!.from.x).toBeLessThan(other.area.x);
-            expect(annotation.label!.connector!.to.x).toBeLessThan(other.area.x);
+            expect(from.x).toBeLessThan(other.area.x);
+            expect(to.x).toBeLessThan(other.area.x);
           }
           if (other.area.y < panel.area.y) {
             expect(b.y).toBeGreaterThan(other.area.y + other.area.height);
-            expect(annotation.label!.connector!.from.y).toBeGreaterThan(
-              other.area.y + other.area.height,
-            );
-            expect(annotation.label!.connector!.to.y).toBeGreaterThan(
-              other.area.y + other.area.height,
-            );
+            expect(from.y).toBeGreaterThan(other.area.y + other.area.height);
+            expect(to.y).toBeGreaterThan(other.area.y + other.area.height);
           }
         }
       }
@@ -328,7 +347,7 @@ describe('vertical outside reference lanes', () => {
     chrome: { title: 'Title here' },
     encoding: { x: { field: 'x', type: 'temporal' }, y: { field: 'y', type: 'quantitative' } },
   };
-  const label = 'A fairly long reference label that will wrap across lines';
+  const label = 'A fairly long reference label spanning most of the plot';
   const rules: RefLineAnnotation[] = [4, 10, 16].map((day, i) => ({
     id: `r${i}`,
     type: 'refline',
@@ -337,21 +356,20 @@ describe('vertical outside reference lanes', () => {
     labelPlacement: 'outside',
   }));
 
-  it('reserves at least the rendered height of the wrapped labels at the theme small size', () => {
+  it('reserves the full height of the unwrapped rows at the theme small size', () => {
     const plain = compileChart(series, { width: 600, height: 600 });
     const layout = compileChart(
       { ...series, annotations: rules },
       { width: 600, height: 600, onWarn: () => {} },
     );
     const blocks = layout.annotations.map((a) => a.label!.bounds!);
-    // The three rules are far enough apart to share one row: the lane is the
-    // tallest block plus its 8px gap, and 24px separates it from the plot.
-    const rendered = Math.max(...blocks.map((b) => b.height)) + 8 + 24;
+    const rendered = blocks.reduce((sum, box) => sum + box.height + 8, 8);
     expect(layout.annotations[0].label!.style.fontSize).toBe(12);
-    expect(layout.area.y - plain.area.y).toBeGreaterThanOrEqual(rendered - 0.01);
+    expect(layout.area.y - plain.area.y).toBeCloseTo(rendered);
     expect(blocks).toHaveLength(3);
-    for (const b of blocks) {
-      expect(b.y).toBeCloseTo(blocks[0].y);
+    for (const [index, b] of blocks.entries()) {
+      expect(b.height).toBeCloseTo(15.6);
+      expect(b.y).toBeCloseTo(blocks[0].y + index * (15.6 + 8));
       expect(b.y + b.height).toBeLessThanOrEqual(layout.area.y);
     }
   });
@@ -420,4 +438,48 @@ it('keeps a displaced average label inside the plot without a leader along the r
   expect(bounds!.y).toBeGreaterThanOrEqual(area.y);
   expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(area.y + area.height);
   expect(label!.connector).toBeUndefined();
+});
+
+it('flips an event near the right edge and releases its row when pinned', () => {
+  const event = { type: 'refline', x: 9.8, label: 'Launch' } as const;
+  const plain = compile([]);
+  const {
+    annotations: [automatic],
+    area,
+  } = compile([event]);
+  expect(automatic.label!.style.textAnchor).toBe('end');
+  expect(automatic.bounds!.x + automatic.bounds!.width).toBeCloseTo(automatic.line!.start.x - 6);
+  expect(automatic.line!.start.y).toBeLessThan(area.y);
+  const pinned = compile([
+    { ...event, labelPlacement: 'outside', labelOffset: { dx: -100, dy: 20 } },
+  ]);
+  expect(pinned.area).toEqual(plain.area);
+  const rule = pinned.annotations[0];
+  expect(rule.label!.x).toBeCloseTo(rule.line!.start.x + 4 - 100);
+  expect(rule.label!.y).toBeCloseTo(pinned.area.y + 14 + 20);
+  expect(rule.label!.connector).toBeUndefined();
+  expect(rule.label!.background).toBeUndefined();
+});
+
+it('allocates a separate row per automatic facet event, leaving bands inside', () => {
+  const { facet } = compileChart(
+    {
+      ...base,
+      data: ['A', 'B'].flatMap((group) => base.data.map((row) => ({ ...row, group }))),
+      encoding: { ...base.encoding, facet: { field: 'group', type: 'nominal', columns: 2 } },
+      annotations: [
+        { type: 'refline', x: 2, label: 'Start' },
+        { type: 'refline', x: 8, label: 'End' },
+        { type: 'range', x1: 4, x2: 4.1, label: 'Phase' },
+      ],
+    },
+    { width: 680, height: 500 },
+  );
+  expect(facet!.panels.map((p) => p.key)).toEqual(['A', 'B']);
+  for (const panel of facet!.panels) {
+    const [first, last, band] = panel.annotations;
+    expect(first.bounds!.y + first.bounds!.height + 8).toBeCloseTo(last.bounds!.y);
+    expect(last.bounds!.y + last.bounds!.height + 16).toBeCloseTo(panel.area.y);
+    expect(band.bounds!.y).toBeGreaterThanOrEqual(panel.area.y);
+  }
 });

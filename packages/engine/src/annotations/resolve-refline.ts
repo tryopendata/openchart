@@ -12,13 +12,91 @@ import type {
   ThemeColors,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
-import type { ResolvedScales } from '../layout/scales';
-import { DARK_REFLINE_STROKE, DEFAULT_REFLINE_DASH, LIGHT_REFLINE_STROKE } from './constants';
+import type { ResolvedScales, ResolvedScaleType } from '../layout/scales';
+import {
+  DARK_MUTED_TEXT_FILL,
+  DARK_REFLINE_STROKE,
+  DEFAULT_REFLINE_DASH,
+  DOTTED_REFLINE_DASH,
+  DOTTED_REFLINE_WIDTH,
+  LIGHT_MUTED_TEXT_FILL,
+  LIGHT_REFLINE_STROKE,
+} from './constants';
 import { type AnnotationMeasureTextFn, applyOffset, heuristicMeasure } from './geometry';
 import { annotationBlockBounds } from './move';
 import { resolvePosition } from './position';
 import { makeAnnotationLabelStyle } from './resolve-text';
 
+function ruleStroke(annotation: RefLineAnnotation, scale?: ResolvedScaleType) {
+  const quantitative =
+    scale === 'linear' ||
+    scale === 'log' ||
+    scale === 'pow' ||
+    scale === 'sqrt' ||
+    scale === 'symlog';
+  const style = annotation.style ?? (quantitative ? 'dotted' : 'solid');
+  const strokeWidth = annotation.strokeWidth ?? 1;
+  if (Array.isArray(annotation.strokeDash) && annotation.strokeDash.length > 0)
+    return { strokeWidth, strokeDasharray: annotation.strokeDash.join(' ') };
+  if (style === 'dotted')
+    return {
+      strokeWidth: annotation.strokeWidth ?? DOTTED_REFLINE_WIDTH,
+      strokeDasharray: DOTTED_REFLINE_DASH,
+      strokeLinecap: 'round' as const,
+    };
+  return { strokeWidth, strokeDasharray: style === 'dashed' ? DEFAULT_REFLINE_DASH : undefined };
+}
+
+function labelInk(
+  spec: RefLineAnnotation,
+  stroke: string,
+  isDark: boolean,
+  colors?: ThemeColors,
+  authored?: ThemeConfig['colors'],
+) {
+  if (spec.stroke) return spec.stroke;
+  const ink = Array.isArray(authored) ? undefined : authored;
+  // Themes with a single rule color use it for the name as well.
+  if (ink?.annotationRule && !ink.annotationLabel) return stroke;
+  if (spec.labelAnchor !== undefined || ink?.annotationLabel)
+    return colors?.annotationLabel ?? stroke;
+  return colors?.annotationMuted ?? (isDark ? DARK_MUTED_TEXT_FILL : LIGHT_MUTED_TEXT_FILL);
+}
+
+// Authored offsets are relative to these inside positions, including a pin from the lane.
+function insidePosition(spec: RefLineAnnotation, start: Point, end: Point) {
+  const anchor = spec.labelAnchor;
+  const placement = spec.labelPlacement;
+  const horizontal = spec.y !== undefined;
+  const atStart = placement
+    ? placement === 'start' || (!horizontal && placement !== 'end')
+    : horizontal
+      ? anchor === 'left'
+      : anchor !== 'bottom';
+  const point = atStart ? start : end;
+  const growsRight = horizontal ? atStart : anchor !== 'right';
+  const below = horizontal ? anchor === 'bottom' : atStart;
+  const delta = applyOffset({ dx: growsRight ? 4 : -4, dy: below ? 14 : -4 }, spec.labelOffset);
+  return {
+    x: point.x + delta.dx,
+    y: point.y + delta.dy,
+    textAnchor: growsRight ? ('start' as const) : ('end' as const),
+  };
+}
+
+function ruleGeometry(spec: RefLineAnnotation, scales: ResolvedScales, area: Rect) {
+  if (spec.y !== undefined) {
+    const y = resolvePosition(spec.y, scales.y);
+    if (y === null) return null;
+    return { start: { x: area.x, y }, end: { x: area.x + area.width, y } };
+  }
+  if (spec.x === undefined) return null;
+  const x = resolvePosition(spec.x, scales.x);
+  if (x === null) return null;
+  return { start: { x, y: area.y }, end: { x, y: area.y + area.height } };
+}
+
+/** Resolve rule geometry, stroke and the inside label before automatic placement. */
 export function resolveRefLineAnnotation(
   annotation: RefLineAnnotation,
   scales: ResolvedScales,
@@ -29,170 +107,36 @@ export function resolveRefLineAnnotation(
   colors?: ThemeColors,
   authored?: ThemeConfig['colors'],
 ): ResolvedAnnotation | null {
-  let start: Point;
-  let end: Point;
-
-  if (annotation.y !== undefined) {
-    // Horizontal reference line
-    const yPx = resolvePosition(annotation.y, scales.y);
-    if (yPx === null) return null;
-
-    start = { x: chartArea.x, y: yPx };
-    end = { x: chartArea.x + chartArea.width, y: yPx };
-  } else if (annotation.x !== undefined) {
-    // Vertical reference line
-    const xPx = resolvePosition(annotation.x, scales.x);
-    if (xPx === null) return null;
-
-    start = { x: xPx, y: chartArea.y };
-    end = { x: xPx, y: chartArea.y + chartArea.height };
-  } else {
-    return null;
-  }
-
-  // Determine dash pattern: strokeDash array wins, then style string
-  let strokeDasharray: string | undefined;
-  if (annotation.strokeDash && annotation.strokeDash.length > 0) {
-    strokeDasharray = annotation.strokeDash.join(' ');
-  } else if (annotation.style === 'dashed' || annotation.style === undefined) {
-    strokeDasharray = DEFAULT_REFLINE_DASH;
-  } else if (annotation.style === 'dotted') {
-    strokeDasharray = '2 2';
-  }
-  // 'solid' gets no dasharray
-
-  // Label placement on reflines. labelAnchor controls position:
-  //
-  // Horizontal reflines (y set):
-  //   "left":   left end of line, above        "right"/"top" (default): right end, above
-  //   "bottom": right end of line, below
-  //
-  // Vertical reflines (x set):
-  //   "right": label to the left of the line, near top
-  //   "bottom": label to the right of the line, near bottom
-  //   "left"/"top" (default): label to the right of the line, near top
+  const line = ruleGeometry(annotation, scales, chartArea);
+  if (!line) return null;
+  const scale = annotation.y !== undefined ? scales.y : scales.x;
+  const stroke =
+    annotation.stroke ??
+    colors?.annotationRule ??
+    (isDark ? DARK_REFLINE_STROKE : LIGHT_REFLINE_STROKE);
   let label: ResolvedLabel | undefined;
   if (annotation.label) {
-    const isHorizontal = annotation.y !== undefined;
-    const anchor = annotation.labelAnchor ?? (isHorizontal ? 'top' : 'left');
-
-    let baseDx: number;
-    let baseDy: number;
-    let labelX: number;
-    let labelY: number;
-    let textAnchor: 'start' | 'middle' | 'end';
-
-    if (isHorizontal) {
-      if (anchor === 'left') {
-        baseDx = 4;
-        baseDy = -4;
-        labelX = start.x;
-        labelY = start.y;
-        textAnchor = 'start';
-      } else if (anchor === 'bottom') {
-        baseDx = -4;
-        baseDy = 14;
-        labelX = end.x;
-        labelY = end.y;
-        textAnchor = 'end';
-      } else {
-        // 'right', 'top' (default), 'auto'
-        baseDx = -4;
-        baseDy = -4;
-        labelX = end.x;
-        labelY = end.y;
-        textAnchor = 'end';
-      }
-    } else {
-      // Vertical refline
-      if (anchor === 'right') {
-        baseDx = -4;
-        baseDy = 14;
-        labelX = start.x;
-        labelY = start.y;
-        textAnchor = 'end';
-      } else if (anchor === 'bottom') {
-        baseDx = 4;
-        baseDy = -4;
-        labelX = start.x;
-        labelY = end.y;
-        textAnchor = 'start';
-      } else {
-        // 'left', 'top' (default), 'auto' — label to the right of the line, near top
-        baseDx = 4;
-        baseDy = 14;
-        labelX = start.x;
-        labelY = start.y;
-        textAnchor = 'start';
-      }
-    }
-
-    if (annotation.labelPlacement) {
-      const atStart =
-        annotation.labelPlacement === 'start' ||
-        (!isHorizontal && annotation.labelPlacement !== 'end');
-      if (isHorizontal) {
-        labelX = atStart ? start.x : end.x;
-        labelY = start.y;
-        baseDx = atStart ? 4 : -4;
-        baseDy = anchor === 'bottom' ? 14 : -4;
-        textAnchor = atStart ? 'start' : 'end';
-      } else {
-        labelX = start.x;
-        labelY = atStart ? start.y : end.y;
-        baseDx = anchor === 'right' ? -4 : 4;
-        baseDy = atStart ? 14 : -4;
-        textAnchor = anchor === 'right' ? 'end' : 'start';
-      }
-    }
-    const labelDelta = applyOffset({ dx: baseDx, dy: baseDy }, annotation.labelOffset);
-
-    const defaultStroke =
-      colors?.annotationRule ?? (isDark ? DARK_REFLINE_STROKE : LIGHT_REFLINE_STROKE);
-    // Older themes set a single rule color for both the line and the name.
-    // Use distinct label ink for defaults or when the theme supplies both.
-    const useRule =
-      authored && !Array.isArray(authored) && authored.annotationRule && !authored.annotationLabel;
+    const { x, y, textAnchor } = insidePosition(annotation, line.start, line.end);
     const style = makeAnnotationLabelStyle(
-      annotation.fontSize ?? 11,
+      annotation.fontSize ?? 12,
       annotation.fontWeight ?? 400,
-      annotation.stroke ?? (useRule ? defaultStroke : (colors?.annotationLabel ?? defaultStroke)),
+      labelInk(annotation, stroke, isDark, colors, authored),
       isDark,
       fontFamily,
     );
     style.textAnchor = textAnchor;
-
-    label = {
-      text: annotation.label,
-      x: labelX + labelDelta.dx,
-      y: labelY + labelDelta.dy,
-      style,
-      visible: true,
-    };
+    label = { text: annotation.label, x, y, style, visible: true };
   }
-
-  const defaultStroke =
-    colors?.annotationRule ?? (isDark ? DARK_REFLINE_STROKE : LIGHT_REFLINE_STROKE);
-
   const resolved: ResolvedAnnotation = {
     type: 'refline',
     id: annotation.id,
-    line: { start, end },
+    line,
     label,
-    stroke: annotation.stroke ?? defaultStroke,
-    strokeDasharray,
-    strokeWidth: annotation.strokeWidth ?? 1,
+    stroke,
+    ...ruleStroke(annotation, scale?.type),
     opacity: annotation.opacity,
     zIndex: annotation.zIndex,
   };
-
-  // Measure the label so it is a first-class citizen of the collision passes:
-  // without bounds a refline label is invisible to the obstacle nudge, to the
-  // greedy text pass, and to the auto-placement search, which is why callouts
-  // printed on top of "avg: 168K".
-  if (label) {
-    resolved.bounds = annotationBlockBounds(resolved, label, measure);
-  }
-
+  if (label) resolved.bounds = annotationBlockBounds(resolved, label, measure);
   return resolved;
 }

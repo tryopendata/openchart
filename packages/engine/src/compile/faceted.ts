@@ -22,6 +22,7 @@ import { hasExplicitColor } from '@opendata-ai/openchart-core/internal';
 import { computeAnnotations } from '../annotations/compute';
 import { annotationSeriesPaths } from '../annotations/mark-context';
 import { annotationNoteLineCount, wrapAnnotationNotes } from '../annotations/notes';
+import { laneCandidate, type ReferenceLanes } from '../annotations/reference-layout';
 import { thinAnnotations } from '../annotations/thinning';
 import { attachMarkMetadata } from '../charts/_shared/mark-metadata';
 import {
@@ -130,9 +131,6 @@ export function compileFaceted(
     facetDirection === 'column'
       ? (facetChannel.columns ?? facetValues.length)
       : facetChannel.columns;
-  const hasOutsideReferences = chartSpec.annotations.some(
-    (a) => a.type === 'refline' && a.labelPlacement === 'outside' && !!a.label,
-  );
 
   // Resolve scale: defaults depend on facet direction.
   // row: x shared (comparable values), y independent (different categories)
@@ -149,6 +147,11 @@ export function compileFaceted(
   // full dataset (no facet channel, so it compiles normally).
   const solve = (sizing: HeightContext) => {
     const { options, strategy, watermark } = sizing;
+    const { reference } = sizing.reserves;
+    // Panels have no x resolver. Only visible rules need per-panel reserves.
+    const hasOutsideReferences =
+      reference.right > 0 ||
+      reference.labels.some(({ index }) => laneCandidate(chartSpec.annotations[index]) === 'rule');
     // Outside reference lanes are reserved per panel by the grid, not here.
     const reserves = { noteBand: sizing.noteReserve, reference: NO_REFERENCE_RESERVE };
     const plan = resolveLayoutPlan(
@@ -321,6 +324,7 @@ export function compileFaceted(
   const allFootnotes: AnnotationFootnote[] = [];
   const footnoteNumberBySpecIndex = new Map<number, number>();
 
+  const referenceLanes: ReferenceLanes = {};
   for (const gridPanel of grid.panels) {
     const panelData = groups.get(gridPanel.key) ?? [];
     const panelSpecLocal = { ...panelSpec, data: panelData, overlapFillSeriesCount };
@@ -461,12 +465,15 @@ export function compileFaceted(
     const annotationMeasure = annotationMeasureFn(options.measureText);
     const panelUnplaced = new Set<number>();
     unplacedByPanel.push(panelUnplaced);
+    // Share the overflow warning, but each panel stacks its own gutter.
+    referenceLanes.rightLabels = [];
     let panelAnnotations = computeAnnotations(panelSpecWithDomains, {
       onUnplaced: (i) => panelUnplaced.add(i),
       scales: panelScales,
       chartArea: gridPanel.area,
       referenceContainer: gridPanel.referenceContainer,
       referenceReserve: gridPanel.referenceReserve,
+      referenceLanes,
       strategy,
       isDark: theme.isDark,
       obstacles: computeMarkObstacles(panelMarks, panelScales),
