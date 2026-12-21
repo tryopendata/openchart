@@ -362,3 +362,165 @@ it('rejects invalid date bounds on a shared temporal position', () => {
     '/layer/1/encoding/x/scale/domain',
   ]);
 });
+
+describe('shared quantitative layer keys', () => {
+  const magnitude = { field: 'v', type: 'quantitative' };
+  const ramp = ['#000000', '#ffffff'];
+  const small = {
+    ...point,
+    data: [
+      { k: 'A', v: 10 },
+      { k: 'B', v: 20 },
+    ],
+  };
+  const large = {
+    ...point,
+    data: [
+      { k: 'C', v: 1000 },
+      { k: 'D', v: 2000 },
+    ],
+  };
+
+  it.each(['shared', 'independent'])('keys visible prepared bubbles across %s y axes', (mode) => {
+    const input = {
+      encoding: { x, y, size: magnitude, color: { ...magnitude, scale: { range: ramp } } },
+      resolve: { scale: { y: mode } },
+      hiddenSeries: ['3000'],
+      layer: [
+        small,
+        {
+          ...point,
+          data: [100, 200, 300, 400].map((v, i) => ({ k: String(i), v })),
+          transform: [
+            { calculate: { field: 'v', op: '*', value: 10 }, as: 'v' },
+            { filter: { field: 'v', lt: 4000 } },
+          ],
+        },
+      ],
+    };
+    const before = structuredClone(input);
+    const layout = compileChart(input, size);
+    const radius = (v: number) =>
+      expect.closeTo(
+        3 + (27 * (Math.sqrt(v) - Math.sqrt(10))) / (Math.sqrt(2000) - Math.sqrt(10)),
+        6,
+      );
+    expect(layout.marks.map((m) => m.type === 'point' && [m.data.v, m.r, m.fill])).toEqual([
+      [10, radius(10), 'rgb(0, 0, 0)'],
+      [20, radius(20), 'rgb(1, 1, 1)'],
+      [1000, radius(1000), 'rgb(127, 127, 127)'],
+      [2000, radius(2000), 'rgb(255, 255, 255)'],
+    ]);
+    expect(layout.legends).toMatchObject([
+      {
+        type: 'continuous',
+        ticks: [
+          { value: 10, label: '10' },
+          { value: 2000, label: '2k' },
+        ],
+      },
+      { type: 'size', circles: [2000, 500, 10].map((value) => ({ value, radius: radius(value) })) },
+    ]);
+    expect(input).toEqual(before);
+  });
+
+  it.each(
+    [[], [1], ['low', 'high']].map((domain) => ({ domain })),
+  )('fits singleton fields together when a continuous domain is unusable ($domain)', ({
+    domain,
+  }) => {
+    const other = { field: 'amount', type: 'quantitative' };
+    const layout = compileChart(
+      {
+        theme: { colors: { sequential: { blue: ramp } } },
+        encoding: { x, y },
+        layer: [
+          {
+            ...point,
+            data: [small.data[0]],
+            encoding: {
+              color: { ...magnitude, scale: { domain } },
+              size: { ...magnitude, scale: { domain } },
+            },
+          },
+          {
+            ...point,
+            theme: { colors: { sequential: { blue: ['#ff0000', '#00ff00'] } } },
+            data: [{ k: 'B', v: 20, amount: 100 }],
+            encoding: { color: other, size: other },
+          },
+        ],
+      },
+      size,
+    );
+    expect(layout.marks.map((m) => m.type === 'point' && [m.r, m.fill])).toEqual([
+      [3, 'rgb(0, 0, 0)'],
+      [30, 'rgb(255, 255, 255)'],
+    ]);
+    expect(layout.legends).toMatchObject([
+      { type: 'continuous', ticks: [{ value: 10 }, { value: 100 }] },
+      { type: 'size', circles: [{ value: 100 }, { value: 20 }, { value: 10 }] },
+    ]);
+  });
+
+  it('uses explicit domains and ranges from a peer even when its keys are hidden', () => {
+    const domain = [0, 4000];
+    const layout = compileChart(
+      {
+        encoding: { x, y, color: magnitude, size: magnitude },
+        layer: [
+          small,
+          {
+            ...large,
+            encoding: {
+              color: { ...magnitude, scale: { domain, range: ramp }, legend: null },
+              size: { ...magnitude, scale: { domain, range: [4, 24] }, legend: null },
+            },
+          },
+        ],
+      },
+      size,
+    );
+    expect(layout.marks.map((m) => m.type === 'point' && [m.r, m.fill])).toEqual([
+      [expect.closeTo(5, 6), 'rgb(1, 1, 1)'],
+      [expect.closeTo(4 + Math.sqrt(2), 6), 'rgb(1, 1, 1)'],
+      [expect.closeTo(14, 6), 'rgb(64, 64, 64)'],
+      [expect.closeTo(4 + Math.sqrt(200), 6), 'rgb(128, 128, 128)'],
+    ]);
+    expect(layout.legends).toMatchObject([
+      { type: 'continuous', ticks: [{ value: 0 }, { value: 4000 }] },
+      {
+        type: 'size',
+        circles: [
+          { value: 4000, radius: 24 },
+          { value: 1000, radius: 14 },
+        ],
+      },
+    ]);
+  });
+
+  it.each([
+    ['quantile', 25],
+    ['quantize', 1005],
+  ])('shares %s swatches and breaks across unequal groups', (type, boundary) => {
+    const layout = compileChart(
+      {
+        encoding: { x, y, color: { ...magnitude, scale: { type, range: ramp, nice: false } } },
+        layer: [
+          { ...point, data: [...small.data, { k: 'C', v: 30 }] },
+          { ...point, data: [large.data[1]] },
+        ],
+      },
+      size,
+    );
+    expect(layout.marks.map((m) => m.type === 'point' && m.fill)).toEqual([
+      ramp[0],
+      ramp[0],
+      type === 'quantile' ? ramp[1] : ramp[0],
+      ramp[1],
+    ]);
+    expect(layout.legends).toMatchObject([
+      { type: 'continuous', bins: ramp.map((color) => ({ color })), ticks: [{ value: boundary }] },
+    ]);
+  });
+});

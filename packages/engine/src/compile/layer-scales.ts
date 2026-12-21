@@ -10,6 +10,7 @@ import {
   measurePositions,
   sharedDomain,
 } from './layer-domain';
+import { shareMagnitudes } from './layer-magnitudes';
 import type { PreparedChart } from './prepare';
 
 type Axis = 'x' | 'y';
@@ -121,5 +122,7 @@ export function sharePositions(prepared: PreparedChart[], independent: boolean) 
       };
     }
   }
+  // Clip against the final positions before fitting the magnitude scales.
+  shareMagnitudes(specs, prepared[0].options);
   return { sources, leaves: prepared.map((p, i) => ({ ...p, chartSpec: specs[i] })) };
 }
