@@ -1,50 +1,76 @@
 ---
 title: "Annotations"
-description: "Text callouts with connectors, reference lines and shaded ranges, placed in data coordinates to point at the story."
+description: "Add a callout to a point, mark a threshold or shade a period. Set shorter text for narrow charts and save label edits."
 section: framing
 order: 2
 ---
 
 import Demo from "../../../components/demo/Demo.astro";
 
-An annotation is a note placed in data coordinates, so it stays on its point at every width. A `text` annotation with a connector points at one mark.
+Use a `text` callout to name a point that readers might miss. Its `x` and `y` values are data coordinates, so the note follows the point as the chart resizes.
 
 <Demo id="framing/annotations-callout" />
 
 ## Text callout
 
-The callout sits at the US point, `x: 75489` and `y: 79.2`. `offset` moves the label 40 pixels left and down from it, `anchor: "bottom"` puts the label below the point (`anchor` sets which side of the point the label sits on), and `connector: "curve"` draws a curved leader with a ring on the point. `\n` breaks the text into two lines and `**United States**` sets the name in bold.
+The US point sits at `x: 75489` and `y: 79.2`. A transparent ring surrounds the dot so you can still see its size and color. On a line or area chart, the marker takes the series color when exactly one path passes within 6px. At a crossing it stays an open ring.
+
+Use `**bold**` to emphasize a name or value and `\n` to start a new line. Callouts wrap at 14 em by default, or 182px at the default 13px size. Set `maxWidth` in pixels for a different width.
+
+OpenChart favors short horizontal or vertical leaders. A side leader lines up with the first or last line of text. Above or below a point, the edge of the text lines up with the point. A leader more than 10 degrees away from both axes curves automatically.
 
 ## Reference line
 
 <Demo id="framing/annotations-refline" />
 
-A `refline` draws a line across the plot at one value. Set `y` for a horizontal line or `x` for a vertical one. This one marks the average of the 12 monthly highs, 18.2°C. The demo module computes it from the rows, so the line and its label always match the data. `style: "dashed"` keeps it visually separate from the bars.
+A `refline` at `y` marks a horizontal threshold. Here the demo calculates the mean of 12 monthly highs, 18.2°C. A quantitative scale gives the line round dots. Dates and categories get a solid line. Set `style: "dashed"` to use dashes on either scale.
+
+A horizontal label tries the right end above the line, then the left, then both ends below. For a date, set `x` instead. The vertical line extends into a row above the plot, beside its label. Two nearby events can put their labels on opposite sides. If the row won't fit, the labels stay inside the plot.
 
 ## Shaded range
 
 <Demo id="framing/annotations-range" />
 
-A `range` shades a stretch of the axis between `x1` and `x2`, or `y1` and `y2`, with an optional `label`. Here it covers the seven quarters when inflation ran above 5%, from the third quarter of 2021 to the first quarter of 2023. `opacity` keeps the fill light enough that the line stays easy to read through it, and a y `domain` of 0 to 10 leaves room for the label above the peak.
+A `range` between `x1` and `x2` marks the seven quarters when inflation exceeded 5%. Use `y1` and `y2` for a horizontal band. The label starts at the top left. If a vertical band is narrower than its label plus 12px, the label moves above the plot when there's room.
 
-## Highlighted series
+SVG draws the shading behind gridlines and marks. Canvas charts and ranges with an explicit `zIndex` keep it above the marks. The default tint uses 6.5% opacity in light mode and 10% in dark mode. An opaque `fill` gets 10% in either mode. A translucent fill keeps its own alpha unless you also set `opacity`.
+
+For a forecast, draw diagonal lines with `fillPattern: "hatch"`. A separate reference line can mark the first projected date.
+
+```ts
+annotations: [
+  { type: "refline", x: "2025-01-01", label: "Forecast begins" },
+  { type: "range", x1: "2025-01-01", x2: "2026-01-01", fillPattern: "hatch" },
+]
+```
+
+## Shorter callouts on small screens
 
 <Demo id="framing/annotations-highlight" />
 
-`highlight: "Coal"` on the color channel keeps coal in its color and greys out the other five series. `seriesStyles` makes the coal line thicker, and one text annotation names the year it first fell below 20%. Keep a chart to three annotations or fewer; one that needs more usually holds two findings and reads better as two charts.
+The coal chart uses `encoding.color.highlight` to keep one series in color. On narrower charts, the callout can give just the name and value. Supply the complete replacement array in `overrides.compact.annotations` to change the wording below 400px.
+
+By default, a compact chart at least 200px tall keeps at most one eligible callout inline. Other callouts become numbered notes with a disc beside the original marker. Line and range labels stay on the chart. A replacement array skips the default count limit. Set `responsive.compactAnnotationLimit` on the chart to choose a limit yourself.
+
+## Editing labels
+
+In edit mode, drag a label or select it and use the arrow keys. Apply the transaction from `onEdit` and update the chart to save the move. If the current breakpoint supplies its own annotations, the edit goes to that array. Switching to a different array clears the old selection.
+
+Moving a callout sets `anchor`, `offset` and `responsive: false` to keep it inline. Remove those fields to let OpenChart place it again. Moving a reference or range label sets `labelOffset` and releases its space above the plot. Dragging the shading also moves the label. The range dates stay fixed. Remove `labelOffset` to restore automatic placement.
 
 ## Fields that matter
 
 | Field | What it does |
 | --- | --- |
 | `type` | `"text"`, `"refline"` or `"range"`. |
-| `x`, `y` | Data coordinates of a text note or reference line. |
-| `x1`, `x2`, `y1`, `y2` | The ends of a range. |
-| `text`, `label` | The note text. `**bold**` spans and `\n` line breaks work in `text`. |
-| `connector` | `true`, `"curve"`, `"drop-line"` or `{ type, arrow }`. |
-| `anchor`, `offset` | Which side of the point the label sits on, and the label's pixel offset. |
-| `style` | `"solid"`, `"dashed"` or `"dotted"` for a reference line. |
-| `encoding.color.highlight` | One or more series to keep in color while the rest turn grey. |
+| `x`, `y` | Data coordinates for a callout or the value of a reference line. |
+| `x1`, `x2`, `y1`, `y2` | Bounds of a range. |
+| `text`, `subtitle`, `label` | Callout text and subtitle, or a line or range label. All accept `**bold**`. |
+| `connector`, `dot` | Control the leader and point marker independently. |
+| `anchor`, `offset` | Callout direction and displacement in pixels. |
+| `labelAnchor`, `labelOffset` | Position a line or range label by hand. |
+| `style`, `strokeDash` | Reference line style or a custom dash pattern. |
+| `fillPattern` | `"none"` for a flat range tint or `"hatch"` for diagonal lines. |
 
 ## Related
 

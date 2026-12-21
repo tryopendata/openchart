@@ -13,7 +13,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Scatter fits require `mark.trendline: true` or a configuration object. Bar fill opacity multiplies the existing paint alpha and mark opacity. Channel legends hide independently.
 - `registerChartRenderer` accepts reachable keys and returns a disposer. `clearRenderers` clears overrides and retains built-ins. Ordinary warnings recur on the next operation, even when the callback is reused.
 
+### Changed
+
+- Callouts wrap at 14 em and align their leaders with a line of text or the edge of the block. Top and bottom anchors now align to an edge. Run `migrateSpecV10` once on original v9 documents with saved callout offsets and review the [migration notices](docs/migrating-v10.md#annotations).
+- Callouts pick up the color of a nearby line or area. Scatter rings leave the point visible. Numbered notes keep the marker and repeat the number beside the note.
+- Reference lines default to round dots on quantitative scales and solid strokes on other scales. Horizontal labels sit at a clear end. Vertical labels share rows above the plot with narrow range labels. Automatic labels no longer cover the rule with a plate or draw a connector.
+- Ranges use a neutral tint and a top-left label. Set `fillPattern: 'hatch'` for diagonal stripes. SVG draws the shading behind gridlines and marks unless the range sets `zIndex`. Canvas charts keep the previous order.
+
 ### Fixed
+
+- Annotation edits target the active breakpoint override. Moving a label out of a row preserves its dropped position. Dragging a shaded range moves its label and keeps the interval fixed.
 
 - `compileChart` renders the complete layer. Shared axes align categories, band centers and temporal positions. Prepared observations are reused during measurement, including independent y layouts.
 - Validation identifies the original field for inherited and overridden errors. Reference lines require one coordinate. Recommendation inputs are checked before composing charts.
