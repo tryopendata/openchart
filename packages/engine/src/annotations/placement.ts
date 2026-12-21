@@ -257,7 +257,7 @@ const W_SVG = 50;
 const W_CHART = 6;
 const W_DIST = 2;
 // A clear axis-aligned leader on the second ring can beat a nearby diagonal.
-const W_LEADER = 0.125;
+const W_LEADER = 0.32;
 const EPSILON = 0.001;
 const CLEAN_THRESHOLD = EPSILON * 16;
 

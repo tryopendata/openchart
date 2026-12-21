@@ -40,10 +40,12 @@ function mount(change: Partial<RangeAnnotation> = {}) {
   charts.push(chart);
   const label = () =>
     root.querySelector<SVGTextElement>('.oc-annotation-range .oc-annotation-label')!;
-  const position = () => ({
-    x: Number(label().getAttribute('x')),
-    y: Number(label().getAttribute('y')),
-  });
+  // The first pin changes text-anchor from start to middle. Compare the ink's
+  // left edge, not the SVG anchor that moved to the center of the same words.
+  const position = () => {
+    const { x, y } = chart.layout.annotations[1].bounds!;
+    return { x, y };
+  };
   const start = () => {
     label().dispatchEvent(createMouseEvent('mousedown', 100, 100));
     document.dispatchEvent(createMouseEvent('mousemove', 110, 120));
@@ -55,7 +57,22 @@ function mount(change: Partial<RangeAnnotation> = {}) {
     svg.dispatchEvent(new KeyboardEvent('keyup', { key, shiftKey, bubbles: true }));
   };
   const band = chart.layout.annotations[1].rect!;
-  return { chart, label, position, start, end, key, edits, band, center: band.x + band.width / 2 };
+  return { chart, label, position, start, end, key, edits, band };
+}
+
+function automaticRange() {
+  const pinned = mount({ labelOffset: { dx: 0, dy: 0 } });
+  const base = pinned.position();
+  pinned.chart.destroy();
+  const m = mount();
+  const start = m.position();
+  const expected = (dx: number, dy: number) =>
+    transaction(expect.closeTo(start.x + dx - base.x, 8), expect.closeTo(start.y + dy - base.y, 8));
+  const dropped = (dx: number, dy: number) => ({
+    x: expect.closeTo(start.x + dx, 8),
+    y: expect.closeTo(start.y + dy, 8),
+  });
+  return { ...m, expected, dropped };
 }
 
 function transaction(dx: number, dy: number) {
@@ -73,41 +90,34 @@ function transaction(dx: number, dy: number) {
 
 describe('range label edits', () => {
   it('keeps the preview displacement on release, recompile and a second drag', () => {
-    const m = mount();
-    const { x, y } = m.position();
-    expect(x).toBeLessThan(m.center);
+    const m = automaticRange();
     m.start();
     expect(m.label().style.transform).toBe('translate(10px, 20px)');
     m.end();
-    expect(m.edits).toEqual([transaction(x - m.center + 10, 20)]);
-    expect(m.position()).toEqual({ x: x + 10, y: y + 20 });
+    expect(m.edits).toEqual([m.expected(10, 20)]);
+    expect(m.position()).toEqual(m.dropped(10, 20));
     m.chart.resize();
     m.start();
     m.end();
-    expect(m.edits).toEqual([
-      transaction(x - m.center + 10, 20),
-      transaction(x - m.center + 20, 40),
-    ]);
-    expect(m.position()).toEqual({ x: x + 20, y: y + 40 });
-    expect(m.chart.layout.annotations[1].rect).toEqual(m.band);
+    expect(m.edits).toEqual([m.expected(10, 20), m.expected(20, 40)]);
+    expect(m.position()).toEqual(m.dropped(20, 40));
+    expect(m.chart.layout.annotations[1].rect).toMatchObject({ x: m.band.x, width: m.band.width });
   });
 
   it('batches arrow keys from the fitted position, then drags from the committed offset', () => {
     vi.useFakeTimers();
-    const m = mount();
-    const { x, y } = m.position();
-    expect(x).toBeLessThan(m.center);
+    const m = automaticRange();
     m.chart.select({ type: 'annotation', index: 1 });
     m.key('ArrowLeft');
     m.key('ArrowDown', true);
     expect(m.label().style.transform).toBe('translate(-1px, 10px)');
     expect(m.edits).toEqual([]);
     vi.advanceTimersByTime(500);
-    expect(m.edits).toEqual([transaction(x - m.center - 1, 10)]);
-    expect(m.position()).toEqual({ x: x - 1, y: y + 10 });
+    expect(m.edits).toEqual([m.expected(-1, 10)]);
+    expect(m.position()).toEqual(m.dropped(-1, 10));
     m.start();
     m.end();
-    expect(m.position()).toEqual({ x: x + 9, y: y + 30 });
+    expect(m.position()).toEqual(m.dropped(9, 30));
   });
 
   it('leaves a neighboring reference label relative to its own authored offset', () => {
@@ -148,16 +158,15 @@ describe('range label edits', () => {
 
   it('flushes a held keyboard edit once on teardown and clears its timer', () => {
     vi.useFakeTimers();
-    const m = mount();
-    const { x } = m.position();
+    const m = automaticRange();
     m.chart.select({ type: 'annotation', index: 1 });
     m.key('ArrowRight');
     const label = m.label();
     m.chart.destroy();
     expect(label.style.transform).toBe('');
-    expect(m.edits).toEqual([transaction(x - m.center + 1, 0)]);
+    expect(m.edits).toEqual([m.expected(1, 0)]);
     vi.advanceTimersByTime(500);
-    expect(m.edits).toEqual([transaction(x - m.center + 1, 0)]);
+    expect(m.edits).toEqual([m.expected(1, 0)]);
   });
 
   it.each([
@@ -193,4 +202,57 @@ describe('range label edits', () => {
     ]);
     expect(m.position()).toEqual({ x: x + 10, y: y + 20 });
   });
+});
+
+it.each([
+  { type: 'refline', x: 4, label: 'Launch' },
+  { type: 'range', x1: 4, x2: 4.1, label: 'Pilot' },
+] as const)('releases the last lane after a keyboard move of $label without shifting the label', (annotation) => {
+  vi.useFakeTimers();
+  const root = createContainer(680, 420);
+  const initial: ChartSpec = {
+    mark: 'point',
+    animation: false,
+    data: [
+      { x: 0, y: 0 },
+      { x: 10, y: 10 },
+    ],
+    encoding: { x: { field: 'x', type: 'quantitative' }, y: { field: 'y', type: 'quantitative' } },
+    annotations: [annotation],
+  };
+  let current = initial;
+  const chart = createChart(root, current, {
+    interaction: 'edit',
+    autoResize: false,
+    onEdit(edit) {
+      const applied = applyEditTransaction(current, edit);
+      if (!applied.ok) throw new Error(applied.error.reason);
+      current = applied.spec;
+      chart.update(current);
+    },
+  });
+  charts.push(chart);
+  const before = chart.layout.annotations[0].bounds!;
+  const plot = chart.layout.area;
+  expect(before.y + before.height).toBeLessThanOrEqual(plot.y);
+  chart.select({ type: 'annotation', index: 0 });
+  const svg = root.querySelector('svg')!;
+  for (const key of ['ArrowRight', 'ArrowDown', 'ArrowDown', 'ArrowDown']) {
+    svg.dispatchEvent(new KeyboardEvent('keydown', { key, shiftKey: true, bubbles: true }));
+    svg.dispatchEvent(new KeyboardEvent('keyup', { key, shiftKey: true, bubbles: true }));
+  }
+  expect(root.querySelector<SVGTextElement>('.oc-annotation-label')!.style.transform).toBe(
+    'translate(10px, 30px)',
+  );
+  vi.advanceTimersByTime(500);
+  expect(chart.layout.area.y).toBeLessThan(plot.y);
+  const after = chart.layout.annotations[0].bounds!;
+  expect(after.x).toBeCloseTo(before.x + 10);
+  expect(after.y).toBeCloseTo(before.y + 30);
+  expect(current.annotations).toEqual([
+    { ...annotation, labelOffset: { dx: expect.any(Number), dy: expect.any(Number) } },
+  ]);
+  chart.update(initial);
+  expect(chart.layout.annotations[0].bounds).toEqual(before);
+  expect(chart.layout.area).toEqual(plot);
 });

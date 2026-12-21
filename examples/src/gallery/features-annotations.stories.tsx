@@ -11,7 +11,7 @@
 
 import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
 import { applyEditTransaction } from '@opendata-ai/openchart-core';
-import { Chart } from '@opendata-ai/openchart-react';
+import { Chart, useVizDarkMode, useVizTheme } from '@opendata-ai/openchart-react';
 import { createChart } from '@opendata-ai/openchart-vanilla';
 import { useEffect, useRef, useState } from 'react';
 import { Demo, GalleryPage, Section } from '../components';
@@ -20,6 +20,7 @@ import {
   annotationCrowdedSpec,
   annotationCurveSpecs,
   annotationGestureSpec,
+  annotationHeroSpec,
   annotationNotesSpecs,
   annotationReferenceDualAxisSpec,
   annotationReferenceSpecs,
@@ -716,7 +717,15 @@ export function AnnotationLabelGestures() {
 }
 
 function EditableAnnotations({ initial }: { initial: ChartSpec }) {
+  const theme = useVizTheme();
+  const darkMode = useVizDarkMode();
   const host = useRef<HTMLDivElement>(null);
+  const editor = useRef<ReturnType<typeof createChart> | null>(null);
+  const appearance = useRef({ theme, darkMode });
+  useEffect(() => {
+    appearance.current = { theme, darkMode };
+    editor.current?.setTheme(appearance.current);
+  }, [theme, darkMode]);
   const [count, setCount] = useState(0);
   useEffect(() => {
     if (!host.current) return;
@@ -724,7 +733,7 @@ function EditableAnnotations({ initial }: { initial: ChartSpec }) {
     let revision = 0;
     const chart = createChart(host.current, spec, {
       interaction: 'edit',
-      darkMode: 'auto',
+      ...appearance.current,
       revision,
       onEdit: (tx) => {
         const result = applyEditTransaction(spec, tx);
@@ -735,6 +744,7 @@ function EditableAnnotations({ initial }: { initial: ChartSpec }) {
         chart.update(spec, { revision });
       },
     });
+    editor.current = chart;
     const replace = () => {
       spec = structuredClone(spec);
       chart.update(spec, { revision: ++revision });
@@ -752,6 +762,7 @@ function EditableAnnotations({ initial }: { initial: ChartSpec }) {
       host.current?.removeEventListener('fixture-replace', replace);
       host.current?.removeEventListener('fixture-export', exportSVG);
       host.current?.removeEventListener('fixture-layout', expose);
+      editor.current = null;
       chart.destroy();
     };
   }, [initial]);
@@ -779,10 +790,12 @@ function AnnotationInvariantChart({
   testId?: string;
   renderer?: 'svg' | 'canvas';
 }) {
+  const theme = useVizTheme();
+  const darkMode = useVizDarkMode();
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = host.current!;
-    const chart = createChart(node, spec, { renderer, darkMode: 'auto' });
+    const chart = createChart(node, spec, { renderer, darkMode, theme });
     // A fixed plot budget can render a taller grow-mode figure. Keep the next
     // example below the actual SVG while leaving the authored budget unchanged.
     const spaceFigure = () => {
@@ -815,7 +828,7 @@ function AnnotationInvariantChart({
       node.removeEventListener('fixture-export', exportSVG);
       chart.destroy();
     };
-  }, [spec, renderer]);
+  }, [spec, renderer, darkMode, theme]);
   return <div ref={host} data-testid={testId} style={{ height }} />;
 }
 export function AnnotationCurves() {
@@ -923,6 +936,14 @@ export function AnnotationNotesSizing() {
         height="auto"
         testId="annotation-auto-height"
       />
+    </div>
+  );
+}
+
+export function AnnotationHero() {
+  return (
+    <div style={{ maxWidth: 760, margin: '0 auto' }}>
+      <AnnotationInvariantChart spec={annotationHeroSpec} testId="annotation-hero" height={440} />
     </div>
   );
 }

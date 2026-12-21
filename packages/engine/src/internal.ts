@@ -1,4 +1,5 @@
 /** Geometry shared with version-matched renderers during camera and annotation updates. */
+export { inverseReferenceOffset } from './annotations/edit-context';
 export { automaticControlPoint, refreshConnector } from './annotations/geometry';
 export { interpolateAnnotationGeometry } from './annotations/interpolate';
 /** Keep the range placement preview at the same opacity as the committed band. */

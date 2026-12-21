@@ -40,9 +40,9 @@ export const leaderExit = (bounds: Rect, attach: Attachment, target: Point) => {
   const { x, y, width, height } = bounds;
   const right = x + width;
   const bottom = y + height;
-  // Subtracting and adding the width of an end-aligned label can lose the last decimal.
-  const tolerance = Number.EPSILON * Math.max(1, Math.abs(x), Math.abs(right));
-  if (target.x >= x - tolerance && target.x <= right + tolerance) {
+  // A point just outside the side edge can still be far above or below
+  // the text. Leave vertically when a side exit would overshoot the point.
+  if (target.x >= x - LEADER_STANDOFF && target.x <= right + LEADER_STANDOFF) {
     if (target.y >= y - LEADER_STANDOFF && target.y <= bottom + LEADER_STANDOFF) return null;
     return {
       x: attach.edge === 'end' ? right : attach.edge === 'middle' ? x + width / 2 : x,

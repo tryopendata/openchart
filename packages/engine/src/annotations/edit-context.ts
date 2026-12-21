@@ -1,5 +1,6 @@
 /** Frozen, engine-owned geometry for a single annotation editing gesture. */
 import type {
+  AnnotationOffset,
   ChartLayout,
   ElementRef,
   Rect,
@@ -128,6 +129,30 @@ function entryFor(ctx: AnnotationEditContext, ref: ElementRef): Entry {
   if (matches.length !== 1)
     throw new Error('Annotation reference is missing or ambiguous in this edit context');
   return matches[0];
+}
+
+/** Measure the dropped block against the plot and anchor used after pinning. */
+export function inverseReferenceOffset(
+  layout: ChartLayout,
+  pinned: ChartLayout,
+  ref: ElementRef,
+  delta: AnnotationOffset,
+): AnnotationOffset | undefined {
+  if (ref.type !== 'annotation') return;
+  const bounds = (chart: ChartLayout) => {
+    const annotations =
+      ref.facetInstance === undefined
+        ? chart.annotations
+        : chart.facet?.panels.find((panel) => panel.key === ref.facetInstance)?.annotations;
+    return annotations?.find((annotation) => annotation.specIndex === ref.index)?.bounds;
+  };
+  const start = bounds(layout);
+  const base = bounds(pinned);
+  if (!start || !base) return;
+  return {
+    dx: Math.round((start.x - base.x + (delta.dx ?? 0)) * 1e10) / 1e10,
+    dy: Math.round((start.y - base.y + (delta.dy ?? 0)) * 1e10) / 1e10,
+  };
 }
 
 /** Convert the rendered block box to an explicit placement, preserving its alignment. */

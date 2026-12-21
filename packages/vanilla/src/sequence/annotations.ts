@@ -180,8 +180,19 @@ function bandMotion(
         top = line && !dataY ? y : clip.y(y),
         right = clip.x(x2),
         bottom = clip.y(y2);
-      if (rect && peer?.rect && align === 'middle')
-        label.x += (left + right - mix(a.x + b.x, c.x + d.x, t)) / 2;
+      if (rect && peer?.rect) {
+        // Clipping moves each edge independently. Follow the same edge that
+        // positions the label on the two settled bands.
+        const startDelta = left - mix(a.x, c.x, t);
+        const endDelta = right - mix(b.x, d.x, t);
+        label.x +=
+          align === 'middle'
+            ? (startDelta + endDelta) / 2
+            : align === 'end'
+              ? endDelta
+              : startDelta;
+        label.y += top - mix(a.y, c.y, t);
+      }
       if (rect) setAttrs(shape, { x: left, y: top, width: right - left, height: bottom - top });
       else setAttrs(shape, { x1: left, y1: top, x2: right, y2: bottom });
       return clip.visibility(x, y, x2, y2);

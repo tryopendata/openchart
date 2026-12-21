@@ -160,3 +160,17 @@ for (const name of ['Launch', 'Target', 'Pilot', 'Review', 'Halfway']) {
     await expect.poll(box).toEqual(before);
   });
 }
+
+test('the editor follows an explicit dark gallery theme on a light system', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/?story=features--annotation-label-gestures&mode=preview&theme=dark');
+  const host = page.getByTestId('annotation-gesture-host');
+  await expect(host.locator('svg')).toBeVisible();
+  await expect(host).toHaveClass(/oc-dark/);
+  await host.dispatchEvent('fixture-layout');
+  const layout = JSON.parse((await host.getAttribute('data-layout'))!);
+  expect(layout.annotations.find((a: {type: string}) => a.type === 'range')).toMatchObject({
+    fill: '#fafafa',
+    opacity: 0.1,
+  });
+});

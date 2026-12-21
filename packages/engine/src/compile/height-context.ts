@@ -77,7 +77,6 @@ export function heightContextResolver(params: {
       reserveNotes,
       referenceVisibility: {
         tooltipOnly: strategy.annotationPosition === 'tooltip-only',
-        autoThin: chartSpec.autoThin,
         hiddenNotes: options.observationWindow?.hiddenNotes,
       },
     });

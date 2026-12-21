@@ -245,3 +245,28 @@ export const annotationReferenceDualAxisSpec: LayerSpec = {
   endpointLabels: { content: 'label' },
   annotations: [{ type: 'refline', y: 4, label: 'Reference threshold', labelPlacement: 'outside' }],
 };
+
+const annualRates = [
+  5.5, 5.1, 4.6, 4.6, 5.8, 9.3, 9.6, 8.9, 8.1, 7.4, 6.2, 5.3, 4.9, 4.4, 3.9, 3.7, 8.1, 5.3, 3.6,
+  3.6, 4,
+];
+export const annotationHeroSpec: ChartSpec = {
+  animation: false,
+  mark: 'line',
+  data: annualRates.map((rate, index) => ({ date: `${2004 + index}-01-01`, rate })),
+  encoding: {
+    x: { field: 'date', type: 'temporal' },
+    y: { field: 'rate', type: 'quantitative', scale: { domain: [0, 12] } },
+  },
+  annotations: [
+    { type: 'range', x1: '2007-12-01', x2: '2009-06-01', label: 'Great Recession' },
+    { type: 'refline', y: 5.8, label: 'Average **5.8%**' },
+    { type: 'refline', x: '2020-03-11', label: 'Pandemic declared' },
+    {
+      type: 'text',
+      x: '2010-01-01',
+      y: 9.6,
+      text: '**9.6% in 2010,** the highest annual rate since 1983',
+    },
+  ],
+};

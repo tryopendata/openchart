@@ -117,7 +117,28 @@ function assertConnector(annotation: ResolvedAnnotation) {
   const dx = connector.endpoint.x - cx,
     dy = connector.endpoint.y - cy;
   const t = Math.min((bounds.width / 2 + 2) / Math.abs(dx), (bounds.height / 2 + 2) / Math.abs(dy));
-  if (connector.labelAttachment === 'left-center') {
+  if (annotation.type === 'text') {
+    const { from, endpoint } = connector;
+    const right = bounds.x + bounds.width;
+    if (endpoint.x < bounds.x - 6 || endpoint.x > right + 6) {
+      expect(from.x).toBeCloseTo(endpoint.x < bounds.x ? bounds.x - 6 : right + 6, 1);
+      const first = annotation.label!;
+      const line = endpoint.y <= cy ? first : (annotation.subtitle ?? first);
+      const last = endpoint.y <= cy ? 0 : (line.lines?.length ?? line.text.split('\n').length) - 1;
+      const baseline = line.y + last * line.style.fontSize * (line.style.lineHeight ?? 1.3);
+      expect(from.y).toBeCloseTo(baseline - 0.35 * line.style.fontSize, 1);
+    } else {
+      const align = annotation.label!.style.textAnchor;
+      expect(from.x).toBeCloseTo(align === 'end' ? right : align === 'middle' ? cx : bounds.x, 1);
+      expect(from.y).toBeCloseTo(endpoint.y < cy ? bounds.y - 6 : bounds.y + bounds.height + 6, 1);
+    }
+    if (connector.autoStyle) {
+      const x = Math.abs(endpoint.x - from.x);
+      const y = Math.abs(endpoint.y - from.y);
+      const angle = Math.atan2(Math.min(x, y), Math.max(x, y)) * 180 / Math.PI;
+      expect(connector.style).toBe(angle <= 10 ? 'straight' : 'curve');
+    }
+  } else if (connector.labelAttachment === 'left-center') {
     expect(connector.from.x).toBeCloseTo(bounds.x - 8, 1);
     expect(connector.from.y).toBeCloseTo(cy, 1);
   } else {

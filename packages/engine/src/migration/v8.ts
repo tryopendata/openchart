@@ -45,6 +45,14 @@ const node = (value: unknown): Node | undefined =>
     ? (value as Node)
     : undefined;
 
+/** A layer resolves shared annotations against the first leaf's scales and marks. */
+function usesSeriesInk(spec: Node): boolean {
+  const first = Array.isArray(spec.layer) && node(spec.layer[0]);
+  if (first) return usesSeriesInk(first);
+  const mark = typeof spec.mark === 'string' ? spec.mark : node(spec.mark)?.type;
+  return mark === 'line' || mark === 'area';
+}
+
 /**
  * Rewrite v8 aliases without mutating the input. Safe to run repeatedly.
  * Legacy end-of-line labels become endpoint labels; their manual offsets are
@@ -194,6 +202,7 @@ export function migrateSpecV8<T>(
             if (!colors?.annotationRule && !colors?.annotationLabel)
               setDefault('stroke', '#666666');
             if (!annotation.strokeDash) setDefault('style', 'dashed');
+            if (annotation.style === 'dotted') setDefault('strokeDash', [2, 2]);
           }
           // An explicit top anchor keeps the old centered position over line peaks.
           if (
@@ -213,6 +222,8 @@ export function migrateSpecV8<T>(
                 ),
               );
             }
+            if (annotation.connector === undefined || annotation.connector === true)
+              replace(annotation, 'connector', 'straight', at, 'Preserve the v8 straight leader.');
             if (annotation.connector === 'curve')
               replace(
                 annotation,
@@ -224,6 +235,12 @@ export function migrateSpecV8<T>(
             const connector = node(annotation.connector);
             if (connector?.type === 'curve' && connector.arrow === undefined)
               replace(connector, 'arrow', true, `${at}/connector`, 'Preserve the v8 curve arrow.');
+            if (
+              annotation.connector !== false &&
+              !connector?.arrow &&
+              usesSeriesInk(current.mark || current.layer ? current : inherited)
+            )
+              setDefault('dot', true);
           }
           if (
             annotation.type === 'refline' &&

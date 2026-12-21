@@ -397,6 +397,7 @@ export function createChart<TData extends DataRow = DataRow>(
       editing,
       spec: () => currentSpec,
       layout: () => currentLayout,
+      pinnedLayout: (spec) => compile(spec, sample(accepted.options, spec), true, undefined, true),
       svg: () => svgElement,
       destroyed: () => destroyed,
     });

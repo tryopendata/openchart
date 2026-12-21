@@ -630,7 +630,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     authoredColors: theme._authored?.colors,
     rangeFillAuthored: hasExplicitColor(theme, 'annotationRangeFill'),
     seriesPaths: chartSpec.annotations.some((a) => a.type === 'text' && a.dot === undefined)
-      ? annotationSeriesPaths(placementMarks)
+      ? annotationSeriesPaths(placementMarks, chartSpec.markType)
       : undefined,
     padding: theme.spacing.padding,
     smallFontSize: theme.fonts.sizes.small,

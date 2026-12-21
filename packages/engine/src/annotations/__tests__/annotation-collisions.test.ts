@@ -347,14 +347,14 @@ describe('computeAnnotations', () => {
     });
 
     it('preserves connector style when nudged away from obstacle', () => {
-      // connector: true means "straight line" - obstacle avoidance should not change it
+      // An authored straight leader must survive obstacle avoidance.
       const spec = makeSpec([
         {
           type: 'text',
           x: '2020-01-01',
           y: 20,
           text: 'Explicit connector',
-          connector: true,
+          connector: 'straight',
           offset: { dx: 0, dy: -60 },
         },
       ]);
@@ -640,8 +640,8 @@ describe('auto placement order and scoring', () => {
 
   it('moves an auto callout whose preferred leader would cross a placed callout', () => {
     const annotations: Annotation[] = [
-      { type: 'text', x: '2020-01-01', y: 20, text: 'Pinned note', offset: { dx: 0, dy: 80 } },
-      { type: 'text', x: '2020-03-01', y: 15, text: 'Auto note' },
+      { type: 'text', x: '2020-01-01', y: 20, text: 'Pinned note', offset: { dx: 10, dy: 80 } },
+      { type: 'text', x: '2020-03-01', y: 14, text: 'Auto note' },
     ];
     const scored = run(annotations);
     const spy = vi.spyOn(ConnectorCrossings.prototype, 'score').mockReturnValue(0);

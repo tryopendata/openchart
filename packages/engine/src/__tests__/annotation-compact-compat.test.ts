@@ -21,9 +21,12 @@ describe('v8 compact opt-outs (D15)', () => {
     { responsive: false as const },
     { responsive: { autoThin: false } },
     { width: 390, height: 400 },
-  ])('preserves hide-all except per-annotation responsive false: %j', (overrides) => {
+  ])('keeps pinned callouts and named reference lines visible: %j', (overrides) => {
     const layout = compileChart({ ...base, ...overrides }, { width: 390, height: 400 });
-    expect(layout.annotations.map((annotation) => annotation.specIndex)).toEqual([1]);
+    expect(layout.annotations.map((a) => [a.specIndex, a.label?.text, a.label?.visible])).toEqual([
+      [1, 'Pinned', true],
+      [2, 'Ordinary rule', true],
+    ]);
     expect(layout.chrome.footnotes ?? []).toEqual([]);
   });
 });

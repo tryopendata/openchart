@@ -1,3 +1,4 @@
+import { APPROVED_V10_ANNOTATION_GEOMETRY } from './migration-v8-annotation-geometry';
 import type { APPROVED_MAP_KEY_PLACEMENT } from './migration-v8-approved-changes';
 import { APPROVED_V10_ARC_LABELS } from './migration-v8-arc-labels';
 import { APPROVED_V10_BAR_ROWS } from './migration-v8-bar-rows';
@@ -7450,6 +7451,7 @@ const radialLegendBounds: DesignApproval = {
 export const APPROVED_V10_DESIGN: DesignApproval[] = [
   // First: it supersedes older facet approvals on the same paths.
   APPROVED_V10_FACET_AXIS_BANDS,
+  APPROVED_V10_ANNOTATION_GEOMETRY,
   radialLegendBounds,
   APPROVED_V10_GROUPED_VALUES,
   APPROVED_V10_BAR_ROWS,

@@ -208,21 +208,8 @@ export function createLabelGesture(
   annotation: RangeAnnotation | RefLineAnnotation,
   element: ElementRef,
 ) {
-  let startX = annotation.labelOffset?.dx ?? 0;
+  const startX = annotation.labelOffset?.dx ?? 0;
   const startY = annotation.labelOffset?.dy ?? 0;
-  if (
-    annotation.type === 'range' &&
-    annotation.labelAnchor === undefined &&
-    annotation.labelOffset === undefined
-  ) {
-    // Automatic fitting only slides horizontally. Use local SVG coordinates so
-    // the selected facet and any viewBox scaling agree with the pointer delta.
-    const band = label.closest('.oc-annotation')?.querySelector('rect.oc-annotation-range');
-    if (band) {
-      const center = Number(band.getAttribute('x')) + Number(band.getAttribute('width')) / 2;
-      startX = Number(label.getAttribute('x')) - center;
-    }
-  }
   return {
     preview(dx: number, dy: number) {
       label.style.transform = `translate(${dx}px, ${dy}px)`;

@@ -52,26 +52,25 @@ function strokedLength(a: ResolvedAnnotation): number | null {
 // --- the block sits where the author asked -------------------------------
 
 describe('a callout lands where the anchor says it should', () => {
-  test('a top anchor puts the block above the point, straddling it', () => {
+  test('a top anchor puts the block above the point with its left edge aligned', () => {
     const a = first([{ type: 'text', x: 'Mar', y: 30, text: 'Peak', anchor: 'top' }]);
     const b = a.bounds!;
     const dot = a.dot!;
 
     // Above: the whole block clears the point.
     expect(b.y + b.height).toBeLessThan(dot.y);
-    // Straddling: the point is inside the block's horizontal span, not off one end.
-    expect(b.x).toBeLessThan(dot.x);
-    expect(b.x + b.width).toBeGreaterThan(dot.x);
+    expect(b.x).toBeCloseTo(dot.x, 6);
+    expect(a.label!.style.textAnchor).toBe('start');
   });
 
-  test('a bottom anchor puts the block below the point, straddling it', () => {
+  test('a bottom anchor puts the block below the point with its left edge aligned', () => {
     const a = first([{ type: 'text', x: 'Mar', y: 30, text: 'Peak', anchor: 'bottom' }]);
     const b = a.bounds!;
     const dot = a.dot!;
 
     expect(b.y).toBeGreaterThan(dot.y);
-    expect(b.x).toBeLessThan(dot.x);
-    expect(b.x + b.width).toBeGreaterThan(dot.x);
+    expect(b.x).toBeCloseTo(dot.x, 6);
+    expect(a.label!.style.textAnchor).toBe('start');
   });
 
   test('a left anchor puts the block beside the point, not over it', () => {
@@ -294,8 +293,10 @@ describe('an auto-placed callout on the right edge anchors its text to the left'
     // An end-anchored box extends LEFT of its origin.
     expect(Math.abs(bounds.x + bounds.width - label.x)).toBeLessThanOrEqual(1);
 
-    // The whole block sits clear of the point, on its left.
-    expect(bounds.x + bounds.width).toBeLessThan(dot.x);
+    // At the right edge the vertical leader and the block's right edge meet the same x.
+    expect(bounds.x + bounds.width).toBeCloseTo(dot.x, 6);
+    expect(label.connector!.from.x).toBeCloseTo(dot.x, 6);
+    expect(a.bounds!.x + a.bounds!.width).toBeCloseTo(dot.x, 6);
 
     // The anchor stamp reaches the subtitle too -- `moveAnnotationBy` applies it
     // to both lines, and an unstamped subtitle would jut right from a shared origin.
@@ -430,12 +431,22 @@ describe('the endpoint marker', () => {
     expect(a.dot).toBeUndefined();
   });
 
-  test('a quiet leader gets an open-ring marker to terminate it', () => {
-    const a = first([{ type: 'text', x: 'Mar', y: 30, text: 'Peak', connector: 'straight' }]);
-    expect(a.dot).toBeDefined();
-    expect(a.dot!.radius).toBe(DEFAULT_DOT_RADIUS);
-    // Ring, not disc: the fill is the surface, the stroke is the connector's ink.
-    expect(a.dot!.stroke).toBe(a.label!.connector!.stroke);
+  test('a quiet leader marks the series in its own color and uses an open ring off the line', () => {
+    const marker = (y: number) =>
+      first([{ type: 'text', x: 'Mar', y, text: 'Peak', connector: 'straight' }]);
+    expect(marker(30).dot).toMatchObject({
+      radius: DEFAULT_DOT_RADIUS,
+      fill: '#0066a7',
+      stroke: '#ffffff',
+      strokeWidth: 2,
+    });
+    const offLine = marker(20);
+    expect(offLine.dot).toMatchObject({
+      radius: DEFAULT_DOT_RADIUS,
+      fill: '#ffffff',
+      stroke: offLine.label!.connector!.stroke,
+      strokeWidth: DEFAULT_DOT_STROKE_WIDTH,
+    });
   });
 
   test('dot:false means bare, always', () => {

@@ -61,14 +61,13 @@ export const NO_REFERENCE_RESERVE: ReferenceReserve = {
 /** Annotation visibility at the figure's resolved breakpoint. */
 export interface ReferenceVisibility {
   tooltipOnly?: boolean;
-  autoThin?: boolean;
   hiddenNotes?: ReadonlySet<number>;
 }
 
 function visible(a: Annotation, index: number, visibility: ReferenceVisibility): boolean {
   if (visibility.hiddenNotes?.has(index)) return false;
   if (!visibility.tooltipOnly || a.responsive === false) return true;
-  return !!visibility.autoThin && a.responsive !== 'hide';
+  return a.responsive !== 'hide';
 }
 
 /** Measure unwrapped top labels and the wrapped right gutter before scales are final. */

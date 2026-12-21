@@ -137,8 +137,13 @@ describe('annotation connectors', () => {
     const quietConnector = quiet.annotations[0].label?.connector;
     expect(arrowConnector?.stroke).toBe(arrowed.annotations[0].label?.style.fill);
     expect(quietConnector?.stroke).not.toBe(quiet.annotations[0].label?.style.fill);
-    // The quiet leader and its marker read as one system.
-    expect(quietConnector?.stroke).toBe(quiet.annotations[0].dot?.stroke);
+    expect(quietConnector?.stroke).toBe(quiet.theme.colors.annotationLeader);
+    const line = quiet.marks.find((mark) => mark.type === 'line')!;
+    expect(quiet.annotations[0].dot).toMatchObject({
+      fill: line.stroke,
+      stroke: quiet.theme.colors.annotationMarkerFill,
+      strokeWidth: 2,
+    });
   });
 });
 

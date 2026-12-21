@@ -5597,8 +5597,20 @@
       "reason": "Rebuild automatic leaders from text midlines after a move or transition."
     },
     {
-      "change": "~ declaration engine:AnnotationContext c32e8f48b556 -> c2c398a8c4e1",
-      "reason": "Use plot-local series geometry and theme provenance for annotation defaults."
+      "change": "+ @opendata-ai/openchart-engine/internal value defaultRangeOpacity",
+      "reason": "Use the same neutral tint and alpha handling during placement and in the committed range."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value inverseReferenceOffset",
+      "reason": "Pin dragged or nudged labels against the plot geometry after releasing their lane."
+    },
+    {
+      "change": "~ declaration engine:AnnotationContext c32e8f48b556 -> 200edd6a6fea",
+      "reason": "Share plot-local mark geometry and color provenance with annotation resolution."
+    },
+    {
+      "change": "~ declaration engine:refreshConnector 2d9644aa2a4c -> aabd66d66428",
+      "reason": "Preserve a bound SVG leader shape while recomputing its attachment during sequence motion."
     }
   ]
 }

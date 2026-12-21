@@ -1,4 +1,4 @@
-/** Batch keyboard nudges for text annotations and range labels. */
+/** Batch keyboard nudges for callouts, range labels and reference labels. */
 import type {
   ChartLayout,
   ElementRef,
@@ -33,7 +33,7 @@ function beginNudge(
   ref: Extract<ElementRef, { type: 'annotation' }>,
 ): PendingNudge | undefined {
   const authored = annotationSource(spec).annotations[ref.index];
-  if (authored?.type === 'range') {
+  if (authored?.type === 'range' || authored?.type === 'refline') {
     const label = findElementByRef(svg, ref)?.querySelector<SVGTextElement>('.oc-annotation-label');
     if (!label) return;
     return { gesture: createLabelGesture(label, authored, ref), dx: 0, dy: 0 };

@@ -168,12 +168,12 @@ it('repacks a vertical rule beside the shared plot of a dual-axis chart', () => 
 it('keeps hidden compact labels out of the budget and preserves source indices', () => {
   const compact = { width: 330, height: 400 };
   const plain = compileChart(chart, compact);
-  const hidden = compileChart(
+  const retained = compileChart(
     { ...chart, responsive: { autoThin: false }, annotations: [event] },
     compact,
   );
-  expect(hidden.annotations).toEqual([]);
-  expect(hidden.area).toEqual(plain.area);
+  expect(retained.annotations[0].bounds!.y).toBeLessThan(retained.area.y);
+  expect(retained.area).toEqual(compileChart({ ...chart, annotations: [event] }, compact).area);
   const hiddenEvent = { ...event, responsive: 'hide' } as const;
   const hiddenBand = {
     type: 'range',

@@ -1,3 +1,4 @@
+import { inverseReferenceOffset } from '@opendata-ai/openchart-engine/internal';
 import { findNoteTarget } from './a11y/graphic-root';
 /**
  * Select and edit interaction for chart mounts: element selection with its
@@ -76,6 +77,7 @@ export interface EditSessionContext {
   editing: boolean;
   spec(): ChartSpec | LayerSpec;
   layout(): ChartLayout;
+  pinnedLayout(spec: ChartSpec | LayerSpec): ChartLayout;
   svg(): SVGElement | null;
   destroyed(): boolean;
 }
@@ -139,6 +141,25 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
 
   function emitEdit(edit: GestureEdit): void {
     const spec = ctx.spec();
+    // The first pin can release an entire lane and change the text anchor.
+    // Measure the new zero-offset position once on release, never on pointermove.
+    if (
+      (edit.type === 'range-label' || edit.type === 'refline-label') &&
+      edit.annotation.labelOffset === undefined
+    ) {
+      const pin = editToTransaction(spec, { ...edit, labelOffset: { dx: 0, dy: 0 } }, editRevision);
+      if (!pin) return;
+      const result = applyEditTransaction(spec, pin);
+      if (!result.ok) return;
+      const labelOffset = inverseReferenceOffset(
+        ctx.layout(),
+        ctx.pinnedLayout(result.spec),
+        edit.element,
+        edit.labelOffset,
+      );
+      if (!labelOffset) return;
+      edit = { ...edit, labelOffset };
+    }
     const tx = editToTransaction(spec, edit, editRevision);
     if (!tx) return;
     if (!applyEditTransaction(spec, tx).ok) return;
