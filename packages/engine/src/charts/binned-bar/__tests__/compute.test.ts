@@ -438,7 +438,7 @@ describe('authored bar + x2 (migration section 25)', () => {
     expect(bars[0].width).toBeCloseTo(bars[1].width, 5);
   });
 
-  it('leaves a nominal-y floating bar on the band path', () => {
+  it('rejects a nominal-y floating bar with a range repair', () => {
     const spec: Spec = {
       mark: 'bar',
       data: [
@@ -451,17 +451,15 @@ describe('authored bar + x2 (migration section 25)', () => {
         y: { field: 'phase', type: 'nominal' },
       },
     };
-    const layout = compile(spec);
-    const bars = layout.marks.filter((m): m is RectMark => m.type === 'rect');
-    expect(bars.length).toBeGreaterThan(0);
-    // A band-scale bar takes its thickness from the band, so the two spans
-    // (10 and 15 units) still render at different widths.
-    expect(bars[0].width).not.toBeCloseTo(bars[1].width, 1);
-    // The three guards that key off the binned shape must all decline here:
-    // the x domain keeps its zero anchor...
-    expect(layout.xInvert?.topData).toBe(0);
-    // ...and the left gutter still measures the category labels rather than
-    // taking the narrow numeric-tick path.
-    expect(layout.area.x).toBeGreaterThan(50);
+    expect(() => compile(spec)).toThrow(
+      expect.objectContaining({
+        errors: [
+          expect.objectContaining({
+            path: '/encoding/x2',
+            suggestion: expect.stringMatching(/range.*bar/),
+          }),
+        ],
+      }),
+    );
   });
 });

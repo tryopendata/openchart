@@ -118,6 +118,17 @@ describe('inferFieldType', () => {
     expect(inferFieldType(data, 'value')).toBe('quantitative');
   });
 
+  it('samples 50 non-null own values despite sparse rows and inherited properties', () => {
+    const rows = [
+      ...Array.from({ length: 50 }, () => Object.create({ value: 'inherited' })),
+      { value: null },
+      {},
+      ...Array.from({ length: 50 }, (_, i) => ({ value: i < 41 ? i : 'other' })),
+      ...Array.from({ length: 10 }, () => ({ value: 'other' })),
+    ];
+    expect(inferFieldType(rows, 'value')).toBe('quantitative');
+  });
+
   it('returns nominal for empty data', () => {
     expect(inferFieldType([], 'anything')).toBe('nominal');
   });

@@ -783,9 +783,8 @@ export interface EncodingChannel<TData extends DataRow = DataRow> {
   sort?: 'ascending' | 'descending' | null | 'x' | '-x' | 'y' | '-y' | string[] | SortByField;
   /**
    * Legend configuration for this channel (Vega-Lite aligned).
-   * Only meaningful on the `color` channel. `null` hides the legend (the VL
-   * idiom for `legend.show = false`); a config object merges into the
-   * top-level `legend` (top-level keys win on conflict).
+   * On color and size, null hides only that key. Figure legend.show = false
+   * hides both. A color position must agree with the figure. Size uses right.
    */
   legend?: LegendConfig | null;
   /**

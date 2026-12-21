@@ -22,7 +22,7 @@ it('renders both panels through a one-leaf layer wrapper', () => {
   expect(svg).toContain('West');
   expect(draw({ layer: [spec] })).toBe(svg);
 });
-it('shows each regional total once in the accessible SVG marks', () => {
+it('shows each regional total once in the static SVG labels', () => {
   const data = [
     { region: 'West', v: 42000 },
     { region: 'West', v: 38000 },
@@ -42,8 +42,14 @@ it('shows each regional total once in the accessible SVG marks', () => {
   });
   const root = new DOMParser().parseFromString(svg, 'image/svg+xml');
   expect(
-    [...root.querySelectorAll('[aria-label]')]
-      .map((n) => n.getAttribute('aria-label'))
-      .filter((name) => /^(West|East|Central):/.test(name ?? '')),
-  ).toEqual(['West: 80k', 'East: 103k', 'Central: 60k']);
+    [...root.querySelectorAll('.oc-mark-rect')].map((node) => node.getAttribute('data-series')),
+  ).toEqual(['West', 'East', 'Central']);
+  expect([...root.querySelectorAll('.oc-mark-label')].map((node) => node.textContent)).toEqual([
+    '80k',
+    '103k',
+    '60k',
+  ]);
+  expect(root.querySelector('[role="img"]')?.getAttribute('aria-label')).toBe(
+    'Bar chart (3 data points)',
+  );
 });

@@ -16,7 +16,8 @@ import type {
 import { getBreakpoint, resolveChromeEconomy } from '@opendata-ai/openchart-core';
 import { mirrorSidesWarning } from '../charts/bar/mirror-sides';
 import { assertChartInput, normalizeCheckedChart } from '../compiler/chart-kind';
-import { LEAF_ORIGIN, type LeafOrigin } from '../compiler/layer-scope';
+import { authoredPath, LEAF_ORIGIN, type LeafOrigin } from '../compiler/layer-scope';
+import { validatePreparedMeasures } from '../compiler/measure-plan';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { invalidSpecError } from '../compiler/validation/collect';
 import { validatePreparedLabelPlacement } from '../compiler/validation/label-placement';
@@ -152,6 +153,23 @@ export function prepareCheckedChart(
         ? runTransforms(observed, pipeline.slice(beforeGrouping))
         : observed,
   };
+  const measureErrors = validatePreparedMeasures(chartSpec, rawSpec);
+  if (measureErrors.length) {
+    const origin = (spec as { [LEAF_ORIGIN]?: LeafOrigin })[LEAF_ORIGIN];
+    throw invalidSpecError(
+      measureErrors.map((error) => {
+        const channel = error.path.split('/')[2];
+        const patch = (bp?.encoding as Record<string, { field?: string }> | undefined)?.[channel];
+        const path =
+          error.path.startsWith('/encoding/') && patch?.field !== undefined
+            ? `${origin?.path ?? ''}/overrides/${breakpoint}${error.path}`
+            : origin
+              ? authoredPath(origin.scope, origin.path, error.path)
+              : error.path;
+        return { ...error, path };
+      }),
+    );
+  }
   if (pipeline.length) warnOnTransformedMirrorSides(chartSpec, options.onWarn);
 
   // Height-dependent responsive state (strategy, watermark, note reserve) is

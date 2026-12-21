@@ -33,14 +33,17 @@ type FieldInput<C> =
         ? InferredChannel<C>
         : C;
 
-type PositionInput<C> = C extends { field: string; type: unknown }
-  ? InferredChannel<C> | (Partial<C> & { field?: never; aggregate: 'count' })
-  : C;
+type PositionInput<C> =
+  C extends Array<infer Item>
+    ? PositionInput<Item>[]
+    : C extends { field: string; type: unknown }
+      ? InferredChannel<C> | (Partial<C> & { field?: never; aggregate: 'count' })
+      : C;
 
 type InputEncoding<E, Mark = never> = {
   [K in keyof E]: K extends ('density' extends Mark ? 'y' : never)
     ? Partial<E[K]>
-    : K extends 'x' | 'y'
+    : K extends 'x' | 'y' | 'tooltip'
       ? PositionInput<E[K]>
       : FieldInput<E[K]>;
 } & { [K in Exclude<'time' | 'order', keyof E>]?: never };

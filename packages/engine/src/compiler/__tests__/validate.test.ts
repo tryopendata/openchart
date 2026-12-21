@@ -190,15 +190,12 @@ describe('validateSpec', () => {
         mark: 'line',
         data: validLineData,
         encoding: {
-          x: { field: 'date', type: 'quantitative' },
+          x: { field: 'date', type: 'nominal' },
           y: { field: 'value', type: 'quantitative' },
         },
       });
       expect(result.valid).toBe(false);
-      expect(diagnostics(result)).toEqual([
-        ['/encoding/x/type', 'ENCODING_MISMATCH'],
-        ['/encoding/x', 'ENCODING_MISMATCH'],
-      ]);
+      expect(diagnostics(result)).toEqual([['/encoding/x/type', 'ENCODING_MISMATCH']]);
       const mismatchError = result.errors.find((e) => e.message.includes('does not accept type'));
       expect(mismatchError).toBeDefined();
       expect(mismatchError!.code).toBe('ENCODING_MISMATCH');

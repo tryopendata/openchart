@@ -493,9 +493,12 @@ function expandDensityMark(spec: Record<string, unknown>): Record<string, unknow
   // `as` is written explicitly rather than leaning on runDensity's defaults:
   // the encoding below references these two names, and the coupling would
   // otherwise be invisible across two files.
+  const reserved = new Set(groupFields);
+  const valueField = allocateField(reserved, DENSITY_VALUE_FIELD);
+  const densityField = allocateField(reserved, DENSITY_OUTPUT_FIELD);
   const densityTransform: Record<string, unknown> = {
     density: field,
-    as: [DENSITY_VALUE_FIELD, DENSITY_OUTPUT_FIELD],
+    as: [valueField, densityField],
   };
   if (groupFields.length > 0) densityTransform.groupby = groupFields;
   if (typeof bandwidth === 'number') densityTransform.bandwidth = bandwidth;
@@ -511,7 +514,7 @@ function expandDensityMark(spec: Record<string, unknown>): Record<string, unknow
 
   encoding.x = {
     ...x,
-    field: DENSITY_VALUE_FIELD,
+    field: valueField,
     type: 'quantitative',
     ...(x.title == null ? { title: field } : {}),
   };
@@ -522,7 +525,7 @@ function expandDensityMark(spec: Record<string, unknown>): Record<string, unknow
     // axis is off unless the author asks for it.
     axis: false,
     ...y,
-    field: DENSITY_OUTPUT_FIELD,
+    field: densityField,
     type: 'quantitative',
     // Areas stack by default on a color field; overlapping translucent curves
     // are the whole point of a density comparison.

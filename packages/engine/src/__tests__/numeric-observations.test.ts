@@ -27,7 +27,7 @@ describe('measured numeric data across chart families', () => {
       : {
           x: { field: 'value', type: 'quantitative' },
           y: { field: 'label', type: 'nominal' },
-          ...(mark === 'range' ? { x2: { field: 'end' } } : {}),
+          ...(mark === 'range' ? { x2: { field: 'end', type: 'quantitative' } } : {}),
         };
     const layout = compileChart({ mark, data: rows, encoding }, options);
     const dataMarks = layout.marks.filter(
@@ -47,7 +47,7 @@ describe('measured numeric data across chart families', () => {
         data: rows.map((row) => ({ ...row, value: row.end, end: row.value })),
         encoding: {
           x: { field: 'value', type: 'quantitative' },
-          x2: { field: 'end' },
+          x2: { field: 'end', type: 'quantitative' },
           y: { field: 'label', type: 'nominal' },
         },
       },
@@ -128,7 +128,7 @@ describe('measured numeric data across chart families', () => {
         data,
         encoding: {
           x: { field: 'start', type: 'quantitative' },
-          x2: { field: 'end' },
+          x2: { field: 'end', type: 'quantitative' },
           y: { field: 'count', type: 'quantitative' },
         },
       },

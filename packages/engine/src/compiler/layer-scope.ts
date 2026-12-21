@@ -3,6 +3,7 @@ export const LEAF_ORIGIN = Symbol('leaf-origin');
 export interface LeafOrigin {
   path: string;
   labels: string;
+  scope: LayerScope;
 }
 type Input = Record<string, unknown>;
 /** The active fields and their original locations for a single path down a layer tree. */

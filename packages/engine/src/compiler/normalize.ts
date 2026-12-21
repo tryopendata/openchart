@@ -18,6 +18,7 @@ import type {
   ChromeText,
   DataRow,
   Encoding,
+  EncodingChannel,
   GeoMapSpec,
   GraphLayoutConfig,
   GraphSpec,
@@ -29,7 +30,6 @@ import type {
   VizSpec,
 } from '@opendata-ai/openchart-core';
 import {
-  inferFieldType,
   isBarListSpec,
   isChartSpec,
   isGeoMapSpec,
@@ -48,6 +48,7 @@ import { normalizeRaceSpec } from '../race/normalize';
 import type { NormalizedSankeySpec } from '../sankey/types';
 import { STATE_CODE_SET } from '../tilemap/layout';
 import type { NormalizedTileMapSpec } from '../tilemap/types';
+import { transformedColumns } from '../transforms/columns';
 import { inheritLayer, type LayerScope, LEAF_ORIGIN } from './layer-scope';
 import { isAreaOrderMark } from './removed-spec-fields';
 import type {
@@ -57,6 +58,7 @@ import type {
   NormalizedSpec,
   NormalizedTableSpec,
 } from './types';
+import { resolveChannelTypes } from './validation/position-types';
 
 // ---------------------------------------------------------------------------
 // Chrome normalization
@@ -89,38 +91,27 @@ function normalizeChrome(chrome: Chrome | undefined): NormalizedChrome {
 // ---------------------------------------------------------------------------
 
 /** Infer types for encoding channels that don't have one specified. */
-function inferEncodingTypes(encoding: Encoding, data: DataRow[], warnings: string[]): Encoding {
-  const result = { ...encoding };
-
-  for (const channel of ['x', 'y', 'color', 'size', 'detail', 'key'] as const) {
-    const spec = result[channel];
-    if (!spec) continue;
-
-    // Skip conditional value definitions - they don't have field/type at the top level
-    if ('condition' in spec) continue;
-    // Skip bare value defs (no field). The sugar expansion moves these to
-    // mark-level properties before normalize runs on the compile path.
-    if (!('field' in spec)) continue;
-
-    if (!spec.type) {
-      const inferred = inferFieldType(data, spec.field);
-      (result as Record<string, unknown>)[channel] = { ...spec, type: inferred };
+function inferEncodingTypes(spec: ChartSpec, warnings: string[]): Encoding {
+  const columns = transformedColumns(spec.data, spec.transform ?? []);
+  const result = resolveChannelTypes(
+    spec.encoding as Record<string, unknown>,
+    columns,
+    resolveMarkType(spec.mark),
+  );
+  for (const [channel, resolved] of Object.entries(result)) {
+    if (!resolved || typeof resolved.field !== 'string') continue;
+    const authored = (spec.encoding as Record<string, EncodingChannel>)[channel];
+    if (!authored.type && resolved.type) {
       warnings.push(
-        `Inferred encoding.${channel}.type as "${inferred}" from data values for field "${spec.field}"`,
+        `Inferred encoding.${channel}.type as "${resolved.type}" from data values for field "${resolved.field}"`,
       );
-    } else {
-      // Check for potential mismatches and warn
-      const actualType = inferFieldType(data, spec.field);
-      if (spec.type === 'nominal' && actualType === 'temporal') {
-        warnings.push(`Field "${spec.field}" looks temporal but was declared as nominal`);
-      }
-      if (spec.type === 'nominal' && actualType === 'quantitative') {
-        warnings.push(`Field "${spec.field}" looks quantitative but was declared as nominal`);
-      }
+    } else if (authored.type === 'nominal') {
+      const actual = columns.get(resolved.field)?.type;
+      if (actual === 'temporal' || actual === 'quantitative')
+        warnings.push(`Field "${resolved.field}" looks ${actual} but was declared as nominal`);
     }
   }
-
-  return result;
+  return result as Encoding;
 }
 
 // ---------------------------------------------------------------------------
@@ -436,7 +427,7 @@ function warnIgnoredBarOptions(spec: ChartSpec, markDef: NormalizedMarkDef, warn
 }
 
 function normalizeChartSpec(spec: ChartSpec, warnings: string[]): NormalizedChartSpec {
-  const inferred = inferEncodingTypes(spec.encoding, spec.data, warnings);
+  const inferred = inferEncodingTypes(spec, warnings);
   const markType = resolveMarkType(spec.mark);
   const markDef = resolveMarkDef(spec.mark);
   const encoding =
@@ -930,7 +921,13 @@ function flattenBranch(
       leaves.push({
         ...child,
         ...(trackOrigins
-          ? { [LEAF_ORIGIN]: { path: childPath, labels: effective.labelsPath ?? childPath } }
+          ? {
+              [LEAF_ORIGIN]: {
+                path: childPath,
+                scope: effective,
+                labels: effective.labelsPath ?? childPath,
+              },
+            }
           : {}),
         display: child.display ?? figure.display,
         a11y: child.a11y ?? figure.a11y,

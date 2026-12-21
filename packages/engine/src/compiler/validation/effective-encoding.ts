@@ -31,6 +31,42 @@ function checkRanges(encoding: Input, prefix: string, errors: ValidationError[])
   }
 }
 
+// A changed field can invalidate an inherited type, an axis pair or another channel's grouping.
+function changedPath(path: string, patch: Input, legend: unknown): string | undefined {
+  const [, section, channel, property, nested] = path.split('/');
+  if (section === 'legend' && record(legend)) return path;
+  const keys = Object.keys(patch).filter((key) => record(patch[key]));
+  const target =
+    section === 'encoding' && keys.includes(channel)
+      ? channel
+      : (keys.find(
+          (key) =>
+            (key === 'x' || key === 'y') &&
+            record(patch[key]) &&
+            ('field' in patch[key] || 'type' in patch[key]),
+        ) ?? keys[0]);
+  const source = patch[target];
+  if (!record(source)) return;
+  const base = jsonPointer('encoding', target);
+  if (target === channel && property && Object.hasOwn(source, property)) {
+    const changed = source[property];
+    if (record(changed)) {
+      if (nested && Object.hasOwn(changed, nested)) return path;
+      const key = Object.keys(changed)[0];
+      if (key) return base + jsonPointer(property, key);
+    }
+    return base + jsonPointer(property);
+  }
+  for (const key of ['type', 'field', 'scale', 'axis']) {
+    if (!Object.hasOwn(source, key)) continue;
+    const value = source[key];
+    const nested = record(value) && Object.keys(value)[0];
+    return base + jsonPointer(key) + (nested ? jsonPointer(nested) : '');
+  }
+  return base;
+}
+
+/** Check every complete encoding before selecting a width and attribute new errors to its patch. */
 export function validateEffectiveEncoding(
   spec: Input,
   errors: ValidationError[],
@@ -40,43 +76,18 @@ export function validateEffectiveEncoding(
   checkRanges(spec.encoding, '', errors);
   if (!record(spec.overrides)) return;
   for (const [name, override] of Object.entries(spec.overrides)) {
-    if (!record(override) || !record(override.encoding)) continue;
-    const patch = override.encoding;
+    if (!record(override)) continue;
+    const patch = record(override.encoding) ? override.encoding : {};
     const prefix = jsonPointer('overrides', name);
     checkRanges(patch, prefix, errors);
-    const changed = Object.keys(patch).filter((key) => {
-      const value = patch[key];
-      return record(value) && (typeof value.field === 'string' || typeof value.type === 'string');
-    });
-    if (!changed.length) continue;
     const encoding = mergeEncoding(spec.encoding, patch as Record<string, Input>);
     const found: ValidationError[] = [];
-    validate({ ...spec, encoding, overrides: undefined }, found);
-    // The grammar allows either bar orientation. A type swap must leave a value axis.
-    const mark = record(spec.mark) ? spec.mark.type : spec.mark;
-    if (
-      mark === 'bar' &&
-      record(encoding.x) &&
-      record(encoding.y) &&
-      [encoding.x, encoding.y].every(
-        (c) => (c.type === 'ordinal' || c.type === 'nominal') && !c.aggregate,
-      )
-    ) {
-      const axis = changed.find(
-        (key) =>
-          (key === 'x' || key === 'y') && record(patch[key]) && patch[key].type !== undefined,
-      );
-      if (axis)
-        found.push({
-          code: 'ENCODING_MISMATCH',
-          path: jsonPointer('encoding', axis, 'type'),
-          message: 'A bar needs a value axis. Both position channels are categorical.',
-          suggestion: 'Use a quantitative field for one axis.',
-        });
-    }
+    const legend =
+      record(override.legend) && record(spec.legend)
+        ? { ...spec.legend, ...override.legend }
+        : (override.legend ?? spec.legend);
+    validate({ ...spec, encoding, legend, overrides: undefined }, found);
     for (const problem of found) {
-      // Inherited errors belong only to the base, even if a patch changes
-      // another property on that channel.
       if (
         errors.some(
           (e) =>
@@ -84,18 +95,8 @@ export function validateEffectiveEncoding(
         )
       )
         continue;
-      const [, section, key, property] = problem.path.split('/');
-      if (section !== 'encoding') continue;
-      const channel = key ?? changed[0];
-      const source = patch[channel];
-      if (!changed.includes(channel) || !record(source)) continue;
-      const leaf =
-        property && Object.hasOwn(source, property)
-          ? property
-          : source.type !== undefined
-            ? 'type'
-            : 'field';
-      errors.push({ ...problem, path: prefix + jsonPointer('encoding', channel, leaf) });
+      const path = changedPath(problem.path, patch, override.legend);
+      if (path) errors.push({ ...problem, path: prefix + path });
     }
   }
 }

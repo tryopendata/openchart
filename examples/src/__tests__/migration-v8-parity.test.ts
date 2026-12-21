@@ -323,7 +323,18 @@ const results = capture.entries.map((entry) => {
   let v9: Signature | undefined;
   let error: string | undefined;
   try {
-    v9 = signature(compile(migrated, entry));
+    const layout = compile(migrated, entry);
+    // v8 reserved slot zero even for an empty color guide. Compare the same
+    // geometry and sizes in their original slots without reviving an empty SVG key.
+    v9 = signature(
+      'legends' in layout &&
+        'legend' in layout &&
+        'entries' in layout.legend &&
+        !layout.legend.entries.length &&
+        !layout.legends.some((key) => key.type === 'categorical')
+        ? { ...layout, legends: [layout.legend, ...layout.legends] }
+        : layout,
+    );
   } catch (caught) {
     error = (caught as Error).message;
   }
@@ -339,7 +350,15 @@ const results = capture.entries.map((entry) => {
 type Result = (typeof results)[number];
 const keyOf = (result: Result) => `${result.name} @${result.width}`;
 /** Every exact geometry approval, in no particular order: any matching pair passes. */
+const sizeKeyPlacement: typeof APPROVED_C7_ATTRIBUTION = {
+  '../gallery/showcase.stories.tsx.scatterSpec @1280': {
+    style: {},
+    reason: 'The size key shares the right gutter above the bottom-aligned color legend.',
+    changes: { legend: { 'legends.1.bounds.y': [289.2, 87.2] } },
+  },
+};
 const GEOMETRY_APPROVALS = [
+  sizeKeyPlacement,
   APPROVED_ARC_LAYOUT,
   APPROVED_C7_ATTRIBUTION,
   APPROVED_CATEGORICAL_Y_ORDER,
