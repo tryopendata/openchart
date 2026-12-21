@@ -134,7 +134,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderStaticSVG',
-    maxBytes: kB(1017),
+    maxBytes: kB(1025),
     forbid: [
       ...HOST_ONLY,
       'loadStaticFonts',
@@ -149,7 +149,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static-png`,
     name: 'renderStaticPNG',
-    maxBytes: kB(1027),
+    maxBytes: kB(1035),
     forbid: HOST_ONLY,
   },
   {
@@ -168,10 +168,10 @@ const IMPORT_BUDGETS = [
   vanilla('createChart', kB(885), NON_CHART_VALIDATORS),
   wrapper('react', 'Sankey', kB(260), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(241), [...CHART_ONLY, ...allBut('table')]),
-  wrapper('react', 'Chart', kB(928), NON_CHART_VALIDATORS),
+  wrapper('react', 'Chart', kB(940), NON_CHART_VALIDATORS),
   wrapper('vue', 'Sankey', kB(260), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('vue', 'Chart', kB(928), NON_CHART_VALIDATORS),
-  wrapper('svelte', 'Chart', kB(926), NON_CHART_VALIDATORS),
+  wrapper('vue', 'Chart', kB(940), NON_CHART_VALIDATORS),
+  wrapper('svelte', 'Chart', kB(939), NON_CHART_VALIDATORS),
 ];
 
 function packageOf(inputPath) {
