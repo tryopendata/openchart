@@ -2,20 +2,23 @@
 import { jsonPointer, MARK_TYPES } from '@opendata-ai/openchart-core';
 import { inheritLayer, type LayerScope } from '../layer-scope';
 import type { ValidationError } from '../types';
+import { isSpecObject } from './collect';
 import { validateSpecDimensions } from './dimensions';
 import { validateFrame } from './frame';
+import { type ResolutionLeaf, validateSharedPositions } from './layer-resolution';
 import { validateLayerLeaf } from './layer-scope';
 import { validateLayerLegends } from './legend';
 
 /** Validate the authored layer hierarchy and inherited inputs before flattening. */
 export function validateLayerSpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
-  const leaves: LayerScope[] = [];
-  validateLayer(spec, errors, '', leaves);
+  const leaves: ResolutionLeaf[] = [];
+  validateLayer(spec, errors, '', leaves, independentY(spec));
+  validateLayerResolution(spec, leaves, errors);
   validateLayerLegends(spec, errors);
   if (leaves.length < 2) return;
   for (const leaf of leaves) {
     for (const channel of ['facet', 'row', 'column']) {
-      const owner = leaf.channels.get(channel);
+      const owner = leaf.scope.channels.get(channel);
       if (owner !== undefined)
         errors.push({
           path: owner + jsonPointer('encoding', channel),
@@ -31,9 +34,11 @@ function validateLayer(
   spec: Record<string, unknown>,
   errors: ValidationError[],
   prefix: string,
-  leaves: LayerScope[],
+  leaves: ResolutionLeaf[],
+  independent: boolean,
   parent?: LayerScope,
 ): void {
+  if (prefix) validateResolutionPolicy(spec, prefix, errors, independent);
   const scope = inheritLayer(parent, spec, prefix);
   validateSpecDimensions(spec, errors, prefix);
   validateFrame(spec, errors, prefix);
@@ -58,10 +63,11 @@ function validateLayer(
       continue;
     }
     const childObj = child as Record<string, unknown>;
-    if (Array.isArray(childObj.layer)) validateLayer(childObj, errors, path, leaves, scope);
+    if (Array.isArray(childObj.layer))
+      validateLayer(childObj, errors, path, leaves, independent, scope);
     else {
       const leaf = inheritLayer(scope, childObj, path);
-      leaves.push(leaf);
+      leaves.push({ node: childObj, scope: leaf, path });
       validateLayerLeaf(leaf, childObj, path, errors);
     }
   }
@@ -120,4 +126,66 @@ export function layerChildError(
     code: 'INVALID_VALUE',
     suggestion: `Change mark to one of: ${[...MARK_TYPES].join(', ')}`,
   };
+}
+
+function independentY(node: Record<string, unknown>) {
+  return (
+    isSpecObject(node.resolve) &&
+    isSpecObject(node.resolve.scale) &&
+    node.resolve.scale.y === 'independent'
+  );
+}
+
+/** Check each policy where written. A unit facet keeps its own panel resolution. */
+function validateResolutionPolicy(
+  node: Record<string, unknown>,
+  path: string,
+  errors: ValidationError[],
+  independent = false,
+) {
+  if (!isSpecObject(node.resolve)) return;
+  for (const group of ['scale', 'axis', 'legend']) {
+    const requests = node.resolve[group];
+    if (!isSpecObject(requests)) continue;
+    for (const [channel, mode] of Object.entries(requests)) {
+      if (mode !== 'shared' && mode !== 'independent') continue;
+      const y = group !== 'legend' && channel === 'y';
+      const expected = y && independent ? 'independent' : 'shared';
+      if (path ? mode === 'shared' && expected === 'shared' : mode === expected) continue;
+      errors.push({
+        code: 'INVALID_VALUE',
+        path: path + jsonPointer('resolve', group, channel),
+        message: path
+          ? 'Nested layers cannot change the figure resolution.'
+          : `Layered figures require a ${expected} ${channel} ${group}.`,
+        suggestion: path
+          ? 'Set shared scales or independent y on the root layer only.'
+          : `Use "${expected}" or omit this request.`,
+      });
+    }
+  }
+}
+
+/** Check the complete tree before comparing effective channels. */
+function validateLayerResolution(
+  root: Record<string, unknown>,
+  leaves: ResolutionLeaf[],
+  errors: ValidationError[],
+) {
+  const independent = independentY(root);
+  validateResolutionPolicy(root, '', errors, independent);
+  if (independent && leaves.length !== 2)
+    errors.push({
+      code: 'INVALID_VALUE',
+      path: '/resolve/scale/y',
+      message: `Independent y requires exactly two flattened leaves. Found ${leaves.length}.`,
+      suggestion: 'Use shared y or put exactly two marks in this figure.',
+    });
+  for (const { node, path, scope } of leaves) {
+    if (leaves.length === 1 && ['facet', 'row', 'column'].some((ch) => scope.channels.has(ch)))
+      continue;
+    validateResolutionPolicy(node, path, errors, independent);
+  }
+  if (leaves.length < 2 || errors.length) return;
+  validateSharedPositions(leaves, independent, errors);
 }

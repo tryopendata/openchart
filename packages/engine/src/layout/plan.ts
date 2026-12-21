@@ -46,12 +46,8 @@ import {
   predictEndpointLabelsWidth,
 } from '../endpoint-labels/predict';
 import { createEndpointRowsLookup } from '../endpoint-labels/source';
-import {
-  computeLegendContent,
-  hasLegendContent,
-  type LegendContent,
-  measureCategoricalLegendContent,
-} from '../legend/compute';
+import { computeLegendContent, hasLegendContent, type LegendContent } from '../legend/compute';
+import { layerLegendContent } from '../legend/layer';
 import {
   computeSizeLegendContent,
   type SizeLegendContent,
@@ -286,51 +282,10 @@ export function resolveLayoutPlan(
   const legendMeasure: MeasureFn = stackedArea
     ? (text, size, weight) => measure(text.replace(/[\t\r\n ]+/g, ' '), size, weight)
     : measure;
-  const measureFigureLegend: typeof computeLegendContent = (...args) => {
-    const merged = options.categoricalLegend;
-    if (merged)
-      return measureCategoricalLegendContent(
-        merged.entries,
-        merged.config,
-        args[1],
-        args[2],
-        args[3],
-        args[4],
-        args[5],
-        args[6],
-        args[8],
-      );
-    const content = computeLegendContent(...args);
-    if (
-      options.leafContext &&
-      !options.leafContext.categoricalLegend &&
-      content.entries.length &&
-      !content.continuous
-    ) {
-      // Use the actual transformed normalized rows and resolved leaf colors.
-      // Collection preserves eligibility; only limits wait for the figure union.
-      const full = computeLegendContent(
-        {
-          ...args[0],
-          legend: {
-            ...args[0].legend,
-            show: true,
-            symbolLimit: Number.MAX_SAFE_INTEGER,
-            maxRows: Number.MAX_SAFE_INTEGER,
-          },
-        },
-        args[1],
-        args[2],
-        args[3],
-        args[4],
-        args[5],
-        args[6],
-        args[7],
-      );
-      options.leafContext.categoricalLegend = { entries: full.entries, config: args[0].legend };
-    }
-    return content;
-  };
+  const measureFigureLegend: typeof computeLegendContent = (...args) =>
+    options.layerGuides
+      ? layerLegendContent(options.layerGuides, args)
+      : computeLegendContent(...args);
   const padding = scalePadding(theme.spacing.padding, width, height);
   const hPad =
     width < BREAKPOINT_COMPACT_MAX
@@ -340,7 +295,13 @@ export function resolveLayoutPlan(
   const isRadial = isAxislessMark(renderSpec.markType);
   const axisMargin = theme.spacing.axisMargin;
 
-  const sizeLegendContent = planSizeKey(chartSpec, renderSpec, theme, width);
+  let sizeLegendContent = planSizeKey(chartSpec, renderSpec, theme, width);
+  if (!sizeLegendContent && options.layerGuides) {
+    for (const leaf of options.layerGuides.slice(1)) {
+      sizeLegendContent = planSizeKey(leaf, leaf, theme, width);
+      if (sizeLegendContent) break;
+    }
+  }
 
   // Resolve chromeMode
   let chromeMode = strategy?.chromeMode ?? 'full';

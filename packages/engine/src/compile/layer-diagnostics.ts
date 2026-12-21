@@ -1,7 +1,17 @@
 /** Route leaf diagnostics to the properties a reader can edit in the source document. */
-import type { CompileOptions, DesignDiagnostic } from '@opendata-ai/openchart-core';
+import {
+  type Breakpoint,
+  type ChartLayout,
+  type ChartSpec,
+  type CompileOptions,
+  type DesignDiagnostic,
+  getBreakpoint,
+  type ScaleConfig,
+} from '@opendata-ai/openchart-core';
 import { inheritLayer, type LayerScope } from '../compiler/layer-scope';
+import { outsideDomainDiagnostics } from '../design/domain-diagnostic';
 import { patchPrecondition } from '../design/patch-precondition';
+import type { PreparedChart } from './prepare';
 
 /** A checked layer document before expansion, with inherited inputs still at their authors. */
 export interface LayerDocument {
@@ -10,7 +20,9 @@ export interface LayerDocument {
 type Scope = { node: object; path: string };
 type Origin = { scopes: Scope[]; input: LayerScope };
 type Axis = 'x' | 'y';
-export type DomainSources = Partial<Record<Axis, number>>;
+type DomainKey = 'domain' | 'domainMin' | 'domainMax';
+/** Unpinned preparations for each shared axis, indexed in authored order. */
+export type DomainSources = Partial<Record<Axis, PreparedChart[]>>;
 
 const FIGURE_FIELDS = new Set([
   'theme',
@@ -55,14 +67,34 @@ function channelScope(origin: Origin, axis: string): Scope | undefined {
   return origin.scopes.find((scope) => scope.path === author);
 }
 
-function domainScope(origin: Origin, axis: Axis): Scope | undefined {
-  // Channels inherit whole. A local y without a scale replaces a parent's y.
+function domainScope(
+  origin: Origin,
+  axis: Axis,
+  breakpoint: Breakpoint,
+  key: DomainKey,
+): Scope | undefined {
+  const leaf = origin.scopes[0];
+  const override = valueAt(leaf.node, ['overrides', breakpoint]);
+  const tokens = ['encoding', axis, 'scale', key];
+  if (override && typeof override === 'object' && valueAt(override, tokens) !== undefined)
+    return { node: override, path: `${leaf.path}/overrides/${breakpoint}` };
   const scope = channelScope(origin, axis);
-  const scale = valueAt(scope?.node, ['encoding', axis, 'scale']) as
-    | Record<string, unknown>
-    | undefined;
-  if (scale?.domain || scale?.domainMin !== undefined || scale?.domainMax !== undefined)
-    return scope;
+  if (scope && valueAt(scope.node, tokens) !== undefined) return scope;
+}
+
+const bounds = ['domain', 'domainMin', 'domainMax'] as const;
+
+function domainAuthors(leaves: Origin[], axis: Axis, prepared: PreparedChart[]) {
+  const owners = new Map<string, ScaleConfig>();
+  for (const [index, leaf] of prepared.entries()) {
+    const config = leaf.chartSpec.encoding[axis]?.scale;
+    if (!config) continue;
+    for (const key of bounds) {
+      const owner = domainScope(leaves[index], axis, leaf.breakpoint, key);
+      if (owner) owners.set(owner.path, { ...owners.get(owner.path), [key]: config[key] });
+    }
+  }
+  return owners;
 }
 
 /** Route checks from synthetic compile inputs back to the document the reader can edit. */
@@ -81,7 +113,12 @@ export function layerDiagnosticRouter(spec: LayerDocument, emit: CompileOptions[
     return root;
   }
 
-  return (index: number, from: 'leaf' | 'figure' | 'both', sharedDomains: DomainSources = {}) => {
+  const route = (
+    index: number,
+    from: 'leaf' | 'figure' | 'both',
+    sharedDomains: DomainSources = {},
+    breakpoint?: Breakpoint,
+  ) => {
     const origin = leaves[index];
     const { scopes } = origin;
     const leaf = scopes[0];
@@ -99,11 +136,12 @@ export function layerDiagnosticRouter(spec: LayerDocument, emit: CompileOptions[
       let scope = scopeFor(tokens);
       if (report.code === 'data.outside-domain') {
         const axis = tokens[1] === 'x' ? 'x' : 'y';
-        const source = sharedDomains[axis];
-        const owner =
-          domainScope(origin, axis) ??
-          (source === undefined ? undefined : domainScope(leaves[source], axis));
-        // Inferred unions and dual-axis alignment also write synthetic domains.
+        // Shared bounds are checked separately against the actual authors below.
+        if (sharedDomains[axis]) return;
+        const width = valueAt(leaf.node, ['width']);
+        const active =
+          breakpoint ?? getBreakpoint(typeof width === 'number' ? width : report.viewport.width);
+        const owner = bounds.map((key) => domainScope(origin, axis, active, key)).find(Boolean);
         if (!owner) return;
         scope = owner;
       }
@@ -137,4 +175,33 @@ export function layerDiagnosticRouter(spec: LayerDocument, emit: CompileOptions[
       } else emit({ ...diagnostic, path });
     };
   };
+
+  // A synthesized pair can have two different authors. Check their original
+  // constraints separately so a clipped maximum never blames the minimum.
+  function shared(layout: ChartLayout, sources: DomainSources) {
+    for (const axis of ['x', 'y'] as const) {
+      const prepared = sources[axis];
+      if (!prepared) continue;
+      const owners = domainAuthors(leaves, axis, prepared);
+      for (const [prefix, bound] of owners) {
+        for (const { chartSpec, expandedSpec } of prepared) {
+          const channel = chartSpec.encoding[axis];
+          if (!channel || channel.scale?.clip) continue;
+          const encoding = { ...chartSpec.encoding, [axis]: { ...channel, scale: bound } };
+          const spec = {
+            ...(expandedSpec as ChartSpec),
+            data: chartSpec.data,
+            encoding,
+          } as ChartSpec;
+          const report = outsideDomainDiagnostics(spec, layout).find(
+            (d) => d.path === `/encoding/${axis}/scale`,
+          );
+          if (!report) continue;
+          emit?.({ ...report, path: prefix + report.path });
+          break;
+        }
+      }
+    }
+  }
+  return Object.assign(route, { shared });
 }

@@ -234,16 +234,20 @@ describe('channel-level legend on color', () => {
     expect(result.legends).toEqual([]);
   });
 
-  it('a channel legend config merges into the top-level legend, top level winning', () => {
-    const result = expandSpecSugar({
-      ...base,
-      legend: { position: 'bottom' },
-      encoding: {
-        ...base.encoding,
-        color: { field: 'group', type: 'nominal', legend: { position: 'top', columns: 2 } },
-      },
-    });
-    expect(result.legend).toEqual({ position: 'bottom', columns: 2 });
+  it('reports conflicting positions at the channel rather than dropping one', () => {
+    expect(() =>
+      compileChart(
+        {
+          ...base,
+          legend: { position: 'bottom' },
+          encoding: {
+            ...base.encoding,
+            color: { field: 'group', type: 'nominal', legend: { position: 'top' } },
+          },
+        },
+        OPTIONS,
+      ),
+    ).toThrow('/encoding/color/legend/position');
   });
 });
 

@@ -2,7 +2,6 @@ import type {
   CompileOptions,
   EncodingChannel,
   LayoutStrategy,
-  LegendEntry,
   Mark,
   Rect,
 } from '@opendata-ai/openchart-core';
@@ -31,8 +30,6 @@ export interface LeafContext {
   budget?: FigureBudget;
   /** The layout plan the budget was resolved from (provisional plot height). */
   plan?: LayoutPlan;
-  /** Eligible entries collected from transformed rows before per-leaf truncation. */
-  categoricalLegend?: { entries: LegendEntry[]; config: NormalizedChartSpec['legend'] };
 }
 
 /**
@@ -63,8 +60,8 @@ export interface InternalCompileOptions extends CompileOptions {
    * charts because the layer layout concatenates marks from several compiles.
    */
   layered?: boolean;
-  /** Complete eligible categorical legend for an independent-layer figure. */
-  categoricalLegend?: { entries: LegendEntry[]; config: NormalizedChartSpec['legend'] };
+  /** Measure both figure guides from the prepared leaves before freezing the plot. */
+  layerGuides?: NormalizedChartSpec[];
   /** Right-margin reserve for a dual-axis secondary y-axis. */
   rightAxisReserve?: number;
   /** Share the measured title band between independent y-axis headers. */

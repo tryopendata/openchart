@@ -985,7 +985,7 @@ function stackedBarScale(
     return [
       {
         ...value,
-        scale: { ...scale, domain: applyDomainEnds([0, 1], scale), nice: false },
+        scale: { ...scale, domain: scale?.domain ?? applyDomainEnds([0, 1], scale), nice: false },
         axis:
           axis === false || axis?.format
             ? axis
@@ -998,7 +998,7 @@ function stackedBarScale(
   const total = largestStack(data, category, value.field, partition);
   if (stack === 'center') {
     const half = total / 2;
-    const domain = applyDomainEnds([-half, half], scale);
+    const domain = scale?.domain ?? applyDomainEnds([-half, half], scale);
     return [{ ...value, scale: { ...scale, domain, zero: true } }, domainData];
   }
   // Keep the original rows for the negative extent and include the tallest stack.
