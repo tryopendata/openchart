@@ -76,7 +76,7 @@ function setupCodeCopy() {
     status.className = "sr-only";
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
-    (frame.querySelector(".code-frame-bar") ?? frame).append(button, status);
+    (frame.querySelector(".code-frame-actions") ?? frame).append(button, status);
     const title = frame.querySelector("pre")?.dataset.title;
     wireCopyButton(button, {
       read: () => code.textContent ?? "",

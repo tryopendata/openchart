@@ -115,7 +115,7 @@ export const codeFrames = {
         children.push(
           element(label.length ? "figcaption" : "div", { className: ["code-frame-bar"] }, [
             ...label,
-            link,
+            element("div", { className: ["code-frame-actions"] }, [link]),
           ]),
         );
       } else if (typeof title === "string") {

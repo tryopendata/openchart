@@ -108,3 +108,29 @@ test("every figure's spec file is served as JSON", async ({ page, request }) => 
     expect(await response.json(), src).toHaveProperty("data");
   }
 });
+
+test("a failed copy keeps both actions together and the live status visually hidden", async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+    document.execCommand = () => false;
+  });
+  await page.goto("/docs/correlation/bubble-playback/");
+  const frame = page.locator(".code-frame").filter({ hasText: "gapminder.json" });
+  const button = frame.getByRole("button");
+  await page.evaluate(() => document.fonts.ready);
+  for (const width of [400, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await button.click();
+    await expect(button).toHaveText("Copy failed");
+    await expect(frame.getByRole("status")).toContainText("Copy failed");
+    const link = await frame.getByRole("link").boundingBox();
+    const copy = await button.boundingBox();
+    const status = await frame.getByRole("status").boundingBox();
+    if (!link || !copy || !status) throw new Error("Missing example actions or status");
+    expect.soft(copy.y).toBeCloseTo(link.y, 0);
+    expect.soft(copy.x).toBeGreaterThan(link.x + link.width);
+    expect.soft(status.width).toBeLessThanOrEqual(1);
+  }
+});

@@ -343,10 +343,18 @@ h1 {
 }
 
 .code-frame-bar > :where(span) {
-  @apply mr-auto py-2 max-[400px]:w-full;
+  @apply mr-auto py-2;
 }
 
-.code-frame-bar > .demo-playground-link {
+.code-frame-actions {
+  @apply ml-auto flex items-center gap-4;
+}
+
+.code-frame-actions:only-child {
+  @apply w-full;
+}
+
+.code-frame-actions > .demo-playground-link {
   @apply m-0 inline-flex h-9 items-center font-sans text-sm;
 }
 
@@ -367,12 +375,8 @@ h1 {
   @apply bg-canvas absolute top-0 right-0 px-4;
 }
 
-.code-frame-bar > .copy-button {
+.code-frame-actions > .copy-button {
   @apply ml-auto min-w-12;
-}
-
-.code-frame-bar > span ~ .copy-button {
-  @apply min-[400px]:ml-0;
 }
 
 .code-frame:has(figcaption) > .copy-button {

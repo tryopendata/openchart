@@ -59,6 +59,8 @@ The integration pass also restores all twelve GDP country labels in the gallery 
 - Anchored the Network host, set its scale on mount, and preserved its last visible scale while filtered out. Added a theme and teardown test.
 - Normalized the language of Vue and Svelte scripts before looking up the parser.
 
+The scoped recheck confirmed all five fixes. It caught a narrow-screen wrap when copying fails and a title style that reached the live status. Grouped the two controls so they wrap together and isolated the status from the title styles. Checked the failure state at 320, 390 and 400px.
+
 ## Follow-ups
 
 None.
