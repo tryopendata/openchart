@@ -31,7 +31,7 @@ export const HERO_SPOTLIGHTS = ["all", ...HERO_FUELS] as const;
 /** Identifier for the active spotlight in the hero desk. */
 export type HeroSpotlight = (typeof HERO_SPOTLIGHTS)[number];
 
-/** Sources ordered by descending 2023 share so stacked bands and facets rank top-down. */
+/** Descending 2023 share, breaking the Solar/Hydro tie in the stack and facets. */
 export const SOURCE_ORDER: readonly HeroFuel[] = [
   "Gas",
   "Nuclear",
@@ -93,22 +93,25 @@ const HEADLINES: Record<HeroSpotlight, string> = {
   Hydro: "Hydro edged down from 6.6% to 5.8% as wind and solar caught up",
 };
 
-const callout = (x: string, y: number, text: string, dx: number, dy: number): TextAnnotation => ({
+// Keep the right edge left of the endpoint rings. The single-line notes sit
+// in the gap between gas and coal, even when a phone wraps the headline.
+const callout = (x: string, y: number, text: string, dy: number): TextAnnotation => ({
   type: "text",
   x,
   y,
   text,
   connector: true,
-  offset: { dx, dy },
+  anchor: "left",
+  offset: { dx: 18, dy },
 });
 
 const CALLOUTS: Record<HeroFuel, TextAnnotation> = {
-  Coal: callout("2023", 16.2, "Down **15 pts**\nin seven years", -76, -54),
-  Gas: callout("2023", 43.5, "**43.5%** in 2023\n+8.7 pts", -76, 34),
-  Nuclear: callout("2023", 18.6, "**18.6%** in 2023\n#2 source", -76, -44),
-  Wind: callout("2022", 10.4, "Passed **10%**\nin 2022", -48, -38),
-  Solar: callout("2023", 5.8, "**4x** share\n1.4% to 5.8%", -76, -46),
-  Hydro: callout("2023", 5.8, "**5.8%** in 2023\n−0.8 pts", -76, -46),
+  Coal: callout("2023", 16.2, "**−15 pts**", -77),
+  Gas: callout("2023", 43.5, "**+8.7 pts**", 82),
+  Nuclear: callout("2023", 18.6, "**18.6%**", -64),
+  Wind: callout("2022", 10.4, "**10.4%**", -114),
+  Solar: callout("2023", 5.8, "**4×** share", -140),
+  Hydro: callout("2023", 5.8, "**−0.8 pts**", -140),
 };
 
 const MIX_ROWS: MixRow[] = electricityMixMatrix.data
@@ -174,7 +177,12 @@ function buildFacetsSpec(spotlight: HeroSpotlight): ChartSpec {
     chrome: chartChrome(spotlight),
     encoding: {
       x: YEAR_CHANNEL,
-      y: { field: "share", type: "quantitative", scale: { domain: [0, 50] }, axis: SHARE_Y_AXIS },
+      y: {
+        field: "share",
+        type: "quantitative",
+        scale: { domain: [0, 50] },
+        axis: { ...SHARE_Y_AXIS, tickPosition: "gutter" },
+      },
       color: colorChannel(spotlight),
       facet: { field: "source", type: "nominal", columns: 3, sort: null },
     },
@@ -196,8 +204,12 @@ function buildAreaSpec(spotlight: HeroSpotlight): ChartSpec {
         axis: { title: "Share of six-source mix", format: ".0%", grid: true },
       },
       color: colorChannel(spotlight),
+      // Sort by the last year so highlighting only changes the paint, never the stack.
+      order: { field: "share", type: "quantitative", sort: "descending" },
     },
-    legend: spotlight === "all" ? { show: false } : { position: "top" },
+    // Reserve the widest source name even when only the focused band is labelled.
+    frame: { right: 100 },
+    legend: { show: false },
     endpointLabels: { content: "label" },
   };
 }
