@@ -30,7 +30,7 @@ import { resolveHeadlessPaint } from './compile/headless-paint';
 import { compileLayer as compileLayerImpl } from './compile/layer';
 import type { LayerDocument } from './compile/layer-diagnostics';
 import { applySpecSize } from './compile/prepare';
-import { emitSpecWarnings, expandCheckedSpecSugar } from './compile/spec-sugar';
+import { emitSpecWarnings, expandLayerDocument } from './compile/spec-sugar';
 import {
   reportThemeSources,
   requestedViewport,
@@ -185,7 +185,7 @@ function assertLayerInput(spec: unknown): asserts spec is Record<string, unknown
  */
 function expandLayer(spec: Record<string, unknown>, options: CompileOptions) {
   const warnings: string[] = [];
-  const expanded = expandCheckedSpecSugar(spec, warnings);
+  const expanded = expandLayerDocument(spec, warnings);
   emitSpecWarnings(warnings, options.onWarn);
   return expanded;
 }

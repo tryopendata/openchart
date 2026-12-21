@@ -190,11 +190,14 @@ function uniqueFieldStrings(data: DataRow[], field: string): string[] {
  * - 'descending': sort descending
  * - null | undefined: preserve data order (no sorting)
  *
- * VL sort forms ('-y', value arrays, { field, op, order }) are resolved into
- * an explicit scale.domain by the pre-validation sugar expansion; any that
- * reach this point fall back to data order.
+ * Preparation turns reducer-based ordering into a list ranked on transformed
+ * observations. Keep only present levels, then any unlisted levels in data order.
  */
 export function applyCategoricalSort(values: string[], sort: EncodingChannel['sort']): string[] {
+  if (Array.isArray(sort)) {
+    const remaining = new Set(values);
+    return [...sort.filter((value) => remaining.delete(String(value))).map(String), ...remaining];
+  }
   if (sort !== 'ascending' && sort !== 'descending') return values;
 
   const sorted = [...values].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));

@@ -1,7 +1,10 @@
+import { reservedFields } from '../compiler/generated-fields';
 import { assertMarkOptions } from '../compiler/mark-options';
 import { collectRemovedSpecErrors, distributionGroupFields } from '../compiler/removed-spec-fields';
 import { invalidSpecError } from '../compiler/validation/collect';
 import { hasTimeEncoding, playbackWithoutTimeWarning } from '../playback/time-spec';
+import { expandChannelLegends } from './channel-legend';
+import { expandInlineMeasures } from './inline-measures';
 import { SOURCE_MARK_TYPE, type SourceMarkSpec } from './source-mark';
 /**
  * Pre-validation spec sugar expansion.
@@ -37,7 +40,6 @@ import { SOURCE_MARK_TYPE, type SourceMarkSpec } from './source-mark';
 
 import type {
   AggregateOp,
-  AggregateTransform,
   BinParams,
   BinTransform,
   DataRow,
@@ -300,7 +302,6 @@ function expandChannelSugar(
   const updated: Record<string, unknown> = { ...encoding };
   let changed = false;
   let markExtra: Record<string, unknown> | undefined;
-  let legendMerge: Record<string, unknown> | undefined;
 
   // Bare value defs (VL `color: { value }`) -> mark-level properties
   if (markType) {
@@ -320,21 +321,6 @@ function expandChannelSugar(
       delete updated[channel];
       changed = true;
     }
-  }
-
-  // Channel-level legend on color: `null` hides, a config merges (VL idiom)
-  const colorCh = updated.color as Record<string, unknown> | undefined;
-  if (
-    colorCh &&
-    typeof colorCh === 'object' &&
-    'legend' in colorCh &&
-    colorCh.legend !== undefined
-  ) {
-    legendMerge =
-      colorCh.legend === null ? { show: false } : (colorCh.legend as Record<string, unknown>);
-    const { legend: _legend, ...rest } = colorCh;
-    updated.color = rest;
-    changed = true;
   }
 
   for (const channel of Object.keys(updated)) {
@@ -438,86 +424,10 @@ function expandChannelSugar(
     // Explicit mark-level values win over expanded channel constants
     result.mark = { ...markExtra, ...markDef };
   }
-  if (legendMerge) {
-    // Top-level legend keys win over the channel-level config
-    result.legend = { ...legendMerge, ...(spec.legend as Record<string, unknown> | undefined) };
-  }
   return result;
 }
 
 // ---------------------------------------------------------------------------
-// Count aggregate without a field (VL histogram idiom)
-// ---------------------------------------------------------------------------
-
-/** Channels whose fields group the count aggregate (mirrors VL's implicit groupby). */
-const COUNT_GROUP_CHANNELS = [
-  'x',
-  'x2',
-  'y',
-  'y2',
-  'color',
-  'detail',
-  'strokeDash',
-  'facet',
-  'row',
-  'column',
-] as const;
-
-/**
- * Desugar `{ aggregate: 'count' }` (no field) on x/y into an explicit
- * aggregate transform grouped by the other encoded fields, rewriting the
- * channel to the `__count` output field (VL's own convention). Runs after
- * bin/timeUnit expansion so binned fields participate in the groupby, and the
- * transform is appended after user transforms so it counts filtered rows.
- */
-function expandCountAggregate(
-  spec: Record<string, unknown>,
-  inherited?: Record<string, unknown>,
-): Record<string, unknown> {
-  const encoding = spec.encoding as Record<string, unknown> | undefined;
-  if (!encoding && !inherited) return spec;
-
-  const updated: Record<string, unknown> = { ...encoding };
-  let countTransform: AggregateTransform | undefined;
-
-  for (const channel of ['x', 'y'] as const) {
-    // Resolve an inherited count on each leaf, where overrides determine its groups.
-    const source = Object.hasOwn(updated, channel) ? updated : inherited;
-    const ch = source?.[channel] as Record<string, unknown> | undefined;
-    if (!ch || typeof ch !== 'object' || Array.isArray(ch)) continue;
-    if (ch.aggregate !== 'count' || ch.field != null) continue;
-
-    const groupby: string[] = [];
-    for (const other of COUNT_GROUP_CHANNELS) {
-      if (other === channel) continue;
-      // Grouping happens before flattening. Keep the channel on the layer that
-      // authored it so later validation can still locate the original field.
-      const source = Object.hasOwn(updated, other) ? updated : inherited;
-      const otherCh = source?.[other] as Record<string, unknown> | undefined;
-      if (otherCh && typeof otherCh === 'object' && typeof otherCh.field === 'string') {
-        if (!groupby.includes(otherCh.field)) groupby.push(otherCh.field);
-      }
-    }
-
-    countTransform = { aggregate: [{ op: 'count', field: '__count', as: '__count' }], groupby };
-    const { aggregate: _aggregate, ...rest } = ch;
-    updated[channel] = {
-      ...rest,
-      field: '__count',
-      type: ch.type ?? 'quantitative',
-      title: ch.title ?? 'Count',
-    };
-  }
-
-  if (!countTransform) return spec;
-  const existing = (spec.transform as Transform[] | undefined) ?? [];
-  return { ...spec, encoding: updated, transform: [...existing, countTransform] };
-}
-
-// ---------------------------------------------------------------------------
-// Sort-by-value resolution (VL '-y', value arrays, { field, op, order })
-// ---------------------------------------------------------------------------
-
 /**
  * Resolve VL sort forms on categorical channels into an explicit
  * `scale.domain`, which the scale builders already honor. Canonical
@@ -858,13 +768,40 @@ function expandChartSugar(
   out = stripIgnoredKeys(out, warnings);
   out = applyFixedSizeDefault(out);
   out = expandChannelSugar(out, warnings);
+  if (
+    Object.values((out.encoding ?? {}) as object).some(
+      (ch) => ch && typeof ch === 'object' && 'legend' in ch,
+    )
+  )
+    out = expandChannelLegends(out);
   out = expandHistogramMark(out);
   out = expandDensityMark(out);
   out = expandEncodingSugar(out, inheritedData);
   out = resolveSortSugar(out, inheritedData);
-  out = expandCountAggregate(out, inheritedEncoding);
+  const channels = { ...inheritedEncoding, ...(out.encoding as object) };
+  if (Object.values(channels).some((ch) => ch && typeof ch === 'object' && 'aggregate' in ch)) {
+    out = expandInlineMeasures(
+      { ...out, encoding: channels },
+      reservedFields(
+        (out.data ?? inheritedData ?? []) as DataRow[],
+        (out.transform ?? []) as Transform[],
+      ),
+    );
+  }
   out = applyHistogramNormalize(out);
   return out;
+}
+
+/** Leave each leaf authored until the compiler has resolved its scope and width. */
+export function expandLayerDocument(
+  spec: Record<string, unknown>,
+  warnings: string[],
+): Record<string, unknown> {
+  const root = stripIgnoredKeys(expandTopLevelTitle(unwrapDataValues(spec)), warnings);
+  const layer = (root.layer as Record<string, unknown>[]).map((child) =>
+    Array.isArray(child.layer) ? expandLayerDocument(child, warnings) : unwrapDataValues(child),
+  );
+  return { ...root, layer };
 }
 
 function expandLayerSugar(

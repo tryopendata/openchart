@@ -11,6 +11,7 @@ import { hasTimeEncoding } from '../../playback/time-spec';
 import { downsampleErrors } from '../../transforms/downsample';
 import { isWindowFrame, windowFrameErrorDetail } from '../../transforms/window-frame';
 import { windowOffsetErrors } from '../../transforms/window-offset';
+import { validateMeasures } from '../measure-plan';
 import {
   densityOrderFieldError,
   isAreaOrderMark,
@@ -29,6 +30,7 @@ import {
   VALID_FIELD_TYPES,
 } from './helpers';
 import { validateLabelPlacement } from './label-placement';
+import { validateChannelLegends } from './legend';
 import {
   validateArcRadius,
   validateCalendarSpec,
@@ -206,6 +208,10 @@ function validateChartBody(
 
   const rules = MARK_ENCODING_RULES[markType as MarkType];
   const encoding = spec.encoding as Record<string, unknown>;
+  if (Object.values(encoding).some((ch) => ch && typeof ch === 'object' && 'aggregate' in ch))
+    validateMeasures(spec, errors);
+  if (Object.values(encoding).some((ch) => ch && typeof ch === 'object' && 'legend' in ch))
+    validateChannelLegends(spec, errors);
   const dataColumns = new Set(Object.keys(firstRow as Record<string, unknown>));
   const columnList = [...dataColumns];
   const availableColumns = columnList.join(', ');

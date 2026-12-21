@@ -18,6 +18,7 @@ Keep core types independent. Engine owns validation, immutable input planning an
 
 ### Phase 1: Complete figures and safe public boundaries
 Scaffold: 974c0a3f
+Tag: v10-contract-phase-1
 
 Demo: bun run test -- figure-routing renderer-lifetime authored-offsets point-fit
 Test cases: full nested line and points through both compilers with diagnostics, first-leaf inspection warning, rejection of faceted overlays at the author, root and child zero reference lines, structured fixes, wrong families. Exercise all four offsets at zero, one, either edge and invalid integers. Check missing roles, unknown questions and generated figures. Clear and dispose nested identical and stale overrides, reach all keys, reject unknowns. Check explicit fit on and off, bar fill and overall alpha in both orientations and exports.
@@ -48,20 +49,21 @@ Implement E paint and explicit regression only. Include both orientations and ou
 Integration owns routing, inspection warnings, facet rejection, actionable suggestions and public re-exports. Run each filtered suite, typecheck, lint and the full gate.
 
 ### Phase 2: Ordered observations and shared coordinates
+Scaffold: pending
 
 Depends on: phase 1
 Demo: compile recipe 10 and compare with a grouped transform, then overlay points on a categorical line.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/engine/src/compiler/validation/chart.ts, packages/engine/src/compiler/validation/effective-encoding.ts, packages/engine/src/compiler/validation/mark-rules.ts, packages/engine/src/compiler/validation/position-types.ts, packages/engine/src/compiler/validation/transform-fields.ts, packages/engine/src/compiler/validation/__tests__/, packages/engine/src/compiler/__tests__/, packages/engine/src/transforms/columns.ts, packages/engine/src/transforms/__tests__/columns.test.ts, packages/core/src/types/encoding.ts, packages/core/src/helpers/spec-builders.ts, packages/core/src/helpers/__tests__/ | C E | packages/engine/src/compile/__tests__/chart-columns.test.ts | astra | pending | | ordered column effects and compatible marks |
+| a | M | packages/engine/src/compiler/validation/chart.ts, packages/engine/src/compiler/validation/effective-encoding.ts, packages/engine/src/compiler/validation/mark-rules.ts, packages/engine/src/compiler/validation/position-types.ts, packages/engine/src/compiler/validation/transform-fields.ts, packages/engine/src/compiler/validation/__tests__/, packages/engine/src/compiler/__tests__/, packages/engine/src/transforms/columns.ts, packages/engine/src/transforms/__tests__/columns.test.ts, packages/core/src/types/encoding.ts, packages/core/src/helpers/spec-builders.ts, packages/core/src/helpers/__tests__/ | C E | packages/engine/src/compile/__tests__/chart-columns.test.ts, packages/engine/src/compile/__tests__/stem-size.test.ts | astra | pending | | ordered column effects and compatible marks |
 | b | M | packages/engine/src/compile/layer.ts, packages/engine/src/compile/layer-scales.ts, packages/engine/src/compile/layer-domain.ts, packages/engine/src/compile/internal-options.ts, packages/engine/src/layout/scales.ts, packages/engine/src/compile/layer-diagnostics.ts, packages/engine/src/compiler/validation/layer.ts, packages/engine/src/compiler/validation/layer-resolution.ts, packages/engine/src/compile/__tests__/shared-coordinates.test.ts, packages/engine/src/__tests__/compile-layer-dual-axis.test.ts, packages/engine/src/__tests__/compile-layer-flatten.test.ts, packages/engine/src/__tests__/compile-layer.test.ts, packages/engine/src/__tests__/compile-layer.test-support.ts | C E | packages/engine/src/compile/__tests__/layer-centers.test.ts | astra | pending | | aligned positions |
 | c | M | packages/engine/src/compile/inline-measures.ts, packages/engine/src/compiler/measure-plan.ts, packages/engine/src/compiler/measure-fields.ts, packages/engine/src/compile/__tests__/inline-measures.test.ts, packages/engine/src/compile/__tests__/inline-grouping.test.ts | D | packages/engine/src/compile/__tests__/regional-totals.test.ts | astra | pending | | one grouped operation |
 | d | M | packages/engine/src/legend/, packages/engine/src/layout/plan.ts, packages/engine/src/layout/budget.ts, packages/engine/src/compile/channel-legend.ts, packages/engine/src/compiler/validation/legend.ts, packages/engine/src/compile/__tests__/channel-legend.test.ts | E | packages/engine/src/compile/__tests__/guide-visibility.test.ts | astra | pending | | independent guide visibility |
 
 #### Lane a brief
 
-Implement C ordered input and output fields with transform type evidence, sparse inference, mark compatibility and E bar orientation. Use the explicit rejection fallback in E for ordinary category intervals and preserve binned bars. Keep validation hooks for measurements and legends. Check all overrides including field, scale and type changes. Mutations include reading row zero alone, accepting a dropped pre-aggregate column or a mismatched inferred theta. Check positional columns, earlier aliases, nested predicates and both orientations.
+Implement C ordered input and output fields with transform type evidence, sparse inference, mark compatibility and E bar orientation. Use the explicit rejection fallback in E for ordinary category intervals and preserve binned bars. Reject mark.size and encoding.size on both circle and lollipop with a point repair. Keep validation hooks for measurements and legends. Check all overrides including field, scale and type changes. Mutations include reading row zero alone, accepting a dropped pre-aggregate column or a mismatched inferred theta. Check positional columns, earlier aliases, nested predicates and both orientations.
 
 #### Lane b brief
 
