@@ -75,3 +75,22 @@ it('uses neutral paint for the recession and aligns the narrow label with its le
   expect(band.bounds!.y + band.bounds!.height).toBeLessThanOrEqual(area.y);
   expect(band.label!.style).toMatchObject({ fontSize: 12, fontWeight: 500, textAnchor: 'start' });
 });
+
+it('counts the area and its outline as a single series even with a contrasting stroke', () => {
+  const layout = compileChart(
+    {
+      ...hero,
+      mark: { type: 'area', fill: '#c06300', stroke: '#494a53' },
+      annotations: [hero.annotations![3]],
+    },
+    size,
+  );
+  const area = layout.marks.find((mark) => mark.type === 'area')!;
+  expect(area.fill).toBe('#c06300');
+  expect(layout.annotations[0].dot).toMatchObject({
+    radius: 4,
+    fill: area.fill,
+    stroke: '#ffffff',
+    strokeWidth: 2,
+  });
+});

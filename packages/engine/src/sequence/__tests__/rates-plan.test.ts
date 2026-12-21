@@ -158,14 +158,14 @@ it('reports responsive warnings at the authored definition, even for a subset of
   );
 });
 
-it('places a label clear of a line crossing the frame with both observations off screen', () => {
+function crossingWindow(noteY: number) {
   const base = rates(true);
   base.data = ['2024-01-01', '2024-02-01'].map((date) => ({ Date: date, Region: 'A', Rate: 50 }));
   base.encoding.y!.scale = { domain: [0, 100] };
   const plan = value(
     prepareSequence(base, {
       version: 1,
-      annotations: [{ id: 'a', type: 'text', text: 'January note', x: '2024-01-13', y: 40 }],
+      annotations: [{ id: 'a', type: 'text', text: 'January note', x: '2024-01-13', y: noteY }],
       steps: [
         {
           atMs: 1,
@@ -179,7 +179,23 @@ it('places a label clear of a line crossing the frame with both observations off
       ],
     }),
   );
-  const target = value(plan.resolveStep('step'));
+  return value(plan.resolveStep('step'));
+}
+
+it('matches the marker to the visible line with both observations off screen', () => {
+  const target = crossingWindow(50);
+  const line = target.drawMarks.find((m) => m.type === 'line')!;
+  expect(target.layout.annotations[0].dot).toMatchObject({
+    radius: 4,
+    fill: line.stroke,
+    stroke: '#ffffff',
+    strokeWidth: 2,
+  });
+  expect(target.layout.marks.find((m) => m.type === 'line')!.points).toEqual([]);
+});
+
+it('places a label clear of a line crossing the frame with both observations off screen', () => {
+  const target = crossingWindow(40);
   const y = target.drawMarks.find((m) => m.type === 'line')!.points[0].y;
   const bounds = target.layout.annotations[0].label!.bounds;
   expect(bounds.y > y || bounds.y + bounds.height < y).toBe(true);
