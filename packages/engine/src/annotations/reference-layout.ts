@@ -411,3 +411,13 @@ export function placeReferenceLabel(
     );
   }
 }
+
+/** Place an admitted band in its packed row. Otherwise keep the inside label. */
+export function placeBandLabel(
+  _range: ResolvedAnnotation,
+  _area: Rect,
+  _container: Rect,
+  _reserve: ReferenceReserve,
+  _measure: AnnotationMeasureTextFn,
+  _warn?: (message: string) => void,
+): void {}

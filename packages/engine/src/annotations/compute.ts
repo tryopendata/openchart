@@ -3,6 +3,7 @@ import { rememberAnnotationGeometry } from './edit-context';
 import {
   defaultReferenceContainer,
   NO_REFERENCE_RESERVE,
+  placeBandLabel,
   placeReferenceLabel,
   type ReferenceLanes,
   type ReferenceReserve,
@@ -208,6 +209,7 @@ export function computeAnnotations(
           ctx.isDark,
           ctx.fontFamily,
           ctx.colors,
+          ctx.explicitRangeFill,
         );
         break;
       case 'refline':
@@ -243,6 +245,15 @@ export function computeAnnotations(
       // nothing), so carry the spec index along -- it's the only stable way back
       // to the authored annotation from here on (reference lanes key on it too).
       resolved.specIndex = specIndex;
+      if (annotation.type === 'range' && resolved.label)
+        placeBandLabel(
+          resolved,
+          ctx.chartArea,
+          ctx.referenceContainer ?? defaultReferenceContainer(ctx.svg, ctx.topBound),
+          referenceReserve,
+          ctx.measure,
+          ctx.onWarn,
+        );
       if (annotation.type === 'refline' && annotation.labelPlacement)
         placeReferenceLabel(
           annotation,
