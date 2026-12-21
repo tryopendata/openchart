@@ -43,6 +43,25 @@ test("a standalone example opens its chart without leaving Getting started", asy
   await playground.close();
 });
 
+test("a titled MDX example keeps the playground action within its label", async ({ page }) => {
+  await page.goto("/docs/behavior/motion/");
+  const frame = page.locator(".code-frame").filter({ hasText: "fluid.json" });
+  const link = frame.getByRole("link", { name: "Open in playground" });
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(frame.getByRole("button", { name: "Copy" })).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  const bounds = await link.evaluate((anchor) => {
+    const label = document.createRange();
+    label.selectNodeContents(anchor);
+    const action = anchor.getBoundingClientRect();
+    return { width: action.width, text: label.getBoundingClientRect().width };
+  });
+  expect(bounds.width).toBeCloseTo(bounds.text, 0);
+  const playground = await openExample(page, link);
+  await expect(playground.locator("[data-playground-stage]")).toContainText("India");
+  await playground.close();
+});
+
 test("Open in playground on a catalog demo opens the same chart with the site theme", async ({
   page,
 }) => {

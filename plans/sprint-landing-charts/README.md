@@ -30,6 +30,7 @@ No second feature phase. Library-wide default changes, a redesign and deployment
 
 ### Phase 1: Landing chart fixes (MVP)
 Scaffold: 799ea9de31f97898996c9870c5005c847f5eca67
+Tag: landing-charts-phase-1
 
 Demo: `cd site && make dev` and check the forms and tiles listed above.
 
@@ -49,6 +50,14 @@ The integration pass also restores all twelve GDP country labels in the gallery 
 - Checked all 38 standalone links in Chromium and tightened the docs toolbar at 320px to fit the Copied state.
 - Base 74fb11aa. Use the existing stack order from All and the built-in y-axis gutter.
 - Review corrected the wall stylesheet path and added checks for 540px phone charts, auto-height facets and resizing a settled graph.
+
+### Gemini Neon review
+
+- Restricted the playground link to its label and put it in one toolbar with the optional title and Copy. The desktop hit area measured 669px for a 127px label before the fix.
+- Added tests for the blog exclusion and for opening the titled Motion example through the MDX build.
+- Applied minimum gallery heights independently of row shape and checked both static sizes.
+- Anchored the Network host, set its scale on mount, and preserved its last visible scale while filtered out. Added a theme and teardown test.
+- Normalized the language of Vue and Svelte scripts before looking up the parser.
 
 ## Follow-ups
 

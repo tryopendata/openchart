@@ -133,10 +133,16 @@ function mountNetworkTile(
   host.style.width = `${width}px`;
   host.style.height = `${width * 0.75}px`;
   host.style.position = "absolute";
+  host.style.top = "0px";
+  host.style.left = "0px";
   host.style.transformOrigin = "top left";
   const graph = createGraph(host, spec, { ...options, initialZoom: 1.27 });
+  const fitTile = (available: number) => {
+    if (available > 0) host.style.scale = String(available / width);
+  };
+  fitTile(stage.getBoundingClientRect().width);
   const observer = new ResizeObserver((entries) => {
-    for (const entry of entries) host.style.scale = String(entry.contentRect.width / width);
+    for (const entry of entries) fitTile(entry.contentRect.width);
   });
   observer.observe(stage);
   return {

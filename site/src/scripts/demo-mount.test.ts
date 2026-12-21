@@ -5,6 +5,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { gdpRace } from "../demos/change-over-time/race";
 import { fixtureBar } from "../demos/fixtures/bar";
 import { fixtureTable } from "../demos/fixtures/table";
+import { clusteredGraph } from "../demos/flow/graph";
 import { basicChoropleth } from "../demos/maps/choropleth";
 import { DEMO_CLASS } from "../lib/demo/markup";
 import { DemoMountError, mountDemo } from "./demo-mount";
@@ -209,4 +210,49 @@ describe("a map demo", () => {
     );
     expect(stage.querySelector("svg")).toBe(svg);
   });
+});
+
+it("fits Network from the first frame, keeps its scale while hidden and stops observing on teardown", () => {
+  const stage = document.createElement("div");
+  stage.setAttribute("data-vocabulary-tile", "flow/graph-clusters");
+  stage.innerHTML = '<p class="demo-placeholder">Network</p>';
+  stage.getBoundingClientRect = () => new DOMRect(0, 0, 160, 120);
+  const watching = new Set<(width: number) => void>();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      readonly deliver: (width: number) => void;
+      constructor(callback: (entries: { contentRect: DOMRect }[]) => void) {
+        this.deliver = (width) =>
+          callback([{ contentRect: new DOMRect(0, 0, width, width * 0.75) }]);
+      }
+      observe(element: Element) {
+        if (element === stage) watching.add(this.deliver);
+      }
+      disconnect() {
+        watching.delete(this.deliver);
+      }
+    },
+  );
+  onTestFinished(() => {
+    vi.unstubAllGlobals();
+  });
+  const live = mountDemo(stage, clusteredGraph.spec, { dark: false, entrance: false });
+  const host = stage.querySelector<HTMLElement>(".demo-live");
+  if (!host) throw new Error("Expected a Network host");
+  try {
+    expect(host.style.scale).toBe("0.5");
+    expect(host.style.top).toBe("0px");
+    expect(host.style.left).toBe("0px");
+    for (const resize of watching) resize(240);
+    expect(host.style.scale).toBe("0.75");
+    for (const resize of watching) resize(0);
+    live.setTheme?.(true);
+    expect(host.querySelector(".oc-dark")).not.toBeNull();
+    expect(host.style.scale).toBe("0.75");
+  } finally {
+    live.destroy();
+  }
+  expect(stage.innerHTML).toBe('<p class="demo-placeholder">Network</p>');
+  expect(watching).toEqual(new Set());
 });

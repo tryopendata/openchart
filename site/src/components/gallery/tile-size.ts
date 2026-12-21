@@ -48,13 +48,11 @@ export const shapeOf = (entry: WallEntry): TileShape => entry.shape ?? "standard
 /** The layout an entry's tile draws at, and the narrow one it switches to, if it differs. */
 export function tileSizesFor(entry: WallEntry): { size: TileSize; narrow?: TileSize } {
   const shape = shapeOf(entry);
-  if (entry.tall) {
-    // The contiguous US and insets need about 60% of the width plus 100px for the key.
-    const size = { ...SHAPE_SIZES[shape], height: 620 };
-    const height = shape === "wide" ? 380 : (entry.minHeight ?? NARROW_SIZE.height);
-    return { size, narrow: { ...NARROW_SIZE, height } };
-  }
-  return shape === "standard"
-    ? { size: NARROW_SIZE }
-    : { size: SHAPE_SIZES[shape], narrow: NARROW_SIZE };
+  const base = SHAPE_SIZES[shape];
+  const minimum = entry.minHeight ?? 0;
+  // A wide US map needs room for its key as well as the outline.
+  const size = { ...base, height: Math.max(base.height, entry.tall ? 620 : 0, minimum) };
+  if (shape === "standard" && !entry.tall) return { size };
+  const height = Math.max(entry.tall && shape === "wide" ? 380 : NARROW_SIZE.height, minimum);
+  return { size, narrow: { ...NARROW_SIZE, height } };
 }

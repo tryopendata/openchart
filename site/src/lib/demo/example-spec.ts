@@ -44,7 +44,7 @@ function componentScript(body: string) {
   const [, attributes = "", text = ""] = match;
   if (/\bsrc\b/i.test(attributes)) return undefined;
   const language = /\blang\s*=\s*["']?([\w-]+)/i.exec(attributes)?.[1] ?? "js";
-  return { text, kind: scriptKinds.get(language) };
+  return { text, kind: scriptKinds.get(language.toLowerCase()) };
 }
 
 function specInitializer(language: string, body: string): ts.Expression | undefined {

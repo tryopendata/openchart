@@ -58,6 +58,10 @@ describe("exampleSpec", () => {
     },
   );
 
+  it.each(["vue", "svelte"])("accepts a mixed-case %s script language", (language) => {
+    expect(exampleSpec(language, `<script lang="TS">${declaration}</script>`)).toEqual(bar);
+  });
+
   it("keeps typed table data and ignores type-only wrappers", () => {
     const body = `const spec: TableSpec = ({
       type: 'table', data: [{ 'a b': +1_000 }], columns: [{ key: 'a b' }], search: true,

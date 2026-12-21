@@ -102,15 +102,26 @@ export const codeFrames = {
     async visit(node, ctx) {
       // Set by codeTitle below; Shiki's hast keeps the attribute name as written.
       const title = node.properties["data-title"];
-      const caption = typeof title === "string" ? [element("figcaption", {}, [text(title)])] : [];
       const language = node.properties.dataLanguage;
       const spec =
         typeof language === "string" && !isBlogPostFile(ctx.fileURL)
           ? exampleSpec(language, ctx.textContent(node))
           : undefined;
       const href = spec && (await exampleHref(spec));
-      const link = href ? [htmlNode(playgroundLinkHtml(href), ctx.sourceFormat)] : [];
-      return element("figure", { className: ["code-frame"] }, [...caption, ...link, node]);
+      const children: unknown[] = [];
+      if (href) {
+        const label = typeof title === "string" ? [element("span", {}, [text(title)])] : [];
+        const link = htmlNode(playgroundLinkHtml(href), ctx.sourceFormat);
+        children.push(
+          element(label.length ? "figcaption" : "div", { className: ["code-frame-bar"] }, [
+            ...label,
+            link,
+          ]),
+        );
+      } else if (typeof title === "string") {
+        children.push(element("figcaption", {}, [text(title)]));
+      }
+      return element("figure", { className: ["code-frame"] }, [...children, node]);
     },
   },
 } satisfies HastPlugin;

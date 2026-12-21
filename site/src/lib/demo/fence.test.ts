@@ -10,7 +10,7 @@ import { decodeSpecPayload } from "../../scripts/playground/link-codec";
 import { docsHastPlugins, docsShikiTransformers } from "../markdown";
 import { DemoFenceError, fenceSharedFiles } from "./fence";
 
-async function render(markdown: string) {
+async function render(markdown: string, fileURL?: URL) {
   const processor = await createSatteriMarkdownProcessor({
     hastPlugins: [satteriHeadingIdsPlugin(), ...docsHastPlugins],
     syntaxHighlight: "shiki",
@@ -20,7 +20,7 @@ async function render(markdown: string) {
       transformers: docsShikiTransformers,
     },
   });
-  const { code, metadata } = await processor.render(markdown);
+  const { code, metadata } = await processor.render(markdown, { fileURL });
   return {
     html: code,
     metadata,
@@ -103,6 +103,16 @@ describe("the json demo fence", () => {
     );
   });
 
+  it("leaves a standalone chart in a blog post as plain code", async () => {
+    const { doc } = await render(
+      fence("json", JSON.stringify(BAR_SPEC)),
+      new URL("file:///site/src/content/blog/chart.md"),
+    );
+    const frame = doc.querySelector(".code-frame");
+    expect(frame?.querySelector("code")?.textContent?.trim()).toBe(JSON.stringify(BAR_SPEC));
+    expect(frame?.querySelector("a[data-playground-link]")).toBeNull();
+  });
+
   it("leaves a plain json fence as a highlighted code block", async () => {
     const { doc } = await render(fence("json", JSON.stringify(BAR_SPEC)));
     expect(doc.querySelector(".demo[data-demo]")).toBeNull();
@@ -125,7 +135,7 @@ describe("the json demo fence", () => {
       const href = link?.getAttribute("href") ?? "";
       expect(href).toMatch(/^\/playground\/#spec=/);
       expect(JSON.parse(await decodeSpecPayload(href.split("#spec=")[1] ?? ""))).toEqual(BAR_SPEC);
-      expect(frame?.querySelector("figcaption")?.textContent).toBe("Orders");
+      expect(frame?.querySelector("figcaption > span")?.textContent).toBe("Orders");
       expect(frame?.querySelector("code")?.textContent?.trim()).toBe(body);
       const partial = frame?.nextElementSibling;
       expect(partial?.querySelector("code")?.textContent?.trim()).toBe('{"mark":"bar"}');
