@@ -94,19 +94,19 @@ const DATE_STRING_RES = [
 /**
  * Infer the encoding field type from data values.
  *
- * Samples 50 rows, ignoring nulls; more than 80% numeric or temporal values
+ * Samples up to 50 non-null own values. More than 80% numeric or temporal values
  * establish a type. Numeric strings (including ISO years) are quantitative.
  * Strings count as temporal only when date-shaped and parseable.
  */
 export function inferFieldType(data: DataRow[], field: string): FieldType {
-  // Sample up to 50 rows for more reliable inference on mixed/messy data
-  const sampleSize = Math.min(50, data.length);
   let numericCount = 0;
   let dateCount = 0;
   let totalNonNull = 0;
 
-  for (let i = 0; i < sampleSize; i++) {
-    const value = data[i][field];
+  for (const row of data) {
+    if (totalNonNull === 50) break;
+    if (row == null || !Object.hasOwn(row, field)) continue;
+    const value = row[field];
     if (value == null) continue;
     totalNonNull++;
 
@@ -204,7 +204,7 @@ function buildChartSpec(
  * Create a line chart spec.
  *
  * @param data - Array of data rows.
- * @param x - X-axis field (typically temporal or ordinal).
+ * @param x - X-axis field (temporal, ordinal or quantitative).
  * @param y - Y-axis field (typically quantitative).
  * @param options - Optional color, size, chrome, annotations, theme, etc.
  */
