@@ -17,13 +17,24 @@ import { useEffect, useRef, useState } from 'react';
 import { Demo, GalleryPage, Section } from '../components';
 import { nvidiaStock, temperatureAnomaly, usInflation, usPayrolls } from '../data';
 import {
+  annotationBandsSpec,
+  annotationBarsSpec,
+  annotationCompactSpec,
   annotationCrowdedSpec,
   annotationCurveSpecs,
+  annotationEditSpec,
+  annotationEventsSpec,
+  annotationFacetsSpec,
+  annotationForecastSpec,
   annotationGestureSpec,
   annotationHeroSpec,
+  annotationNoLaneSpec,
   annotationNotesSpecs,
   annotationReferenceDualAxisSpec,
   annotationReferenceSpecs,
+  annotationReferenceStylesSpec,
+  annotationScatterSpec,
+  annotationSeriesSpec,
   labelGestureSpec,
 } from './features-annotations.demos';
 
@@ -944,6 +955,107 @@ export function AnnotationHero() {
   return (
     <div style={{ maxWidth: 760, margin: '0 auto' }}>
       <AnnotationInvariantChart spec={annotationHeroSpec} testId="annotation-hero" height={440} />
+    </div>
+  );
+}
+
+function AnnotationExample({
+  spec,
+  height = 400,
+  width = 760,
+  dark = false,
+}: {
+  spec: ChartSpec;
+  height?: number;
+  width?: number;
+  dark?: boolean;
+}) {
+  return (
+    <div style={{ maxWidth: width, margin: '0 auto', paddingTop: 56 }}>
+      <div style={{ height, background: dark ? '#09090b' : undefined }}>
+        <Chart spec={spec} darkMode={dark ? 'force' : undefined} />
+      </div>
+    </div>
+  );
+}
+
+export function AnnotationReferenceStyles() {
+  return <AnnotationExample spec={annotationReferenceStylesSpec} />;
+}
+
+export function AnnotationEvents() {
+  return <AnnotationExample spec={annotationEventsSpec} />;
+}
+
+export function AnnotationForecast() {
+  return <AnnotationExample spec={annotationForecastSpec} />;
+}
+
+export function AnnotationBands() {
+  return <AnnotationExample spec={annotationBandsSpec} />;
+}
+
+export function AnnotationDark() {
+  return <AnnotationExample spec={annotationHeroSpec} dark height={440} />;
+}
+
+export function AnnotationSeries() {
+  return <AnnotationExample spec={annotationSeriesSpec} height={460} />;
+}
+
+export function AnnotationBars() {
+  return <AnnotationExample spec={annotationBarsSpec} height={340} />;
+}
+
+export function AnnotationScatter() {
+  return <AnnotationExample spec={annotationScatterSpec} height={440} />;
+}
+
+export function AnnotationFacets() {
+  return <AnnotationExample spec={annotationFacetsSpec} />;
+}
+
+export function AnnotationNoLane() {
+  // The dashboard tile leaves too little height for a lane above the plot.
+  return <AnnotationExample spec={annotationNoLaneSpec} height={140} />;
+}
+
+export function AnnotationCompact() {
+  return <AnnotationExample spec={annotationCompactSpec} width={360} height={440} />;
+}
+
+export function AnnotationEdit() {
+  const [spec, setSpec] = useState(annotationEditSpec);
+  return (
+    <div style={{ maxWidth: 760, margin: '0 auto', paddingTop: 56 }}>
+      <div style={{ height: 400 }}>
+        <Chart
+          spec={spec}
+          interaction="edit"
+          onEdit={(transaction) => {
+            const result = applyEditTransaction(spec, transaction);
+            if (!result.ok) throw new Error(result.error.reason);
+            setSpec(result.spec);
+          }}
+        />
+      </div>
+      <button
+        type="button"
+        style={{
+          margin: '12px 16px',
+          padding: '6px 12px',
+          font: '500 13px system-ui',
+          border: '1px solid currentColor',
+          borderRadius: 5,
+          background: 'transparent',
+          color: 'inherit',
+          opacity: spec === annotationEditSpec ? 0.55 : 1,
+        }}
+        disabled={spec === annotationEditSpec}
+        onClick={() => setSpec(annotationEditSpec)}
+      >
+        Reset placement
+      </button>
     </div>
   );
 }

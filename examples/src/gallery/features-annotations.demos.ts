@@ -8,6 +8,7 @@ import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
  * into the Welcome demo index; keep this in sync with the `<Demo>`/`<Section>`
  * anchors on the page so the index can't silently drift.
  */
+import { countryIndicators, electricityMixMatrix } from '../data';
 import type { PageEntry } from './registry';
 
 export const page: PageEntry = {
@@ -250,7 +251,7 @@ const annualRates = [
   5.5, 5.1, 4.6, 4.6, 5.8, 9.3, 9.6, 8.9, 8.1, 7.4, 6.2, 5.3, 4.9, 4.4, 3.9, 3.7, 8.1, 5.3, 3.6,
   3.6, 4,
 ];
-export const annotationHeroSpec: ChartSpec = {
+const unemployment: ChartSpec = {
   animation: false,
   mark: 'line',
   data: annualRates.map((rate, index) => ({ date: `${2004 + index}-01-01`, rate })),
@@ -258,15 +259,215 @@ export const annotationHeroSpec: ChartSpec = {
     x: { field: 'date', type: 'temporal' },
     y: { field: 'rate', type: 'quantitative', scale: { domain: [0, 12] } },
   },
+};
+
+const recession = {
+  type: 'range',
+  x1: '2007-12-01',
+  x2: '2009-06-01',
+  label: 'Great Recession',
+} as const;
+const average = { type: 'refline', y: 5.8, label: 'Average **5.8%**' } as const;
+const pandemic = { type: 'refline', x: '2020-03-11', label: 'Pandemic declared' } as const;
+const peak = {
+  type: 'text',
+  x: '2010-01-01',
+  y: 9.6,
+  text: '**9.6% in 2010,** the highest annual rate since 1983',
+} as const;
+
+const compactRules = [
+  { ...recession, label: 'Recession' },
+  { ...average, label: 'Avg **5.8%**' },
+  { ...pandemic, label: 'Pandemic' },
+];
+const compactUnemployment = {
+  // The mean can flip to the left end of the rule, beside the inline ticks.
+  encoding: { y: { axis: { values: [0, 4, 8, 12] } } },
+  annotations: [...compactRules, { ...peak, text: '**9.6% in 2010**' }],
+};
+
+export const annotationHeroSpec: ChartSpec = {
+  ...unemployment,
+  annotations: [recession, average, pandemic, peak],
+  overrides: {
+    compact: compactUnemployment,
+    medium: compactUnemployment,
+  },
+};
+
+export const annotationCompactSpec: ChartSpec = {
+  ...unemployment,
+  chrome: {
+    title: 'Unemployment peaked at 9.6% after the Great Recession',
+    subtitle: 'US unemployment rate, annual average (%)',
+    source: 'Source: Bureau of Labor Statistics',
+  },
+  responsive: { compactAnnotationLimit: 0 },
+  annotations: [...compactRules, peak],
+  overrides: { compact: { encoding: compactUnemployment.encoding } },
+};
+
+export const annotationNoLaneSpec: ChartSpec = {
+  ...unemployment,
+  encoding: {
+    ...unemployment.encoding,
+    y: { field: 'rate', type: 'quantitative', scale: { domain: [0, 18] }, axis: { tickCount: 2 } },
+  },
+  annotations: [recession, { ...pandemic, label: 'Pandemic' }],
+};
+
+// A single day at a station, shared by the threshold, event and forecast views.
+const waits = [5, 6, 8, 9, 8, 10, 14, 17, 15, 12, 9, 8, 7, 6, 5, 6, 6];
+const station: ChartSpec = {
+  mark: 'line',
+  animation: false,
+  data: waits.map((minutes, i) => ({
+    time: `2025-06-01T${String(i + 6).padStart(2, '0')}:00:00Z`,
+    minutes,
+  })),
+  encoding: {
+    x: { field: 'time', type: 'temporal', axis: { format: '%H:%M', tickCount: 5 } },
+    y: { field: 'minutes', type: 'quantitative', scale: { domain: [0, 24] } },
+  },
+  chrome: { subtitle: 'Platform wait in minutes', source: 'Illustrative data' },
+};
+
+export const annotationReferenceStylesSpec: ChartSpec = {
+  ...station,
+  chrome: { ...station.chrome, title: 'The longest wait fell three minutes short of the limit' },
+  encoding: {
+    ...station.encoding,
+    y: { ...station.encoding.y!, axis: { tickPosition: 'gutter' } },
+  },
   annotations: [
-    { type: 'range', x1: '2007-12-01', x2: '2009-06-01', label: 'Great Recession' },
-    { type: 'refline', y: 5.8, label: 'Average **5.8%**' },
-    { type: 'refline', x: '2020-03-11', label: 'Pandemic declared' },
+    { type: 'refline', y: 20, label: 'Limit **20 min**', style: 'solid' },
+    { type: 'refline', y: 12, label: 'Alert **12 min**', style: 'dashed' },
+    { type: 'refline', y: 8, label: 'Median **8 min**' },
+  ],
+};
+
+export const annotationEventsSpec: ChartSpec = {
+  ...station,
+  chrome: { ...station.chrome, title: 'Waits doubled after a signal failure' },
+  annotations: [
+    { type: 'refline', x: '2025-06-01T10:00:00Z', label: 'Signal failure' },
+    { type: 'refline', x: '2025-06-01T10:30:00Z', label: 'Repairs start' },
+    { type: 'range', x1: '2025-06-01T15:00:00Z', x2: '2025-06-01T16:00:00Z', label: 'Test runs' },
+  ],
+};
+
+export const annotationForecastSpec: ChartSpec = {
+  ...station,
+  chrome: { ...station.chrome, title: 'Waits should fall below ten minutes by late afternoon' },
+  annotations: [
+    {
+      type: 'range',
+      x1: '2025-06-01T15:00:00Z',
+      x2: '2025-06-01T22:00:00Z',
+      label: 'Forecast',
+      fillPattern: 'hatch',
+    },
+    { type: 'refline', x: '2025-06-01T15:00:00Z' },
+  ],
+};
+
+export const annotationBandsSpec: ChartSpec = {
+  ...station,
+  chrome: { ...station.chrome, title: 'Waits returned to the target range by 17:00' },
+  annotations: [{ type: 'range', y1: 4, y2: 8, label: 'Target', fill: '#0066a7' }],
+};
+
+export const annotationEditSpec: ChartSpec = {
+  ...station,
+  // Keep the hit target of the reset button below the SVG after edits.
+  chromeLayout: 'subtract',
+  chrome: {
+    title: 'Move the annotations',
+    subtitle: 'Drag “Signal failure” or “17 minutes” to pin the label.',
+  },
+  annotations: [
+    { type: 'refline', x: '2025-06-01T10:00:00Z', label: 'Signal failure' },
     {
       type: 'text',
-      x: '2010-01-01',
-      y: 9.6,
-      text: '**9.6% in 2010,** the highest annual rate since 1983',
+      x: '2025-06-01T13:00:00Z',
+      y: 17,
+      text: '**17 minutes**',
+      anchor: 'right',
+      responsive: false,
     },
   ],
+};
+
+export const annotationSeriesSpec: ChartSpec = {
+  animation: false,
+  mark: 'line',
+  data: electricityMixMatrix.data.filter(({ source }) => source === 'Coal' || source === 'Gas'),
+  encoding: {
+    x: { field: 'year', type: 'temporal', axis: { format: '%Y' } },
+    y: {
+      field: 'share',
+      type: 'quantitative',
+      scale: { domain: [0, 55] },
+      axis: { labelSuffix: '%' },
+    },
+    color: { field: 'source', type: 'nominal' },
+  },
+  chrome: {
+    title: 'Gas pulled ahead as coal lost ground',
+    subtitle: 'Share of US electricity from six major sources',
+    source: electricityMixMatrix.source,
+  },
+  annotations: [
+    { type: 'text', x: '2020', y: 41.3, text: '**Gas** passed 40%' },
+    { type: 'text', x: '2020', y: 19.6, text: '**Coal** fell below 20%' },
+  ],
+};
+
+export const annotationFacetsSpec: ChartSpec = {
+  ...annotationSeriesSpec,
+  encoding: {
+    x: annotationSeriesSpec.encoding.x,
+    y: annotationSeriesSpec.encoding.y,
+    facet: { field: 'source', type: 'nominal', columns: 2 },
+  },
+  annotations: [{ type: 'refline', x: '2020', label: 'Pandemic' }],
+};
+
+export const annotationBarsSpec: ChartSpec = {
+  animation: false,
+  mark: 'bar',
+  data: [
+    { route: 'North', minutes: 14 },
+    { route: 'East', minutes: 11 },
+    { route: 'South', minutes: 9 },
+    { route: 'West', minutes: 6 },
+  ],
+  encoding: {
+    x: { field: 'minutes', type: 'quantitative' },
+    y: { field: 'route', type: 'nominal', sort: null },
+  },
+  chrome: { ...station.chrome, title: 'Riders waited longest on the north line' },
+  annotations: [{ type: 'refline', x: 10, label: 'Mean **10 min**' }],
+};
+
+export const annotationScatterSpec: ChartSpec = {
+  animation: false,
+  mark: { type: 'point', size: 6, trendline: false },
+  data: [...countryIndicators.data],
+  encoding: {
+    x: {
+      field: 'gdpPerCapita',
+      type: 'quantitative',
+      axis: { title: 'GDP per person (PPP)', format: '$.2s' },
+    },
+    y: { field: 'lifeExpectancy', type: 'quantitative', scale: { domain: [65, 85] } },
+    tooltip: { field: 'country', type: 'nominal', title: 'Country' },
+  },
+  chrome: {
+    title: 'Life expectancy is higher in six countries than in the US',
+    subtitle: 'Life expectancy at birth in years across 12 economies',
+    source: countryIndicators.source,
+  },
+  annotations: [{ type: 'text', x: 75489, y: 79.2, text: '**United States**\n79.2 years' }],
 };
