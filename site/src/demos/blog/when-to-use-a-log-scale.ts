@@ -57,13 +57,13 @@ const countryCallout = (
 /**
  * The same three callouts for phone widths (compact and medium breakpoints).
  * `responsive: false` stops the engine folding two of them into numbered
- * footnotes the prose never mentions, and India's label shifts right so it
- * clears the y-axis tick labels on a narrow plot.
+ * footnotes the prose never mentions. Stagger the two lower labels vertically
+ * so the income figures stay separate even at phone widths.
  */
 const phoneCallouts: TextAnnotation[] = [
-  { ...countryCallout(lowestIncome, "top", { dx: 50, dy: -36 }), responsive: false },
+  { ...countryCallout(lowestIncome, "top", { dx: 0, dy: -16 }), responsive: false },
   { ...countryCallout(longestLived, "left", { dx: -28, dy: -8 }), responsive: false },
-  { ...countryCallout(highestIncome, "bottom", { dx: -36, dy: 42 }), responsive: false },
+  { ...countryCallout(highestIncome, "bottom", { dx: -64, dy: 16 }), responsive: false },
 ];
 
 /** Shared scatter plot geometry and vertical scale so both charts share identical y marks. */

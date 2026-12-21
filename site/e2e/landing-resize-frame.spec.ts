@@ -20,7 +20,7 @@ test.describe("resize frame", () => {
    * Only the compact layout writes this: it keeps one callout on the line and
    * moves the other (the 2020 low) to a numbered note under the plot.
    */
-  const compactNote = (page: Page) => liveChart(page).locator("text.oc-footnotes");
+  const compactNote = (page: Page) => liveChart(page).getByRole("listitem");
   /** The line that corrects the lede when the chart stays a still. */
   const stillNote = (page: Page) => section(page).locator("[data-still-note]");
 
@@ -78,8 +78,12 @@ test.describe("resize frame", () => {
   async function expectCompact(page: Page) {
     await expect.poll(() => valueNow(page)).toBeLessThan(COMPACT_BELOW_PX);
     await expect(section(page).locator("[data-resize-breakpoint]")).toHaveText(/^\s*compact\s*$/i);
-    await expect(compactNote(page)).toContainText("Low: 0.3% in spring 2020");
-    await expect(liveChart(page).locator(".oc-annotation-footnote-number")).toHaveCount(1);
+    await expect(compactNote(page)).toHaveAccessibleName("2. Low: 0.3% in spring 2020");
+    await expect(compactNote(page).locator(".oc-footnote-body")).toHaveText(
+      "Low: 0.3% in spring 2020",
+    );
+    await expect(compactNote(page).locator(".oc-footnote-number")).toHaveText("2");
+    await expect(liveChart(page).locator(".oc-annotation-footnote-number")).toHaveText("2");
   }
 
   test("a phone in portrait starts with the 2020 low in a footnote", async ({ page }) => {
