@@ -15,7 +15,7 @@ If you are still on v8, work through [the v9 migration guide](migrating-v9.md) f
 
 ## Review charts that still validate
 
-These changes follow rc.2. A successful validation checks the authored input. It cannot tell whether a saved chart still answers your question. Keep the old version and lockfile, run `migrateSpecV9` on a copy, and retain its repair log. Render both versions at the same widths, with the same rows and theme. Compare the values in tooltips, accessible descriptions and exports as well as the image. Save the reviewed copy only after you have checked the following.
+These changes follow rc.2. A successful validation checks the authored input. It cannot tell whether a saved chart still answers your question. Keep the old version and lockfile, [repair saved callout offsets](#annotations) before running `migrateSpecV9` on a copy, and retain its repair log. Render both versions at the same widths, with the same rows and theme. Compare the values in tooltips, accessible descriptions and exports as well as the image. Save the reviewed copy only after you have checked the following.
 
 - **Measures.** A bar with `x.aggregate: "sum"` and a region on y draws one total per region. In [recipe 10](agent-patterns.md#10-aggregation), West is 80,000 from 42,000 and 38,000. Remove the aggregate only if you meant to draw the individual records. Use categorical color for visible series. To retain extra fields in a summary, declare an aggregate transform with named outputs and an intentional `groupby`. Do not rely on an observation ID or a tooltip to split a total.
 - **Stacks.** Positive and negative bar totals now extend from zero in opposite directions. Use `stack: null` for signed groups if your previous chart used `"normalize"` or `"center"`. For a stacked histogram, verify the axis includes each complete stack.
@@ -57,13 +57,13 @@ Keep the disposer returned by registration and call it in `finally` or when the 
 
 ## Install the release candidate
 
-Keep your v9 lockfile and original saved documents so you can roll back. The following install pins rc.2 for comparison. It predates the authored input changes above. When upgrading, replace both versions with the same newer release candidate. For a React app that imports the migration helper from the engine, run
+Keep your v9 lockfile and original saved documents so you can roll back. For a React app that imports the migration helper from the engine, run
 
 ```sh
-npm install --save-exact @opendata-ai/openchart-react@10.0.0-rc.2 @opendata-ai/openchart-engine@10.0.0-rc.2
+npm install --save-exact @opendata-ai/openchart-react@10.0.0-rc.3 @opendata-ai/openchart-engine@10.0.0-rc.3
 ```
 
-Use the same version for `@opendata-ai/openchart-core`, `@opendata-ai/openchart-vanilla`, `@opendata-ai/openchart-vue` and `@opendata-ai/openchart-svelte` if you import them. The `next` tag moves with each prerelease. An unversioned install still selects v9. For editors, use the [matching v10 JSON schema](https://unpkg.com/@opendata-ai/openchart-core@10.0.0-rc.2/schema/vizspec.schema.json).
+Use the same version for `@opendata-ai/openchart-core`, `@opendata-ai/openchart-vanilla`, `@opendata-ai/openchart-vue` and `@opendata-ai/openchart-svelte` if you import them. The `next` tag moves with each prerelease. An unversioned install still selects v9. For editors, use the [matching v10 JSON schema](https://unpkg.com/@opendata-ai/openchart-core@10.0.0-rc.3/schema/vizspec.schema.json).
 
 ## Check saved charts before upgrading
 
@@ -125,7 +125,7 @@ Run `migrateSpecV10` **once on the original v9 document**. The helper returns a 
 
 For a single line estimated to be narrower than 14 em, the helper subtracts half the estimated width from `offset.dx` (initially zero if omitted). It skips drop-lines, which already sat beside the point. A subtitle, an explicit `maxWidth`, a line break or an uncertain fit leaves the offset unchanged and adds a path to `notices`.
 
-Review `notices` even when `valid` is true. Check repaired labels at the original chart width too. A narrow v9 chart could wrap even a short note.
+Review `notices` even when `valid` is true. Check repaired labels at the original chart width because even a short note could wrap on a narrow v9 chart.
 
 The helper checks chart annotations, layer children and breakpoint overrides. Run `migrateSpecV10(originalCompanion, { kind: 'sequence' })` separately for each v9 sequence companion. Check `errors` before saving. The offset repair ignores `stripUnknown`.
 

@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [10.0.0-rc.3] - 2026-12-21
+
 ### Breaking changes
 
 - `validateSpec` returns the original document in `spec` after `valid` succeeds. The `normalized` property is removed. Use `ChartInput`, `LayerInput` and `VizInput` for wrapped rows, inferred types and inherited layers. Family guards on unknown records only identify the discriminator.
@@ -23,7 +25,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Fixed
 
 - Annotation edits target the active breakpoint override. Moving a label out of a row preserves its dropped position. Dragging a shaded range moves its label and keeps the interval fixed.
-
 - `compileChart` renders the complete layer. Shared axes align categories, band centers and temporal positions. Prepared observations are reused during measurement, including independent y layouts.
 - Validation identifies the original field for inherited and overridden errors. Reference lines require one coordinate. Recommendation inputs are checked before composing charts.
 - Chart mounts keep the accepted rows and sequence when an edit fails. Resizing and exporting continue to use those rows. A rejected edit also preserves reader pins.

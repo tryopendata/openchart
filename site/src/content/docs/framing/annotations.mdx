@@ -25,7 +25,7 @@ OpenChart favors short horizontal or vertical leaders. A side leader lines up wi
 
 A `refline` at `y` marks a horizontal threshold. Here the demo calculates the mean of 12 monthly highs, 18.2°C. A quantitative scale gives the line round dots. Dates and categories get a solid line. Set `style: "dashed"` to use dashes on either scale.
 
-A horizontal label tries the right end above the line, then the left, then both ends below. For a date, set `x` instead. The vertical line extends into a row above the plot, beside its label. Two nearby events can put their labels on opposite sides. If the row won't fit, the labels stay inside the plot.
+A horizontal label tries the right end above the line, then the left, then both ends below. Set `x` for a vertical line. The vertical line extends into a row above the plot, beside its label. Two nearby events can put their labels on opposite sides. If the row won't fit, the labels stay inside the plot.
 
 ## Shaded range
 
@@ -50,13 +50,13 @@ annotations: [
 
 The coal chart uses `encoding.color.highlight` to keep one series in color. On narrower charts, the callout can give just the name and value. Supply the complete replacement array in `overrides.compact.annotations` to change the wording below 400px.
 
-By default, a compact chart at least 200px tall keeps at most one eligible callout inline. Other callouts become numbered notes with a disc beside the original marker. Line and range labels stay on the chart. A replacement array skips the default count limit. Set `responsive.compactAnnotationLimit` on the chart to choose a limit yourself.
+By default, a compact chart at least 200px tall keeps at most one eligible callout inline. Callouts with `responsive: false` stay inline and don't count toward this limit. Other callouts become numbered notes with a disc beside the original marker. Line and range labels stay on the chart. A replacement array skips the default count limit. Set `responsive.compactAnnotationLimit` on the chart to choose a limit yourself.
 
 ## Editing labels
 
 In edit mode, drag a label or select it and use the arrow keys. Apply the transaction from `onEdit` and update the chart to save the move. If the current breakpoint supplies its own annotations, the edit goes to that array. Switching to a different array clears the old selection.
 
-Moving a callout sets `anchor`, `offset` and `responsive: false` to keep it inline. Remove those fields to let OpenChart place it again. Moving a reference or range label sets `labelOffset` and releases its space above the plot. Dragging the shading also moves the label. The range dates stay fixed. Remove `labelOffset` to restore automatic placement.
+Moving a callout sets `anchor`, `offset` and `responsive: false` to keep it inline. Remove those fields to let OpenChart place it again. Moving a reference or range label sets `labelOffset` and releases its space above the plot. Drag the shading to move the label while keeping the range dates fixed. Remove `labelOffset` to restore automatic placement.
 
 ## Fields that matter
 

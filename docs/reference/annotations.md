@@ -159,7 +159,9 @@ The scale that positions the line determines its stroke. A value threshold on a 
 
 A horizontal line tries its label above the right end, then above the left, then below each end in the same order. If all four positions collide, it uses the upper right and warns. Set `labelPlacement: 'outside'` to reserve a right gutter with a background plate and connector. The label wraps to a width of 25% of the figure, bounded between 24px and 160px.
 
-A vertical line extends into a row above the plot. Its label sits 6px to the right or flips to the left near the edge. Close pairs can split across the two sides before taking a second row. Facet panels in a row share a height allowance of up to a quarter of the row. Each vertical line gets its own row in a panel, and range labels stay inside. When a row cannot fit, the label stays beside the line inside the plot. Explicit `'outside'` placement warns on fallback.
+A vertical line extends into a row above the plot. Its label sits 6px to the right or flips to the left near the edge. Close pairs can split across the two sides before taking a second row. When a row cannot fit, the label stays beside the line inside the plot. Explicit `'outside'` placement warns on fallback.
+
+In faceted charts, panels in a row share a height allowance of up to a quarter of the row. Each vertical line gets its own row in a panel, and range labels stay inside.
 
 Automatic labels have no plate or connector. For the separate bar list stroke defaults see [BarlistSpec](barlist-spec.md).
 
