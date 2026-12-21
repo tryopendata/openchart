@@ -1,3 +1,4 @@
+/** Pointer placement, previews and committed chart edits. */
 import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createContainer, createMouseEvent } from '../__test-fixtures__/dom';
@@ -137,7 +138,8 @@ describe('annotation placement', () => {
     expect(Number(preview.getAttribute('x'))).toBeCloseTo(a.x);
     expect(Number(preview.getAttribute('width'))).toBeCloseTo(b.x - a.x);
     expect(Number(preview.getAttribute('height'))).toBe(m.chart.layout.area.height);
-    expect(preview.getAttribute('fill')).toBe(m.chart.layout.theme.colors.annotationRangeFill);
+    expect(preview.getAttribute('fill')).toBe('#09090b');
+    expect(preview.getAttribute('fill-opacity')).toBe('0.065');
     document.dispatchEvent(createMouseEvent('mouseup', to.x, to.y));
     m.finish('Recession');
     expect(m.onEdit.mock.calls).toEqual([
