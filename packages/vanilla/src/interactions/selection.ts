@@ -8,8 +8,8 @@ import type {
   TextAnnotation,
 } from '@opendata-ai/openchart-core';
 import { elementRef } from '@opendata-ai/openchart-core';
+import { activeAnnotationSource } from '@opendata-ai/openchart-core/internal';
 import { applySrOnlyStyles } from '../dom-helpers';
-import { annotationSource } from './edit-transactions';
 
 /**
  * Find a DOM element inside the SVG that matches the given ElementRef.
@@ -153,7 +153,11 @@ function seriesElements(svg: SVGElement, series: string | null): SVGElement[] {
  * Chrome refs use `/chrome/<key>`; legend and legend-entry refs use `/legend`
  * (entries are derived from data, so the legend config is their authored object).
  */
-export function withElementPath(ref: ElementRef, spec: ChartSpec | LayerSpec): ElementRef {
+export function withElementPath(
+  ref: ElementRef,
+  spec: ChartSpec | LayerSpec,
+  width?: number,
+): ElementRef {
   if (ref.type === 'series') {
     const colored = hasColorEncoding(spec);
     return { ...ref, path: ref.path ?? (colored ? '/encoding/color' : '/mark') };
@@ -161,7 +165,7 @@ export function withElementPath(ref: ElementRef, spec: ChartSpec | LayerSpec): E
   if (ref.path !== undefined) return ref;
   switch (ref.type) {
     case 'annotation':
-      return { ...ref, path: `${annotationSource(spec).path}/${ref.index}` };
+      return { ...ref, path: `${activeAnnotationSource(spec, width).path}/${ref.index}` };
     case 'chrome':
       return { ...ref, path: `/chrome/${ref.key}` };
     case 'legend':
@@ -191,7 +195,7 @@ export function getEditableElements(
     }
   }
 
-  const { annotations, path } = annotationSource(spec);
+  const { annotations, path } = activeAnnotationSource(spec, layout.dimensions.width);
   for (let i = 0; i < annotations.length; i++) {
     const panels = layout.facet?.panels;
     if (panels) {
@@ -236,7 +240,11 @@ export function isTextEditable(ref: ElementRef, specAnnotations: Annotation[]): 
 /**
  * Get the current text content for an element ref.
  */
-export function getElementText(ref: ElementRef, spec: ChartSpec | LayerSpec): string | null {
+export function getElementText(
+  ref: ElementRef,
+  spec: ChartSpec | LayerSpec,
+  width?: number,
+): string | null {
   if (ref.type === 'chrome') {
     const chromeConfig = 'chrome' in spec ? spec.chrome : undefined;
     const entry = chromeConfig?.[ref.key] ?? (spec as unknown as Record<string, unknown>)[ref.key];
@@ -247,7 +255,7 @@ export function getElementText(ref: ElementRef, spec: ChartSpec | LayerSpec): st
     return null;
   }
   if (ref.type === 'annotation') {
-    const { annotations } = annotationSource(spec);
+    const { annotations } = activeAnnotationSource(spec, width);
     const annotation = annotations[ref.index];
     if (annotation?.type === 'text') return (annotation as TextAnnotation).text ?? null;
     if (annotation?.label) return annotation.label;

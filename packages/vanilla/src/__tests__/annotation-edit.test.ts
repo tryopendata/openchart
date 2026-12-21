@@ -256,3 +256,176 @@ it.each([
   expect(chart.layout.annotations[0].bounds).toEqual(before);
   expect(chart.layout.area).toEqual(plot);
 });
+
+describe('breakpoint annotation edits', () => {
+  function responsive(width: number) {
+    const root = createContainer(width, 420);
+    const base: ChartSpec = {
+      mark: 'point',
+      animation: false,
+      data: [
+        { x: 0, y: 0 },
+        { x: 10, y: 10 },
+      ],
+      encoding: {
+        x: { field: 'x', type: 'quantitative' },
+        y: { field: 'y', type: 'quantitative' },
+      },
+      annotations: [
+        { type: 'range', x1: 0, x2: 3, label: 'Base' },
+        { type: 'text', x: 2, y: 2, text: 'Base', id: 'base' },
+      ],
+      overrides: {
+        compact: {
+          annotations: [
+            { type: 'range', x1: 4, x2: 4.1, label: 'Short' },
+            {
+              type: 'text',
+              x: 6,
+              y: 5,
+              text: 'Note',
+              id: 'small',
+              anchor: 'right',
+              offset: { dx: 8, dy: 10 },
+              responsive: false,
+            },
+          ],
+        },
+        medium: { annotations: [{ type: 'range', x1: 3, x2: 3.1, label: 'Medium' }] },
+      },
+    };
+    let current = base;
+    const edits: EditTransaction[] = [];
+    const chart = createChart(root, current, {
+      interaction: 'edit',
+      autoResize: false,
+      onEdit(edit) {
+        edits.push(edit);
+        const applied = applyEditTransaction(current, edit);
+        if (!applied.ok) throw new Error(applied.error.reason);
+        current = applied.spec;
+        chart.update(current);
+      },
+    });
+    charts.push(chart);
+    const drag = (selector: string) => {
+      root.querySelector(selector)!.dispatchEvent(createMouseEvent('mousedown', 100, 100));
+      document.dispatchEvent(createMouseEvent('mousemove', 110, 120));
+      document.dispatchEvent(createMouseEvent('mouseup', 110, 120));
+    };
+    return { root, chart, edits, drag, base, current: () => current };
+  }
+
+  it.each([
+    [330, 'compact', 'Short'],
+    [360, 'compact', 'Short'],
+    [680, 'medium', 'Medium'],
+  ] as const)('drags and nudges the active ID-less range at %ipx', (width, breakpoint, text) => {
+    vi.useFakeTimers();
+    const { chart, edits, drag, base, current, root } = responsive(width);
+    const before = chart.layout.annotations[0].bounds!;
+    const path = `/overrides/${breakpoint}/annotations/0`;
+    drag('.oc-annotation-range .oc-annotation-label');
+    const offset = (current().overrides![breakpoint]!.annotations![0] as RangeAnnotation)
+      .labelOffset;
+    expect(edits).toEqual([
+      {
+        ops: [
+          {
+            op: 'set',
+            path: `${path}/labelOffset`,
+            value: { dx: expect.any(Number), dy: expect.any(Number) },
+            expect: { type: 'range', text },
+          },
+        ],
+      },
+    ]);
+    expect(chart.layout.annotations[0].bounds).toMatchObject({
+      x: expect.closeTo(before.x + 10),
+      y: expect.closeTo(before.y + 20),
+    });
+    chart.select({ type: 'annotation', index: 0 });
+    expect(chart.getSelectedElement()).toEqual({ type: 'annotation', index: 0, path });
+    const svg = root.querySelector('svg')!;
+    svg.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    svg.dispatchEvent(new KeyboardEvent('keyup', { key: 'ArrowRight', bubbles: true }));
+    vi.advanceTimersByTime(500);
+    expect(edits[1]).toEqual({
+      ops: [
+        {
+          op: 'set',
+          path: `${path}/labelOffset`,
+          value: { dx: offset!.dx + 1, dy: offset!.dy },
+          expect: { type: 'range', text },
+        },
+      ],
+    });
+    expect(chart.layout.annotations[0].bounds).toMatchObject({
+      x: expect.closeTo(before.x + 11),
+      y: expect.closeTo(before.y + 20),
+    });
+    expect(current().annotations).toEqual(base.annotations);
+  });
+
+  it('edits inline text from the keyboard and clears a stale selection across breakpoints', () => {
+    const { chart, edits, base, root, current } = responsive(360);
+    const key = (key: string) =>
+      root
+        .querySelector('svg')!
+        .dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    key('Tab');
+    key('Tab');
+    const path = '/overrides/compact/annotations/1';
+    expect(chart.getSelectedElement()).toEqual({ type: 'annotation', index: 1, id: 'small', path });
+    key('Enter');
+    const editor = root.querySelector('textarea')!;
+    expect(editor.value).toBe('Note');
+    editor.value = 'Edited';
+    editor.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(edits).toEqual([
+      {
+        ops: [
+          {
+            op: 'set',
+            path: `${path}/text`,
+            value: 'Edited',
+            expect: { type: 'text', text: 'Note', id: 'small' },
+          },
+        ],
+      },
+    ]);
+    expect(current().annotations).toEqual(base.annotations);
+    expect(root.querySelector('.oc-annotation-text text')!.textContent).toBe('Edited');
+    chart.select({ type: 'annotation', index: 0 });
+    chart.update({ ...current(), width: 680 });
+    expect(chart.getSelectedElement()).toBeNull();
+    chart.update(current(), { selectedElement: { type: 'annotation', index: 0 } });
+    expect(chart.getSelectedElement()).toEqual({
+      type: 'annotation',
+      index: 0,
+      path: '/overrides/compact/annotations/0',
+    });
+  });
+
+  it('moves the active callout with its own text and ID preconditions', () => {
+    const { chart, edits, drag, base, current } = responsive(360);
+    const before = chart.layout.annotations[1].bounds!;
+    drag('.oc-annotation-text');
+    const path = '/overrides/compact/annotations/1';
+    const guard = { type: 'text', text: 'Note', id: 'small' };
+    expect(edits).toEqual([
+      {
+        ops: [
+          { op: 'set', path: `${path}/anchor`, value: 'right', expect: guard },
+          { op: 'set', path: `${path}/offset`, value: { dx: 18, dy: 30 }, expect: guard },
+          { op: 'set', path: `${path}/responsive`, value: false, expect: guard },
+        ],
+      },
+    ]);
+    expect(chart.layout.annotations[1].bounds).toMatchObject({
+      x: expect.closeTo(before.x + 10),
+      y: expect.closeTo(before.y + 20),
+    });
+    expect(current().annotations).toEqual(base.annotations);
+  });
+});

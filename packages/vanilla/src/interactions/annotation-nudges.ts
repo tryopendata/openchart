@@ -5,7 +5,7 @@ import type {
   ResolvedAnnotation,
   TextAnnotation,
 } from '@opendata-ai/openchart-core';
-import { annotationSource } from '@opendata-ai/openchart-core';
+import { activeAnnotationSource } from '@opendata-ai/openchart-core/internal';
 import {
   createAnnotationEditContext,
   inverseLabelPlacement,
@@ -32,7 +32,7 @@ function beginNudge(
   svg: SVGElement,
   ref: Extract<ElementRef, { type: 'annotation' }>,
 ): PendingNudge | undefined {
-  const authored = annotationSource(spec).annotations[ref.index];
+  const authored = activeAnnotationSource(spec, layout.dimensions.width).annotations[ref.index];
   if (authored?.type === 'range' || authored?.type === 'refline') {
     const label = findElementByRef(svg, ref)?.querySelector<SVGTextElement>('.oc-annotation-label');
     if (!label) return;
