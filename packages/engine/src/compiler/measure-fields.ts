@@ -58,9 +58,8 @@ export function measureGroups(spec: Input): Set<string> {
   const groups = new Set<string>();
   const channels = [
     'x',
-    'x2',
     'y',
-    'y2',
+    ...(measureMark(spec) === 'line' || measureMark(spec) === 'point' ? [] : ['x2', 'y2']),
     ...seriesChannels(spec, encoding),
     'facet',
     'row',

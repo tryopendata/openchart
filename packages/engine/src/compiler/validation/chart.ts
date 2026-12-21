@@ -397,8 +397,18 @@ function validateChartBody(
       (channel === 'x' || channel === 'y' || channel === 'tooltip') &&
       channelObj.aggregate === 'count' &&
       channelObj.field === undefined
-    )
+    ) {
+      if (channelRule?.allowedTypes.length && !channelRule.allowedTypes.includes('quantitative')) {
+        errors.push({
+          code: 'ENCODING_MISMATCH',
+          path: jsonPointer('encoding', channel, 'aggregate'),
+          message: `A count is quantitative. A ${markType} mark requires ${channelRule.allowedTypes.join(' or ')} on ${channel}.`,
+          suggestion: `Use a ${channelRule.allowedTypes.join(' or ')} field on ${channel} and put the count on a quantitative axis.`,
+        });
+      }
+      checkSchemeName(channelObj, ['encoding', channel], errors);
       continue;
+    }
     // Sugar computes a density mark's y, so the author may style it without naming a field.
     if (authoredDensity && channel === 'y' && channelObj.field === undefined) continue;
 
@@ -426,6 +436,19 @@ function validateChartBody(
       }
     }
     const column = columns.get(field);
+    if (
+      column?.nonScalar &&
+      (markType === 'bar' || markType === 'histogram') &&
+      ['x', 'y', 'color', 'row', 'column', 'facet'].includes(channel)
+    ) {
+      errors.push({
+        code: 'INVALID_TYPE',
+        path: jsonPointer('encoding', channel, 'field'),
+        message: `Field "${field}" contains an object that cannot identify a bar or its series.`,
+        suggestion: 'Use a column of scalar values such as category names, numbers or dates.',
+      });
+      continue;
+    }
     if (
       !column &&
       !(authoredDensity && channel !== 'x' && (field === 'value' || field === 'density'))

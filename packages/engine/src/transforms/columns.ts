@@ -11,6 +11,7 @@ import type { ValidationError } from '../compiler/types';
 export interface Column {
   readonly type: FieldType;
   readonly sample?: DataRow[];
+  readonly nonScalar?: boolean;
 }
 
 /** Columns visible to the next transform or to the encoding. */
@@ -18,10 +19,11 @@ export type Columns = ReadonlyMap<string, Column>;
 
 type ReadField = (field: unknown, path: string) => void;
 
-function sourceColumn(field: string, sample: DataRow[]): Column {
+function sourceColumn(field: string, sample: DataRow[], nonScalar: boolean): Column {
   let inferred: FieldType | undefined;
   return {
     sample,
+    nonScalar,
     get type() {
       inferred ??= inferFieldType(sample, field);
       return inferred;
@@ -32,6 +34,7 @@ function sourceColumn(field: string, sample: DataRow[]): Column {
 /** Collect bounded evidence in one pass, including keys whose values are all null. */
 export function sourceColumns(rows: DataRow[]): Columns {
   const samples = new Map<string, DataRow[]>();
+  const nonScalar = new Set<string>();
   for (const row of rows) {
     for (const field of Object.keys(row)) {
       let sample = samples.get(field);
@@ -39,11 +42,15 @@ export function sourceColumns(rows: DataRow[]): Columns {
         sample = [];
         samples.set(field, sample);
       }
-      if (sample.length < 50 && row[field] != null) sample.push(row);
+      const value = row[field];
+      if (value == null) continue;
+      if (typeof value === 'object' && !(value instanceof Date)) nonScalar.add(field);
+      if (sample.length < 50) sample.push(row);
     }
   }
   const columns = new Map<string, Column>();
-  for (const [field, sample] of samples) columns.set(field, sourceColumn(field, sample));
+  for (const [field, sample] of samples)
+    columns.set(field, sourceColumn(field, sample, nonScalar.has(field)));
   return columns;
 }
 

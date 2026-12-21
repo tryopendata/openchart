@@ -34,6 +34,15 @@ function checkRanges(encoding: Input, prefix: string, errors: ValidationError[])
 // A changed field can invalidate an inherited type, an axis pair or another channel's grouping.
 function changedPath(path: string, patch: Input, legend: unknown): string | undefined {
   const [, section, channel, property, nested] = path.split('/');
+  if (
+    section === 'encoding' &&
+    property === 'legend' &&
+    nested &&
+    record(legend) &&
+    Object.hasOwn(legend, nested)
+  ) {
+    return jsonPointer('legend', nested);
+  }
   if (section === 'legend' && record(legend)) return path;
   const keys = Object.keys(patch).filter((key) => record(patch[key]));
   const target =

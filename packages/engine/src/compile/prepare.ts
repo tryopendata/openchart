@@ -34,9 +34,9 @@ import {
   watermarkResolver,
 } from './display-defaults';
 import type { InternalCompileOptions } from './internal-options';
-
 import { type PanelRanks, rankObservations } from './rank';
 import { planChart } from './spec-sugar';
+import { applyWaffleOther } from './waffle-other';
 import { advise, chartWarnings, WARNINGS, type WarningScope, warningScope } from './warnings';
 
 /** A chart spec resolved up to (but not including) theme and layout. */
@@ -146,6 +146,9 @@ export function prepareCheckedChart(
         ? runTransforms(observed, pipeline.slice(beforeGrouping))
         : observed,
   };
+  if (chartSpec.markType === 'waffle' && chartSpec.markDef.other !== undefined) {
+    chartSpec = { ...chartSpec, data: applyWaffleOther(chartSpec, scope) };
+  }
   const measureErrors = validatePreparedMeasures(chartSpec, rawSpec);
   if (measureErrors.length) {
     throw invalidSpecError(

@@ -82,6 +82,7 @@ Integration handles ordered preparation, breakpoints, post-transform sorting in 
 
 ### Phase 3: Public inputs and release verification
 Scaffold: 8224e1168560aa2d12b1a76b2f1ba67772bb451e
+Tag: v10-contract-phase-3
 
 Depends on: phase 2
 Demo: packed consumers validate, narrow and mount the cookbook.
