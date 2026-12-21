@@ -114,6 +114,8 @@ The `next` tag follows release candidates. A plain install still selects stable 
 
 ## Documentation
 
+For v10, use `ChartInput`, `LayerInput` or `VizInput` to type an authored spec. After `validateSpec(input)` succeeds, read `result.spec`. Call `compileChart` to lay out all the marks in a layer. The [migration checklist](docs/migrating-v10.md#review-charts-that-still-validate) covers charts whose output changes even when they validate.
+
 Read the full documentation at [openchart.steamfield.io/docs](https://openchart.steamfield.io/docs/). Most guides below are also published there.
 
 | Doc | What's in it |

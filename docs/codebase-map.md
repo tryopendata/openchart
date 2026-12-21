@@ -84,7 +84,10 @@
 | Spec normalization (defaults, shorthand expansion) | `packages/engine/src/compiler/normalize.ts` → `normalizeSpec()` |
 | Data transforms (filter, bin, calculate, timeUnit, aggregate, joinaggregate, fold, window, density) | `packages/engine/src/transforms/` — one file per transform plus `index.ts` → `runTransforms(data, transforms)`, called once from `compile/prepare.ts` (`prepareChartSpec`) against the post-sugar spec, before scales. A histogram is `bin` + `aggregate: count`; there is no separate binning implementation. |
 | Spec sugar (rewrites after validation: `theta`→`y`, `x.bin`→`BinTransform`, `mark: 'histogram'`/`'density'`→ canonical form) | `packages/engine/src/compile/spec-sugar.ts` → `expandCheckedSpecSugar()` expands validated inputs before renderer dispatch. The public `expandSpecSugar()` helper also checks removed fields and mark options. |
-| Binned bar (histogram) renderer | `packages/engine/src/charts/binned-bar/compute.ts`. Dispatched as `'bar:binned'` when x is quantitative, `x2` is present, AND y is quantitative — a nominal-y bar with `x2` is a floating range bar and keeps the band path. `isBinnedBarEncoding` (`charts/post-process.ts`) is the one predicate; the layout gutter and the x zero default read it too. Color groups overlap at `OVERLAP_FILL_OPACITY` (0.55) unless `stack` is set — the inverse of the band-scale bar default, because a binned axis exists to compare shapes. |
+| Binned bar (histogram) renderer | `packages/engine/src/charts/binned-bar/compute.ts` dispatches through `bar:binned` for quantitative x and y with x2. Ordinary category intervals are rejected with a range-mark repair. |
+| Typed author input | `packages/core/src/types/input.ts` derives `ChartInput`, `LayerInput`, and `VizInput`. `compiler/validate.ts` returns the original input in `spec` on success. |
+| Observation planning | `compiler/layer-scope.ts` tracks inheritance. `transforms/columns.ts` tracks field reads, outputs and type evidence. `compile/prepare.ts` selects the active encoding and uses `compile/rank.ts` before the inline group step from `compile/inline-measures.ts`. `compiler/measure-plan.ts` checks surviving fields and ambiguous bar identities. |
+| Reader data | `compile/reader-chart.ts` resolves the effective single chart for `packages/vanilla/src/observation-reader.ts`. |
 | Spec validation | `packages/engine/src/compiler/validate.ts` → `validateSpec()` (family dispatch). Shared shape checks and annotation layout validation live in `compiler/validation/collect.ts`. Per-kind rules live in `compiler/validation/`: `chart.ts`, `table.ts`, `graph.ts`, `sankey.ts`, `tilemap.ts`, `geo-map.ts`, `barlist.ts`, `layer.ts`, plus `dimensions.ts` (`validateSpecDimensions`, shared positive finite `width`/`height` check for geo map and tile map), `mark-rules.ts`, `common-fields.ts` and `helpers.ts` (shared field/did-you-mean helpers). `color-values.ts` rejects spec colors and theme font stacks that carry CSS declarations or resource functions (`url(` and the like); `compiler/validation/theme-sources.ts` checks authored theme leaves at their original JSON pointers. `compile/theme-sources.ts` checks options and host defaults, resolves each scope and reports fallback warnings after a successful compile. `image-urls.ts` rejects table image cell URLs that aren't http(s), `data:image/` or same-host relative. Both run for every kind from `validateCommonSpecFields`. |
 | Chart and layer validation | `packages/engine/src/compiler/chart-kind.ts` → `assertChartInput()`, `authoredChartErrors()` and `normalizeCheckedChart()`. Classification lives in `compiler/spec-family.ts` and shared validation order in `compiler/validation/collect.ts`. |
 | Authored error locations | `compiler/validation/structural.ts` combines grammar and semantic diagnostics. `raw-chart.ts` handles wrapped rows and `compiler/layer-scope.ts` tracks effective data, channel and transform origins for validation, flattening and diagnostics. `compiler/authored/safe-diagnostics.ts` guards diagnostic formatting on malformed inputs. |
@@ -315,9 +318,10 @@ Build order: `core` → `engine` → `vanilla` → (react, vue, svelte in parall
 ## Compile pipeline (anchor file: `packages/engine/src/compile/chart.ts` for charts)
 
 ```
-VizSpec
-  → validateSpec       (compiler/validate.ts)
-  → normalizeSpec      (compiler/normalize.ts) — fills defaults, expands shorthand
+ChartInput or LayerInput
+  → assertChartInput   (compiler/chart-kind.ts) — structural and semantic checks
+  → prepareCheckedChart (compile/prepare.ts) — effective channels, normalization and transforms
+  → sharePositions     (compile/layer-scales.ts) — only for multiple leaves
   → resolveTheme       (core/theme/resolve.ts)
   → adaptTheme         (core/theme/dark-mode.ts) — only when darkMode active
   → computeLegend      (engine/legend/)
@@ -417,7 +421,7 @@ The `size` channel maps a field onto a font-size range with a **linear** scale (
 
 Independent y-scale assemblies choose endpoint names before measurement when a leaf requests interior identification; overlapping independent bands cannot guarantee a shared interior label background. The endpoint merge retains mandatory band leaders in both columns. `__tests__/layer-endpoint-identification.test.ts` covers names, authored formats, source observations and the diagnostic fallback. `__tests__/layer-legend-assembly.test.ts` covers complete legend measurement before the shared frame freezes, transformed/hidden leaves and authored limits.
 
-Shared scales means shared **domains**, not just a shared plot rect. `compileLayer` freezes the primary's chart area for every leaf (`frozenBudget.chartArea`), but each leaf otherwise re-fits its own domain from its own rows — so a layer holding fewer or narrower rows than its siblings (a label layer naming only the notable points) lands on a different scale and its marks slide off the ones they annotate. `computeSharedDomains`/`withSharedDomains` union the quantitative x/y extents across all leaves and pin them. The union bails on any channel where a leaf is non-quantitative or has an author-pinned `scale.domain`.
+The scale policy lives in `compiler/validation/layer-resolution.ts`. `compile/layer-domain.ts` measures each prepared leaf with its own transforms. `compile/layer-scales.ts` shares the ordered category domain and band centers or primary point padding, unions continuous extents and keeps categorical palette slots consistent. `compile/layer.ts` freezes the measured plot before drawing the overlay. `compile/layer-diagnostics.ts` reports the authored bound that clipped a value. Only the two-leaf independent y path draws a second axis.
 
 ## Animation system
 

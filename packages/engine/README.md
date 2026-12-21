@@ -14,7 +14,7 @@ You typically don't install this directly. The framework packages (`openchart-re
 
 ### compile()
 
-`compile` validates the document and returns its normalized spec and warnings. Invalid documents throw an `INVALID_SPEC` error with field paths in `error.errors`. Use a family compiler such as `compileChart` when you need a layout.
+`compile` validates the document and returns its normalized spec and warnings. Invalid documents throw an `INVALID_SPEC` error with field paths in `error.errors`. For layers this inspection helper returns the first normalized leaf and warns about any additional leaves. Use `compileChart` to draw the whole figure.
 
 ```typescript
 import { compile, migrateSpecV9 } from '@opendata-ai/openchart-engine';
@@ -67,7 +67,7 @@ const compilation = compileGraph(graphSpec, { width: 600, height: 400 });
 
 ### validateSpec()
 
-Runtime validation of any spec. Returns structured errors with paths and suggestions:
+On success, `result.spec` is the authored `VizInput`. It preserves wrapped rows and inherited channels. On failure, `result.spec` is null and each error includes a path and suggestion.
 
 ```typescript
 import { validateSpec } from '@opendata-ai/openchart-engine';
@@ -83,7 +83,7 @@ if (!result.valid) {
 
 ### normalizeSpec()
 
-Fills in defaults and resolves shorthand without validation. Useful when you know the spec is valid and want the normalized form:
+Fills in defaults on canonical specs without validation. For authored input with shorthand, use `compile` for inspection or the family compiler for rendering.
 
 ```typescript
 import { normalizeSpec } from '@opendata-ai/openchart-engine';

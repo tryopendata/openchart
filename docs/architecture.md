@@ -39,14 +39,16 @@ The engine is the heart of the library. It takes a raw spec (plain JSON object) 
 
 ### Chart compilation
 
+`validateSpec` returns the authored document in `spec` on success and a list of errors with JSON Pointers on failure. A validated chart may wrap rows in `data.values`, and descendants may inherit channels. Discriminator guards identify a family. They cannot validate an unknown payload. Use `compileChart` for the whole chart or layer. The `compile` inspection helper returns a single normalized leaf and warns when a layer contains more.
+
 ```mermaid
 graph LR
   subgraph Input
-    A[VizSpec]
+    A[ChartInput or LayerInput]
   end
 
   subgraph Compiler
-    B[Validate] --> C[Normalize]
+    B[Validate authored input] --> C[Prepare observations per leaf]
   end
 
   subgraph Theme
@@ -86,12 +88,12 @@ graph LR
 Step by step:
 
 1. **Validate the input as written.** The generated rules check closed objects, types and allowed values. The compiler adds data and mark checks, migration guidance and spelling suggestions. Each error points to the original field with a JSON Pointer. The generic validator and the family compilers share these checks.
-2. **Expand shorthand and normalize.** The engine unwraps inline data, expands supported Vega-Lite idioms and derives bin and time unit transforms. It resolves inherited layer encodings before grouping counts. A chart becomes a `NormalizedChartSpec`. Internal facet panels, layer leaves and playback frames derived from a checked document skip the authored grammar pass.
+2. **Prepare observations.** Resolve inherited rows, transforms and channels, then merge the active breakpoint before expanding shorthand. The column analysis checks every authored override without running data transforms. Preparation executes the chosen pipeline once. It runs authored transforms first, derives bins and time units, ranks categories before splitting by series, and computes the inline measures in one grouped step. Normalized histograms divide by the total for each series in each panel. A second layout measurement uses the same prepared observations.
 3. **Resolve theme**: Deep-merge authored layers with `mergeThemeConfig`, then resolve defaults into `ResolvedTheme`. Leaf themes override their parent and mount/compile options override the spec.
 4. **Dark mode adapt**: If dark mode is active, transform colors (lighten backgrounds, adjust palette brightness, swap text colors).
-5. **Compute legend**: Determine legend entries from the color encoding. Calculate space needed for legend positioning. Categorical color produces swatch entries; a quantitative color scale produces a continuous legend instead, either a gradient bar (sequential/diverging scales) or discrete swatches with class breaks (binned scales like quantile/quantize/threshold).
+5. **Measure the guides.** Color and size can have separate keys. A channel’s null legend removes just its own key. Figure `legend.show: false` removes both. Layers collect eligible entries before the figure applies row and symbol limits.
 6. **Compute dimensions**: Account for chrome (title, subtitle, source, footer), legend, axis labels. Produce the chart area `Rect`.
-7. **Compute scales**: Build d3 scales from the data and encoding. Linear for quantitative, time for temporal, band/ordinal for nominal.
+7. **Compute scales.** Use numeric, temporal and categorical scales for the prepared fields. Layers combine domains and share the mapping to pixels, including the primary padding and band centers. The two-leaf independent y mode keeps separate vertical mappings. A layer with multiple marks cannot also facet.
 8. **Compute axes**: Generate tick positions, labels, and format strings from the scales. Responsive strategy controls label density.
 9. **Compute gridlines**: Position gridlines aligned to y-axis ticks.
 10. **Chart renderer**: Look up the registered renderer for the chart type. Compute mark positions (line paths, bar rects, arc segments, etc.).

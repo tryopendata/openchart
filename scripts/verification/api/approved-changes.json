@@ -493,104 +493,12 @@
       "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
     },
     {
-      "change": "~ declaration core:chart.schema.json#ArcEncoding<DataRow> c918a79e8c57 -> 6955670ace95",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#AreaEncoding<DataRow> 5825e777aee4 -> 787bd2cd63c4",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#BarEncoding<DataRow> ed4c1c25589a -> b200d7ce7143",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#BeeswarmEncoding<DataRow> 3b8df38f7abe -> 0a41ce2a15f6",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#CalendarEncoding<DataRow> 11fb26153928 -> f6a2c7f63f89",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
       "change": "~ declaration core:chart.schema.json#ChartSpecBase 37c45c2da24c -> 1b817aab6dd6",
       "reason": "Accept a closed values wrapper wherever a chart accepts data rows."
     },
     {
-      "change": "~ declaration core:chart.schema.json#CircleEncoding<DataRow> ed4c1c25589a -> b200d7ce7143",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#Encoding<DataRow> 3b8df38f7abe -> 0a41ce2a15f6",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
       "change": "~ declaration core:chart.schema.json#EncodingChannel<DataRow> 35101c6ca492 -> ddb08ecd3b9b",
       "reason": "Allow omitted field types that the compiler infers from observed values."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#ErrorbarEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#HistogramEncoding<DataRow> 6f06ec242f6c -> dd3a74cee1e1",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#LineEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#ParliamentEncoding<DataRow> e6dc2a94e4aa -> 533533dea1e3",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#PointEncoding<DataRow> ed4c1c25589a -> b200d7ce7143",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#RangeEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#RectEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#TextEncoding<DataRow> 647b5009f3ca -> cb2c45297852",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#TickEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#WaffleEncoding<DataRow> e6dc2a94e4aa -> 533533dea1e3",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#ArcEncoding<DataRow> c918a79e8c57 -> 6955670ace95",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#AreaEncoding<DataRow> 5825e777aee4 -> 787bd2cd63c4",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#BarEncoding<DataRow> ed4c1c25589a -> b200d7ce7143",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#BeeswarmEncoding<DataRow> 3b8df38f7abe -> 0a41ce2a15f6",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#CalendarEncoding<DataRow> 11fb26153928 -> f6a2c7f63f89",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
     },
     {
       "change": "~ declaration core:vizspec.schema.json#ChartSpec<DataRow> 24fe61535665 -> 30d24be54a88",
@@ -601,64 +509,12 @@
       "reason": "Accept a closed values wrapper wherever a chart accepts data rows."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#CircleEncoding<DataRow> ed4c1c25589a -> b200d7ce7143",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#Encoding<DataRow> 3b8df38f7abe -> 0a41ce2a15f6",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
       "change": "~ declaration core:vizspec.schema.json#EncodingChannel<DataRow> 35101c6ca492 -> ddb08ecd3b9b",
       "reason": "Allow omitted field types that the compiler infers from observed values."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#ErrorbarEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#HistogramEncoding<DataRow> 6f06ec242f6c -> dd3a74cee1e1",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
       "change": "~ declaration core:vizspec.schema.json#LayerSpec<DataRow> ee6292294bb4 -> 0c3bc7b1fcd5",
       "reason": "Keep existing definition references as aliases to the canonical authored form."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#LineEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#ParliamentEncoding<DataRow> e6dc2a94e4aa -> 533533dea1e3",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#PointEncoding<DataRow> ed4c1c25589a -> b200d7ce7143",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#RangeEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#RectEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#TextEncoding<DataRow> 647b5009f3ca -> cb2c45297852",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#TickEncoding<DataRow> 2b639299f7c5 -> 958152b65f21",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#WaffleEncoding<DataRow> e6dc2a94e4aa -> 533533dea1e3",
-      "reason": "Allow a fieldless count on x or y while retaining every standalone channel requirement."
     },
     {
       "change": "+ @opendata-ai/openchart-core/internal value ENTRANCE_MATCHERS",
@@ -729,16 +585,8 @@
       "reason": "Permit an existing channel to switch its data field and type at a breakpoint."
     },
     {
-      "change": "~ declaration core:chart.schema.json#DensityEncoding<DataRow> 6f06ec242f6c -> afcd7d1b1fd4",
-      "reason": "Expose grouping order and allow the generated density axis to omit its field."
-    },
-    {
       "change": "~ declaration core:vizspec.schema.json#ChartSpecOverride 8d96100f8d66 -> b1b677a001f0",
       "reason": "Permit an existing channel to switch its data field and type at a breakpoint."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#DensityEncoding<DataRow> 6f06ec242f6c -> afcd7d1b1fd4",
-      "reason": "Expose grouping order and allow the generated density axis to omit its field."
     },
     {
       "change": "~ declaration core:vizspec.schema.json#GraphAnimationConfig 829249ab2ae6 -> d9a0a522031d",
@@ -5571,6 +5419,302 @@
     {
       "change": "+ @opendata-ai/openchart-core/internal value colorChannels",
       "reason": "Share named and HSL color parsing with the graph renderer without a second copy of d3-color."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core type ChartInput",
+      "reason": "Support wrapped rows, inferred channel types and inherited layer branches through the public authored input types."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core type LayerInput",
+      "reason": "Support wrapped rows, inferred channel types and inherited layer branches through the public authored input types."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core type VizInput",
+      "reason": "Support wrapped rows, inferred channel types and inherited layer branches through the public authored input types."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine type ChartRendererKey",
+      "reason": "Restrict overrides to reachable renderer keys and return an idempotent disposer. Built-ins survive reset."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value draftLayerTheme",
+      "reason": "Allow version-matched renderer code to inspect layer scope and prepared observations without assuming canonical rows."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value layerShapes",
+      "reason": "Allow version-matched renderer code to inspect layer scope and prepared observations without assuming canonical rows."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value readerChart",
+      "reason": "Allow version-matched renderer code to inspect layer scope and prepared observations without assuming canonical rows."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-react type ChartInput <- core",
+      "reason": "Support wrapped rows, inferred channel types and inherited layer branches through the public authored input types."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-react type ChartRendererKey <- engine",
+      "reason": "Restrict overrides to reachable renderer keys and return an idempotent disposer. Built-ins survive reset."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-react type LayerInput <- core",
+      "reason": "Support wrapped rows, inferred channel types and inherited layer branches through the public authored input types."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-react type VizInput <- core",
+      "reason": "Support wrapped rows, inferred channel types and inherited layer branches through the public authored input types."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-svelte type ChartInput <- core",
+      "reason": "Support wrapped rows, inferred channel types and inherited layer branches through the public authored input types."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-svelte type ChartRendererKey <- engine",
+      "reason": "Restrict overrides to reachable renderer keys and return an idempotent disposer. Built-ins survive reset."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-svelte type LayerInput <- core",
+      "reason": "Support wrapped rows, inferred channel types and inherited layer branches through the public authored input types."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-svelte type VizInput <- core",
+      "reason": "Support wrapped rows, inferred channel types and inherited layer branches through the public authored input types."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vue type ChartInput <- core",
+      "reason": "Support wrapped rows, inferred channel types and inherited layer branches through the public authored input types."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vue type ChartRendererKey <- engine",
+      "reason": "Restrict overrides to reachable renderer keys and return an idempotent disposer. Built-ins survive reset."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vue type LayerInput <- core",
+      "reason": "Support wrapped rows, inferred channel types and inherited layer branches through the public authored input types."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vue type VizInput <- core",
+      "reason": "Support wrapped rows, inferred channel types and inherited layer branches through the public authored input types."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#ArcEncoding<DataRow> c918a79e8c57 -> 3411e5bedd99",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#AreaEncoding<DataRow> 5825e777aee4 -> f1e6ebe1188f",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#BarEncoding<DataRow> ed4c1c25589a -> 09950d4bd43f",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#BeeswarmEncoding<DataRow> 3b8df38f7abe -> 4e704298060a",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#CalendarEncoding<DataRow> 11fb26153928 -> 1c30fba665d5",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#CircleEncoding<DataRow> ed4c1c25589a -> 09950d4bd43f",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#DensityEncoding<DataRow> 6f06ec242f6c -> d6b2108cdd6d",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#Encoding<DataRow> 3b8df38f7abe -> 4e704298060a",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#ErrorbarEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#FacetChannel<DataRow> 2a81fbffc2a5 -> c68708fc7cfd",
+      "reason": "Infer omitted facet types from the effective field while retaining categorical type restrictions."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#HistogramEncoding<DataRow> 6f06ec242f6c -> bcd0077bb9dd",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#LineEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#ParliamentEncoding<DataRow> e6dc2a94e4aa -> 530acaed2b12",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#PointEncoding<DataRow> ed4c1c25589a -> 09950d4bd43f",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#RangeEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#RectEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#TextEncoding<DataRow> 647b5009f3ca -> 5c3f443f5701",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#TickEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#WaffleEncoding<DataRow> e6dc2a94e4aa -> 530acaed2b12",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:isBarListSpec 9aa5e374bd3b -> 28f6107fa35e",
+      "reason": "Preserve the original branch for typed inputs. A discriminator alone cannot establish payload shape or an inferred type."
+    },
+    {
+      "change": "~ declaration core:isChartSpec 02e7cece012f -> 42c9e8ca91a1",
+      "reason": "Preserve the original branch for typed inputs. A discriminator alone cannot establish payload shape or an inferred type."
+    },
+    {
+      "change": "~ declaration core:isEncodingChannel 3009b9cc4385 -> a3306a22484e",
+      "reason": "Preserve the original branch for typed inputs. A discriminator alone cannot establish payload shape or an inferred type."
+    },
+    {
+      "change": "~ declaration core:isGeoMapSpec 686e78349545 -> 54b49b0ebd61",
+      "reason": "Preserve the original branch for typed inputs. A discriminator alone cannot establish payload shape or an inferred type."
+    },
+    {
+      "change": "~ declaration core:isGraphSpec 4fbc2039db5a -> 4acc31a36e6f",
+      "reason": "Preserve the original branch for typed inputs. A discriminator alone cannot establish payload shape or an inferred type."
+    },
+    {
+      "change": "~ declaration core:isLayerSpec 01d87bdc7974 -> 4cfca2aa6551",
+      "reason": "Preserve the original branch for typed inputs. A discriminator alone cannot establish payload shape or an inferred type."
+    },
+    {
+      "change": "~ declaration core:isRaceSpec 0bf4145ef0ef -> 61c289128e32",
+      "reason": "Preserve the original branch for typed inputs. A discriminator alone cannot establish payload shape or an inferred type."
+    },
+    {
+      "change": "~ declaration core:isSankeySpec 6821f5ccc3b3 -> 5df4ebcaceb6",
+      "reason": "Preserve the original branch for typed inputs. A discriminator alone cannot establish payload shape or an inferred type."
+    },
+    {
+      "change": "~ declaration core:isTableSpec d45bb68379b4 -> 2277378da9f3",
+      "reason": "Preserve the original branch for typed inputs. A discriminator alone cannot establish payload shape or an inferred type."
+    },
+    {
+      "change": "~ declaration core:isTileMapSpec 707028b8e175 -> 0b1f7a50cb67",
+      "reason": "Preserve the original branch for typed inputs. A discriminator alone cannot establish payload shape or an inferred type."
+    },
+    {
+      "change": "~ declaration core:scatterChart dd186425250b -> 7e549d04836e",
+      "reason": "Expose explicit trendline settings. Regression is opt-in for scatter plots."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#ArcEncoding<DataRow> c918a79e8c57 -> 3411e5bedd99",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#AreaEncoding<DataRow> 5825e777aee4 -> f1e6ebe1188f",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#BarEncoding<DataRow> ed4c1c25589a -> 09950d4bd43f",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#BeeswarmEncoding<DataRow> 3b8df38f7abe -> 4e704298060a",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#CalendarEncoding<DataRow> 11fb26153928 -> 1c30fba665d5",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#CircleEncoding<DataRow> ed4c1c25589a -> 09950d4bd43f",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#DensityEncoding<DataRow> 6f06ec242f6c -> d6b2108cdd6d",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#Encoding<DataRow> 3b8df38f7abe -> 4e704298060a",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#ErrorbarEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#FacetChannel<DataRow> 2a81fbffc2a5 -> c68708fc7cfd",
+      "reason": "Infer omitted facet types from the effective field while retaining categorical type restrictions."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#HistogramEncoding<DataRow> 6f06ec242f6c -> bcd0077bb9dd",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#LineEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#ParliamentEncoding<DataRow> e6dc2a94e4aa -> 530acaed2b12",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#PointEncoding<DataRow> ed4c1c25589a -> 09950d4bd43f",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#RangeEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#RectEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#TextEncoding<DataRow> 647b5009f3ca -> 5c3f443f5701",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#TickEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#WaffleEncoding<DataRow> e6dc2a94e4aa -> 530acaed2b12",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration engine:ValidationResult 05d6cf2986b5 -> 0c9be85165c3",
+      "reason": "Narrow valid before reading the original input from spec. A failed validation returns spec null and structured errors."
+    },
+    {
+      "change": "~ declaration engine:compileLayer bb8de62d8f12 -> 175802181cb4",
+      "reason": "Support wrapped rows, inferred channel types and inherited layer branches through the public authored input types."
+    },
+    {
+      "change": "~ declaration engine:registerChartRenderer 5220897bc0e0 -> f1589d385740",
+      "reason": "Restrict overrides to reachable renderer keys and return an idempotent disposer. Built-ins survive reset."
+    },
+    {
+      "change": "~ declaration engine:resolveLayerTheme 15ecd0d04bbc -> c081302af986",
+      "reason": "Support wrapped rows, inferred channel types and inherited layer branches through the public authored input types."
     }
   ]
 }
