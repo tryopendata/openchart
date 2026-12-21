@@ -15,6 +15,7 @@ import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
 import fixtures from '../../../../scripts/verification/inputs.json';
+import { inheritedOverlay, overlayMarks } from '../../../vanilla/src/__test-fixtures__/specs';
 import { Chart } from '../Chart';
 import { Graph } from '../Graph';
 import { Visualization } from '../Visualization';
@@ -359,4 +360,23 @@ describe('Chart structural change with an invalid spec', () => {
     expect(view.element.querySelector('.oc-title')?.textContent).toBe('Retried');
     view.unmount();
   });
+});
+
+it('checks the second nested leaf before replacing the current family', async () => {
+  const { view, errors } = mountWithErrors(Visualization, { spec: barList('Bars'), onWarn() {} });
+  const before = view.element.innerHTML;
+  await view.setProps({ spec: inheritedOverlay('missing') });
+  expect(errors).toEqual([
+    expect.objectContaining({
+      message: expect.stringContaining('/layer/1/layer/0/encoding/y/field'),
+    }),
+  ]);
+  expect(view.element.innerHTML).toBe(before);
+  await view.setProps({ spec: inheritedOverlay() });
+  expect(overlayMarks(view.element)).toEqual([
+    ['line-0', 'A'],
+    ['point-1', 'A'],
+    ['point-2', 'A'],
+  ]);
+  view.unmount();
 });

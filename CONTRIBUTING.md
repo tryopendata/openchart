@@ -141,7 +141,7 @@ export { computeMyTypeLabels } from "./labels";
 
 ### Step 5: Wire it up
 
-1. Import `myTypeRenderer` in `packages/engine/src/charts/builtin.ts` and add `registerChartRenderer("<type>", myTypeRenderer)` inside `registerBuiltinRenderers()`. Keeping registration there also lets tests restore built-ins after clearing the registry.
+1. Import `myTypeRenderer` in `packages/engine/src/charts/builtin.ts` and add the dispatch key to `builtinRenderers`. Add a real example for that key in `charts/__tests__/renderer-keys.test.ts`.
 
 2. Add the type string to the `MarkType` union in `packages/core/src/types/spec.ts`:
 

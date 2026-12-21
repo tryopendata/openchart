@@ -30,6 +30,9 @@ export async function checkGuide(consumer, guidePath) {
   assert.equal(program.emit().emitSkipped, false);
   const modules = paths.map(path => path.replace(/\.mts$/, '.mjs'));
   for (const file of modules) execFileSync(process.execPath, [file], { cwd: consumer });
+  const inspection = modules[sources.findIndex(code => code.includes('function inspectChart'))];
+  const { inspectChart } = await import(pathToFileURL(inspection).href);
+  checkInspection(inspectChart);
   const recipe = modules[sources.findIndex(code => code.includes('function v9HostTheme'))];
   const { v9HostTheme } = await import(pathToFileURL(recipe).href);
   await checkPublisherRecipe(consumer, v9HostTheme);
@@ -46,6 +49,25 @@ export async function checkGuide(consumer, guidePath) {
     ...clarity,
     colors: { ...clarity.colors, axis: { light: '#3f3f46', dark: '#d4d4d8' } },
   });
+}
+
+function checkInspection(inspectChart) {
+  const data = { values: [{ k: 'A', v: 1 }, { k: 'B', v: 6 }] };
+  const encoding = { x: { field: 'k', type: 'nominal' }, y: { field: 'v', type: 'quantitative' } };
+  assert.deepEqual(inspectChart({ mark: 'bar', data, encoding }), [['k', 'v'], ['k', 'v']]);
+  const layer = [{ layer: [{ mark: 'bar' }, { mark: 'point' }] }];
+  const chart = inspectChart({ data, encoding, layer });
+  assert.deepEqual(chart.marks.map(mark => [mark.type, mark.data]), [
+    ['rect', data.values[0]], ['rect', data.values[1]],
+    ['point', data.values[0]], ['point', data.values[1]],
+  ]);
+  const invalid = { ...encoding, y: { field: 'missing' } };
+  assert.deepEqual(inspectChart({ mark: 'bar', data, encoding: invalid }), [{
+    code: 'DATA_FIELD_MISSING',
+    path: '/encoding/y/field',
+    message: 'Spec error: encoding.y.field "missing" does not exist in data. Available columns: k, v',
+    suggestion: 'Use one of the available data columns: k, v.',
+  }]);
 }
 
 /** The recipe must stay below authored choices, even when the authored theme uses shorthand. */
@@ -84,4 +106,29 @@ async function checkPublisherRecipe(consumer, defaults) {
     assert.equal(applied.chrome.title.style.fontSize, 30);
     assert.deepEqual(hostTheme, saved);
   }
+}
+
+/** Check every published React snippet as a standalone TSX module in the packed app. */
+export function checkReactGuide(consumer, guidePath) {
+  const guide = readFileSync(guidePath, 'utf8');
+  const paths = [...guide.matchAll(/```tsx\n([\s\S]*?)```/g)].map(([, code], index) => {
+    const path = join(consumer, `react-example-${index + 1}.tsx`);
+    writeFileSync(path, code);
+    return path;
+  });
+  assert.ok(paths.length, 'No React examples found');
+  const program = ts.createProgram(paths, {
+    strict: true,
+    noEmit: true,
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    jsx: ts.JsxEmit.ReactJSX,
+    lib: ['lib.es2022.d.ts', 'lib.dom.d.ts'],
+    types: ['geojson', 'react'],
+  });
+  const diagnostics = ts.getPreEmitDiagnostics(program).map(d =>
+    `${d.file?.fileName ?? 'React'} TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, '\n')}`
+  );
+  assert.deepEqual(diagnostics, []);
 }

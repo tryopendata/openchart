@@ -1,12 +1,13 @@
 /** Wire pointer editing for chart annotations, chrome and legends. */
 import {
   type Annotation,
+  type ChartInput,
   type ChartLayout,
-  type ChartSpec,
   type ChromeKey,
   type ElementRef,
   elementRef,
   type GraphSpec,
+  type LayerInput,
   type RangeAnnotation,
   type RefLineAnnotation,
   type ResolvedAnnotation,
@@ -278,7 +279,7 @@ export function wireAnnotationLabelDrag(
  */
 export function wireChromeDrag(
   svg: SVGElement,
-  spec: ChartSpec | GraphSpec,
+  spec: ChartInput | LayerInput | GraphSpec,
   onEdit: (edit: GestureEdit) => void,
   setDragging: (dragging: boolean) => void,
 ): () => void {
@@ -341,7 +342,7 @@ export function wireChromeDrag(
  */
 export function wireLegendDrag(
   svg: SVGElement,
-  spec: ChartSpec | GraphSpec,
+  spec: ChartInput | LayerInput | GraphSpec,
   onEdit: (edit: GestureEdit) => void,
   setDragging: (dragging: boolean) => void,
 ): () => void {

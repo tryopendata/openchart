@@ -1,5 +1,5 @@
 /** Mark-specific chart validation: range, arc center label, calendar, and point size. */
-import { inferFieldType, jsonPointer } from '@opendata-ai/openchart-core';
+import { jsonPointer } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
 import { isParseableDate } from './helpers';
 
@@ -16,9 +16,12 @@ const VALID_RANGE_STYLES = new Set(['dumbbell', 'arrow', 'bar']);
  * can't express "x2 required only when y is categorical", so this check
  * enforces it with errors naming exactly what to add.
  */
-export function validateRangeSpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
+export function validateRangeSpec(
+  spec: Record<string, unknown>,
+  errors: ValidationError[],
+  availableColumns: string,
+): void {
   const encoding = spec.encoding as Record<string, Record<string, unknown> | undefined>;
-  const data = spec.data as Record<string, unknown>[];
   const x = encoding.x;
   const y = encoding.y;
   // Missing x/y already produced MISSING_FIELD errors from the generic loop.
@@ -26,8 +29,9 @@ export function validateRangeSpec(spec: Record<string, unknown>, errors: Validat
     return;
   }
 
-  const xType = (x.type as string | undefined) ?? inferFieldType(data, x.field);
-  const yType = (y.type as string | undefined) ?? inferFieldType(data, y.field);
+  const xType = x.type;
+  const yType = y.type;
+  if (!xType || !yType) return;
   const xIsCategory = xType === 'nominal' || xType === 'ordinal';
   const yIsCategory = yType === 'nominal' || yType === 'ordinal';
 
@@ -54,7 +58,6 @@ export function validateRangeSpec(spec: Record<string, unknown>, errors: Validat
     return;
   }
 
-  const availableColumns = data.length > 0 ? Object.keys(data[0]).join(', ') : '';
   if (yIsCategory) {
     // Horizontal: x is the range start, x2 the end.
     if (!encoding.x2) {
@@ -252,20 +255,7 @@ export function validateCalendarSpec(
   // Missing x already produced a MISSING_FIELD error from the generic loop.
   if (!x?.field || typeof x.field !== 'string') return;
 
-  // The generic loop rejects a declared non-temporal type against the
-  // encoding rules table; this catches the inferred case (type omitted).
-  const xType = (x.type as string | undefined) ?? inferFieldType(data, x.field);
-  if (xType !== 'temporal') {
-    if (!x.type) {
-      errors.push({
-        message: `Spec error: calendar chart requires temporal encoding.x, but "${x.field}" was inferred as ${xType}`,
-        path: '/encoding/x',
-        code: 'ENCODING_MISMATCH',
-        suggestion: `Provide daily dates in "${x.field}" (ISO 8601 strings like "2024-01-15" or Date objects) and declare x: { field: "${x.field}", type: "temporal" }`,
-      });
-    }
-    return;
-  }
+  if (x.type !== 'temporal') return;
 
   // Transforms (e.g. a timeUnit aggregation) reshape the data before the
   // calendar sees it, so per-row date checks only apply to untransformed specs.
@@ -340,6 +330,20 @@ function pointSizeError(tokens: readonly string[], value: number): ValidationErr
 export function validatePointSize(spec: Record<string, unknown>, errors: ValidationError[]): void {
   const markType =
     typeof spec.mark === 'string' ? spec.mark : (spec.mark as Record<string, unknown>)?.type;
+  if (markType === 'circle' || markType === 'lollipop') {
+    for (const key of ['mark', 'encoding']) {
+      const block = spec[key];
+      if (block && typeof block === 'object' && 'size' in block && block.size !== undefined) {
+        errors.push({
+          code: 'INVALID_VALUE',
+          path: jsonPointer(key, 'size'),
+          message: `${key}.size has no effect on a ${markType} mark.`,
+          suggestion: 'Remove size or use mark: "point" with a size in pixels or a size field.',
+        });
+      }
+    }
+    return;
+  }
   if (markType !== 'point') return;
 
   if (spec.mark && typeof spec.mark === 'object') {
@@ -379,7 +383,6 @@ export function validateErrorbarSpec(
   errors: ValidationError[],
 ): void {
   const encoding = spec.encoding as Record<string, Record<string, unknown> | undefined>;
-  const data = spec.data as Record<string, unknown>[];
   const horizontal = !!encoding.x2;
   if (horizontal === !!encoding.y2) {
     errors.push({
@@ -392,27 +395,17 @@ export function validateErrorbarSpec(
   }
   const value = horizontal ? encoding.x : encoding.y;
   const category = horizontal ? encoding.y : encoding.x;
-  const end = horizontal ? encoding.x2 : encoding.y2;
-  for (const [channel, name] of [
-    [value, horizontal ? 'x' : 'y'],
-    [end, horizontal ? 'x2' : 'y2'],
-  ] as const) {
-    if (typeof channel?.field !== 'string') continue;
-    const type =
-      channel.type ??
-      (data.some((row) => row[channel.field as string] != null)
-        ? inferFieldType(data, channel.field)
-        : 'quantitative');
-    if (type !== 'quantitative')
-      errors.push({
-        message: `Spec error: errorbar encoding.${name} must be quantitative`,
-        path: `/encoding/${name}`,
-        code: 'ENCODING_MISMATCH',
-        suggestion: 'Map the interval bound to a quantitative field.',
-      });
+  const valueName = horizontal ? 'x' : 'y';
+  if (value?.type && value.type !== 'quantitative') {
+    errors.push({
+      message: `Spec error: errorbar encoding.${valueName} must be quantitative`,
+      path: `/encoding/${valueName}`,
+      code: 'ENCODING_MISMATCH',
+      suggestion: 'Map the interval bound to a quantitative field.',
+    });
   }
-  if (typeof category?.field === 'string') {
-    const type = category.type ?? inferFieldType(data, category.field);
+  if (category?.type) {
+    const type = category.type;
     if (!['nominal', 'ordinal', 'temporal'].includes(String(type)))
       errors.push({
         message: 'Spec error: errorbar requires a nominal, ordinal or temporal category axis',

@@ -5,7 +5,7 @@
  * files don't need to duplicate spec definitions.
  */
 
-import type { ChartSpec, GraphSpec, TableSpec } from '@opendata-ai/openchart-engine';
+import type { ChartSpec, GraphSpec, LayerInput, TableSpec } from '@opendata-ai/openchart-core';
 
 // ---------------------------------------------------------------------------
 // Line chart specs
@@ -212,3 +212,26 @@ export const graphSpec: GraphSpec = {
     { source: 'b', target: 'c' },
   ],
 };
+
+/** A nested overlay whose second leaf can fail validation independently. */
+export function inheritedOverlay(field = 'value'): LayerInput {
+  return {
+    animation: false,
+    data: {
+      values: [
+        { x: 1, value: 4, group: 'A' },
+        { x: 2, value: 7, group: 'A' },
+      ],
+    },
+    encoding: { x: { field: 'x' }, y: { field: 'value' }, color: { field: 'group' } },
+    layer: [{ mark: 'line' }, { layer: [{ mark: 'point', encoding: { y: { field } } }] }],
+  };
+}
+
+/** Read the complete line and point overlay in paint order. */
+export function overlayMarks(root: ParentNode) {
+  return Array.from(root.querySelectorAll('.oc-marks [data-mark-id]'), (mark) => [
+    mark.getAttribute('data-mark-id'),
+    mark.getAttribute('data-series'),
+  ]);
+}

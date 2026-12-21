@@ -5,6 +5,7 @@
  */
 
 import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
+import type { WarningScope } from '../compile/warnings';
 import { checkChart, checkLayer } from './authored';
 import { normalizeChartFamilySpec, warnAboutAnnotationIds } from './normalize';
 import { specFamily, wrongChartFamilyError } from './spec-family';
@@ -84,14 +85,24 @@ export function assertChartInput(spec: unknown): asserts spec is Record<string, 
  * Normalize a chart or layer spec that `assertChartInput` already accepted, after sugar
  * expansion, or one the engine derived from such a spec.
  */
-export function normalizeCheckedChart(spec: Record<string, unknown>): {
+export function normalizeCheckedChart(
+  spec: Record<string, unknown>,
+  scope?: WarningScope,
+): {
   spec: NormalizedChartSpec;
+  /** Source rows, with expanded transforms and fully resolved channel types. */
+  expanded: ChartSpec;
   warnings: string[];
 } {
   const warnings: string[] = [];
-  warnAboutAnnotationIds(spec.annotations, warnings);
+  warnAboutAnnotationIds(spec.annotations, scope ?? warnings);
+  const normalized = normalizeChartFamilySpec(
+    spec as unknown as ChartSpec | LayerSpec,
+    scope ?? warnings,
+  );
   return {
-    spec: normalizeChartFamilySpec(spec as unknown as ChartSpec | LayerSpec, warnings),
+    spec: normalized,
+    expanded: { ...spec, data: normalized.data, encoding: normalized.encoding } as ChartSpec,
     warnings,
   };
 }

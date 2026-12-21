@@ -12,6 +12,7 @@
 import type { Breakpoint, LegendPosition } from '../responsive/breakpoints';
 import type { FieldMetadata } from './design';
 import type { GeoDetailLayer, GeoInset } from './geo-views';
+import type { InferredChannel } from './input';
 import type { SortState } from './layout';
 import type { ColumnConfig } from './table';
 import type { SeriesStrategy, TokenValue } from './theme';
@@ -309,11 +310,9 @@ interface MarkOptions {
   clip?: boolean;
   /**
    * Overlay a least-squares regression line on scatter (point) marks.
-   * Defaults to true when both axes are continuous; a chart with a category
-   * (band or point) axis gets no default line, but `true` forces one. Set `mark: { type: 'point', trendline: false }` to
-   * suppress it when the chart already carries its own reference line (e.g. a
-   * manual x=y diagonal in a separate layer), which would otherwise produce
-   * two competing diagonals. In a faceted chart each panel gets its own fit.
+   * Set `trendline: true` or pass a configuration object to opt in. Omitted
+   * and false leave the points alone. The fit uses the rendered points in
+   * screen coordinates, with a separate fit for each facet.
    *
    * Pass an object to control stacking order: the line renders `below` the
    * points by default, but a dense scatter (thousands of overlapping dots)
@@ -784,9 +783,8 @@ export interface EncodingChannel<TData extends DataRow = DataRow> {
   sort?: 'ascending' | 'descending' | null | 'x' | '-x' | 'y' | '-y' | string[] | SortByField;
   /**
    * Legend configuration for this channel (Vega-Lite aligned).
-   * Only meaningful on the `color` channel. `null` hides the legend (the VL
-   * idiom for `legend.show = false`); a config object merges into the
-   * top-level `legend` (top-level keys win on conflict).
+   * On color and size, null hides only that key. Figure legend.show = false
+   * hides both. A color position must agree with the figure. Size uses right.
    */
   legend?: LegendConfig | null;
   /**
@@ -4126,15 +4124,28 @@ export interface ConditionalValueDef<TData extends DataRow = DataRow> {
 }
 
 /**
- * Check if a channel definition is a regular EncodingChannel (has 'field' at top level).
- * Use this to narrow `EncodingChannel | ConditionalValueDef | ValueDef` in encoding
- * channels that support conditional encoding (color, size, opacity).
+ * Identify a field channel among constants and conditional encodings.
+ * Authored fields can omit their type. Unknown inputs still require validation.
  */
 export function isEncodingChannel<TData extends DataRow = DataRow>(
-  def: EncodingChannel<TData> | ConditionalValueDef<TData> | ValueDef | undefined,
-): def is EncodingChannel<TData> {
-  if (!def) return false;
-  return 'field' in def && !('condition' in def);
+  def:
+    | EncodingChannel<TData>
+    | ConditionalValueDef<TData>
+    | (ValueDef & { field?: never })
+    | undefined,
+): def is EncodingChannel<TData>;
+export function isEncodingChannel<TData extends DataRow = DataRow>(
+  def: InferredChannel<EncodingChannel<TData>> | ConditionalValueDef<TData> | ValueDef | undefined,
+): def is InferredChannel<EncodingChannel<TData>>;
+export function isEncodingChannel(def: unknown): def is { field: string };
+export function isEncodingChannel(def: unknown): boolean {
+  return (
+    isRecord(def) &&
+    typeof def.field === 'string' &&
+    def.field.length > 0 &&
+    !('condition' in def) &&
+    !('value' in def)
+  );
 }
 
 /**
@@ -4217,55 +4228,79 @@ export function resolveMarkDef(mark: MarkType | MarkDef): MarkDef {
 // Type guards
 // ---------------------------------------------------------------------------
 
-/** Check if a spec has a chart mark and is neither a layer nor a race. */
-export function isChartSpec(spec: VizSpec | Record<string, unknown>): spec is ChartSpec {
-  return 'mark' in spec && !('layer' in spec) && (spec as Record<string, unknown>).type !== 'race';
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Check if a spec is a LayerSpec (has `layer` array). */
-export function isLayerSpec(spec: VizSpec | Record<string, unknown>): spec is LayerSpec {
-  return 'layer' in spec && Array.isArray((spec as Record<string, unknown>).layer);
+// Select the original branch for known specs (including Array.filter callers).
+// For arbitrary records a discriminator proves only its own shape.
+type SpecDiscriminator =
+  | { mark: MarkType | MarkDef }
+  | { layer: unknown[] }
+  | { type: Extract<VizSpec, { type: string }>['type'] };
+
+type FamilyMatch<S, Shape> = S extends SpecDiscriminator
+  ? Shape extends { type: string }
+    ? S extends { type: string }
+      ? S & Shape
+      : never
+    : Extract<S, Shape>
+  : S & Shape;
+
+/** Identify a chart without resolving wrappers or inherited child channels. */
+export function isChartSpec<S>(
+  spec: S,
+): spec is Exclude<FamilyMatch<S, { mark: unknown }>, { type: 'race' }>;
+export function isChartSpec(spec: unknown): boolean {
+  return isRecord(spec) && 'mark' in spec && !('layer' in spec) && spec.type !== 'race';
 }
 
-/** Check if a spec is a TableSpec. */
-export function isTableSpec(spec: VizSpec | Record<string, unknown>): spec is TableSpec {
-  return 'type' in spec && (spec as Record<string, unknown>).type === 'table';
+/** Identify a layer without validating the children of an unknown document. */
+export function isLayerSpec<S>(spec: S): spec is FamilyMatch<S, { layer: unknown[] }>;
+export function isLayerSpec(spec: unknown): boolean {
+  return isRecord(spec) && Array.isArray(spec.layer);
 }
 
-/** Check if a spec is a GraphSpec. */
-export function isGraphSpec(spec: VizSpec | Record<string, unknown>): spec is GraphSpec {
-  return 'type' in spec && (spec as Record<string, unknown>).type === 'graph';
+/** Check the `table` discriminator. Unknown payloads still require validation. */
+export function isTableSpec<S>(spec: S): spec is FamilyMatch<S, { type: 'table' }>;
+export function isTableSpec(spec: unknown): boolean {
+  return isRecord(spec) && spec.type === 'table';
 }
 
-/** Check if a spec is a SankeySpec. */
-export function isSankeySpec(spec: VizSpec | Record<string, unknown>): spec is SankeySpec {
-  return 'type' in spec && (spec as Record<string, unknown>).type === 'sankey';
+/** Check the `graph` discriminator. Unknown payloads still require validation. */
+export function isGraphSpec<S>(spec: S): spec is FamilyMatch<S, { type: 'graph' }>;
+export function isGraphSpec(spec: unknown): boolean {
+  return isRecord(spec) && spec.type === 'graph';
 }
 
-/** Check if a spec is a TileMapSpec. */
-export function isTileMapSpec(spec: VizSpec | Record<string, unknown>): spec is TileMapSpec {
-  return 'type' in spec && (spec as Record<string, unknown>).type === 'tilemap';
+/** Check the `sankey` discriminator. Unknown payloads still require validation. */
+export function isSankeySpec<S>(spec: S): spec is FamilyMatch<S, { type: 'sankey' }>;
+export function isSankeySpec(spec: unknown): boolean {
+  return isRecord(spec) && spec.type === 'sankey';
 }
 
-/** Check if a spec is a BarListSpec. */
-export function isBarListSpec(spec: VizSpec | Record<string, unknown>): spec is BarListSpec {
-  return 'type' in spec && (spec as Record<string, unknown>).type === 'barlist';
+/** Check the `tilemap` discriminator. Unknown payloads still require validation. */
+export function isTileMapSpec<S>(spec: S): spec is FamilyMatch<S, { type: 'tilemap' }>;
+export function isTileMapSpec(spec: unknown): boolean {
+  return isRecord(spec) && spec.type === 'tilemap';
 }
 
-/** Check if a spec is a RaceSpec. */
-export function isRaceSpec(spec: unknown): spec is RaceSpec {
-  return (
-    typeof spec === 'object' &&
-    spec !== null &&
-    !Array.isArray(spec) &&
-    'type' in spec &&
-    spec.type === 'race'
-  );
+/** Check the `barlist` discriminator. Unknown payloads still require validation. */
+export function isBarListSpec<S>(spec: S): spec is FamilyMatch<S, { type: 'barlist' }>;
+export function isBarListSpec(spec: unknown): boolean {
+  return isRecord(spec) && spec.type === 'barlist';
 }
 
-/** Check if a spec is a GeoMapSpec. */
-export function isGeoMapSpec(spec: VizSpec | Record<string, unknown>): spec is GeoMapSpec {
-  return 'type' in spec && (spec as Record<string, unknown>).type === 'map';
+/** Check the `race` discriminator. Unknown payloads still require validation. */
+export function isRaceSpec<S>(spec: S): spec is FamilyMatch<S, { type: 'race' }>;
+export function isRaceSpec(spec: unknown): boolean {
+  return isRecord(spec) && spec.type === 'race';
+}
+
+/** Check the `map` discriminator. Unknown payloads still require validation. */
+export function isGeoMapSpec<S>(spec: S): spec is FamilyMatch<S, { type: 'map' }>;
+export function isGeoMapSpec(spec: unknown): boolean {
+  return isRecord(spec) && spec.type === 'map';
 }
 
 // ---------------------------------------------------------------------------

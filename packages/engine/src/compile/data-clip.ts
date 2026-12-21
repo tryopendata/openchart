@@ -5,8 +5,9 @@
  * falls outside the declared domain are dropped before scales and marks are
  * computed. Pure and side-effect free.
  *
- * Two domain forms, two semantics:
+ * Continuous domains bound a range. Discrete domains list its members.
  * - Numeric `[lo, hi]`: a RANGE. Rows are kept when `lo <= value <= hi`.
+ * - Temporal bounds and observations are compared as instants.
  * - Categorical `string[]`: a MEMBERSHIP SET. Rows are kept when the value is
  *   listed. A categorical domain enumerates its categories rather than bounding
  *   them, so range comparison would be meaningless (and lexicographic on years
@@ -30,7 +31,16 @@ export function filterClippedDomains(data: DataRow[], encoding: Encoding): DataR
     const field = enc.field;
     if (!Array.isArray(domain)) continue;
 
-    if (domain.length === 2 && typeof domain[0] === 'number') {
+    if (enc.type === 'temporal' && domain.length === 2) {
+      const [start, end] = domain.map((bound) => new Date(bound).getTime());
+      const lo = Math.min(start, end);
+      const hi = Math.max(start, end);
+      result = result.filter((row) => {
+        const value = row[field];
+        const time = value instanceof Date ? value.getTime() : Date.parse(String(value));
+        return time >= lo && time <= hi;
+      });
+    } else if (domain.length === 2 && typeof domain[0] === 'number') {
       const [lo, hi] = domain as [number, number];
       result = result.filter((row) => {
         const v = Number(row[field]);

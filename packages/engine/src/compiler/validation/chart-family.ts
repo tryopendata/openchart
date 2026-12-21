@@ -3,8 +3,10 @@
  * The generic validateSpec dispatch and the chart-only compile path share it.
  */
 import { jsonPointer, MARK_TYPES } from '@opendata-ai/openchart-core';
+import { inheritLayer, type LayerScope } from '../layer-scope';
 import type { ValidationError } from '../types';
 import { validateChartSpec } from './chart';
+import { isSpecObject } from './collect';
 import { layerChildError, validateLayerSpec } from './layer';
 import type { TargetedDiagnostic } from './structural';
 
@@ -28,12 +30,59 @@ function chartMarkError(spec: Record<string, unknown>): ValidationError | undefi
   };
 }
 
+/** Name the supported grammar when a familiar shorthand has no equivalent here. */
+function chartRepairs(
+  spec: Record<string, unknown>,
+  prefix: string,
+  found: TargetedDiagnostic[],
+  effective: LayerScope,
+): void {
+  function repair(path: string, message: string, suggestion: string, owner = prefix) {
+    const scope = owner + path;
+    found.push({ scope, error: { path: scope, code: 'INVALID_VALUE', message, suggestion } });
+  }
+  if (isSpecObject(spec.legend) && 'orient' in spec.legend)
+    repair(
+      '/legend/orient',
+      'Unknown legend option "orient".',
+      'Use legend.position, for example { position: "right" }.',
+    );
+  if (Array.isArray(spec.transform))
+    spec.transform.forEach((step, index) => {
+      if (typeof step?.filter === 'string')
+        repair(
+          jsonPointer('transform', index, 'filter'),
+          'String expressions are unsupported.',
+          'Use a structured predicate such as { field: "amount", gt: 0 }.',
+        );
+    });
+  if (authoredMarkType(spec.mark) === 'rule' && effective.encoding) {
+    for (const axis of ['x', 'y']) {
+      const channel = effective.encoding[axis];
+      if (
+        isSpecObject(channel) &&
+        !('field' in channel) &&
+        ('value' in channel || 'datum' in channel)
+      )
+        repair(
+          jsonPointer('encoding', axis),
+          'A rule position requires a field.',
+          `For a constant target use annotations: [{ type: "refline", ${axis}: 0 }].`,
+          effective.channels.get(axis),
+        );
+    }
+  }
+}
+
 function layerDispatch(
   spec: Record<string, unknown>,
   prefix: string,
   ancestors: ReadonlySet<object>,
   found: TargetedDiagnostic[],
+  parent?: LayerScope,
 ): void {
+  const scope = inheritLayer(parent, spec, prefix);
+  chartRepairs(spec, prefix, found, scope);
   if (!Array.isArray(spec.layer)) return;
   const within = new Set(ancestors).add(spec);
   spec.layer.forEach((child: unknown, index: number) => {
@@ -42,7 +91,7 @@ function layerDispatch(
     if (typeof child === 'object' && child !== null && within.has(child)) return;
     const error = layerChildError(child, index, prefix);
     if (error) found.push({ error, scope: path });
-    else layerDispatch(child as Record<string, unknown>, path, within, found);
+    else layerDispatch(child as Record<string, unknown>, path, within, found, scope);
   });
 }
 
@@ -57,7 +106,7 @@ export function chartDispatchDiagnostics(
 ): TargetedDiagnostic[] {
   if (family === 'chart') {
     const error = chartMarkError(spec);
-    return error ? [{ error, scope: '' }] : [];
+    if (error) return [{ error, scope: '' }];
   }
   const found: TargetedDiagnostic[] = [];
   layerDispatch(spec, '', new Set(), found);

@@ -28,6 +28,7 @@ import { formatNumber } from '@opendata-ai/openchart-core';
 import type { ScaleLinear } from 'd3-scale';
 import { dedupeKeys, serializeKeyValue } from '../../compiler/keys';
 import type { NormalizedChartSpec } from '../../compiler/types';
+import { createBarStack, isExplicitStack } from '../../data/bar-stack';
 import { finiteNumber } from '../../data/finite-number';
 import type { ResolvedScales } from '../../layout/scales';
 import { getColor, groupByField, stackSeamStroke } from '../utils';
@@ -96,17 +97,11 @@ export function computeBinnedBarMarks(
 
   const groups = groupByField(spec.data, colorField);
   // `stack` is opt-in here, the inverse of the band-axis bar default.
-  const stackEnabled =
-    groups.size > 1 &&
-    (yChannel.stack === true ||
-      yChannel.stack === 'zero' ||
-      yChannel.stack === 'normalize' ||
-      yChannel.stack === 'center');
+  const stackEnabled = colorField && isExplicitStack(yChannel.stack);
 
-  const marks =
-    groups.size > 1 && stackEnabled
-      ? stackedBins(groups, spec, scales, xScale, yScale, baseline, theme)
-      : overlappingBins(groups, spec, scales, xScale, yScale, baseline, colorField);
+  const marks = stackEnabled
+    ? stackedBins(groups, spec, scales, xScale, yScale, theme)
+    : overlappingBins(groups, spec, scales, xScale, yScale, baseline, colorField);
 
   stampKeys(marks, xChannel.field, colorField);
   return marks;
@@ -225,7 +220,6 @@ function stackedBins(
   scales: ResolvedScales,
   xScale: ScaleLinear<number, number>,
   yScale: ScaleLinear<number, number>,
-  baseline: number,
   theme?: ResolvedTheme,
 ): RectMark[] {
   const encoding = spec.encoding as Encoding;
@@ -233,8 +227,11 @@ function stackedBins(
   const x2Field = encoding.x2!.field;
   const yField = encoding.y!.field;
 
-  // Running pixel offset per bin, keyed on the bin's start value.
-  const offsets = new Map<string, number>();
+  // Paint in series order, with an independent accumulator for each bin.
+  const stacks = new Map<string, ReturnType<typeof createBarStack>>();
+  for (const [key, rows] of groupByField(spec.data, xField)) {
+    stacks.set(key, createBarStack(rows, yField, encoding.y!.stack));
+  }
   const seam = stackSeamStroke(theme);
   const marks: RectMark[] = [];
 
@@ -244,21 +241,20 @@ function stackedBins(
       const geom = binGeometry(row, xField, x2Field, xScale);
       if (!geom) continue;
       const value = finiteNumber(row[yField]);
-      // Stacking a negative segment has no coherent meaning for a count.
-      if (value === undefined || value <= 0) continue;
+      if (value === undefined) continue;
 
       const binKey = serializeKeyValue(row[xField]);
-      const used = offsets.get(binKey) ?? 0;
-      const segmentHeight = Math.max(baseline - yScale(value), MIN_BAR_HEIGHT);
-      const top = baseline - used - segmentHeight;
-      offsets.set(binKey, used + segmentHeight);
+      const segment = stacks.get(binKey)!(value);
+      if (!segment) continue;
+      const start = yScale(segment[0]);
+      const end = yScale(segment[1]);
 
       marks.push({
         type: 'rect',
         x: geom.x,
-        y: top,
+        y: Math.min(start, end),
         width: geom.width,
-        height: segmentHeight,
+        height: Math.abs(end - start),
         fill,
         cornerRadius: 0,
         orient: 'vertical',

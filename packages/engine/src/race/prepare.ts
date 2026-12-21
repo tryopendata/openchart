@@ -4,7 +4,6 @@ import {
   computeFieldFormatContext,
 } from '@opendata-ai/openchart-core';
 import { resolveHeadlessPaint } from '../compile/headless-paint';
-import { emitSpecWarnings, type WarnSink } from '../compile/spec-sugar';
 import {
   checkThemeSources,
   OPTION_THEME_PATH,
@@ -12,6 +11,7 @@ import {
   THEME_ISSUE_CODE,
   themeIssueMessages,
 } from '../compile/theme-sources';
+import { advise, type SpecWarning, type WarningScope, warningScope } from '../compile/warnings';
 import { checkRace } from '../compiler/authored';
 import { assertAuthoredKind, normalizeCheckedKind } from '../compiler/kind';
 import { localeWarnings } from '../compiler/validation/locale';
@@ -25,25 +25,9 @@ import { formatPeriodLabels } from './period-labels';
 import { createRaceTimeline } from './timeline';
 import type { NormalizedRaceSpec, RaceModel, ResolvedRaceOptions } from './types';
 
-type RaceWarningSink = (warning: CompileWarning) => void;
-const warningAdapters = new WeakMap<RaceWarningSink, WarnSink>();
-
 /** Wrap an advisory race diagnostic for compile warning consumers. */
 export function raceSpecWarning(message: string): CompileWarning {
   return { code: 'RACE_SPEC_WARNING', message };
-}
-
-function createRaceWarn(warnings: string[], onWarn?: RaceWarningSink): WarnSink {
-  let adapter = onWarn && warningAdapters.get(onWarn);
-  if (onWarn && !adapter) {
-    adapter = (message) => onWarn(raceSpecWarning(message));
-    warningAdapters.set(onWarn, adapter);
-  }
-  emitSpecWarnings(warnings, adapter);
-  return (message) => {
-    warnings.push(message);
-    emitSpecWarnings([message], adapter);
-  };
 }
 
 function resolveDurationMs(race: ResolvedRaceOptions, periodCount: number): number {
@@ -62,7 +46,7 @@ function authoredWatermark(spec: unknown, normalized: boolean): boolean | undefi
 
 const preparedInputs = new WeakMap<
   RaceModel,
-  { options: string; columns: unknown[][]; warnings: string[] }
+  { options: string; columns: unknown[][]; warnings: SpecWarning[] }
 >();
 
 function preparationInputs({ data, encoding, race, labels }: NormalizedRaceSpec) {
@@ -102,7 +86,7 @@ function preparationInputs({ data, encoding, race, labels }: NormalizedRaceSpec)
       return value;
     }),
   );
-  return { options, columns, warnings: [] as string[] };
+  return { options, columns, warnings: [] as SpecWarning[] };
 }
 
 function sameInputs(
@@ -126,7 +110,7 @@ function sameInputs(
 
 function prepareRanking(
   { data, encoding, race, labels }: NormalizedRaceSpec,
-  warn: WarnSink,
+  warn: WarningScope,
   locale: string,
 ) {
   const matrix = buildRaceMatrix(data, encoding, race.gaps, warn);
@@ -139,7 +123,10 @@ function prepareRanking(
     rescale: race.rescale,
   });
   if (race.top > timeline.top) {
-    warn(
+    advise(
+      warn,
+      'race-top',
+      '/race/top',
       `race.top is ${race.top} but the data has ${timeline.top} distinct keys. Showing at most ${timeline.top}.`,
     );
   }
@@ -199,12 +186,23 @@ export function prepareRace(
     hostTheme: sources.hostTheme,
     darkMode: options.darkMode,
   });
-  const { spec: normalized, warnings } = normalizeCheckedKind(painted.spec, RACE_KIND);
-
-  warnings.push(
-    ...localeWarnings(normalized.locale ?? options.theme?.locale ?? normalized.theme?.locale),
+  const { spec: normalized, warnings: normalization } = normalizeCheckedKind(
+    painted.spec,
+    RACE_KIND,
   );
-  const warn = createRaceWarn(warnings, options.onWarn);
+  const warnings: string[] = [];
+  const { onWarn } = options;
+  const warn = warningScope(
+    onWarn ? (message) => onWarn(raceSpecWarning(message)) : undefined,
+    warnings,
+  );
+  const controls =
+    normalized.playback?.controls !== undefined ? '/playback/controls' : '/race/controls';
+  for (const message of normalization) advise(warn, 'autoplay-controls', controls, message);
+  for (const message of localeWarnings(
+    normalized.locale ?? options.theme?.locale ?? normalized.theme?.locale,
+  ))
+    advise(warn, 'locale', '/locale', message);
   const { encoding, race } = normalized;
   const preparedTheme = resolveCompileTheme(
     normalized.theme,
@@ -224,15 +222,17 @@ export function prepareRace(
     reusable ??
     prepareRanking(
       normalized,
-      (message) => {
-        inputs.warnings.push(message);
-        warn(message);
+      {
+        report(warning) {
+          inputs.warnings.push(warning);
+          warn.report(warning);
+        },
       },
       locale,
     );
   if (reusable && previousInputs) {
     inputs.warnings = previousInputs.warnings;
-    for (const message of inputs.warnings) warn(message);
+    for (const warning of inputs.warnings) warn.report(warning);
   }
   const palette = preparedTheme.colors.categorical;
   const colorAssignment =

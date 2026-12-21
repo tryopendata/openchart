@@ -1,12 +1,12 @@
 /** `chart.export()`: serialize the rendered chart as SVG, raster, GIF, or CSV. */
 
-import type { ChartLayout, ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
+import type { ChartInput, ChartLayout, LayerInput } from '@opendata-ai/openchart-core';
 import type { UnresolvedPaint } from '@opendata-ai/openchart-engine/internal';
 import { cancelAnimations } from './animation';
 import { exportCSV, type SVGExportOptions } from './export';
 import { materializeCanvasModeSVG } from './export-canvas';
 import type { GIFExportOptions } from './export-gif';
-import type { ChartInstance, ExportOptions } from './mount-types';
+import { type ChartInstance, chartRows, type ExportOptions } from './mount-types';
 import type { PlaybackExportSource } from './playback/chart-playback-host';
 import type { ScatterCanvasLayer } from './scatter-canvas/layer';
 import { assertExportRequest, exportSettled, resolveExportTheme } from './settled-export';
@@ -20,7 +20,7 @@ export interface ExportState {
   svgElement: SVGElement | null;
   canvasLayer: ScatterCanvasLayer | null;
   currentLayout: ChartLayout;
-  currentSpec: ChartSpec | LayerSpec;
+  currentSpec: ChartInput | LayerInput;
   /** The playback a time spec's GIF steps through; null for charts without time. */
   playback: PlaybackExportSource | null;
 }
@@ -62,7 +62,8 @@ export function createChartExporter(state: () => ExportState): ChartInstance['ex
   ): string | Promise<Blob> | Promise<string> {
     const { svgElement, canvasLayer, currentLayout, currentSpec, playback, unresolved } = state();
     assertExportRequest(format, svgElement, true);
-    if (format !== 'csv' && unresolved) assertStaticPaintResolved(unresolved);
+    if (format === 'csv') return exportCSV(chartRows(currentSpec.data));
+    if (unresolved) assertStaticPaintResolved(unresolved);
     if (format === 'gif' && playback) {
       const theme = resolveExportTheme(exportOptions?.theme, playback.layout.theme);
       return exportPlaybackChartGIF(
@@ -91,11 +92,6 @@ export function createChartExporter(state: () => ExportState): ChartInstance['ex
           })
         : renderChartSVG(currentLayout, document.createElement('div'), { animate });
     if (animate) cancelAnimations(svg);
-    if (format === 'csv') {
-      return exportCSV(
-        'data' in currentSpec && Array.isArray(currentSpec.data) ? currentSpec.data : [],
-      );
-    }
     return exportSettled(format, svgElement, svg, currentLayout, exportOptions);
   }
 

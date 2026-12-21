@@ -25,15 +25,19 @@ export interface SuppressionContext {
  * (Used by the truth table to decide between the "unset" and "true" rows.)
  */
 function legendShownExplicitly(spec: NormalizedChartSpec): boolean {
+  const color = spec.encoding.color;
+  if (color && 'legend' in color && color.legend?.show === true) return true;
   if (spec.legend == null) return false;
   if (spec.legend.show === true) return true;
   // Any non-`show` legend property counts as opt-in to render the legend.
   return Object.keys(spec.legend).some((k) => k !== 'show');
 }
 
-/** Did the user write `legend.show: false` explicitly? */
-function legendHiddenExplicitly(spec: NormalizedChartSpec): boolean {
-  return spec.legend?.show === false;
+/** Figure suppression applies to both keys. A channel can only hide its own key. */
+export function legendHidden(spec: NormalizedChartSpec, channel: 'color' | 'size'): boolean {
+  const encoding = spec.encoding[channel];
+  const key = encoding && 'legend' in encoding ? encoding.legend : undefined;
+  return spec.legend?.show === false || key === null || key?.show === false;
 }
 
 /** Keys on EndpointLabelsConfig that configure behavior but don't signal show intent. */
@@ -119,7 +123,7 @@ export function resolveSuppression(
     return {
       // Defer the legend's own show/hide rules to computeLegend; this helper
       // doesn't override the existing legend behavior for non-multi-series.
-      showTraditionalLegend: !legendHiddenExplicitly(spec),
+      showTraditionalLegend: !legendHidden(spec, 'color'),
       showEndpointLabels: false,
     };
   }
@@ -135,7 +139,7 @@ export function resolveSuppression(
   // The eight-cell truth table for ≥2-series line/area charts.
   const epExplicitOff = endpointLabelsExplicitlyOff(spec) || exceedsCutoff || demoted;
   const legShown = legendShownExplicitly(spec);
-  const legHidden = legendHiddenExplicitly(spec);
+  const legHidden = legendHidden(spec, 'color');
 
   // Endpoint column: on by default, subject to opt-out and fit.
   const showEndpointLabels = !epExplicitOff;

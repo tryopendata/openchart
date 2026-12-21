@@ -328,6 +328,7 @@ describe('interaction mode and listener parity', () => {
   });
 
   it('emits highlight-change from the series search', async () => {
+    const highlights: string[][] = [];
     const spec = {
       mark: 'line',
       data: ['Germany', 'France'].flatMap((country, i) => [
@@ -341,13 +342,21 @@ describe('interaction mode and listener parity', () => {
       },
       seriesSearch: true,
     } as ChartSpec;
-    const wrapper = mount(Chart, { props: { spec, autoResize: false }, attachTo: document.body });
+    const wrapper = mount(Chart, {
+      props: {
+        spec: { ...spec, data: { values: spec.data } },
+        autoResize: false,
+        onHighlightChange: (values) => highlights.push(values),
+      },
+      attachTo: document.body,
+    });
     await flushPromises();
     const input = wrapper.element.querySelector('.oc-series-search-input') as HTMLInputElement;
     input.value = 'ger';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(wrapper.emitted('highlight-change')).toEqual([[['Germany']]]);
+    expect(highlights).toEqual([['Germany']]);
     wrapper.unmount();
   });
 });
@@ -398,4 +407,35 @@ it('replaces slice reader panel hosts silently without losing pins or recreating
   expect(second.textContent).toContain('A:');
   wrapper.unmount();
   expect(second.querySelector('.oc-reader-panel')).toBeNull();
+});
+
+it('preflights a complete layered figure before replacing the renderer', async () => {
+  const data = [
+    { period: 'A', sales: 3 },
+    { period: 'B', sales: 7 },
+  ];
+  const encoding = {
+    x: { field: 'period', type: 'ordinal' as const },
+    y: { field: 'sales', type: 'quantitative' as const },
+  };
+  const spec = {
+    animation: false as const,
+    layer: [
+      { mark: 'line' as const, data, encoding },
+      { mark: 'point' as const, data, encoding },
+    ],
+  };
+  const marks = (root: Element) =>
+    Array.from(root.querySelectorAll('[data-mark-id]'), (node) =>
+      node.getAttribute('data-mark-id'),
+    );
+  const expected = ['line-0', 'point-1', 'point-2'];
+  const wrapper = mount(Chart, { props: { spec: barSpec, renderer: 'auto' } });
+  try {
+    await wrapper.setProps({ spec, renderer: 'svg' });
+    await flushPromises();
+    expect(marks(wrapper.element)).toEqual(expected);
+  } finally {
+    wrapper.unmount();
+  }
 });

@@ -12,7 +12,7 @@ const rows: DataRow[] = Array.from({ length: 14 }, (_, i) => [
   { category: `Item ${i}`, part: 'b', value: 50 - i },
 ]).flat();
 
-// Odd items turn part b negative: their stacks skip it, while even items still stack to 80.
+// Odd items stack part b below zero, while even items still stack to 80.
 const signed = rows.map((row, i) =>
   row.part === 'b' && i % 4 === 3 ? { ...row, value: -(row.value as number) } : row,
 );
@@ -105,18 +105,8 @@ describe('bars that stack a categorical color by default size their value scale 
     ['vertical default stack', 'vertical', {}, [0, 80]],
     ['horizontal ordinal default stack', 'horizontal', { band: { type: 'ordinal' } }, [0, 80]],
     ['vertical ordinal default stack', 'vertical', { band: { type: 'ordinal' } }, [0, 80]],
-    [
-      'signed parts stack only their positive values and keep the negatives in range',
-      'horizontal',
-      { data: signed },
-      [-50, 80],
-    ],
-    [
-      'signed vertical parts stack only their positive values',
-      'vertical',
-      { data: signed },
-      [-50, 80],
-    ],
+    ['horizontal stacks extend on both sides of zero', 'horizontal', { data: signed }, [-50, 80]],
+    ['vertical stacks extend on both sides of zero', 'vertical', { data: signed }, [-50, 80]],
     [
       'an explicit domain wins over the stack',
       'horizontal',

@@ -5,7 +5,7 @@
  * useDarkMode: resolves the DarkMode preference to a boolean.
  */
 
-import type { ChartLayout, ChartSpec, DarkMode, LayerSpec } from '@opendata-ai/openchart-core';
+import type { ChartInput, ChartLayout, DarkMode, LayerInput } from '@opendata-ai/openchart-core';
 import type { ChartInstance, MountOptions } from '@opendata-ai/openchart-vanilla';
 import { useEffect, useRef, useState } from 'react';
 import { useMountAppearance } from './binding/appearance';
@@ -56,7 +56,7 @@ export interface UseChartReturn {
  * @param options - Mount options.
  * @returns { ref, chart, layout }
  */
-export function useChart(spec: ChartSpec | LayerSpec, options?: UseChartOptions): UseChartReturn {
+export function useChart(spec: ChartInput | LayerInput, options?: UseChartOptions): UseChartReturn {
   const [layout, setLayout] = useState<ChartLayout | null>(null);
   const appearance = useMountAppearance(options?.theme, options?.darkMode);
   const listeners = useRef(options);

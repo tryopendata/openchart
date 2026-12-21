@@ -4,12 +4,12 @@
  */
 import type {
   ChartEventHandlers,
+  ChartInput,
   ChartLayout,
-  ChartSpec,
   CompileOptions,
-  LayerSpec,
+  LayerInput,
 } from '@opendata-ai/openchart-core';
-import { compileChart, compileLayer } from '@opendata-ai/openchart-engine';
+import { compileChart } from '@opendata-ai/openchart-engine';
 import {
   type ChartInstance,
   createChart,
@@ -19,7 +19,7 @@ import {
 } from '@opendata-ai/openchart-vanilla';
 import { PREFLIGHT } from '../binding/preflight';
 
-export type ChartDocument = ChartSpec | LayerSpec;
+export type ChartDocument = ChartInput | LayerInput;
 
 /** Controlled update options: `undefined` leaves the chart alone, `null` clears once. */
 export type ChartCues = Pick<UpdateOptions, 'highlight' | 'sequence'>;
@@ -72,8 +72,7 @@ const HANDLERS = [
  * @throws The engine's `INVALID_SPEC` error for an unusable draft, null root included.
  */
 export function preflightChart(spec: ChartDocument): void {
-  if (spec && typeof spec === 'object' && 'layer' in spec) compileLayer(spec, PREFLIGHT);
-  else compileChart(spec, PREFLIGHT);
+  compileChart(spec, PREFLIGHT);
 }
 
 /** Creates the chart family for one container. */

@@ -36,7 +36,7 @@ import {
   computeMarkObstacles,
   resolveRendererKey,
 } from '../charts/post-process';
-import { getChartRenderer } from '../charts/registry';
+import { requireChartRenderer } from '../charts/registry';
 import { groupByField } from '../charts/utils';
 import { collectContrastWarnings } from '../compiler/a11y-warnings';
 import { resolveMarkRenderMode } from '../compiler/mark-render-mode';
@@ -56,20 +56,26 @@ import { computeGridlines } from '../layout/gridlines';
 import { createMeasureFn, resolveLayoutPlan } from '../layout/plan';
 import { computeScales } from '../layout/scales';
 import { resolveChromeLayout } from '../layout/shared';
-import { placeLegend } from '../legend/compute';
+import { placeLegend, visibleLegends } from '../legend/compute';
+import { placeSizeLegend } from '../legend/size';
 import { computeTooltipDescriptors } from '../tooltips/compute';
 import { scopeTooltipContent } from '../tooltips/metadata';
 import { buildChartA11y } from './accessibility';
 import { computeChartScales } from './chart-scales';
 import { applyFillPatterns } from './fill-patterns';
 import { type HeightContext, isCompactContainer } from './height-context';
+import type { PanelRanks } from './rank';
 import type { FacetDirection } from './render-spec';
 import { buildSizeScale, sizeScaleDefaultsFor } from './size-scale';
-import { emitSpecWarnings } from './spec-sugar';
+import { layoutWarnings } from './warnings';
 
 /** Re-solves allowed while growing a short grid to its panel minimum. */
 const MAX_GROWTH_PASSES = 3;
 
+/**
+ * Lay out the facet grid and draw each panel using its resolved scales.
+ * @throws Error if the engine has no renderer for the selected panel key.
+ */
 export function compileFaceted(
   chartSpec: NormalizedChartSpec,
   renderSpec: NormalizedChartSpec,
@@ -78,12 +84,14 @@ export function compileFaceted(
   theme: ResolvedTheme,
   resolvedAnimation: ResolvedAnimation | undefined,
   crosshair: boolean,
-  seriesWarnings: string[],
+  reportSeries: () => void,
   initial: HeightContext,
   growTo: ((height: number) => HeightContext) | undefined,
   diagnosticSink: CompileOptions['onDiagnostic'],
+  panelRanks?: PanelRanks,
 ): ChartLayout {
   const measure = createMeasureFn(initial.options.measureText);
+  const seriesWarnings: string[] = [];
 
   // Strip facet from encoding before passing to per-panel pipeline (panels
   // don't know they're faceted -- they compile as regular single charts).
@@ -96,9 +104,19 @@ export function compileFaceted(
     encoding: panelEncoding,
     endpointLabels: false,
   };
+  // Only a shared mapping can have a figure key. Suppress it before the
+  // layout plan reserves space, keeping the panels' own encodings intact.
+  const resolveConfig = chartSpec.resolve;
+  const sharedColor = resolveConfig?.scale?.color !== 'independent';
+  const sharedSize = resolveConfig?.scale?.size !== 'independent';
+  const guideEncoding = { ...panelEncoding };
+  if (!sharedColor && guideEncoding.color && 'field' in guideEncoding.color)
+    guideEncoding.color = { ...guideEncoding.color, legend: null };
+  if (!sharedSize && guideEncoding.size && 'field' in guideEncoding.size)
+    guideEncoding.size = { ...guideEncoding.size, legend: null };
   const panelChartSpec: NormalizedChartSpec = {
     ...chartSpec,
-    encoding: panelEncoding,
+    encoding: guideEncoding,
     endpointLabels: false,
   };
   // Value lanes belong to each panel, never also to the outer figure frame.
@@ -136,7 +154,6 @@ export function compileFaceted(
   // row: x shared (comparable values), y independent (different categories)
   // column: y shared (comparable values), x independent (different categories)
   // wrap: both shared (original facet behavior)
-  const resolveConfig = chartSpec.resolve;
   const xDefault: ResolveMode = facetDirection === 'column' ? 'independent' : 'shared';
   const yDefault: ResolveMode = facetDirection === 'row' ? 'independent' : 'shared';
   const yResolve = resolveConfig?.scale?.y ?? yDefault;
@@ -291,15 +308,14 @@ export function compileFaceted(
   // figure's one legend describes them all. Color shares the themed full-data
   // scale itself, which covers ordinal, sequential and binned scales alike;
   // size injects the full-data domain, which every size consumer honors.
-  const sharedColorScale =
-    (resolveConfig?.scale?.color ?? 'shared') === 'shared'
-      ? computeChartScales({ ...panelSpec, data: renderSpec.data }, chartArea, theme, chartSpec)
-          .scales.color
-      : undefined;
+  const sharedColorScale = sharedColor
+    ? computeChartScales({ ...panelSpec, data: renderSpec.data }, chartArea, theme, chartSpec)
+        .scales.color
+    : undefined;
   const sizeDefaults = sizeScaleDefaultsFor(chartSpec.markType);
   const sizeChannel = panelEncoding.size as EncodingChannel | undefined;
   const sharedSizeDomain =
-    (resolveConfig?.scale?.size ?? 'shared') === 'shared' &&
+    sharedSize &&
     sizeDefaults &&
     sizeChannel &&
     'field' in sizeChannel &&
@@ -313,7 +329,7 @@ export function compileFaceted(
     panelEncoding as Encoding,
     renderSpec.markDef,
   );
-  const renderer = getChartRenderer(rendererKey);
+  const renderer = requireChartRenderer(rendererKey);
 
   const allMarks: Mark[] = [];
   const panelLayouts: FacetPanelLayout[] = [];
@@ -331,6 +347,11 @@ export function compileFaceted(
 
     // Inject shared domains via scale.domain on the encoding channels
     let panelEnc = { ...panelEncoding } as Record<string, unknown>;
+    const ranks = panelRanks?.get(gridPanel.key);
+    if (ranks)
+      for (const [key, sort] of Object.entries(ranks)) {
+        panelEnc[key] = { ...(panelEnc[key] as object), sort };
+      }
     if (sharedXDomain && panelEnc.x) {
       const xCh = panelEnc.x as Record<string, unknown>;
       panelEnc = {
@@ -384,9 +405,11 @@ export function compileFaceted(
     // Dev-mode contrast diagnostics: panels share one palette resolution, so
     // checking the first panel covers the figure without repeating warnings.
     if (options.dev && panelLayouts.length === 0) {
-      emitSpecWarnings(
+      layoutWarnings(
+        options,
+        'contrast',
+        '/theme',
         collectContrastWarnings(panelScales, chartSpec.markType, theme),
-        options.onWarn,
       );
     }
 
@@ -440,18 +463,16 @@ export function compileFaceted(
     }
 
     // Compute marks for this panel
-    const panelMarks: Mark[] = renderer
-      ? renderer(
-          panelSpecWithDomains,
-          panelScales,
-          gridPanel.area,
-          strategy,
-          theme,
-          gridPanel.area.width,
-          grid.valueLabelPlan,
-          options.measureText,
-        )
-      : [];
+    const panelMarks = renderer(
+      panelSpecWithDomains,
+      panelScales,
+      gridPanel.area,
+      strategy,
+      theme,
+      gridPanel.area.width,
+      grid.valueLabelPlan,
+      options.measureText,
+    );
 
     attachMarkMetadata(
       panelMarks,
@@ -464,6 +485,7 @@ export function compileFaceted(
     // Compute annotations for this panel
     const annotationMeasure = annotationMeasureFn(options.measureText);
     const panelUnplaced = new Set<number>();
+    const annotationWarnings: string[] = [];
     unplacedByPanel.push(panelUnplaced);
     // Share the overflow warning, but each panel stacks its own gutter.
     referenceLanes.rightLabels = [];
@@ -486,10 +508,11 @@ export function compileFaceted(
       ...annotationMarkContext(chartSpec, panelMarks),
       padding: theme.spacing.padding,
       smallFontSize: theme.fonts.sizes.small,
-      onWarn: (message) => emitSpecWarnings([message], options.onWarn),
+      onWarn: (message) => annotationWarnings.push(message),
       autoThin: panelSpecWithDomains.autoThin,
       topBound: dims.chrome.topHeight > 0 ? dims.topPad + dims.chrome.topHeight : undefined,
     });
+    layoutWarnings(options, 'annotation', '/annotations', annotationWarnings);
 
     // Auto-thinning, per panel. A panel is its own little chart: the box a label
     // must stay inside is the panel, not the figure. Thinning against the whole
@@ -622,7 +645,9 @@ export function compileFaceted(
     },
     facetRenderModeWarnings,
   );
-  emitSpecWarnings([...seriesWarnings, ...facetRenderModeWarnings], options.onWarn);
+  reportSeries();
+  layoutWarnings(options, 'description', '/encoding/description', seriesWarnings);
+  layoutWarnings(options, 'renderer', '/options/renderer', facetRenderModeWarnings);
 
   // Figure-level axes are null (axes live in panels)
   // Figure-level marks are the union of all panel marks (for tooltip/keyboard nav)
@@ -647,9 +672,11 @@ export function compileFaceted(
       unplacedByPanel.every((panel) => panel.has(i)),
     ),
     legend: finalLegend,
-    // Facets share one color legend across the grid; the size channel isn't
-    // supported in facet specs, so there is no second legend to carry.
-    legends: [finalLegend],
+    legends: visibleLegends(
+      finalLegend,
+      plan.sizeLegendContent &&
+        placeSizeLegend(plan.sizeLegendContent, chartArea, theme, finalLegend),
+    ),
     tooltipDescriptors,
     // A11y: an author description is used verbatim (the author already
     // describes the whole figure); generated text mentions the faceting.

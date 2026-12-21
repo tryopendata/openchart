@@ -17,7 +17,7 @@ export function isAreaOrderMark(mark: unknown): boolean {
 /** Fields retained by the distribution transforms as their grouping keys. */
 export function distributionGroupFields(encoding: Node): string[] {
   const fields = new Set<string>();
-  for (const channel of ['color', 'detail']) {
+  for (const channel of ['color', 'detail', 'facet', 'row', 'column']) {
     const field = node(encoding[channel])?.field;
     if (typeof field === 'string') fields.add(field);
   }

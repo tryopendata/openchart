@@ -7,11 +7,9 @@ order: 2
 
 # Visualization patterns cookbook
 
-Visualization patterns organized by data storytelling intent. Each pattern includes when to use it, the data shape it expects, a complete working spec, and annotation examples.
+Paste a complete spec into the [playground](https://openchart.steamfield.io/playground/) to edit it. [Playground links](playground-links.md) explains how to share the result. The four live demos cite their sources. Replace illustrative rows and placeholder `chrome.source` values with your data and citation before publishing.
 
-When you hand a finished spec to a user, give them a link to the [playground](https://openchart.steamfield.io/playground/) with the spec loaded so they can edit it; [Playground links](playground-links.md) shows how to build one.
-
-Four patterns run live on cited data. The others use invented numbers, and their `chrome.source` reads "Source: <your source>" as a placeholder: replace both with your own data and citation. Pattern names such as column, scatter, donut and dot are chart forms, not values for `mark`: a column is `"bar"` with the category on x, a scatter is `"point"`, a donut is `{ "type": "arc", "innerRadius": 0.6 }` and a dot plot is `"circle"`.
+Use `chrome.title` for a headline across visualization families and `axis.title` to label an axis. The chart name can differ from its mark. A column uses `bar` with a category on x, a scatter uses `point` and a donut uses `arc` with an inner radius.
 
 ## Contents
 
@@ -23,8 +21,11 @@ Four patterns run live on cited data. The others use invented numbers, and their
 - [6. Distribution](#6-distribution) (dot/strip plot)
 - [7. Data table with context](#7-data-table-with-context) (table with visual features)
 - [8. Annotated infographic](#8-annotated-infographic) (layered annotations)
-- [9. Grouped lines without color](#9-grouped-lines-without-color-detail-channel) (detail channel)
+- [9. Grouped lines without color](#9-grouped-lines-without-color)
 - [10. Aggregation](#10-aggregation) (sum, mean, count)
+- [11. Dots on stems](#11-dots-on-stems)
+- [12. Estimates with intervals](#12-estimates-with-intervals)
+- [13. Playback](#13-playback)
 - [Network graphs](#network-graphs)
 - [Spec quality rubric](#spec-quality-rubric)
 
@@ -225,7 +226,7 @@ Four patterns run live on cited data. The others use invented numbers, and their
 
 **Data shape:** Each row is a category with a numeric share/value. Keep to 2-6 categories. Group small slices into "Other".
 
-**Chart type:** `donut` for up to 6 categories. `column` with `color` (stacked) if comparing composition across groups or time periods. See it live: [donut](https://tryopendata.github.io/openchart/?story=charts--pie-and-donut#donut-center-metric), [stacked column](https://tryopendata.github.io/openchart/?story=charts--bar-and-column#stacked-bars)
+Use a donut for up to 6 categories. Use stacked columns with `color` if comparing composition across groups or time periods. See it live: [donut](https://tryopendata.github.io/openchart/?story=charts--pie-and-donut#donut-center-metric), [stacked column](https://tryopendata.github.io/openchart/?story=charts--bar-and-column#stacked-bars)
 
 ```json
 {
@@ -286,7 +287,7 @@ Four patterns run live on cited data. The others use invented numbers, and their
 
 **Data shape:** Each row has two numeric values. Optional category (color) and a third numeric (size) for bubble charts.
 
-**Chart type:** `scatter`. Add `size` encoding for a bubble chart. Add `color` for group differentiation. See it live: [scatter](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#basic-scatter), [bubble](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#bubble)
+Use `point` for a scatter plot. Add `size` encoding for a bubble chart. Add `color` for group differentiation. See it live: [scatter](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#basic-scatter), [bubble](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#bubble)
 
 ```json demo title="GDP per person and life expectancy" source="World Bank WDI, OWID (PPP GDP), WHO Global Health Observatory" height=500
 {
@@ -360,7 +361,7 @@ Four patterns run live on cited data. The others use invented numbers, and their
 
 **Data shape:** Each row has a period label and a numeric value. Optionally a group column.
 
-**Chart type:** `column` (vertical). Use ordinal for the x-axis since periods are discrete buckets. See it live: [columns](https://tryopendata.github.io/openchart/?story=charts--bar-and-column#columns), [grouped](https://tryopendata.github.io/openchart/?story=charts--bar-and-column#grouped-columns)
+Use `bar` for vertical columns. Use ordinal for the x-axis since periods are discrete buckets. See it live: [columns](https://tryopendata.github.io/openchart/?story=charts--bar-and-column#columns), [grouped](https://tryopendata.github.io/openchart/?story=charts--bar-and-column#grouped-columns)
 
 ```json demo title="New York monthly high temperature" source="NOAA GHCN Daily, Central Park (USW00094728)" height=440
 {
@@ -401,7 +402,7 @@ Four patterns run live on cited data. The others use invented numbers, and their
 }
 ```
 
-**Year-over-year comparison:** Use color to compare the same periods across years.
+For a year-over-year comparison, put the year on `color` and set `stack: null` on the value channel to compare years side by side.
 
 ```json
 {
@@ -418,7 +419,7 @@ Four patterns run live on cited data. The others use invented numbers, and their
   ],
   "encoding": {
     "x": { "field": "quarter", "type": "ordinal" },
-    "y": { "field": "sales", "type": "quantitative", "axis": { "format": "$,.1f", "title": "Revenue ($B)" } },
+    "y": { "field": "sales", "type": "quantitative", "stack": null, "axis": { "format": "$,.1f", "title": "Revenue ($B)" } },
     "color": { "field": "year", "type": "nominal" }
   },
   "chrome": {
@@ -437,11 +438,11 @@ Four patterns run live on cited data. The others use invented numbers, and their
 
 **Data shape:** Multiple rows per category, each with a numeric value.
 
-**Chart type:** `dot` (strip plot). Shows individual data points along a numeric axis. See it live: [dot plot](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#dot-plot), [colored dots](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#dot-plot)
+Use `point` for a strip plot. A salary gets one dot on its department's row. For a stem from zero, see [Dots on stems](#11-dots-on-stems).
 
 ```json
 {
-  "mark": "circle",
+  "mark": "point",
   "data": [
     { "dept": "Engineering", "salary": 185000 },
     { "dept": "Engineering", "salary": 162000 },
@@ -467,12 +468,12 @@ Four patterns run live on cited data. The others use invented numbers, and their
     "y": { "field": "dept", "type": "nominal" }
   },
   "chrome": {
-    "title": "Sales has the widest salary range; Engineering clusters higher",
+    "title": "Sales has the widest salary range",
     "subtitle": "Individual salaries by department, 2024 compensation data",
     "source": "Source: <your source>"
   },
   "annotations": [
-    { "type": "refline", "x": 130000, "label": "Company median: $130K", "style": "dashed" }
+    { "type": "refline", "x": 130000, "label": "Reference salary of $130K", "style": "dashed" }
   ]
 }
 ```
@@ -652,13 +653,9 @@ Four patterns run live on cited data. The others use invented numbers, and their
 
 ---
 
-## 9. Grouped lines without color (detail channel)
+## 9. Grouped lines without color
 
-**When to use:** You have multiple series but the grouping is background context, not the main story. All lines should be the same color, but each group gets its own path. Common for showing "all paths trend the same direction" or "spaghetti plot" patterns.
-
-**Data shape:** Same as a multi-series line chart, but instead of a `color` encoding, use `detail`.
-
-**Chart type:** `line`. The `detail` channel groups data into separate paths without assigning different colors.
+Put the ticker on `color` so each stock gets its own path. A single color in `scale.range` gives every path the same stroke. Hide the redundant color key with `legend: null`. A `detail` field alone would connect prices from different stocks.
 
 ```json
 {
@@ -680,7 +677,7 @@ Four patterns run live on cited data. The others use invented numbers, and their
   "encoding": {
     "x": { "field": "date", "type": "temporal" },
     "y": { "field": "price", "type": "quantitative", "axis": { "format": "$,.0f", "title": "Stock price" } },
-    "detail": { "field": "ticker", "type": "nominal" }
+    "color": { "field": "ticker", "type": "nominal", "scale": { "range": ["#2468b4"] }, "legend": null }
   },
   "chrome": {
     "title": "All three stocks trended upward through 2024",
@@ -690,13 +687,13 @@ Four patterns run live on cited data. The others use invented numbers, and their
 }
 ```
 
-**When to use `detail` vs `color`:** Use `color` when the audience needs to distinguish between series (which line is Apple? which is Google?). Use `detail` when the individual identity doesn't matter and the overall pattern is the story. If you have more than 5-6 series, `detail` often works better than `color` since too many colored lines are hard to tell apart anyway.
+To distinguish the stocks, remove `scale` and `legend` from the color channel.
 
 ---
 
 ## 10. Aggregation
 
-The `aggregate` property on an encoding channel lets the engine summarize data before rendering. This is useful when your data has multiple rows per category and you want a single value per mark.
+The six sales below produce one bar per region. West totals $80,000, East $103,000 and Central $60,000. Without `aggregate: "sum"`, each sale would draw its own bar at the same position as the other sale in that region.
 
 ```json
 {
@@ -720,13 +717,86 @@ The `aggregate` property on an encoding channel lets the engine summarize data b
 }
 ```
 
-Available operations: `sum`, `mean`, `median`, `min`, `max`, `count`. Use `sum` for totals, `mean` for averages, `count` when the number of rows is the measure.
+For the number of sales, replace `x` with `{ "aggregate": "count", "type": "quantitative" }`. Each region has two rows. To name the total for a later calculation, use an [aggregate transform](reference/transforms.md). See [inline measures](reference/encoding.md#aggregateop) for grouping and tooltip rules.
 
----
+## 11. Dots on stems
+
+Use `lollipop` to compare distances from zero. The older `circle` mark also draws stems. Neither accepts `mark.size` or `encoding.size`. Use `point` when you need to control the radius.
+
+```json
+{
+  "mark": "lollipop",
+  "data": [{"team": "Blue", "wins": 8}, {"team": "Gold", "wins": 5}],
+  "encoding": {
+    "x": {"field": "wins", "type": "quantitative"},
+    "y": {"field": "team", "type": "nominal"}
+  },
+  "chrome": {"title": "Blue won three more games than Gold"}
+}
+```
+
+## 12. Estimates with intervals
+
+Supply both bounds for each `errorbar`. The second layer draws the estimate on the same category axis. Both children inherit the rows and y channel. Use [`compileChart`](reference/layer-spec.md) for the whole figure.
+
+```json
+{
+  "data": {"values": [
+    {"route": "Local", "low": 12, "high": 18, "minutes": 15},
+    {"route": "Express", "low": 6, "high": 10, "minutes": 8}
+  ]},
+  "encoding": {"y": {"field": "route", "type": "nominal"}},
+  "layer": [
+    {
+      "mark": {"type": "errorbar", "ticks": true},
+      "encoding": {
+        "x": {"field": "low", "type": "quantitative", "axis": {"title": "Travel time (minutes)"}},
+        "x2": {"field": "high", "type": "quantitative"}
+      }
+    },
+    {"mark": "point", "encoding": {"x": {"field": "minutes", "type": "quantitative"}}}
+  ],
+  "chrome": {"title": "The express route saves an estimated seven minutes"}
+}
+```
+
+## 13. Playback
+
+Use `encoding.time` to select the period and `encoding.key` to follow a point across periods. Put timing in `playback`. This example waits for Play, then moves the same rider from mile 2 to mile 5 in one second. To change the view of a fixed line chart, use a [sequence](generating-specs.md#focus-on-one-series) instead.
+
+```json
+{
+  "mark": "point",
+  "data": [
+    {"rider": "Sam", "minute": 10, "miles": 2, "elevation": 80},
+    {"rider": "Sam", "minute": 20, "miles": 5, "elevation": 110}
+  ],
+  "encoding": {
+    "x": {"field": "miles", "type": "quantitative"},
+    "y": {"field": "elevation", "type": "quantitative"},
+    "time": {"field": "minute", "type": "quantitative"},
+    "key": {"field": "rider", "type": "nominal"}
+  },
+  "playback": {"step": 1000, "autoplay": false},
+  "chrome": {"title": "Sam climbs 30 feet in three miles"}
+}
+```
 
 ## Network graphs
 
-For network and relationship data, use `type: 'graph'` with `nodes` and `edges` instead of `data` and `encoding`. Graphs use force-directed layout on canvas. See it live: [basic graph](https://tryopendata.github.io/openchart/?story=graphs--graphs#basic), [community clusters](https://tryopendata.github.io/openchart/?story=graphs--graphs#communities), [encoded graph](https://tryopendata.github.io/openchart/?story=graphs--graphs#encoded). See the [spec reference](reference/graph-spec.md#graphspec-1) for the full GraphSpec definition, the [graphs guide](graphs.md) for layout and encoding details, and the [Graph visualization](reference/graph-spec.md#graph-visualization) section for interaction patterns.
+Use `type: "graph"` with `nodes` and `edges`. Each edge names two node IDs. The only supported layout type is `force`.
+
+```json
+{
+  "type": "graph",
+  "nodes": [{"id": "Depot"}, {"id": "Shop"}, {"id": "Market"}],
+  "edges": [{"source": "Depot", "target": "Shop"}, {"source": "Depot", "target": "Market"}],
+  "layout": {"type": "force"},
+  "chrome": {"title": "One depot supplies both stores"}
+}
+```
+
+See it live: [basic graph](https://tryopendata.github.io/openchart/?story=graphs--graphs#basic), [community clusters](https://tryopendata.github.io/openchart/?story=graphs--graphs#communities), [encoded graph](https://tryopendata.github.io/openchart/?story=graphs--graphs#encoded). See the [spec reference](reference/graph-spec.md#graphspec-1) for the full GraphSpec definition, the [graphs guide](graphs.md) for layout and encoding details, and the [Graph visualization](reference/graph-spec.md#graph-visualization) section for interaction patterns.
 
 ---
 
@@ -738,7 +808,7 @@ Use this to self-evaluate any spec before outputting it.
 |-----------|-------|---------------|
 | **Chart type fits intent** | Does the chart type match the data story? | Using pie for comparison, bar for time series |
 | **Encoding types correct** | Are numbers `quantitative`, dates `temporal`, categories `nominal`? | Using `nominal` for numeric fields |
-| **Field names match data** | Does every `field` in encoding exist as a key in data objects? | Typos, case mismatches |
+| **Field names match data** | Does each referenced field exist after the preceding transforms? | Typos, case mismatches |
 | **Title states insight** | Does the title tell the reader what they should take away? | "Sales by quarter" instead of "Q4 sales exceeded forecast" |
 | **Source included** | Is `chrome.source` populated? | Missing attribution |
 | **Category count appropriate** | Pie/donut has 2-6 categories? Bar chart has 5-15 items? | 12-slice pie chart |
@@ -746,5 +816,5 @@ Use this to self-evaluate any spec before outputting it.
 | **Data volume reasonable** | Under 100 rows for charts? Aggregated if source data is larger? | Passing 5000 rows to a bar chart |
 | **Annotations add insight** | Do annotations highlight key findings, not just decorate? | Random reference lines with no label |
 | **Label density appropriate** | Is `labels.density` set correctly for the data volume? | All labels on a 50-point line chart |
-| **No encoding conflicts** | Bar has category on y (not x)? Pie/donut has no x encoding? | Swapped axes |
+| **No encoding conflicts** | Does a bar pair a category with a measure? Does an arc use `theta`? | Swapped axes |
 | **Color encoding present for multi-series** | Multi-group data has `color` channel? | Multiple series without differentiation |

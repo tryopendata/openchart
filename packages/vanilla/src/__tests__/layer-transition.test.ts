@@ -41,6 +41,15 @@ function geometry(container: HTMLElement) {
 }
 
 describe('layered chart updates', () => {
+  it('declines malformed drafts before comparing inherited channels', () => {
+    const cycle: { layer: unknown[] } = { layer: [] };
+    cycle.layer.push(cycle);
+    for (const draft of [1, { layer: [null] }, cycle]) {
+      expect(canTransitionSpecShape(draft, scores(20))).toBe(false);
+      expect(canTransitionSpecShape(draft, draft)).toBe(false);
+    }
+  });
+
   it('animates points and interval endpoints together when data and axis domains change', () => {
     const container = createContainer();
     const chart = createChart(container, scores(20));

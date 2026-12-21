@@ -595,30 +595,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
     "swatchSize": 12,
     "type": "categorical",
   },
-  "legends": [
-    {
-      "bounds": {
-        "height": 0,
-        "width": 0,
-        "x": 0,
-        "y": 0,
-      },
-      "entries": [],
-      "entryGap": 16,
-      "labelStyle": {
-        "fill": "#09090b",
-        "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
-        "fontSize": 12,
-        "fontWeight": 400,
-        "lineHeight": 1.3,
-      },
-      "position": "top",
-      "swatchChipFill": "rgba(0,0,0,0.04)",
-      "swatchGap": 6,
-      "swatchSize": 12,
-      "type": "categorical",
-    },
-  ],
+  "legends": [],
   "marks": [
     {
       "aria": {
@@ -1657,30 +1634,7 @@ exports[`compileChart snapshot (Step 7 oracle) > clipped-domain bar chart (data 
     "swatchSize": 12,
     "type": "categorical",
   },
-  "legends": [
-    {
-      "bounds": {
-        "height": 0,
-        "width": 0,
-        "x": 0,
-        "y": 0,
-      },
-      "entries": [],
-      "entryGap": 16,
-      "labelStyle": {
-        "fill": "#09090b",
-        "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
-        "fontSize": 12,
-        "fontWeight": 400,
-        "lineHeight": 1.3,
-      },
-      "position": "top",
-      "swatchChipFill": "rgba(0,0,0,0.04)",
-      "swatchGap": 6,
-      "swatchSize": 12,
-      "type": "categorical",
-    },
-  ],
+  "legends": [],
   "marks": [
     {
       "aria": {
@@ -3707,30 +3661,7 @@ exports[`compileChart snapshot (Step 7 oracle) > watermarked column chart with g
     "swatchSize": 12,
     "type": "categorical",
   },
-  "legends": [
-    {
-      "bounds": {
-        "height": 0,
-        "width": 0,
-        "x": 0,
-        "y": 0,
-      },
-      "entries": [],
-      "entryGap": 16,
-      "labelStyle": {
-        "fill": "#09090b",
-        "fontFamily": ""Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif",
-        "fontSize": 12,
-        "fontWeight": 400,
-        "lineHeight": 1.3,
-      },
-      "position": "top",
-      "swatchChipFill": "rgba(0,0,0,0.04)",
-      "swatchGap": 6,
-      "swatchSize": 12,
-      "type": "categorical",
-    },
-  ],
+  "legends": [],
   "marks": [
     {
       "aria": {

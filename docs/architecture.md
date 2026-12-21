@@ -39,14 +39,16 @@ The engine is the heart of the library. It takes a raw spec (plain JSON object) 
 
 ### Chart compilation
 
+`validateSpec` returns the authored document in `spec` on success and a list of errors with JSON Pointers on failure. A validated chart may wrap rows in `data.values`, and descendants may inherit channels. Discriminator guards identify a family. They cannot validate an unknown payload. Use `compileChart` for the whole chart or layer. The `compile` inspection helper returns a single normalized leaf and warns when a layer contains more.
+
 ```mermaid
 graph LR
   subgraph Input
-    A[VizSpec]
+    A[ChartInput or LayerInput]
   end
 
   subgraph Compiler
-    B[Validate] --> C[Normalize]
+    B[Validate authored input] --> C[Prepare observations per leaf]
   end
 
   subgraph Theme
@@ -86,12 +88,12 @@ graph LR
 Step by step:
 
 1. **Validate the input as written.** The generated rules check closed objects, types and allowed values. The compiler adds data and mark checks, migration guidance and spelling suggestions. Each error points to the original field with a JSON Pointer. The generic validator and the family compilers share these checks.
-2. **Expand shorthand and normalize.** The engine unwraps inline data, expands supported Vega-Lite idioms and derives bin and time unit transforms. It resolves inherited layer encodings before grouping counts. A chart becomes a `NormalizedChartSpec`. Internal facet panels, layer leaves and playback frames derived from a checked document skip the authored grammar pass.
+2. **Prepare observations.** Resolve inherited rows, transforms and channels, then merge the active breakpoint before expanding shorthand. The column analysis checks every authored override without running data transforms. Preparation executes the chosen pipeline once. It runs authored transforms first, derives bins and time units, ranks categories before splitting by series, and computes the inline measures in one grouped step. Normalized histograms divide by the total for each series in each panel. A second layout measurement uses the same prepared observations.
 3. **Resolve theme**: Deep-merge authored layers with `mergeThemeConfig`, then resolve defaults into `ResolvedTheme`. Leaf themes override their parent and mount/compile options override the spec.
 4. **Dark mode adapt**: If dark mode is active, transform colors (lighten backgrounds, adjust palette brightness, swap text colors).
-5. **Compute legend**: Determine legend entries from the color encoding. Calculate space needed for legend positioning. Categorical color produces swatch entries; a quantitative color scale produces a continuous legend instead, either a gradient bar (sequential/diverging scales) or discrete swatches with class breaks (binned scales like quantile/quantize/threshold).
+5. **Measure the guides.** Color and size can have separate keys. A channel’s null legend removes just its own key. Figure `legend.show: false` removes both. Layers collect eligible entries before the figure applies row and symbol limits. A faceted figure omits a shared key for any channel with independent panel scales.
 6. **Compute dimensions**: Account for chrome (title, subtitle, source, footer), legend, axis labels. Produce the chart area `Rect`.
-7. **Compute scales**: Build d3 scales from the data and encoding. Linear for quantitative, time for temporal, band/ordinal for nominal.
+7. **Compute scales.** Use numeric, temporal and categorical scales for the prepared fields. Layers combine domains and share the mapping to pixels, including the primary padding and band centers. The two-leaf independent y mode keeps separate vertical mappings. Quantitative color and size domains use visible, transformed values across layers. Circle area and text height use separate size scales. A layer with multiple marks cannot also facet.
 8. **Compute axes**: Generate tick positions, labels, and format strings from the scales. Responsive strategy controls label density.
 9. **Compute gridlines**: Position gridlines aligned to y-axis ticks.
 10. **Chart renderer**: Look up the registered renderer for the chart type. Compute mark positions (line paths, bar rects, arc segments, etc.).
@@ -100,7 +102,7 @@ Step by step:
 13. **Apply suppression truth table**: A single source of truth (`legend/suppression.ts`) decides what disappears for each hidden series — endpoint label, leader line, dot annotation, and series-anchored text annotations all consult the same table so legend toggles, `hiddenSeries`, and runtime hides never disagree.
 14. **Compute annotations**: Resolve reference lines, ranges, and text callouts using the scales. Automatic placement follows priority/source order and scores leader crossings; compact thinning creates source-numbered rich notes. Resolved note bands participate in figure growth.
 15. **Compute tooltips**: Build tooltip content descriptors keyed by mark ID.
-16. **Compute a11y**: Generate alt text, ARIA labels, and a screen-reader data table from the spec and data.
+16. **Compute accessibility.** Generate alt text, ARIA labels and a screen-reader table from the prepared observations. For layers, keep repeated rows within one series, remove duplicate overlays and preserve distinct measures without guessing how to join their rows.
 
 The output is a `ChartLayout` with everything the renderer needs: positioned marks, resolved chrome, axes, gridlines, annotations, tooltips, accessibility metadata, and the resolved theme.
 
@@ -159,7 +161,9 @@ The boundary between "compute" and "render" is the layout type. Everything befor
 
 ## Compile warnings
 
-The engine surfaces non-fatal problems (deprecated spec forms, accessibility contrast issues, ambiguous encodings) as a structured warnings array on its output, never by calling `console.*` itself. Keeping the engine free of side-effect logging is what lets it stay isomorphic and testable. The vanilla adapter is the single boundary that emits these to the console, deduped per compile, so a warning appears once no matter how many internal stages produced it. Deprecation warnings name both the deprecated form and its replacement so the message is self-documenting.
+Each invocation owns a warning scope. Preparation, layout and playback keep the warning code, authored path, leaf and occurrence together until delivery. Repeated passes over one observation report it once. A second field, leaf or series can produce the same message independently. The next invocation starts fresh even if the caller reuses its logger.
+
+Callbacks still receive strings. The engine uses `console.warn` when no callback is supplied. The deprecated tile map `valueFormat` alias warns once per callback. Returned warning arrays remain local to the operation. Validation errors and design diagnostics have separate channels.
 
 ## Interaction layers
 
@@ -177,14 +181,14 @@ React, Vue, and Svelte all wrap the same vanilla adapter. The framework packages
 
 ## Chart registry pattern
 
-Chart modules export their renderers; `engine/src/charts/builtin.ts` collects them in the `builtinRenderers` map and does nothing else. `engine/src/charts/registry.ts` installs that map the first time `getChartRenderer()` is called, so importing the engine runs no registration code and a consumer who never compiles a chart can tree-shake the chart renderers away. A renderer registered before the first lookup is kept. Tests call `registerBuiltinRenderers()` to restore built-ins after `clearRenderers()`.
+The compiler selects a renderer key after expanding shorthand. `engine/src/charts/builtin.ts` lists the immutable defaults. `registry.ts` looks up the newest live override first. Each registration returns a disposer for that call alone. Clearing overrides leaves every built-in available. An unknown key from the compiler is an invariant failure. The registry belongs to the engine module instance, so avoid per-request overrides in a shared server process. See the [dispatch table](../packages/engine/README.md).
 
 ```mermaid
 graph TB
   C["bar, line, scatter and other chart modules"] -->|"export renderers"| B["charts/builtin.ts"]
   B -->|"builtinRenderers"| E[Registry Map]
 
-  F["compileChart()"] -->|"getChartRenderer(type), installs built-ins on first call"| E
+  F["compileChart()"] -->|"requireChartRenderer(key)"| E
 
   style E fill:#4a6fa5,color:#fff
 ```
@@ -213,7 +217,9 @@ Visual features are computed per-column based on the column config: heatmap buil
 
 The vanilla adapter compiles a candidate layout before committing an update. Rejected chart, graph, map, tile map, bar list, Sankey, race and table specifications leave the last valid view and its interactions usable. Cartesian charts reconcile compatible SVG scenes by stable mark keys; incompatible scenes and specialized renderers rebuild from their compiled layouts. This keeps the engine independent of DOM lifetime.
 
-React, Vue and Svelte pass the current props to `createMountBinding`. It compares them with a snapshot of the accepted inputs. A change to the spec and appearance travels in one update. A theme change alone restyles the instance. Changing a structural option such as the chart renderer requires a replacement, so the binding checks a new draft before teardown and carries forward the entrance state. A rejected draft remains on hold while callbacks and subsequent theme changes reach the accepted view.
+A chart keeps a private copy of its accepted inputs. While the caller's rows are unchanged, the reader can still use their original references to distinguish duplicate keys. When an in-place edit fails, the mount detaches affected rows. Readers recognize the saved copies as the same data revision, so a resize keeps the existing pins and CSV uses the accepted values.
+
+React, Vue and Svelte pass the current props to `createMountBinding`. It compares them with a snapshot of the accepted inputs. A change to the spec and appearance travels in one update. A theme change alone restyles the instance. Changing a structural option such as the chart renderer requires a replacement, so the binding checks a new draft before teardown and carries forward the entrance state. For a sequenced chart, the binding checks the companion with its base before replacing either. A refused family switch retains both. A rejected draft remains on hold while callbacks and subsequent theme changes reach the accepted view.
 
 `composeMountTheme` checks the provider and component separately. A malformed component leaf leaves a valid provider value intact. The mounted view reports the issue with its original path after accepting the layout. React's optional `onInvalidSpec` handles spec rejection in place. Without it, the error follows React's error boundary behavior. Vue and Svelte use their native error channels.
 

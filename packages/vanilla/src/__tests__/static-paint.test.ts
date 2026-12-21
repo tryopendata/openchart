@@ -3,8 +3,11 @@
  * render's theme, CSS-native colors stay as written, and a reference only a
  * page could resolve stops the render with its path.
  */
+import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { createContainer } from '../__test-fixtures__/dom';
 import { ExportRequestError } from '../export-request-error';
+import { createChart } from '../mount';
 import { renderStaticSVG, type StaticSpec } from '../static';
 
 const rows = [
@@ -136,5 +139,63 @@ describe('renderStaticSVG paint expressions', () => {
     const first = renderStaticSVG(spec, options);
     expect({ spec, options }).toEqual(before);
     expect(renderStaticSVG(spec, options)).toBe(first);
+  });
+});
+
+describe('bar fill alpha', () => {
+  const category = { field: 'cat', type: 'nominal' } as const;
+  const value = { field: 'val', type: 'quantitative' } as const;
+  const parse = (svg: string) => new DOMParser().parseFromString(svg, 'image/svg+xml');
+
+  function paint(root: ParentNode) {
+    return Array.from(root.querySelectorAll('.oc-mark-rect > :is(path, rect)'), (shape) => [
+      shape.getAttribute('fill'),
+      shape.getAttribute('fill-opacity'),
+      shape.getAttribute('opacity'),
+      shape.parentElement?.getAttribute('opacity'),
+    ]);
+  }
+
+  it.each([
+    ['horizontal', { x: value, y: category }],
+    ['vertical', { x: category, y: value }],
+  ] as const)('composes %s bar alpha once in live, exported and static SVG', (_, axes) => {
+    const spec: ChartSpec = {
+      mark: { type: 'bar', opacity: 0.5, fillOpacity: 0.4 },
+      animation: false,
+      data: rows,
+      encoding: {
+        ...axes,
+        color: { ...category, highlight: 'A', scale: { range: ['rgba(12,34,56,0.5)', '#333333'] } },
+      },
+      theme: { colors: { muted: '#ababab' } },
+    };
+    const container = createContainer();
+    const chart = createChart(container, spec);
+    const expected = [
+      ['rgba(12,34,56,0.5)', '0.2', null, null],
+      ['#ababab', '0.2', null, null],
+    ];
+    try {
+      expect(paint(container)).toEqual(expected);
+      expect(paint(parse(chart.export('svg')))).toEqual(expected);
+      expect(paint(parse(renderStaticSVG(spec, { idPrefix: 'bars' })))).toEqual(expected);
+    } finally {
+      chart.destroy();
+      container.remove();
+    }
+  });
+
+  it.each([
+    [{ opacity: 0 }, '0'],
+    [{ fillOpacity: 0.25 }, '0.25'],
+  ] as const)('respects a single authored alpha %j on square bars', (alpha, expected) => {
+    const svg = renderStaticSVG(
+      bars({ mark: { type: 'bar', cornerRadius: 0, fill: '#123456', ...alpha } }),
+    );
+    expect(paint(parse(svg))).toEqual([
+      ['#123456', expected, null, null],
+      ['#123456', expected, null, null],
+    ]);
   });
 });

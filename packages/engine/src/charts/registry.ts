@@ -1,10 +1,4 @@
-/**
- * Chart renderer registry.
- *
- * Each chart type (line, bar, column, scatter, pie, donut, dot) registers
- * a renderer that produces marks from normalized specs and resolved scales.
- * The registry pattern decouples chart-type logic from the compile pipeline.
- */
+/** Resolve chart renderers from immutable defaults and module-local overrides. */
 
 import type {
   LayoutStrategy,
@@ -46,47 +40,89 @@ export type ChartRenderer = (
 // Registry
 // ---------------------------------------------------------------------------
 
-const renderers = new Map<string, ChartRenderer>();
-let builtinsInstalled = false;
+/** A dispatch key selected by the compiler after expanding mark shorthand. */
+export type ChartRendererKey = keyof typeof builtinRenderers;
 
-/**
- * Register a chart renderer for a specific chart type.
- *
- * @param type - Chart type string (e.g. "line", "bar").
- * @param renderer - The renderer function.
- */
-export function registerChartRenderer(type: string, renderer: ChartRenderer): void {
-  renderers.set(type, renderer);
+interface Registration {
+  renderer: ChartRenderer;
 }
 
-/**
- * Get the registered chart renderer for a type, installing missing built-ins on the first lookup.
- *
- * @param type - Chart type string.
- * @returns The renderer, or undefined if no renderer is registered.
- */
-export function getChartRenderer(type: string): ChartRenderer | undefined {
-  if (!builtinsInstalled) {
-    builtinsInstalled = true;
-    for (const [builtinType, renderer] of Object.entries(builtinRenderers)) {
-      if (!renderers.has(builtinType)) renderers.set(builtinType, renderer);
-    }
+const overrides = new Map<ChartRendererKey, Registration[]>();
+
+function isRendererKey(key: unknown): key is ChartRendererKey {
+  return typeof key === 'string' && Object.hasOwn(builtinRenderers, key);
+}
+
+function invalidKey(key: unknown): TypeError {
+  if (typeof key !== 'string') {
+    return new TypeError('The chart renderer key must be a string from ChartRendererKey.');
   }
-  return renderers.get(type);
+  if (key === 'histogram') {
+    return new TypeError(
+      'Cannot register "histogram" directly. Use "bar:binned" only if the override should also apply to other binned bars.',
+    );
+  }
+  if (key === 'density') {
+    return new TypeError(
+      'Cannot register "density" directly. Use "area" only if the override should also apply to ordinary areas.',
+    );
+  }
+  return new TypeError(
+    `Unknown chart renderer key ${JSON.stringify(key)}. Choose a supported ChartRendererKey from the engine README.`,
+  );
+}
+
+function removeRegistration(key: ChartRendererKey, entry: Registration): void {
+  const stack = overrides.get(key);
+  if (!stack) return;
+  const index = stack.indexOf(entry);
+  if (index === -1) return;
+  stack.splice(index, 1);
+  if (stack.length === 0) overrides.delete(key);
 }
 
 /**
- * Clear all registered renderers and skip lazy installation on later lookups.
+ * Override a built-in renderer in this engine module until disposed or cleared.
+ * The most recent live registration for each key wins.
+ *
+ * @returns An idempotent disposer for this registration alone.
+ * @throws TypeError if the key is unsupported or the renderer is not a function.
+ */
+export function registerChartRenderer(key: ChartRendererKey, renderer: ChartRenderer): () => void {
+  if (!isRendererKey(key)) throw invalidKey(key);
+  if (typeof renderer !== 'function') {
+    throw new TypeError(`The chart renderer for "${key}" must be a function returning marks.`);
+  }
+  // Each registration owns a separate entry, even for the same callback.
+  const entry = { renderer };
+  const stack = overrides.get(key) ?? [];
+  stack.push(entry);
+  overrides.set(key, stack);
+  return () => removeRegistration(key, entry);
+}
+
+/** Look up the active renderer, returning undefined for unsupported keys. */
+export function getChartRenderer(type: string): ChartRenderer | undefined {
+  if (!isRendererKey(type)) return undefined;
+  return overrides.get(type)?.at(-1)?.renderer ?? builtinRenderers[type];
+}
+
+/**
+ * Resolve a key selected by the engine after normalization.
+ * @throws Error if dispatch selected a key with no renderer.
+ */
+export function requireChartRenderer(key: string): ChartRenderer {
+  const renderer = getChartRenderer(key);
+  if (!renderer) {
+    throw new Error(`OpenChart invariant failed. Missing chart renderer for "${key}".`);
+  }
+  return renderer;
+}
+
+/**
+ * Remove all overrides in this module, leaving built-ins available.
+ * @deprecated Use the disposer returned by registerChartRenderer to remove your own override.
  */
 export function clearRenderers(): void {
-  renderers.clear();
-  builtinsInstalled = true;
-}
-
-/** Restore all built-in renderers, overwriting any registrations for their types. */
-export function registerBuiltinRenderers(): void {
-  for (const [type, renderer] of Object.entries(builtinRenderers)) {
-    renderers.set(type, renderer);
-  }
-  builtinsInstalled = true;
+  overrides.clear();
 }

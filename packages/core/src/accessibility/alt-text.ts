@@ -196,7 +196,12 @@ export function generateDataTable(spec: ChartSpec, data: DataRow[], locale?: str
   if (uniqueFields.length === 0) return [];
 
   // Header row
-  const headers = uniqueFields;
+  const titles = new Map<string, string>();
+  for (const channel of [encoding.x, encoding.y, encoding.color, encoding.size]) {
+    if (channel && 'field' in channel && channel.title && !titles.has(channel.field))
+      titles.set(channel.field, channel.title);
+  }
+  const headers = uniqueFields.map((field) => titles.get(field) ?? field);
 
   const granularities = new Map<string, DateGranularity>();
   if (localized) {

@@ -20,6 +20,7 @@ import type {
   FieldFormatContext,
   GradientColorStop,
   ResolvedTheme,
+  ScaleConfig,
 } from '@opendata-ai/openchart-core';
 import {
   computeFieldFormatContext,
@@ -54,6 +55,12 @@ function extent(values: number[]): [number, number] {
     if (v > max) max = v;
   }
   return [min, max];
+}
+
+/** Only a finite pair can replace the measured extent on a continuous scale. */
+export function numericDomain(domain: ScaleConfig['domain']): [number, number] | undefined {
+  if (domain?.length === 2 && domain.every(Number.isFinite))
+    return [Number(domain[0]), Number(domain[1])];
 }
 
 /** Height of the gradient bar in pixels. */
@@ -513,7 +520,7 @@ export function computeContinuousLegendContentForChannel(
   }
 
   // Gradient mode: sequential or diverging ramp.
-  const [domainMin, domainMax] = extent(values);
+  const [domainMin, domainMax] = numericDomain(channel.scale?.domain) ?? extent(values);
   const explicitRange = channel.scale?.range as string[] | undefined;
 
   const stops =

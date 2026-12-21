@@ -7448,11 +7448,33 @@ const radialLegendBounds: DesignApproval = {
   },
 };
 
+const authoredBarAlpha: DesignApproval = {
+  change: 'Layered columns paint the opacity the author requested.',
+  promotion: 'The captured marks specify opacity 0.85. Removing it would discard authored styling.',
+  approvals: {},
+};
+for (const [fixture, bars] of [
+  ['../gallery/charts-building-blocks.stories.tsx.layerSpec', 12],
+  ['../gallery/charts-building-blocks.stories.tsx.dualAxisSpec', 11],
+  ['../testing/fixtures-dual-axis.stories.tsx.dualAxisSpec', 11],
+] as const) {
+  for (const width of [390, 1280]) {
+    authoredBarAlpha.approvals[`${fixture} @${width}`] = {
+      reason: 'v8 dropped the authored column opacity in the first layer.',
+      changes: {},
+      style: Object.fromEntries(
+        Array.from({ length: bars }, (_, i) => [`marks.${i}.fillOpacity`, [null, 0.85]]),
+      ),
+    };
+  }
+}
+
 export const APPROVED_V10_DESIGN: DesignApproval[] = [
   // First: it supersedes older facet approvals on the same paths.
   APPROVED_V10_FACET_AXIS_BANDS,
   APPROVED_V10_ANNOTATION_GEOMETRY,
   radialLegendBounds,
+  authoredBarAlpha,
   APPROVED_V10_GROUPED_VALUES,
   APPROVED_V10_BAR_ROWS,
   APPROVED_V10_ARC_LABELS,

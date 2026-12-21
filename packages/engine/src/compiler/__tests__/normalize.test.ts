@@ -10,6 +10,7 @@ import type {
 import { describe, expect, it } from 'vitest';
 import type { NormalizedGeoMapSpec } from '../../geo/types';
 import type { NormalizedSankeySpec } from '../../sankey/types';
+import { compile } from '../index';
 import { normalizeSpec } from '../normalize';
 import type { NormalizedChartSpec, NormalizedGraphSpec, NormalizedTableSpec } from '../types';
 
@@ -110,6 +111,33 @@ describe('normalizeSpec', () => {
       const result = normalizeSpec(spec, warnings) as NormalizedChartSpec;
       expect(result.encoding.y?.type).toBe('quantitative');
       expect(warnings.some((w) => w.includes('Inferred'))).toBe(true);
+    });
+
+    it('infers each tooltip entry from transformed columns and respects declared types', () => {
+      const tooltip = [
+        { field: 'country' },
+        { field: 'doubled' },
+        { field: 'date', type: 'ordinal' },
+      ];
+      const result = compile({
+        ...lineSpec,
+        transform: [{ calculate: { op: '*', field: 'value', value: 2 }, as: 'doubled' }],
+        encoding: { ...lineSpec.encoding, tooltip },
+      });
+      expect((result.spec as NormalizedChartSpec).encoding.tooltip).toEqual([
+        { field: 'country', type: 'nominal' },
+        { field: 'doubled', type: 'quantitative' },
+        { field: 'date', type: 'ordinal' },
+      ]);
+      expect(result.warnings).toEqual([
+        'Inferred encoding.tooltip[0].type as "nominal" from data values for field "country"',
+        'Inferred encoding.tooltip[1].type as "quantitative" from data values for field "doubled"',
+      ]);
+      expect(tooltip).toEqual([
+        { field: 'country' },
+        { field: 'doubled' },
+        { field: 'date', type: 'ordinal' },
+      ]);
     });
 
     it('infers temporal type from date strings', () => {

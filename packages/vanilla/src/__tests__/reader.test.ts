@@ -1,4 +1,10 @@
-import type { ChartSpec, LayerSpec, ReaderSelection } from '@opendata-ai/openchart-core';
+import type {
+  ChartInput,
+  ChartSpec,
+  LayerInput,
+  LayerSpec,
+  ReaderSelection,
+} from '@opendata-ai/openchart-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { createChart } from '../mount';
@@ -23,14 +29,14 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function mount(initial: ChartSpec | LayerSpec = spec) {
+function mount(initial: ChartInput | LayerInput = spec) {
   const container = createContainer();
   const chart = createChart(container, initial);
   cleanup.push(() => chart.destroy());
   const changes: ReaderSelection[] = [];
   const reader = createReader(container, chart, initial, (selection) => changes.push(selection));
   cleanup.push(() => reader.destroy());
-  const update = (next: ChartSpec | LayerSpec, visibleKeys?: ReadonlySet<string>) => {
+  const update = (next: ChartInput | LayerInput, visibleKeys?: ReadonlySet<string>) => {
     chart.update(next);
     reader.update(next, visibleKeys);
   };
@@ -124,8 +130,9 @@ describe('reader identity and visibility on compiled charts', () => {
 
   it('keeps distinct identical rows available to keyboard inspection within their revision', () => {
     const duplicate: ChartSpec = { ...spec, data: [{ ...spec.data[1] }, { ...spec.data[1] }] };
-    const { container, reader } = mount(duplicate);
+    const { container, reader, chart } = mount(duplicate);
     for (let i = 0; i < 2; i++) {
+      if (i === 1) chart.resize();
       container.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
       container.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     }
@@ -363,4 +370,64 @@ describe('aggregate identities on transformed series (#152)', () => {
     expect(pinned).toHaveLength(2);
     expect(new Set(pinned.map(({ datum }) => datum.Series))).toEqual(new Set(['Sales', 'Margin']));
   });
+});
+
+it('binds a wrapped single-leaf facet and keeps identity on a reader update', () => {
+  const { mark, data, encoding } = spec;
+  const input = {
+    data: { values: data },
+    encoding: { ...encoding, facet: { field: 'name', type: 'nominal' } },
+    layer: [{ layer: [{ mark }] }],
+  } satisfies LayerInput;
+  const { reader, container, update } = mount(input);
+  container.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  expect(reader.selection.preview?.datum).toEqual(data[0]);
+  update({ ...spec, data: { values: data } });
+  reader.pin(data[1]);
+  expect(reader.selection.pinned.map((pin) => pin.datum)).toEqual([data[1]]);
+});
+it('uses the actual inline measure for the pin label after a width override', () => {
+  const panel = document.createElement('div');
+  const input = {
+    mark: 'bar',
+    data: [
+      { k: 'East', v: 4, w: 6 },
+      { k: 'East', v: 5, w: 7 },
+    ],
+    encoding: {
+      y: { field: 'k', type: 'nominal' },
+      x: { field: 'v', type: 'quantitative', aggregate: 'sum', axis: { format: '$,.0f' } },
+    },
+    overrides: { compact: { encoding: { x: { field: 'w' } } } },
+  };
+  const container = createContainer(320, 380);
+  const chart = createChart(container, input as ChartSpec);
+  cleanup.push(() => chart.destroy());
+  const reader = createReader(container, chart, input as ChartSpec, () => {}, {
+    panel: { container: panel },
+  });
+  cleanup.push(() => reader.destroy());
+  const mark = chart.layout.marks.find((mark) => mark.type === 'rect');
+  if (!mark?.data) throw new Error('expected a bar');
+  reader.pin(mark.data);
+  expect(panel.textContent).toContain('East');
+  expect(panel.textContent).toContain('$13');
+  expect(panel.textContent).not.toMatch(/__sum/);
+});
+
+it('retains a duplicate-key pin on the accepted row after a rejected edit and resize', () => {
+  const initial: ChartSpec = { ...spec, data: spec.data.map((row) => ({ ...row, id: 'same' })) };
+  const { reader, chart } = mount(initial);
+  reader.pin(initial.data[1]);
+  initial.data[1].value = 10;
+  expect(() =>
+    chart.update({
+      ...initial,
+      encoding: { ...initial.encoding, y: { field: 'missing', type: 'quantitative' } },
+    }),
+  ).toThrow('/encoding/y/field');
+  chart.resize();
+  expect(reader.selection.pinned).toMatchObject([
+    { datum: { id: 'same', name: 'Beta', value: 80 }, persistent: false, state: 'visible' },
+  ]);
 });

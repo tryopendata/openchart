@@ -1,3 +1,4 @@
+import type { ChartInput } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
 import { compileChart } from '../../compile';
 import {
@@ -23,13 +24,9 @@ const line = {
     key: { field: 'id' },
   },
   fields: { y: metadata },
-};
-const build = (source = line, revision = 'r1') =>
-  buildReaderSliceIndex(
-    source as never,
-    compileChart(source as never, { width: 800, height: 500 }),
-    { revision },
-  );
+} satisfies ChartInput;
+const build = (source: ChartInput = line, revision = 'r1') =>
+  buildReaderSliceIndex(source, compileChart(source, { width: 800, height: 500 }), { revision });
 it('indexes observed raw slices, sparse members and stable keys without interpolation', () => {
   const index = build();
   expect(index.supported).toBe(true);
@@ -228,7 +225,7 @@ it('retains filter-hidden identities while making unresolved revision values una
   const initial = build(),
     selected = initial.panels[0].slices[0];
   const filtered = build(
-    { ...line, transform: [{ filter: { field: 'x', gt: 0 } }] } as never,
+    { ...line, data: { values: line.data }, transform: [{ filter: { field: 'x', gt: 0 } }] },
     'r2',
   );
   const result = reconcileReaderSlices(
@@ -236,9 +233,13 @@ it('retains filter-hidden identities while making unresolved revision values una
     filtered,
     { dataReplaced: true },
   );
-  expect(result.pinned).toHaveLength(1);
-  expect(result.pinned[0].state).toBe('filtered');
-  expect(result.pinned[0].members[0].value).toBeUndefined();
+  expect(
+    result.pinned.map((slice) => [
+      slice.x,
+      slice.state,
+      slice.members.map((member) => member.value),
+    ]),
+  ).toEqual([[{ kind: 'number', value: 0 }, 'filtered', [undefined, undefined]]]);
 });
 it('rejects layered slices with an actionable diagnostic and leaves ordinary chart compilation valid', () => {
   const spec = { layer: [line, line] };

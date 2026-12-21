@@ -135,7 +135,7 @@ export { AUTO_CANVAS_THRESHOLD } from './compiler/mark-render-mode';
 // Chart renderer plugin API
 // ---------------------------------------------------------------------------
 
-export type { ChartRenderer } from './charts/registry';
+export type { ChartRenderer, ChartRendererKey } from './charts/registry';
 export {
   clearRenderers,
   getChartRenderer,

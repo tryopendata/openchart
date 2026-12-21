@@ -61,10 +61,21 @@ function bindNamespace(audit, name, source) {
   audit.namespaces.set(symbol, source);
 }
 
-/** Records a use of a removed name; supported names on the same package pass silently. */
+const contracts = new Map([
+  ['registerChartRenderer', 'Use a supported renderer key and keep the disposer. Check registrations restored by re-registering.'],
+  ['clearRenderers', 'Clearing now preserves built-ins. Dispose individual registrations for scoped cleanup.'],
+  ['validateSpec', 'Review reads of normalized. After a valid result, use spec and handle wrapped rows and inherited channels.'],
+  ['ValidationResult', 'Replace normalized with spec after narrowing valid. The spec is the authored input.'],
+]);
+
+/** Keep changed contracts in manual review, separate from removed names. */
 function flagRemoved(audit, node, source, name, kind, extra = {}) {
   const removed = REMOVED.get(`${source} ${name}`);
-  if (!removed) return;
+  if (!removed) {
+    const reason = contracts.get(name);
+    if (reason && !source.endsWith('-core')) flagReview(audit, node, source, reason);
+    return;
+  }
   audit.findings.push({
     ...audit.at(node),
     kind,

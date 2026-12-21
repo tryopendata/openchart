@@ -389,3 +389,30 @@ it('moves a slice readout and changes callbacks without remounting or controlled
   result.unmount();
   expect(second.querySelector('.oc-reader-panel')).toBeNull();
 });
+
+it('preflights a complete layered figure before replacing the renderer', async () => {
+  const data = [
+    { period: 'A', sales: 3 },
+    { period: 'B', sales: 7 },
+  ];
+  const encoding = {
+    x: { field: 'period', type: 'ordinal' as const },
+    y: { field: 'sales', type: 'quantitative' as const },
+  };
+  const spec = {
+    animation: false as const,
+    layer: [
+      { mark: 'line' as const, data, encoding },
+      { mark: 'point' as const, data, encoding },
+    ],
+  };
+  const marks = (root: Element) =>
+    Array.from(root.querySelectorAll('[data-mark-id]'), (node) =>
+      node.getAttribute('data-mark-id'),
+    );
+  const expected = ['line-0', 'point-1', 'point-2'];
+  const { container, rerender } = render(Chart, { props: { spec: barSpec, renderer: 'auto' } });
+  await waitFor(() => expect(container.querySelector('svg')).not.toBeNull());
+  await rerender({ spec, renderer: 'svg' });
+  await waitFor(() => expect(marks(container)).toEqual(expected));
+});

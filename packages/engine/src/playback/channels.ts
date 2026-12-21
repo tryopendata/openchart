@@ -37,8 +37,13 @@ function encodedChannels(encoding: Encoding): Array<[string, EncodingChannel]> {
   const entries: Array<[string, EncodingChannel]> = [];
   for (const [name, value] of Object.entries(encoding)) {
     if (IDENTITY_CHANNELS.has(name)) continue;
-    for (const candidate of Array.isArray(value) ? value : [value]) {
-      const channel = fieldChannel(candidate);
+    if (Array.isArray(value)) {
+      value.forEach((candidate, index) => {
+        const channel = fieldChannel(candidate);
+        if (channel) entries.push([`${name}/${index}`, channel]);
+      });
+    } else {
+      const channel = fieldChannel(value);
       if (channel) entries.push([name, channel]);
     }
   }
@@ -74,19 +79,35 @@ export function matrixChannelEncoding(
  * and are log when their scale is. Every other quantitative field becomes a carried
  * channel, so tooltips read each period's own value.
  */
-export function playbackChannels(markType: MarkType, encoding: Encoding): PlaybackChannel[] {
+export function playbackChannels(markType: MarkType, encoding: Encoding) {
   const drawnNames = markType === 'bar' ? BAR_DRAWN_CHANNELS : POINT_DRAWN_CHANNELS;
-  const channels: PlaybackChannel[] = [];
+  const channels: (PlaybackChannel & { sources: string[] })[] = [];
   for (const name of drawnNames) {
     const channel = fieldChannel(encoding[name]);
     if (!channel || channel.type !== 'quantitative') continue;
-    channels.push({ name, field: channel.field, log: channel.scale?.type === 'log' });
+    channels.push({
+      name,
+      field: channel.field,
+      log: channel.scale?.type === 'log',
+      sources: [name],
+    });
   }
-  const used = new Set(channels.map(({ field }) => field));
-  for (const [, channel] of encodedChannels(encoding)) {
-    if (channel.type !== 'quantitative' || used.has(channel.field)) continue;
-    used.add(channel.field);
-    channels.push({ name: `${CARRIED_CHANNEL_PREFIX}${channel.field}`, field: channel.field });
+  // Share the values, but keep a diagnostic location for every authored reader.
+  const byField = new Map(channels.map((channel) => [channel.field, channel]));
+  for (const [source, channel] of encodedChannels(encoding)) {
+    if (channel.type !== 'quantitative' || drawnNames.some((name) => name === source)) continue;
+    const existing = byField.get(channel.field);
+    if (existing) {
+      existing.sources.push(source);
+      continue;
+    }
+    const carried = {
+      name: `${CARRIED_CHANNEL_PREFIX}${channel.field}`,
+      field: channel.field,
+      sources: [source],
+    };
+    byField.set(channel.field, carried);
+    channels.push(carried);
   }
   return channels;
 }

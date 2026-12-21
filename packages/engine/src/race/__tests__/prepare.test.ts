@@ -226,7 +226,7 @@ describe('race preparation', () => {
     expect(model.warnings).toEqual(warnings.map(({ message }) => message));
   });
 
-  it('deduplicates a warning classified as a deprecation across preps for the same sink', () => {
+  it('reports ordinary data warnings on fresh and reused rankings with the same sink', () => {
     const input = {
       ...spec,
       data: spec.data.map((row, index) => ({
@@ -237,11 +237,16 @@ describe('race preparation', () => {
     };
     const warnings: CompileWarning[] = [];
     const onWarn = (warning: CompileWarning) => warnings.push(warning);
-    prepareRace(input, { onWarn });
-    prepareRace(input, { onWarn });
-
-    expect(warnings).toEqual([
-      { code: 'RACE_SPEC_WARNING', message: "Dropped 1 non-finite values from 'deprecatedGdp'." },
+    const previousModel = prepareRace(input, { onWarn });
+    const fresh = prepareRace(input, { onWarn });
+    const reused = prepareRace(input, { onWarn, previousModel });
+    const message = "Dropped 1 non-finite values from 'deprecatedGdp'.";
+    const warning = { code: 'RACE_SPEC_WARNING', message };
+    expect(warnings).toEqual([warning, warning, warning]);
+    expect([previousModel.warnings, fresh.warnings, reused.warnings]).toEqual([
+      [message],
+      [message],
+      [message],
     ]);
   });
 

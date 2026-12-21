@@ -103,6 +103,34 @@ function xDomain(playback: ChartPlayback): number[] {
   return playback.frame.scales.x?.scale.domain().map(Number) ?? [];
 }
 
+it('freezes the priority ranking across periods even when sales rank the other way', () => {
+  const spec = {
+    mark: 'bar',
+    data: [
+      { region: 'A', year: 2000, sales: 80, priority: 3 },
+      { region: 'B', year: 2000, sales: 20, priority: 2 },
+      { region: 'A', year: 2001, sales: 90, priority: 1 },
+      { region: 'B', year: 2001, sales: 10, priority: 8 },
+    ],
+    encoding: {
+      y: { field: 'region', type: 'nominal', sort: { field: 'priority', order: 'descending' } },
+      x: { field: 'sales', type: 'quantitative' },
+      time: { field: 'year', type: 'temporal' },
+    },
+  } satisfies ChartSpec;
+  const playback = compileChartPlayback(spec, compileOptions);
+  expect(playback.frame.scales.y?.scale.domain()).toEqual(['B', 'A']);
+  for (const t of [0, 1]) {
+    const layout = compileChart(spec, { ...compileOptions, playbackT: t });
+    expect(
+      layout.marks
+        .filter((m) => m.type === 'rect')
+        .sort((a, b) => a.y - b.y)
+        .map((m) => m.data.region),
+    ).toEqual(['B', 'A']);
+  }
+});
+
 describe('mirrored bars over time', () => {
   const playback = compileChartPlayback(pyramidSpec(), compileOptions);
 

@@ -8,12 +8,12 @@
 
 import type {
   ChartEventHandlers,
-  ChartSpec,
+  ChartInput,
   CompileOptions,
   DarkMode,
   DataRow,
   ElementRef,
-  LayerSpec,
+  LayerInput,
   ReaderChangeMeta,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
@@ -45,7 +45,7 @@ export interface ChartHandle {
 
 export interface ChartBaseProps<TData extends DataRow = DataRow> extends ChartEventHandlers {
   /** The chart spec to render. Graph specs render through `<Graph />` or `<Visualization />`. */
-  spec: ChartSpec<TData> | LayerSpec<TData>;
+  spec: ChartInput<TData> | LayerInput<TData>;
   /** Handle rejected spec updates in place. Without a handler React receives the error. */
   onInvalidSpec?: (error: Error) => void;
   /**
@@ -80,7 +80,7 @@ export interface ChartBaseProps<TData extends DataRow = DataRow> extends ChartEv
   /** The currently selected element (controlled). */
   selectedElement?: ElementRef;
   /** Highlight specific color-encoding values. Pass null to clear. */
-  highlight?: string[] | null;
+  highlight?: readonly string[] | null;
   /** CSS class name for the wrapper div. */
   className?: string;
   /** Inline styles for the wrapper div. */

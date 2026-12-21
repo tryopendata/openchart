@@ -1,43 +1,6 @@
-import { assertMarkOptions } from '../compiler/mark-options';
-import { collectRemovedSpecErrors, distributionGroupFields } from '../compiler/removed-spec-fields';
-import { invalidSpecError } from '../compiler/validation/collect';
-import { hasTimeEncoding, playbackWithoutTimeWarning } from '../playback/time-spec';
-import { SOURCE_MARK_TYPE, type SourceMarkSpec } from './source-mark';
-/**
- * Pre-validation spec sugar expansion.
- *
- * Accepts common Vega-Lite idioms alongside the canonical openchart forms and
- * rewrites them into canonical shape BEFORE validateSpec runs (validation
- * hard-rejects the VL forms, so sugar placed later would be dead code):
- *
- * - `data: { values: [...] }` unwraps to the bare array
- * - top-level `title` / `subtitle` expand into `chrome` (chrome wins on conflict)
- * - top-level `description` folds into `a11y.description` (a11y wins on conflict)
- * - bare value defs (`color/size/opacity: { value }`) move to mark-level props
- * - channel-level `legend: null | config` on color merges into the top-level legend
- * - `axis: null` becomes `axis: false`
- * - `scale: { scheme }` resolves to `scale.range` via the core palette registry
- * - `theta` is the canonical arc/waffle/parliament value channel in v8; `y` on
- *   those marks is a deprecated alias, expanded into `theta` (and vice versa,
- *   since the engine still reads `y` internally) with a warning
- * - annotation `type: 'rule'` is a deprecated alias for `'refline'`
- * - `aggregate: 'count'` without a field desugars to an aggregate transform
- * - VL sort forms (`'-y'`, value arrays, `{ field, op, order }`) resolve to an
- *   explicit categorical `scale.domain`
- * - encoding-level `bin` / `timeUnit` desugar to transforms (expandEncodingSugar)
- *
- * It also emits deprecation warnings for spec surface removed in v8
- * (`radius`, `shape`, `href`, `order`) and strips the triggering forms so
- * each one warns exactly once per compile, even when layer leaves are
- * re-expanded.
- *
- * Applied to top-level chart specs (compileChart) and to LayerSpec children
- * (compileLayer) so every sugar works inside layers too.
- */
+/** Expand shorthand after validating authored input and resolving inheritance. */
 
 import type {
-  AggregateOp,
-  AggregateTransform,
   BinParams,
   BinTransform,
   DataRow,
@@ -47,8 +10,17 @@ import type {
   Transform,
 } from '@opendata-ai/openchart-core';
 import { inferFieldType, resolveSchemeName } from '@opendata-ai/openchart-core';
-
-import { computeAggregate } from '../transforms/aggregate';
+import { allocateField, reservedFields } from '../compiler/generated-fields';
+import { inheritLayer, type LayerScope, LEAF_ORIGIN } from '../compiler/layer-scope';
+import { assertMarkOptions } from '../compiler/mark-options';
+import { collectRemovedSpecErrors, distributionGroupFields } from '../compiler/removed-spec-fields';
+import { invalidSpecError } from '../compiler/validation/collect';
+import { hasTimeEncoding, playbackWithoutTimeWarning } from '../playback/time-spec';
+import { transformedFieldType } from '../transforms/columns';
+import { expandChannelLegends } from './channel-legend';
+import { expandInlineMeasures } from './inline-measures';
+import { SOURCE_MARK_TYPE, type SourceMarkSpec } from './source-mark';
+import { advise, chartWarnings, type WarningTarget, type WarnSink } from './warnings';
 
 /** Retains a generated scheme range until the resolved theme is available. */
 export const THEME_SCHEME = Symbol('theme-scheme');
@@ -67,22 +39,6 @@ function markTypeOf(spec: Record<string, unknown>): string | undefined {
   return undefined;
 }
 
-/** Unique string values of a data column, in data order, skipping nulls. */
-function uniqueFieldStrings(data: DataRow[], field: string): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const row of data) {
-    const raw = row[field];
-    if (raw == null) continue;
-    const key = String(raw);
-    if (!seen.has(key)) {
-      seen.add(key);
-      out.push(key);
-    }
-  }
-  return out;
-}
-
 // ---------------------------------------------------------------------------
 // Encoding sugar expansion (bin, timeUnit on encoding channels)
 // ---------------------------------------------------------------------------
@@ -92,7 +48,7 @@ function uniqueFieldStrings(data: DataRow[], field: string): string[] {
  *
  * Vega-Lite allows `encoding.x.bin: true` as sugar for a BinTransform.
  * This function detects those shorthands, generates the corresponding transforms,
- * updates encoding field references to the output field names, and prepends the
+ * updates encoding field references to the output field names, and appends the
  * transforms to the spec's transform array.
  *
  * Mutates nothing; returns a new spec object (shallow copy).
@@ -106,6 +62,12 @@ export function expandEncodingSugar(
 
   const markType = markTypeOf(spec);
   const specData = (Array.isArray(spec.data) ? spec.data : inheritedData) as DataRow[] | undefined;
+  let names: Set<string> | undefined;
+  const alias = (key: string) =>
+    allocateField(
+      (names ??= reservedFields(specData ?? [], (spec.transform ?? []) as Transform[])),
+      key,
+    );
   const generatedTransforms: Transform[] = [];
   const updatedEncoding = { ...encoding };
   let changed = false;
@@ -117,7 +79,7 @@ export function expandEncodingSugar(
     // Expand bin shorthand
     if (ch.bin != null && ch.bin !== false) {
       const field = ch.field;
-      const outputField = `bin_${field}`;
+      const outputField = alias(`bin_${field}`);
       // A histogram bar needs the bin's *width*, which means both edges. Emit
       // the pair (VL's own `bin_x` / `bin_x_end` naming) and wire the end onto
       // x2, which is what dispatches the binned-bar renderer downstream.
@@ -133,9 +95,13 @@ export function expandEncodingSugar(
       // or the canonical histogram spelling with no `type` silently falls
       // through to a band scale whose labels are raw bin edges.
       const resolvedType =
-        ch.type ?? (specData && specData.length > 0 ? inferFieldType(specData, field) : undefined);
+        ch.type ??
+        (specData && specData.length > 0
+          ? (transformedFieldType(specData, (spec.transform ?? []) as Transform[], field) ??
+            inferFieldType(specData, field))
+          : undefined);
       const emitInterval = channel === 'x' && resolvedType === 'quantitative' && markType === 'bar';
-      const endField = `${outputField}_end`;
+      const endField = emitInterval ? alias(`${outputField}_end`) : '';
       // If the channel has a log scale, inject scaleType into bin params so the
       // bin transform generates log-spaced edges.
       const chScale = ch.scale as Record<string, unknown> | undefined;
@@ -175,7 +141,7 @@ export function expandEncodingSugar(
     if (current.timeUnit) {
       const field = current.field;
       const unit = current.timeUnit as TimeUnit;
-      const outputField = `${unit}_${field}`;
+      const outputField = alias(`${unit}_${field}`);
       const timeUnitTransform: TimeUnitTransform = {
         timeUnit: unit,
         field,
@@ -192,12 +158,12 @@ export function expandEncodingSugar(
 
   if (!changed) return spec;
 
-  // Prepend generated transforms before any user-defined transforms
+  // A bin or time unit can reference a calculated field.
   const existingTransforms = (spec.transform as Transform[] | undefined) ?? [];
   return {
     ...spec,
     encoding: updatedEncoding,
-    transform: [...generatedTransforms, ...existingTransforms],
+    transform: [...existingTransforms, ...generatedTransforms],
   };
 }
 
@@ -258,10 +224,14 @@ function expandDescriptionSugar(spec: Record<string, unknown>): Record<string, u
 /** Keys accepted for VL compatibility but ignored; warned once and stripped. */
 function stripIgnoredKeys(
   spec: Record<string, unknown>,
-  warnings: string[],
+  warnings: WarningTarget,
+  path = '',
 ): Record<string, unknown> {
   if (!('$schema' in spec)) return spec;
-  warnings.push(
+  advise(
+    warnings,
+    'ignored-schema',
+    `${path}/$schema`,
     '[openchart] "$schema" is accepted for Vega-Lite compatibility but ignored; it can be removed.',
   );
   const { $schema: _schema, ...rest } = spec;
@@ -291,7 +261,7 @@ function applyFixedSizeDefault(spec: Record<string, unknown>): Record<string, un
  */
 function expandChannelSugar(
   spec: Record<string, unknown>,
-  warnings: string[],
+  warnings: WarningTarget,
 ): Record<string, unknown> {
   const encoding = spec.encoding as Record<string, unknown> | undefined;
   if (!encoding || typeof encoding !== 'object') return spec;
@@ -300,7 +270,6 @@ function expandChannelSugar(
   const updated: Record<string, unknown> = { ...encoding };
   let changed = false;
   let markExtra: Record<string, unknown> | undefined;
-  let legendMerge: Record<string, unknown> | undefined;
 
   // Bare value defs (VL `color: { value }`) -> mark-level properties
   if (markType) {
@@ -320,21 +289,6 @@ function expandChannelSugar(
       delete updated[channel];
       changed = true;
     }
-  }
-
-  // Channel-level legend on color: `null` hides, a config merges (VL idiom)
-  const colorCh = updated.color as Record<string, unknown> | undefined;
-  if (
-    colorCh &&
-    typeof colorCh === 'object' &&
-    'legend' in colorCh &&
-    colorCh.legend !== undefined
-  ) {
-    legendMerge =
-      colorCh.legend === null ? { show: false } : (colorCh.legend as Record<string, unknown>);
-    const { legend: _legend, ...rest } = colorCh;
-    updated.color = rest;
-    changed = true;
   }
 
   for (const channel of Object.keys(updated)) {
@@ -404,7 +358,10 @@ function expandChannelSugar(
       updated.y = updated.theta;
       changed = true;
     } else if (hasTheta && !thetaMark) {
-      warnings.push(
+      advise(
+        warnings,
+        'ignored-theta',
+        '/encoding/theta',
         '[openchart] encoding.theta is only meaningful on arc, waffle, and parliament marks and was ignored.',
       );
       delete updated.theta;
@@ -421,7 +378,10 @@ function expandChannelSugar(
     const scale = parliamentColor?.scale as Record<string, unknown> | undefined;
     const hasExplicitColors = Array.isArray(scale?.range) && (scale.range as unknown[]).length > 0;
     if (parliamentColor && 'field' in parliamentColor && !hasExplicitColors) {
-      warnings.push(
+      advise(
+        warnings,
+        'party-colors',
+        '/encoding/color',
         '[openchart] parliament chart is using auto-palette colors. Party colors carry meaning; set them explicitly via encoding.color.scale.range (in party order), e.g. color: { field: "party", scale: { range: ["#1b7fa3", "#c44e52"] } }.',
       );
     }
@@ -438,191 +398,7 @@ function expandChannelSugar(
     // Explicit mark-level values win over expanded channel constants
     result.mark = { ...markExtra, ...markDef };
   }
-  if (legendMerge) {
-    // Top-level legend keys win over the channel-level config
-    result.legend = { ...legendMerge, ...(spec.legend as Record<string, unknown> | undefined) };
-  }
   return result;
-}
-
-// ---------------------------------------------------------------------------
-// Count aggregate without a field (VL histogram idiom)
-// ---------------------------------------------------------------------------
-
-/** Channels whose fields group the count aggregate (mirrors VL's implicit groupby). */
-const COUNT_GROUP_CHANNELS = [
-  'x',
-  'x2',
-  'y',
-  'y2',
-  'color',
-  'detail',
-  'strokeDash',
-  'facet',
-  'row',
-  'column',
-] as const;
-
-/**
- * Desugar `{ aggregate: 'count' }` (no field) on x/y into an explicit
- * aggregate transform grouped by the other encoded fields, rewriting the
- * channel to the `__count` output field (VL's own convention). Runs after
- * bin/timeUnit expansion so binned fields participate in the groupby, and the
- * transform is appended after user transforms so it counts filtered rows.
- */
-function expandCountAggregate(
-  spec: Record<string, unknown>,
-  inherited?: Record<string, unknown>,
-): Record<string, unknown> {
-  const encoding = spec.encoding as Record<string, unknown> | undefined;
-  if (!encoding && !inherited) return spec;
-
-  const updated: Record<string, unknown> = { ...encoding };
-  let countTransform: AggregateTransform | undefined;
-
-  for (const channel of ['x', 'y'] as const) {
-    // Resolve an inherited count on each leaf, where overrides determine its groups.
-    const source = Object.hasOwn(updated, channel) ? updated : inherited;
-    const ch = source?.[channel] as Record<string, unknown> | undefined;
-    if (!ch || typeof ch !== 'object' || Array.isArray(ch)) continue;
-    if (ch.aggregate !== 'count' || ch.field != null) continue;
-
-    const groupby: string[] = [];
-    for (const other of COUNT_GROUP_CHANNELS) {
-      if (other === channel) continue;
-      // Grouping happens before flattening. Keep the channel on the layer that
-      // authored it so later validation can still locate the original field.
-      const source = Object.hasOwn(updated, other) ? updated : inherited;
-      const otherCh = source?.[other] as Record<string, unknown> | undefined;
-      if (otherCh && typeof otherCh === 'object' && typeof otherCh.field === 'string') {
-        if (!groupby.includes(otherCh.field)) groupby.push(otherCh.field);
-      }
-    }
-
-    countTransform = { aggregate: [{ op: 'count', field: '__count', as: '__count' }], groupby };
-    const { aggregate: _aggregate, ...rest } = ch;
-    updated[channel] = {
-      ...rest,
-      field: '__count',
-      type: ch.type ?? 'quantitative',
-      title: ch.title ?? 'Count',
-    };
-  }
-
-  if (!countTransform) return spec;
-  const existing = (spec.transform as Transform[] | undefined) ?? [];
-  return { ...spec, encoding: updated, transform: [...existing, countTransform] };
-}
-
-// ---------------------------------------------------------------------------
-// Sort-by-value resolution (VL '-y', value arrays, { field, op, order })
-// ---------------------------------------------------------------------------
-
-/**
- * Resolve VL sort forms on categorical channels into an explicit
- * `scale.domain`, which the scale builders already honor. Canonical
- * 'ascending' / 'descending' / null pass through untouched. Skipped (and
- * retried at leaf compile) when the data is not yet known, e.g. layer
- * children inheriting parent data.
- */
-function resolveSortSugar(
-  spec: Record<string, unknown>,
-  inheritedData?: DataRow[],
-): Record<string, unknown> {
-  const encoding = spec.encoding as Record<string, unknown> | undefined;
-  if (!encoding || typeof encoding !== 'object') return spec;
-  const data = (Array.isArray(spec.data) ? spec.data : inheritedData) as DataRow[] | undefined;
-
-  const updated: Record<string, unknown> = { ...encoding };
-  let changed = false;
-
-  for (const channel of ['x', 'y', 'color'] as const) {
-    const ch = updated[channel] as Record<string, unknown> | undefined;
-    if (!ch || typeof ch !== 'object' || Array.isArray(ch) || !('sort' in ch)) continue;
-    const sort = ch.sort;
-    if (sort === undefined || sort === null || sort === 'ascending' || sort === 'descending') {
-      continue;
-    }
-
-    const field = ch.field as string | undefined;
-    const scale = (ch.scale ?? {}) as Record<string, unknown>;
-
-    // An explicit domain wins over sort (matches canonical sort behavior)
-    if (scale.domain) {
-      const { sort: _sort, ...rest } = ch;
-      updated[channel] = rest;
-      changed = true;
-      continue;
-    }
-    if (!field || !data || data.length === 0) continue;
-
-    let domain: string[] | undefined;
-    if (Array.isArray(sort)) {
-      // Value-array sort: listed values first, remaining values in data order
-      const present = uniqueFieldStrings(data, field);
-      const listed = sort.map(String).filter((v) => present.includes(v));
-      const rest = present.filter((v) => !listed.includes(v));
-      domain = [...listed, ...rest];
-    } else {
-      // 'x' | '-x' | 'y' | '-y' or { field, op, order }
-      let targetField: string | undefined;
-      let op: AggregateOp = 'sum';
-      let descending = false;
-      let isCount = false;
-      if (typeof sort === 'string' && /^-?[xy]$/.test(sort)) {
-        descending = sort.startsWith('-');
-        const target = updated[sort.replace('-', '')] as Record<string, unknown> | undefined;
-        if (!target || typeof target !== 'object') continue;
-        targetField = target.field as string | undefined;
-        if (target.aggregate === 'count') isCount = true;
-        else if (typeof target.aggregate === 'string') op = target.aggregate as AggregateOp;
-      } else if (typeof sort === 'object' && 'field' in (sort as object)) {
-        const s = sort as { field: string; op?: AggregateOp; order?: string };
-        targetField = s.field;
-        if (s.op === 'count') isCount = true;
-        else if (s.op) op = s.op;
-        descending = s.order === 'descending';
-      } else {
-        // Unknown sort shape: fall back to data order
-        const { sort: _sort, ...rest } = ch;
-        updated[channel] = rest;
-        changed = true;
-        continue;
-      }
-      if (!targetField && !isCount) continue;
-
-      // Aggregate the target values per category (default op: sum, VL aligned)
-      const groups = new Map<string, number[]>();
-      for (const row of data) {
-        const raw = row[field];
-        if (raw == null) continue;
-        const key = String(raw);
-        let bucket = groups.get(key);
-        if (!bucket) {
-          bucket = [];
-          groups.set(key, bucket);
-        }
-        if (isCount) {
-          bucket.push(1);
-        } else {
-          const value = Number(row[targetField as string]);
-          if (Number.isFinite(value)) bucket.push(value);
-        }
-      }
-      const entries = [...groups.entries()].map(
-        ([key, values]) => [key, computeAggregate(isCount ? 'count' : op, values)] as const,
-      );
-      entries.sort((a, b) => (descending ? b[1] - a[1] : a[1] - b[1]));
-      domain = entries.map(([key]) => key);
-    }
-
-    if (!domain) continue;
-    const { sort: _sort, ...rest } = ch;
-    updated[channel] = { ...rest, scale: { ...scale, domain } };
-    changed = true;
-  }
-
-  return changed ? { ...spec, encoding: updated } : spec;
 }
 
 // ---------------------------------------------------------------------------
@@ -641,7 +417,7 @@ const GROUP_TOTAL_FIELD = '__group_total';
  * Desugar `mark: 'histogram'` into the canonical Vega-Lite form: a bar with a
  * binned quantitative x and a count aggregate on y.
  *
- * Must run BEFORE `expandEncodingSugar` and `expandCountAggregate` so the
+ * Must run BEFORE `expandEncodingSugar` and `expandInlineMeasures` so the
  * `x.bin` and `y.aggregate` it writes are picked up by those passes. The
  * mark-level shorthands are shorthands, not a competing source of truth: an
  * explicit `x.bin` or `y` on the spec always wins.
@@ -700,7 +476,7 @@ const DENSITY_VALUE_FIELD = 'value';
 const DENSITY_OUTPUT_FIELD = 'density';
 
 /**
- * Desugar `mark: 'density'` into the canonical form: an area over a prepended
+ * Desugar `mark: 'density'` into the canonical form: an area over an appended
  * `DensityTransform`, with the KDE's output fields wired onto x and y.
  *
  * `interpolate: 'linear'` is deliberate. The estimate already evaluates a few
@@ -728,9 +504,12 @@ function expandDensityMark(spec: Record<string, unknown>): Record<string, unknow
   // `as` is written explicitly rather than leaning on runDensity's defaults:
   // the encoding below references these two names, and the coupling would
   // otherwise be invisible across two files.
+  const reserved = new Set(groupFields);
+  const valueField = allocateField(reserved, DENSITY_VALUE_FIELD);
+  const densityField = allocateField(reserved, DENSITY_OUTPUT_FIELD);
   const densityTransform: Record<string, unknown> = {
     density: field,
-    as: [DENSITY_VALUE_FIELD, DENSITY_OUTPUT_FIELD],
+    as: [valueField, densityField],
   };
   if (groupFields.length > 0) densityTransform.groupby = groupFields;
   if (typeof bandwidth === 'number') densityTransform.bandwidth = bandwidth;
@@ -746,7 +525,7 @@ function expandDensityMark(spec: Record<string, unknown>): Record<string, unknow
 
   encoding.x = {
     ...x,
-    field: DENSITY_VALUE_FIELD,
+    field: valueField,
     type: 'quantitative',
     ...(x.title == null ? { title: field } : {}),
   };
@@ -757,7 +536,7 @@ function expandDensityMark(spec: Record<string, unknown>): Record<string, unknow
     // axis is off unless the author asks for it.
     axis: false,
     ...y,
-    field: DENSITY_OUTPUT_FIELD,
+    field: densityField,
     type: 'quantitative',
     // Areas stack by default on a color field; overlapping translucent curves
     // are the whole point of a density comparison.
@@ -805,18 +584,21 @@ function applyHistogramNormalize(spec: Record<string, unknown>): Record<string, 
   const groupby = distributionGroupFields(encoding);
 
   const transforms = ((rest.transform as Transform[] | undefined) ?? []).slice();
+  const names = reservedFields(rest.data as DataRow[], transforms);
+  const groupTotal = allocateField(names, GROUP_TOTAL_FIELD);
+  const proportion = allocateField(names, PROPORTION_FIELD);
   transforms.push({
-    joinaggregate: [{ op: 'sum', field: countField, as: GROUP_TOTAL_FIELD }],
+    joinaggregate: [{ op: 'sum', field: countField, as: groupTotal }],
     groupby,
   } as Transform);
   transforms.push({
-    calculate: { op: '/', field: countField, field2: GROUP_TOTAL_FIELD },
-    as: PROPORTION_FIELD,
+    calculate: { op: '/', field: countField, field2: groupTotal },
+    as: proportion,
   } as Transform);
 
   encoding.y = {
     ...y,
-    field: PROPORTION_FIELD,
+    field: proportion,
     type: 'quantitative',
     title: y.title === 'Count' || y.title == null ? 'Share' : y.title,
     // `axis: false` is an author turning the axis off; don't spread it into an
@@ -835,18 +617,14 @@ function applyHistogramNormalize(spec: Record<string, unknown>): Record<string, 
 // ---------------------------------------------------------------------------
 
 /** A `playback` block does nothing on a chart without `encoding.time`. */
-function warnOnPlaybackWithoutTime(spec: Record<string, unknown>, warnings: string[]): void {
+function warnOnPlaybackWithoutTime(spec: Record<string, unknown>, warnings: WarningTarget): void {
   if (hasTimeEncoding(spec)) return;
   const ignored = playbackWithoutTimeWarning(spec, 'encoding.time');
-  if (ignored) warnings.push(ignored);
+  if (ignored) advise(warnings, 'no-time', '/playback', ignored);
 }
 
-function expandChartSugar(
-  spec: Record<string, unknown>,
-  warnings: string[],
-  inheritedData?: DataRow[],
-  inheritedEncoding?: Record<string, unknown>,
-): Record<string, unknown> {
+/** Separate observation transforms from inline grouping for the selected leaf. */
+export function planChart(spec: Record<string, unknown>, warnings: WarningTarget) {
   warnOnPlaybackWithoutTime(spec, warnings);
   let out = unwrapDataValues(spec);
   out = {
@@ -858,76 +636,75 @@ function expandChartSugar(
   out = stripIgnoredKeys(out, warnings);
   out = applyFixedSizeDefault(out);
   out = expandChannelSugar(out, warnings);
-  out = expandHistogramMark(out);
-  out = expandDensityMark(out);
-  out = expandEncodingSugar(out, inheritedData);
-  out = resolveSortSugar(out, inheritedData);
-  out = expandCountAggregate(out, inheritedEncoding);
-  out = applyHistogramNormalize(out);
-  return out;
+  out = expandChannelLegends(out);
+  out = expandEncodingSugar(expandDensityMark(expandHistogramMark(out)));
+  const channels = (out.encoding as Partial<Record<'x' | 'y' | 'color', EncodingChannel>>) ?? {};
+  const transforms = (out.transform ?? []) as Transform[];
+  const beforeGrouping = transforms.length;
+  if (channels.x?.aggregate || channels.y?.aggregate) {
+    out = expandInlineMeasures(out, reservedFields((out.data ?? []) as DataRow[], transforms));
+  }
+  return { expandedSpec: applyHistogramNormalize(out), channels, beforeGrouping };
 }
 
+/** Leave each leaf authored until the compiler has resolved its scope and width. */
+export function expandLayerDocument(
+  spec: Record<string, unknown>,
+  warnings: WarningTarget,
+  path = '',
+): Record<string, unknown> {
+  const root = stripIgnoredKeys(expandTopLevelTitle(unwrapDataValues(spec)), warnings, path);
+  const layer = (root.layer as Record<string, unknown>[]).map((child, i) =>
+    Array.isArray(child.layer)
+      ? expandLayerDocument(child, warnings, `${path}/layer/${i}`)
+      : unwrapDataValues(child),
+  );
+  return { ...root, layer };
+}
+
+// Inspection returns an expanded tree. Move inheritance to the leaves so a
+// second traversal cannot prefix the same transform or resurrect an input channel.
 function expandLayerSugar(
   spec: Record<string, unknown>,
-  warnings: string[],
-  inheritedData?: DataRow[],
-  parentEncoding?: Record<string, unknown>,
+  warnings: WarningTarget,
+  parent?: LayerScope,
+  path = '',
 ): Record<string, unknown> {
-  let out = unwrapDataValues(spec);
-  out = {
-    ...out,
-    [SOURCE_MARK_TYPE]: (spec as SourceMarkSpec)[SOURCE_MARK_TYPE] ?? markTypeOf(spec),
-  };
-  out = expandTopLevelTitle(out);
-  out = stripIgnoredKeys(out, warnings);
-  // Shared encoding gets the mark-independent channel sugar (axis, scheme,
-  // legend, dead channels) and sort resolution; mark-dependent sugar (value
-  // defs, theta) resolves per leaf after encoding inheritance.
-  out = expandChannelSugar(out, warnings);
-  out = resolveSortSugar(out, inheritedData);
-
-  const layerData = Array.isArray(out.data) ? (out.data as DataRow[]) : inheritedData;
-  const ownEncoding = out.encoding as Record<string, unknown> | undefined;
-  const mergedEncoding =
-    parentEncoding && ownEncoding
-      ? { ...parentEncoding, ...ownEncoding }
-      : (ownEncoding ?? parentEncoding);
-
-  const layer = out.layer as unknown[];
-  const expandedChildren = layer.map((child) => {
-    if (!child || typeof child !== 'object' || Array.isArray(child)) return child;
-    const childObj = child as Record<string, unknown>;
-    if (childObj.type === 'race') {
+  const scope = inheritLayer(parent, spec, path);
+  const { encoding: _encoding, transform: _transform, ...root } = spec;
+  const layer = (spec.layer as Record<string, unknown>[]).map((child, i) => {
+    const childPath = `${path}/layer/${i}`;
+    if (Array.isArray(child.layer)) return expandLayerSugar(child, warnings, scope, childPath);
+    if (child.type === 'race')
       throw new Error('Race specs cannot be layered. Render the race in its own container.');
-    }
-    if (Array.isArray(childObj.layer)) {
-      return expandLayerSugar(childObj, warnings, layerData, mergedEncoding);
-    }
-    if ('mark' in childObj) {
-      if (mergedEncoding && markTypeOf(childObj) === 'density') {
-        // Density fixes its groupby at expansion time. Include inherited
-        // channels even when the child author supplied its own x field.
-        const encoding = { ...mergedEncoding, ...(childObj.encoding as object | undefined) };
-        return expandChartSugar({ ...childObj, encoding }, warnings, layerData);
-      }
-      return expandChartSugar(childObj, warnings, layerData, mergedEncoding);
-    }
-    return child;
+    const effective = inheritLayer(scope, child, childPath);
+    const input = {
+      ...child,
+      data: effective.data,
+      encoding: effective.encoding,
+      ...(effective.transforms.length ? { transform: effective.transforms } : {}),
+    };
+    if (Array.isArray(warnings) || typeof warnings === 'function')
+      return planChart(input, warnings).expandedSpec;
+    const origin = { path: childPath, scope: effective, labels: effective.labelsPath ?? childPath };
+    return {
+      ...planChart(input, chartWarnings(warnings, origin)).expandedSpec,
+      [LEAF_ORIGIN]: origin,
+    };
   });
-  return { ...out, layer: expandedChildren };
+  return { ...root, layer };
 }
 
-// ---------------------------------------------------------------------------
 // Public API
 // ---------------------------------------------------------------------------
 
 /**
- * Expand deprecated `valueFormat` into `encoding.value.format` for
- * sankey, tilemap, and barlist specs. Encoding-level format wins on conflict.
+ * Expand the deprecated tile map alias when an explicit value channel exists.
+ * Record maps without an encoding still use top-level valueFormat.
  */
 function expandValueFormatSugar(
   spec: Record<string, unknown>,
-  warnings: string[],
+  warnings: WarningTarget,
 ): Record<string, unknown> {
   const type = spec.type as string | undefined;
   if (type !== 'tilemap') return spec;
@@ -937,23 +714,25 @@ function expandValueFormatSugar(
   const channelKey = 'value';
   const valueCh = encoding?.[channelKey] as Record<string, unknown> | undefined;
 
-  // Only expand into encoding when encoding.value already exists (the shorthand
-  // tilemap/barlist API may not have explicit encoding — the normalizer infers it).
-  if (!valueCh || typeof valueCh !== 'object') {
-    if (type === 'tilemap') return spec;
-    warnings.push(`[openchart] valueFormat is deprecated; use encoding.${channelKey}.format.`);
-    return spec;
-  }
+  if (!valueCh || typeof valueCh !== 'object') return spec;
 
   if (valueCh.format !== undefined) {
     const { valueFormat: _vf, ...rest } = spec;
-    warnings.push(
+    advise(
+      warnings,
+      'deprecated-value-format',
+      '/valueFormat',
       `[openchart] valueFormat is deprecated; encoding.${channelKey}.format takes precedence and valueFormat was ignored.`,
     );
     return rest;
   }
 
-  warnings.push(`[openchart] valueFormat is deprecated; use encoding.${channelKey}.format.`);
+  advise(
+    warnings,
+    'deprecated-value-format',
+    '/valueFormat',
+    `[openchart] valueFormat is deprecated; use encoding.${channelKey}.format.`,
+  );
   const { valueFormat, ...rest } = spec;
   return {
     ...rest,
@@ -970,7 +749,7 @@ function checkSugarInput(spec: Record<string, unknown>, checkMarkOptions: boolea
 /** Apply the pre-validation sugar shared by typed specs. */
 export function expandTypedSpecSugar(
   spec: Record<string, unknown>,
-  warnings: string[] = [],
+  warnings: WarningTarget = [],
   checkMarkOptions = true,
 ): Record<string, unknown> {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return spec;
@@ -981,9 +760,8 @@ export function expandTypedSpecSugar(
 
 /**
  * Expand VL-idiom and encoding-level sugar on a raw chart or layer spec.
- * Non-chart specs (tables, graphs, sankey, tilemap, barlist) get valueFormat
- * expansion only. Race specs pass through unchanged. Deprecation warnings are
- * pushed onto `warnings`; callers surface each unique message once per compile.
+ * For typed specs only the tile map valueFormat alias expands. Collect one
+ * warning per occurrence in the supplied array.
  */
 export function expandSpecSugar(
   spec: Record<string, unknown>,
@@ -1002,7 +780,7 @@ export function expandSpecSugar(
  */
 export function expandCheckedSpecSugar(
   spec: Record<string, unknown>,
-  warnings: string[] = [],
+  warnings: WarningTarget = [],
 ): Record<string, unknown> {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return spec;
   if (spec.type === 'race') return spec;
@@ -1010,47 +788,17 @@ export function expandCheckedSpecSugar(
     return expandValueFormatSugar(spec, warnings);
   }
   if (Array.isArray(spec.layer) && typeof spec.type !== 'string') {
-    return expandLayerSugar(spec, warnings);
+    return expandLayerSugar(expandLayerDocument(spec, warnings), warnings);
   }
   if (!('mark' in spec)) {
     return expandValueFormatSugar(spec, warnings);
   }
-  return expandChartSugar(spec, warnings);
+  return planChart(spec, warnings).expandedSpec;
 }
 
-/** Advisory-warning sink: a host callback, or the console.warn default. */
-export type WarnSink = (message: string) => void;
+export type { WarnSink } from './warnings';
 
-const emittedDeprecations = new WeakMap<WarnSink, Set<string>>();
-
-const defaultWarnSink: WarnSink = (message) => console.warn(message);
-
-/**
- * Surface sugar/deprecation warnings: emit each unique message once per compile.
- * Duplicates within a compile (e.g. the same dead channel on two layer children)
- * collapse to one warning.
- *
- * The engine is isomorphic and never touches the global `console` on its own:
- * `sink` is the host-provided `CompileOptions.onWarn` when present, so a host can
- * collect, reroute, or silence warnings (SSR, tests, dev overlays). It falls back
- * to `console.warn` only when no sink is passed, preserving the prior behavior.
- */
-export function emitSpecWarnings(warnings: string[], sink: WarnSink = defaultWarnSink): void {
-  if (warnings.length === 0) return;
-  const seen = new Set<string>();
-  const warningSink = sink === defaultWarnSink ? console.warn : sink;
-  let deprecated = emittedDeprecations.get(warningSink);
-  if (!deprecated) {
-    deprecated = new Set();
-    emittedDeprecations.set(warningSink, deprecated);
-  }
-  for (const warning of warnings) {
-    if (/deprecated|has no effect|removed in v8/i.test(warning)) {
-      if (deprecated.has(warning)) continue;
-      deprecated.add(warning);
-    }
-    if (seen.has(warning)) continue;
-    seen.add(warning);
-    sink(warning);
-  }
+/** Forward already resolved advisories from a single pass without parsing their prose. */
+export function emitSpecWarnings(warnings: string[], sink: WarnSink = console.warn): void {
+  for (const message of warnings) sink(message);
 }

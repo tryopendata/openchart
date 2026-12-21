@@ -122,7 +122,8 @@ export function observationPanelModel(
       unit: value && 'field' in value ? spec?.fields?.[value.field]?.unit : undefined,
       state: observation.state,
       fields: Object.entries(data).map(([label, value]) => ({
-        label,
+        label:
+          [encoding?.x, encoding?.y].find((channel) => channel?.field === label)?.title ?? label,
         value: string(value, locale),
       })),
     };

@@ -181,7 +181,8 @@ describe('compact override annotations', () => {
 it('draws the leader that auto placement scored, even when the initial stub was too short', () => {
   const layout = compileChart(
     {
-      mark: 'point',
+      // The fitted line blocks the initial callout position.
+      mark: { type: 'point', trendline: true },
       data: Array.from({ length: 11 }, (_, i) => ({ x: i * 10, y: i * 10 })),
       encoding: {
         x: { field: 'x', type: 'quantitative' },

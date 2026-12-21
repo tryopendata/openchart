@@ -6,12 +6,13 @@
  * the active breakpoint override."
  */
 
-import type { ChartSpecOverride } from '@opendata-ai/openchart-core';
+import type { Breakpoint, ChartSpecOverride } from '@opendata-ai/openchart-core';
+import { getBreakpoint } from '@opendata-ai/openchart-core';
 import { normalizeAnnotations } from '../compiler/normalize';
 import type { NormalizedChartSpec } from '../compiler/types';
 import type { InternalCompileOptions } from './internal-options';
 import { mergeEncoding } from './merge-encoding';
-import { emitSpecWarnings } from './spec-sugar';
+import { WARNINGS } from './warnings';
 
 /** One breakpoint's override block, with the encoding left open for merging. */
 export type BreakpointOverride = ChartSpecOverride & { encoding?: unknown };
@@ -65,9 +66,8 @@ export interface AppliedOverride {
 }
 
 /**
- * Merge a breakpoint override into a normalized chart spec. Channels merge
- * per-key, and `axis` and `scale` deep-merge one level so a breakpoint can set
- * `axis: { title: 'foo' }` without dropping the base spec's `axis.tickCount`.
+ * Apply display overrides. Preparation already merged the active channels
+ * before deriving fields, so reapplying a field patch here would lose its alias.
  */
 export function applyBreakpointOverride(
   base: NormalizedChartSpec,
@@ -118,12 +118,14 @@ export function applyBreakpointOverride(
     };
   }
   if (bp.annotations) {
-    const annotationWarnings: string[] = [];
     chartSpec = {
       ...chartSpec,
-      annotations: normalizeAnnotations(bp.annotations, annotationWarnings),
+      annotations: normalizeAnnotations(
+        bp.annotations,
+        options[WARNINGS] ?? options.onWarn ?? console.warn,
+        `/overrides/${getBreakpoint(options.width)}/annotations`,
+      ),
     };
-    emitSpecWarnings(annotationWarnings, options.onWarn);
     // User explicitly provided annotations at this breakpoint — override the
     // responsive strategy so they render inline instead of being stripped.
     annotationsInline = true;
@@ -142,18 +144,6 @@ export function applyBreakpointOverride(
       display: bp.display as NormalizedChartSpec['display'],
     };
   }
-  if (bp.encoding !== undefined) {
-    // Merge encoding so a breakpoint can flip on/off encoding.x.axis or
-    // encoding.y.axis (used by sparkline display mode to opt back in to
-    // axes at a specific breakpoint).
-    chartSpec = {
-      ...chartSpec,
-      encoding: mergeEncoding(
-        chartSpec.encoding,
-        bp.encoding as Record<string, Record<string, unknown> | undefined>,
-      ),
-    };
-  }
   if (options.watermark === undefined && typeof bp.watermark === 'boolean') {
     // ChartSpec carries this in its normalized shape; the returned value
     // controls chrome computation and rendering.
@@ -162,4 +152,15 @@ export function applyBreakpointOverride(
   }
 
   return { chartSpec, annotationsInline, watermark };
+}
+
+/** Select channels before expanding bins and allocating aggregate output names. */
+export function effectiveChannels(input: Record<string, unknown>, breakpoint: Breakpoint) {
+  const overrides = input.overrides as Partial<Record<string, BreakpointOverride>> | undefined;
+  const bp = overrides?.[breakpoint];
+  const effective = bp?.encoding
+    ? { ...input, encoding: mergeEncoding((input.encoding ?? {}) as object, bp.encoding) }
+    : input;
+
+  return { effective, bp };
 }

@@ -1,7 +1,6 @@
 /** Measures the figure bands and tick sets used by the final layout budget. */
 import type {
   Encoding,
-  EncodingChannel,
   FieldFormatContext,
   LayoutStrategy,
   MeasureTextFn,
@@ -47,12 +46,8 @@ import {
   predictEndpointLabelsWidth,
 } from '../endpoint-labels/predict';
 import { createEndpointRowsLookup } from '../endpoint-labels/source';
-import {
-  computeLegendContent,
-  hasLegendContent,
-  type LegendContent,
-  measureCategoricalLegendContent,
-} from '../legend/compute';
+import { computeLegendContent, hasLegendContent, type LegendContent } from '../legend/compute';
+import { layerLegendContent } from '../legend/layer';
 import {
   computeSizeLegendContent,
   type SizeLegendContent,
@@ -62,6 +57,7 @@ import {
   countColorSeries,
   endpointLabelsExplicitlyOn,
   isStackedArea,
+  legendHidden,
   resolveSuppression,
 } from '../legend/suppression';
 import { legendGap } from '../legend/wrap';
@@ -214,7 +210,7 @@ function endpointLabelsTooWide(
     return true;
   if (
     !chartSpec.autoThin ||
-    chartSpec.legend?.show === false ||
+    legendHidden(chartSpec, 'color') ||
     endpointLabelsExplicitlyOn(chartSpec)
   )
     return false;
@@ -222,6 +218,22 @@ function endpointLabelsTooWide(
     measuredWidth > 0 &&
     (required * (isEndsBoth(chartSpec) ? 2 : 1)) / width > MAX_ENDPOINT_FRACTION
   );
+}
+
+// Measure the fixed-width key once, using the same rows and scale as the marks.
+function planSizeKey(
+  chart: NormalizedChartSpec,
+  render: NormalizedChartSpec,
+  theme: ResolvedTheme,
+  width: number,
+): SizeLegendContent | null {
+  const size = render.encoding.size;
+  if (!size || !('field' in size) || legendHidden(chart, 'size')) return null;
+  const requested =
+    chart.legend?.show === true || size.legend?.show === true || size.legend?.position === 'right';
+  if (!requested && (width < COMPACT_WIDTH || chart.display === 'sparkline')) return null;
+  const defaults = sizeLegendScaleFor(render.markType);
+  return defaults ? computeSizeLegendContent(size, render.data, theme, defaults) : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -270,51 +282,10 @@ export function resolveLayoutPlan(
   const legendMeasure: MeasureFn = stackedArea
     ? (text, size, weight) => measure(text.replace(/[\t\r\n ]+/g, ' '), size, weight)
     : measure;
-  const measureFigureLegend: typeof computeLegendContent = (...args) => {
-    const merged = options.categoricalLegend;
-    if (merged)
-      return measureCategoricalLegendContent(
-        merged.entries,
-        merged.config,
-        args[1],
-        args[2],
-        args[3],
-        args[4],
-        args[5],
-        args[6],
-        args[8],
-      );
-    const content = computeLegendContent(...args);
-    if (
-      options.leafContext &&
-      !options.leafContext.categoricalLegend &&
-      content.entries.length &&
-      !content.continuous
-    ) {
-      // Use the actual transformed normalized rows and resolved leaf colors.
-      // Collection preserves eligibility; only limits wait for the figure union.
-      const full = computeLegendContent(
-        {
-          ...args[0],
-          legend: {
-            ...args[0].legend,
-            show: true,
-            symbolLimit: Number.MAX_SAFE_INTEGER,
-            maxRows: Number.MAX_SAFE_INTEGER,
-          },
-        },
-        args[1],
-        args[2],
-        args[3],
-        args[4],
-        args[5],
-        args[6],
-        args[7],
-      );
-      options.leafContext.categoricalLegend = { entries: full.entries, config: args[0].legend };
-    }
-    return content;
-  };
+  const measureFigureLegend: typeof computeLegendContent = (...args) =>
+    options.layerGuides
+      ? layerLegendContent(options.layerGuides, args)
+      : computeLegendContent(...args);
   const padding = scalePadding(theme.spacing.padding, width, height);
   const hPad =
     width < BREAKPOINT_COMPACT_MAX
@@ -323,6 +294,14 @@ export function resolveLayoutPlan(
   const encoding = renderSpec.encoding as Encoding;
   const isRadial = isAxislessMark(renderSpec.markType);
   const axisMargin = theme.spacing.axisMargin;
+
+  let sizeLegendContent = planSizeKey(chartSpec, renderSpec, theme, width);
+  if (!sizeLegendContent && options.layerGuides) {
+    for (const leaf of options.layerGuides.slice(1)) {
+      sizeLegendContent = planSizeKey(leaf, leaf, theme, width);
+      if (sizeLegendContent) break;
+    }
+  }
 
   // Resolve chromeMode
   let chromeMode = strategy?.chromeMode ?? 'full';
@@ -371,8 +350,7 @@ export function resolveLayoutPlan(
       leftGutter: hPad,
       xAxisExtent: 0,
       legendContent,
-      // Sparkline / radial: no positional axes and no bubbles, so no size key.
-      sizeLegendContent: null,
+      sizeLegendContent,
       chrome,
       yTickValues: [],
       yTickCount: 0,
@@ -539,26 +517,6 @@ export function resolveLayoutPlan(
   let endpointLabelsDemoted =
     endpointLabelsTooWide(chartSpec, theme, width, endpointSize.width) ||
     (stackedEndpoints && !endpointSize.hasVisibleEntries);
-
-  // Size legend: keys a quantitative `size` channel with graduated circles.
-  // Independent of the color legend -- a bubble chart keys BOTH continent
-  // (color) and population (size), so this is computed alongside, not instead.
-  // Its content is width-independent, so it sits outside the convergence loop.
-  //
-  // Dropped below COMPACT_WIDTH. The block is a fixed ~90px (it can't reflow the
-  // way a categorical legend's entries can), which on a phone-width chart is a
-  // quarter of the SVG spent on the key and a plot too narrow to read the bubbles
-  // it explains. The same threshold the color legend goes compact at.
-  const sizeScaleOpts = sizeLegendScaleFor(renderSpec.markType);
-  const sizeLegendContent =
-    sizeScaleOpts && chartSpec.legend?.show !== false && width >= COMPACT_WIDTH
-      ? computeSizeLegendContent(
-          renderSpec.encoding.size as EncodingChannel | undefined,
-          renderSpec.data,
-          theme,
-          sizeScaleOpts,
-        )
-      : null;
 
   // The figure frame the budget builds from this plan. Built here from the
   // plan's provisional measurements, so every plot the plan measures against
@@ -1007,7 +965,7 @@ export function resolveLayoutPlan(
       // Select the identification mode before scales or marks exist. Stacked
       // bands need the column to fit even when every name is a primary label.
       const fallbackAvailable =
-        chartSpec.legend?.show !== false || (reserves?.endpointSummaryBand ?? 0) > 0;
+        !legendHidden(chartSpec, 'color') || (reserves?.endpointSummaryBand ?? 0) > 0;
       const endpointsCrowdPlot =
         chartSpec.autoThin &&
         !endpointLabelsExplicitlyOn(chartSpec) &&
