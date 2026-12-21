@@ -6,6 +6,8 @@
 
 import type { Annotation, ChartInput, ChartLayout, LayerInput } from '@opendata-ai/openchart-core';
 
+import { readerChart } from '@opendata-ai/openchart-engine/internal';
+
 type MountSpec = ChartInput | LayerInput;
 
 export interface SeriesVisibility {
@@ -54,6 +56,17 @@ export function createSeriesVisibility(): SeriesVisibility {
       for (const mark of layout.marks) {
         if ('seriesKey' in mark && mark.seriesKey !== undefined && !isHidden(spec, mark.seriesKey))
           visible.add(mark.seriesKey);
+      }
+      // A waffle cell carries its row but has no series key. Count categories
+      // on the drawn cells, including those excluded from the legend.
+      if (!visible.size && layout.marks.some((mark) => mark.type === 'rect' && mark.cell)) {
+        const color = readerChart(spec, layout.dimensions.width)?.encoding.color;
+        if (color && 'field' in color && (color.type === 'nominal' || color.type === 'ordinal')) {
+          for (const mark of layout.marks) {
+            if (mark.type === 'rect' && mark.cell)
+              visible.add(String(mark.data[color.field] ?? ''));
+          }
+        }
       }
       // Some mark types and faceted layouts only expose series through their legend.
       if (!visible.size && 'entries' in layout.legend && layout.legend.channel !== 'size') {

@@ -95,7 +95,12 @@ export function buildLayerA11y(
   if (summaries.length < 2) return figure;
   return {
     ...figure,
-    altText: root.a11y?.description ?? summaries.map(({ summary }) => summary.altText).join('. '),
+    // Hidden cells keep the primary label in their serialized SVG. Their
+    // fallback table still exposes every measure to callers inspecting it.
+    altText:
+      figure.hidden || root.a11y?.description !== undefined
+        ? figure.altText
+        : summaries.map(({ summary }) => summary.altText).join('. '),
     ...combineTables(summaries),
   };
 }

@@ -194,7 +194,6 @@ export function computeWaffleMarks(
         cornerRadius,
         shapeRendering: 'crispEdges',
         cell: true,
-        seriesKey: category,
         data: row as Record<string, unknown>,
         aria: k === 0 ? aria : { ...aria, decorative: true },
       });

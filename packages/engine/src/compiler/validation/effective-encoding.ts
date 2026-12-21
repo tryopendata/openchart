@@ -20,7 +20,7 @@ function checkRanges(encoding: Input, prefix: string, errors: ValidationError[])
     ) {
       errors.push({
         code: 'INVALID_VALUE',
-        path: prefix + '/encoding/size/scale/range',
+        path: `${prefix}/encoding/size/scale/range`,
         message: 'A size scale needs two finite, nonnegative pixel sizes.',
         suggestion: 'Provide a range such as [3, 20] or omit range for the mark defaults.',
       });
