@@ -17,7 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Changed
 
-- Callouts wrap at 14 em and align their leaders with a line of text or the edge of the block. Top and bottom anchors now align to an edge. Run `migrateSpecV10` once on original v9 documents with saved callout offsets and review the [migration notices](docs/migrating-v10.md#annotations).
+- Callouts wrap at 14 em and align their leaders with a line of text or the edge of the block. Top and bottom anchors now align to an edge. Run `migrateSpecV10` once on original v9 documents with saved callout offsets and review the [migration notices](https://github.com/tryopendata/openchart/blob/core-v10.0.0-rc.3/docs/migrating-v10.md#annotations).
 - Callouts pick up the color of a nearby line or area. Scatter rings leave the point visible. Numbered notes keep the marker and repeat the number beside the note.
 - Reference lines default to round dots on quantitative scales and solid strokes on other scales. Horizontal labels sit at a clear end. Vertical labels share rows above the plot with narrow range labels. Automatic labels no longer cover the rule with a plate or draw a connector.
 - Ranges use a neutral tint and a top-left label. Set `fillPattern: 'hatch'` for diagonal stripes. SVG draws the shading behind gridlines and marks unless the range sets `zIndex`. Canvas charts keep the previous order.
@@ -31,7 +31,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Shared quantitative keys use the same values as their marks. Independent facet scales omit the corresponding figure key. Accessibility tables include observations from later layers.
 - Playback preserves category ranks and resolves tooltip values and legend toggles against the active frame.
 
-See the [v10 migration guide](docs/migrating-v10.md) before upgrading saved figures.
+See the [v10 migration guide](https://github.com/tryopendata/openchart/blob/core-v10.0.0-rc.3/docs/migrating-v10.md) before upgrading saved figures.
 
 ## [10.0.0-rc.2] - 2026-12-19
 
