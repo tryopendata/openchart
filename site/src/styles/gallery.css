@@ -4,7 +4,7 @@
  * across the page with its finding near headline size, then a six-column grid
  * where each tile takes the shape its chart needs (components/gallery/tile-size.ts)
  * and sits where wall-layout.ts placed it. A filtered wall, and any screen under
- * 1100px, drops the arrangement: every tile takes the standard shape in entry
+ * 1100px, drops the arrangement: every tile takes its narrow size in entry
  * order. What every tile shares (stage, fallback table, whole-tile link, filter
  * row) is in tiles.css. Every transition sits under prefers-reduced-motion:
  * no-preference, so a reader who asked for less motion gets none.
@@ -41,7 +41,7 @@
     @apply m-0 mt-10 grid list-none grid-cols-1 gap-x-6 gap-y-14 p-0 min-[700px]:grid-cols-2 min-[1100px]:grid-cols-3 lg:gap-x-8;
   }
 
-  /* Unarranged, each tile shows its standard-shaped chart. */
+  /* Unarranged, each tile uses its narrow layout. */
   .gallery-grid .tile-variant[data-tile-variant="main"] {
     display: none;
   }
@@ -51,6 +51,7 @@
   }
 
   .gallery-grid .tile-stage.demo-stage {
+    min-height: var(--tile-min-height, auto);
     aspect-ratio: var(--tile-ratio-narrow, var(--tile-ratio));
   }
 

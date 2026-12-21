@@ -62,7 +62,13 @@ const style = placement
   style={style}
 >
   <div class="gallery-rule rule-axis" data-motion="wipe" aria-hidden="true"></div>
-  <div class="gallery-chart" inert aria-hidden="true" set:html={chart} />
+  <div
+    class="gallery-chart"
+    style={placement && entry.minHeight ? `--tile-min-height: ${entry.minHeight}px` : undefined}
+    inert
+    aria-hidden="true"
+    set:html={chart}
+  />
   {/* No reveal transform on the caption or the heading: a transformed ancestor would
       shrink the link's tile-wide box to itself. The heading fades (gallery.css). */}
   <div class="gallery-caption">
