@@ -11,7 +11,7 @@ export function prepareIntro(
   const rect = plotRect(svg);
   const { width } = target.plotClip;
   const labels = svg.querySelectorAll<SVGElement>(
-    '.oc-endpoint-labels,.oc-mark-label,.oc-annotations,.oc-footnotes,.oc-series-summary',
+    '.oc-endpoint-labels,.oc-mark-label,.oc-annotations,.oc-annotations-under,.oc-footnotes,.oc-series-summary',
   );
   const marks = svg.querySelector<SVGElement>('[data-oc-marks-group]')!;
   const draw = style === 'draw';

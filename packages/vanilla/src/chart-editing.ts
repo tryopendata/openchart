@@ -42,8 +42,8 @@ import { createTextEditOverlay, createTextEditOverlayAtPosition } from './text-e
 function makeEditable(svg: SVGElement): void {
   svg.setAttribute('tabindex', '0');
   svg.style.outline = 'none';
-  for (const axis of svg.querySelectorAll<SVGElement>('[data-axis]')) {
-    axis.style.pointerEvents = 'auto';
+  for (const target of svg.querySelectorAll<SVGElement>('[data-axis], rect.oc-annotation-range')) {
+    target.style.pointerEvents = 'auto';
   }
 }
 
@@ -326,29 +326,31 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     textEditCleanup = overlay.destroy;
   }
 
+  const refFor = (target: Element) => buildElementRef(target, getSpecAnnotations(), ctx.spec());
+  function pointerTarget(svg: SVGElement, event: MouseEvent | TouchEvent): Element {
+    const target = event.target as Element;
+    if (refFor(target) || target.classList.contains(PLACEMENT_SURFACE_CLASS)) return target;
+    const point = 'touches' in event ? event.touches[0] : event;
+    if (!point) return target;
+    return (
+      document
+        .elementsFromPoint?.(point.clientX, point.clientY)
+        .find(
+          (candidate) =>
+            svg.contains(candidate) && !candidate.matches('[data-axis]') && refFor(candidate),
+        ) ?? target
+    );
+  }
+
   function wireSelectionEvents(svg: SVGElement): () => void {
     let hovered: Element | null = null;
     let hoverOverlay: SVGGElement | null = null;
-    const refFor = (target: Element) => buildElementRef(target, getSpecAnnotations(), ctx.spec());
-    const pointerTarget = (event: MouseEvent): Element => {
-      const target = event.target as Element;
-      if (refFor(target)) return target;
-      return (
-        document
-          .elementsFromPoint?.(event.clientX, event.clientY)
-          .find(
-            (candidate) =>
-              svg.contains(candidate) && !candidate.matches('[data-axis]') && refFor(candidate),
-          ) ?? target
-      );
-    };
-
     const handleClick = (e: Event) => {
       const mouseEvent = e as MouseEvent;
       // The placement surface sits over the marks and owns the click; forwarding it to the
       // mark underneath would select that mark and pull focus out of the placement editor.
       if ((mouseEvent.target as Element).classList.contains(PLACEMENT_SURFACE_CLASS)) return;
-      const target = pointerTarget(mouseEvent);
+      const target = pointerTarget(svg, mouseEvent);
 
       // Keep the mark's existing click callbacks when the reader surface covered it.
       if (target !== mouseEvent.target) {
@@ -370,7 +372,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     };
 
     const handleMouseEnter = (e: Event) => {
-      const hit = pointerTarget(e as MouseEvent);
+      const hit = pointerTarget(svg, e as MouseEvent);
       const target = hit.closest('.oc-gridline')
         ? null
         : hit.closest(
@@ -403,7 +405,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
 
     const handleDblClick = (e: Event) => {
       const mouseEvent = e as MouseEvent;
-      const target = pointerTarget(mouseEvent);
+      const target = pointerTarget(svg, mouseEvent);
       const specAnnotations = getSpecAnnotations();
       const ref = buildElementRef(target, specAnnotations, ctx.spec());
 
@@ -549,16 +551,26 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     svg.addEventListener('focusout', flushNudges);
     window.addEventListener('blur', flushNudges);
     const startGesture = (event: MouseEvent | TouchEvent) => {
-      const target = event.target as Element;
-      const ref = buildElementRef(target, getSpecAnnotations(), ctx.spec());
+      // The reader surface and gridlines can sit in front of a draggable band.
+      const hit = editing ? pointerTarget(svg, event) : (event.target as Element);
+      const target = hit.matches('rect.oc-annotation-range') ? hit : (event.target as Element);
+      const ref = refFor(target);
       const previousLayout = ctx.layout();
       // Capture the specific handle before a controlled update replaces it.
       const role = target.closest('.oc-connector-handle, .oc-anchor-handle, .oc-annotation-label');
-      const roleClass = role?.getAttribute('class');
-      const endpoint = role?.getAttribute('data-endpoint');
+      const roleClass = target.matches('rect.oc-annotation-range')
+        ? 'oc-annotation-label'
+        : role?.getAttribute('class');
+      const endpoint = role?.getAttribute('data-endpoint') ?? null;
       annotationNudges.flush();
       const svgElement = ctx.svg();
-      if (ctx.destroyed() || !ref || !svgElement || ctx.layout() === previousLayout) return;
+      if (
+        ctx.destroyed() ||
+        !ref ||
+        !svgElement ||
+        (ctx.layout() === previousLayout && target === event.target)
+      )
+        return;
       const group = findElementByRef(svgElement, ref);
       if (!group) return;
       const handleHost = role?.classList.contains('oc-anchor-handle')

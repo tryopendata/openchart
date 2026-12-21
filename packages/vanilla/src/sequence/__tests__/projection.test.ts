@@ -463,3 +463,44 @@ it('keeps the incoming ring on April while the x scale is still moving', () => {
   }
   frames.dispose();
 });
+
+it.each([
+  'fade',
+  'draw',
+] as const)('synchronizes range ink and text during a seekable %s intro', (style) => {
+  const { svg, to } = custom(sequence());
+  const over = svg.querySelector<SVGElement>('.oc-annotations')!;
+  const under = svg.querySelector<SVGElement>('.oc-annotations-under')!;
+  expect(under?.querySelector('rect.oc-annotation-range')).toBeTruthy();
+  const intro = prepareIntro(svg, to, style);
+  for (const p of [0, 0.97, 0.3, 1]) {
+    intro.paint(p);
+    const fraction = style === 'fade' ? p : Math.max(0, (p - 0.94) / 0.06);
+    expect(parseFloat(under.style.opacity)).toBeCloseTo(fraction);
+    expect(over.style.opacity).toBe(under.style.opacity);
+  }
+  intro.dispose();
+  expect([under.style.opacity, over.style.opacity]).toEqual(['', '']);
+});
+
+it('moves a retained note disc to the opposite side of the point during zoom', () => {
+  const spec = sequence();
+  spec.annotations!.push({ id: 'june', type: 'text', x: '2024-06-01', y: 51, text: 'June' });
+  Object.assign(spec.annotations![1], { priority: -1 });
+  for (const i of [1, 2]) spec.steps[i].spec.annotations = [{ ref: 'low' }, { ref: 'june' }];
+  const pair = custom(spec, 330);
+  const group = pair.svg.querySelector('[data-annotation-id="june"]')!;
+  const disc = group.querySelector('.oc-annotation-footnote-marker')!;
+  const number = group.querySelector('.oc-annotation-footnote-number')!;
+  const dot = group.querySelector('.oc-annotation-dot')!;
+  const frames = prepareAnnotations(pair);
+  for (const p of [0, 0.8, 0.2, 1]) {
+    frames.paint(p);
+    const june = north(pair, 6, p);
+    expect(attr(dot, 'cx')).toBeCloseTo(june.x);
+    expect(attr(disc, 'cx')).toBeCloseTo(june.x + 15 - 30 * p);
+    expect(attr(number, 'x')).toBeCloseTo(attr(disc, 'cx'));
+    expect(attr(number, 'y')).toBeCloseTo(june.y - 9);
+  }
+  frames.dispose();
+});

@@ -10,6 +10,7 @@ import type {
 import { elementRef } from '@opendata-ai/openchart-core';
 import { activeAnnotationSource } from '@opendata-ai/openchart-core/internal';
 import { applySrOnlyStyles } from '../dom-helpers';
+import { underRange } from '../renderers/range-layer';
 
 /**
  * Find a DOM element inside the SVG that matches the given ElementRef.
@@ -18,7 +19,11 @@ export function findElementByRef(svg: SVGElement, ref: ElementRef): SVGElement |
   switch (ref.type) {
     case 'annotation': {
       return (
-        [...svg.querySelectorAll<SVGElement>('[data-annotation-index]')].find((el) => {
+        [
+          ...svg.querySelectorAll<SVGElement>(
+            '[data-annotation-index]:not(rect.oc-annotation-range)',
+          ),
+        ].find((el) => {
           const path = el.getAttribute('data-annotation-path') ?? `/annotations/${ref.index}`;
           return (
             Number(el.getAttribute('data-annotation-index')) === ref.index &&
@@ -68,7 +73,9 @@ function findByAttribute(svg: SVGElement, attribute: string, value: string): SVG
 export function findSelectionTargets(svg: SVGElement, ref: ElementRef): SVGElement[] {
   if (ref.type === 'series') return seriesElements(svg, ref.series);
   const element = findElementByRef(svg, ref);
-  return element ? [element] : [];
+  if (!element) return [];
+  const band = underRange(element);
+  return band ? [element, band] : [element];
 }
 
 /**
@@ -80,13 +87,15 @@ export function encodePointerToken(token: string): string {
 
 export function buildElementRef(
   element: Element,
-  _specAnnotations: Annotation[],
+  specAnnotations: Annotation[],
   spec?: ChartSpec | LayerSpec,
 ): ElementRef | null {
   const annotationEl = element.closest('[data-annotation-index]');
   if (annotationEl) {
     const index = Number(annotationEl.getAttribute('data-annotation-index'));
-    const id = annotationEl.getAttribute('data-annotation-id') ?? undefined;
+    const id = annotationEl.matches('rect.oc-annotation-range')
+      ? specAnnotations[index]?.id
+      : (annotationEl.getAttribute('data-annotation-id') ?? undefined);
     return {
       ...elementRef.annotation(
         index,
@@ -351,6 +360,8 @@ export function renderSelectionOverlay(
   g.setAttribute('class', 'oc-selection-overlay');
 
   for (const target of targets.slice(0, 200)) {
+    // An unlabeled band has an empty group in the upper layer.
+    if (target.matches('g.oc-annotation-range') && !target.childElementCount) continue;
     const bbox = rootBounds(
       svg,
       target,

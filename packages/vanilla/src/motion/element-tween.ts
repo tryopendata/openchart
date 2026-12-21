@@ -313,7 +313,8 @@ let ghostDefSeq = 0;
 /** Defs a ghost's paint was re-homed into; they leave with the ghost. */
 const ghostDefs = new WeakMap<Element, Element[]>();
 
-function removeGhost(ghost: Element): void {
+/** Remove the temporary artwork together with any rehomed paint servers. */
+export function removeGhost(ghost: Element): void {
   ghost.remove();
   for (const def of ghostDefs.get(ghost) ?? []) def.remove();
   ghostDefs.delete(ghost);

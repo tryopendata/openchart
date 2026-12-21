@@ -24,7 +24,6 @@ import {
 import { AXIS_TITLE_TRAILING_PAD, TICK_LABEL_OFFSET } from '@opendata-ai/openchart-core/internal';
 import { scaleLinear } from 'd3-scale';
 import { curveMonotoneX, area as d3area, line as d3line } from 'd3-shape';
-import { annotationNoteLineCount } from '../annotations/notes';
 import { flattenLayers } from '../compiler/index';
 import { isLocaleWarning } from '../compiler/validation/locale';
 import { finiteNumber } from '../data/finite-number';
@@ -835,14 +834,7 @@ function compileLayerIndependent(
 }
 
 function noteReserve(layout: ChartLayout): number {
-  return (
-    layout.chrome.noteBandHeight ??
-    computeNoteBandHeight(
-      annotationNoteLineCount(layout.chrome.footnotes ?? []) +
-        (layout.chrome.seriesSummary?.reduce((count, entry) => count + entry.lines.length, 0) ?? 0),
-      layout.theme,
-    )
-  );
+  return computeNoteBandHeight(layout.chrome, layout.theme);
 }
 
 function isRightLegend(legend: LegendLayout): boolean {

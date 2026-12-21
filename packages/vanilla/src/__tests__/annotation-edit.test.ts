@@ -57,7 +57,8 @@ function mount(change: Partial<RangeAnnotation> = {}) {
     svg.dispatchEvent(new KeyboardEvent('keyup', { key, shiftKey, bubbles: true }));
   };
   const band = chart.layout.annotations[1].rect!;
-  return { chart, label, position, start, end, key, edits, band };
+  const rect = () => root.querySelector<SVGRectElement>('rect.oc-annotation-range')!;
+  return { chart, label, position, start, end, key, edits, band, rect };
 }
 
 function automaticRange() {
@@ -89,6 +90,109 @@ function transaction(dx: number, dy: number) {
 }
 
 describe('range label edits', () => {
+  it('selects a band, then carries a held nudge into a drag from the band', () => {
+    vi.useFakeTimers();
+    const m = automaticRange();
+    m.rect().dispatchEvent(createMouseEvent('click', 100, 100));
+    expect(m.chart.getSelectedElement()).toMatchObject({
+      type: 'annotation',
+      index: 1,
+      path: '/annotations/1',
+    });
+    expect(m.rect().getAttribute('data-selected')).toBe('true');
+    expect(m.label().closest('[data-selected]')).not.toBeNull();
+    m.key('ArrowRight');
+    expect(m.label().style.transform).toBe('translate(1px, 0px)');
+    m.rect().dispatchEvent(createMouseEvent('mousedown', 100, 100));
+    document.dispatchEvent(createMouseEvent('mousemove', 110, 120));
+    expect(m.label().style.transform).toBe('translate(10px, 20px)');
+    m.end();
+    expect(m.edits).toEqual([m.expected(1, 0), m.expected(11, 20)]);
+    expect(m.position()).toEqual(m.dropped(11, 20));
+    // Pinning frees the top lane. The same interval now spans a taller plot.
+    const { y, height } = m.chart.layout.area;
+    expect(m.chart.layout.annotations[1].rect).toEqual({
+      x: m.band.x,
+      width: m.band.width,
+      y: expect.closeTo(y, 8),
+      height: expect.closeTo(height, 8),
+    });
+  });
+
+  it.each([undefined, 0])('cancels a band drag when leaving edit mode (zIndex %s)', (zIndex) => {
+    const m = mount({ zIndex });
+    const label = m.label();
+    m.rect().dispatchEvent(createMouseEvent('mousedown', 100, 100));
+    document.dispatchEvent(createMouseEvent('mousemove', 110, 120));
+    expect(label.style.transform).toBe('translate(10px, 20px)');
+    m.chart.setInteraction('read');
+    m.end();
+    expect(label.style.transform).toBe('');
+    expect(m.edits).toEqual([]);
+    expect(m.rect().getAttribute('pointer-events')).toBe('none');
+    expect(m.rect().style.pointerEvents).toBe('');
+  });
+
+  it('links selection and preview to the clicked facet of a hatched range', () => {
+    const root = createContainer(680, 400);
+    const edits: EditTransaction[] = [];
+    const chart = createChart(
+      root,
+      {
+        mark: 'point',
+        animation: false,
+        data: ['A', 'B'].flatMap((group) => [0, 10].map((x) => ({ group, x, y: x }))),
+        encoding: {
+          x: { type: 'quantitative', field: 'x' },
+          y: { type: 'quantitative', field: 'y' },
+          facet: { field: 'group', type: 'nominal', columns: 2 },
+        },
+        annotations: [
+          {
+            type: 'range',
+            id: 'band',
+            x1: 2,
+            x2: 7,
+            label: 'Test',
+            fillPattern: 'hatch',
+            labelOffset: { dx: 0, dy: 0 },
+          },
+        ],
+      },
+      { interaction: 'edit', autoResize: false, onEdit: (edit) => edits.push(edit) },
+    );
+    charts.push(chart);
+    const [a, b] = root.querySelectorAll<SVGRectElement>('rect.oc-annotation-range');
+    const [first, second] = root.querySelectorAll<SVGTextElement>('.oc-annotation-label');
+    b.dispatchEvent(createMouseEvent('click', 100, 100));
+    expect(chart.getSelectedElement()).toEqual({
+      type: 'annotation',
+      id: 'band',
+      index: 0,
+      path: '/annotations/0',
+      facetInstance: chart.layout.facet!.panels[1].key,
+    });
+    expect(a.hasAttribute('data-selected')).toBe(false);
+    expect(b.getAttribute('data-selected')).toBe('true');
+    b.dispatchEvent(createMouseEvent('mousedown', 100, 100));
+    document.dispatchEvent(createMouseEvent('mousemove', 110, 120));
+    expect(first.style.transform).toBe('');
+    expect(second.style.transform).toBe('translate(10px, 20px)');
+    document.dispatchEvent(createMouseEvent('mouseup', 110, 120));
+    expect(edits).toEqual([
+      {
+        ops: [
+          {
+            op: 'set',
+            path: '/annotations/0/labelOffset',
+            value: { dx: 10, dy: 20 },
+            expect: { type: 'range', id: 'band', text: 'Test' },
+          },
+        ],
+      },
+    ]);
+  });
+
   it('keeps the preview displacement on release, recompile and a second drag', () => {
     const m = automaticRange();
     m.start();

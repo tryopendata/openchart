@@ -260,3 +260,34 @@ it('uses the drawn weights of both rich spans to decide whether a band fits', ()
   expect(narrow.bounds!.y + narrow.bounds!.height).toBeLessThan(area.y);
   expect(wide.bounds!.y).toBeGreaterThanOrEqual(area.y);
 });
+
+it.each(sweep)('keeps a top legend above the narrow band row at $width / $axisTick', ({
+  width,
+  axisTick,
+}) => {
+  const base = {
+    ...chart,
+    data: ['US', 'China'].flatMap((series) => chart.data.map((row) => ({ ...row, series }))),
+    encoding: {
+      ...chart.encoding,
+      color: { field: 'series', type: 'nominal' as const, legend: { position: 'top' as const } },
+    },
+    chrome: { title: 'GDP growth' },
+  };
+  const options = { width, height: 440, theme: { fonts: { sizes: { axisTick } } } };
+  const normal = compileChart(base, options);
+  const layout = compileChart(
+    {
+      ...base,
+      annotations: [{ type: 'range', x1: '2012-01-01', x2: '2012-02-01', label: 'Recession' }],
+    },
+    options,
+  );
+  expect(layout.legend.position).toBe('top');
+  expect(layout.legend.bounds.height).toBeGreaterThan(0);
+  expect(layout.legend.bounds.y).toBeCloseTo(normal.legend.bounds.y);
+  expect(layout.legend.bounds.y + layout.legend.bounds.height).toBeLessThan(
+    layout.annotations[0].bounds!.y,
+  );
+  expect(layout.annotations[0].bounds!.y).toBeLessThan(layout.area.y);
+});

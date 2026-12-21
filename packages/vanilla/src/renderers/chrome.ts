@@ -15,7 +15,7 @@ import {
   truncateToWidth,
   wrapText,
 } from '@opendata-ai/openchart-core';
-import { measureChromeRun } from '@opendata-ai/openchart-core/internal';
+import { measureChromeRun, noteLineHeight } from '@opendata-ai/openchart-core/internal';
 import { createRenderContext, type RenderContext } from '../render-context';
 import { resolvedSurface } from '../theme-tokens';
 import { renderNoteDisc } from './annotation-note';
@@ -257,10 +257,17 @@ export function renderChrome(
   const bandHeight =
     layout.chrome.noteBandHeight ?? computeNoteBandHeight(layout.chrome, layout.theme);
   let noteLine = 0;
+  const small = layout.theme.fonts.sizes.small;
+  const lines = chrome.footnotes?.reduce((n, f) => n + (f.lines?.length ?? 1), 0) ?? 0;
+  const summaries = chrome.seriesSummary?.reduce((n, f) => n + f.lines.length, 0) ?? 0;
+  const space = bandHeight - summaries * small * FOOTNOTE_LINE_HEIGHT - 4;
+  const lineHeight = lines
+    ? Math.min(noteLineHeight(small), Math.max(small * FOOTNOTE_LINE_HEIGHT, space / lines))
+    : 0;
   if (chrome.footnotes && chrome.footnotes.length > 0) {
     const fontSize = layout.theme.fonts.sizes.small;
     const pad = layout.theme.spacing.padding;
-    const lineHeight = fontSize * FOOTNOTE_LINE_HEIGHT;
+
     const style = {
       fontFamily: layout.theme.fonts.family,
       fontSize,
@@ -270,6 +277,12 @@ export function renderChrome(
       textAnchor: 'start' as const,
     };
 
+    const notes = layout.facet?.panels.flatMap((panel) => panel.annotations) ?? layout.annotations;
+    const ink = new Map(
+      notes
+        .filter((note) => note.footnoteIndex !== undefined)
+        .map((note) => [note.footnoteIndex, note.label?.style.fill]),
+    );
     const list = createSVGElement('g', ctx.factory);
     list.setAttribute('role', 'list');
     list.setAttribute('aria-label', 'Annotation notes, in source order');
@@ -295,11 +308,12 @@ export function renderChrome(
         el,
         { x: pad + 8, y: y - fontSize * 0.35 },
         f.index,
-        layout.theme.colors.annotationLabel,
+        ink.get(f.index) ?? layout.theme.colors.annotationLabel,
         resolvedSurface(layout.theme),
         style.fontFamily,
         ctx,
         false,
+        Math.min(8, (lineHeight - 2) / 2),
       );
       const body = createSVGElement('text', ctx.factory);
       const x = pad + 22;
@@ -329,7 +343,7 @@ export function renderChrome(
     }
   }
 
-  let summaryLine = noteLine;
+  let summaryLine = 0;
   for (const entry of chrome.seriesSummary ?? []) {
     const size = layout.theme.fonts.sizes.small;
     const el = createSVGElement('text', ctx.factory);
@@ -341,6 +355,7 @@ export function renderChrome(
         bottomOffset +
         layout.theme.spacing.chartToFooter +
         textAscent(size) +
+        noteLine * lineHeight +
         summaryLine * size * FOOTNOTE_LINE_HEIGHT,
     });
     applyTextStyle(el, {

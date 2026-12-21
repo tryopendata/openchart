@@ -175,3 +175,34 @@ test('the editor follows an explicit dark gallery theme on a light system', asyn
     opacity: 0.1,
   });
 });
+
+test('dragging the tint pins the matching label while keeping the interval fixed', async ({ page }) => {
+  await page.setViewportSize({ width: 860, height: 800 });
+  await page.goto('/?story=features--annotation-label-gestures&mode=preview');
+  const host = page.getByTestId('annotation-gesture-host');
+  const label = host.locator('.oc-annotation-label').filter({ hasText: 'Pilot' });
+  const rect = host.locator('.oc-annotations-under rect.oc-annotation-range').first();
+  await expect(label).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await expect
+    .poll(() => rect.evaluate((el) => el.getBoundingClientRect().width))
+    .toBeGreaterThan(100);
+  const band = (await rect.boundingBox())!;
+  const position = () => label.evaluate((el) => {
+    const { x, y } = el.getBoundingClientRect();
+    return { x, y };
+  });
+  const start = await position();
+  const x = Math.round(band.x + band.width / 3);
+  const y = Math.round(band.y + band.height * 0.78);
+  await page.mouse.click(x, y);
+  await expect(rect).toHaveAttribute('data-selected', 'true');
+  await page.mouse.down();
+  await page.mouse.move(x + 20, y + 15, { steps: 4 });
+  const dropped = { x: expect.closeTo(start.x + 20, 0), y: expect.closeTo(start.y + 15, 0) };
+  await expect.poll(position).toEqual(dropped);
+  await page.mouse.up();
+  await expect(page.getByTestId('edit-count')).toHaveText('1');
+  await expect.poll(position).toEqual(dropped);
+  expect(await rect.boundingBox()).toEqual(band);
+});

@@ -20,6 +20,7 @@ import {
 } from '@opendata-ai/openchart-engine';
 import { findNoteTarget } from '../a11y/graphic-root';
 import { updateAnnotationGeometry } from '../renderers/annotations';
+import { underRange } from '../renderers/range-layer';
 import { createDragHandler } from './drag-handler';
 import type { GestureEdit } from './gesture-edit';
 import { invertScale } from './invert';
@@ -245,20 +246,26 @@ export function wireAnnotationLabelDrag(
       ...ref,
       path: `${ref.path}/labelOffset`,
     });
-    label.style.cursor = 'grab';
-    cleanups.push(
-      createDragHandler({
-        element: label,
-        svg: svg as SVGSVGElement,
-        onMove: gesture.preview,
-        onCancel: gesture.restore,
-        onEnd: (dx, dy, moved) => {
-          gesture.restore();
-          if (moved) onEdit(gesture.edit(dx, dy));
-        },
-        setDragging,
-      }),
-    );
+    // Grabbing the tint moves the label without changing the data interval.
+    const group = label.closest('g.oc-annotation-range');
+    const rect =
+      group && (underRange(group) ?? group.querySelector<SVGElement>('rect.oc-annotation-range'));
+    for (const element of rect ? [label, rect] : [label]) {
+      element.style.cursor = 'grab';
+      cleanups.push(
+        createDragHandler({
+          element,
+          svg: svg as SVGSVGElement,
+          onMove: gesture.preview,
+          onCancel: gesture.restore,
+          onEnd: (dx, dy, moved) => {
+            gesture.restore();
+            if (moved) onEdit(gesture.edit(dx, dy));
+          },
+          setDragging,
+        }),
+      );
+    }
   }
   return () => {
     for (const cleanup of cleanups) cleanup();

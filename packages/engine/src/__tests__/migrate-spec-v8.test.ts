@@ -259,7 +259,7 @@ describe('migrateSpecV8 default materialization', () => {
       maxWidth: null,
       connector: { type: 'curve', arrow: true },
     });
-    expect(spec.annotations[1]).toEqual(source.annotations[1]);
+    expect(spec.annotations[1]).toEqual({ ...source.annotations[1], dot: true });
     expect(spec.annotations[2]).toMatchObject({ labelAnchor: 'top' });
     expect(spec.annotations[3]).toMatchObject({ labelAnchor: 'left' });
     expect(spec).toMatchObject({

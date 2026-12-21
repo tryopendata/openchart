@@ -39,7 +39,10 @@ export function interpolateAnnotationGeometry(
     }
   }
   if (before.footnote && result.footnote) result.footnote = point(before.footnote, result.footnote);
-  if (before.dot && result.dot) Object.assign(result.dot, point(before.dot, result.dot));
+  if (before.dot && result.dot) {
+    Object.assign(result.dot, point(before.dot, result.dot));
+    result.dot.radius = before.dot.radius + (result.dot.radius - before.dot.radius) * t;
+  }
   if (before.line && result.line) {
     result.line.start = point(before.line.start, result.line.start);
     result.line.end = point(before.line.end, result.line.end);

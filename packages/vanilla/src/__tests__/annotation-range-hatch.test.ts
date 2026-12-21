@@ -100,7 +100,9 @@ it('reuses the same paint as geometry moves and restores flat paint on update', 
   const ids = checkHatches(host, [['#086592', 0.36]]);
   for (const x of [72, 89]) {
     updateAnnotationGeometry(group, { ...note, rect: { ...note.rect!, x } });
-    expect(Number(group.querySelector('rect')!.getAttribute('x'))).toBeCloseTo(x);
+    expect(Number(host.querySelector('.oc-annotations-under rect')!.getAttribute('x'))).toBeCloseTo(
+      x,
+    );
     expect(checkHatches(host, [['#086592', 0.36]])).toEqual(ids);
   }
   chart.update({ ...spec, annotations: [{ ...band, fillPattern: 'none' }] });

@@ -2,8 +2,9 @@
 import type { Annotation, Point, ResolvedAnnotation } from '@opendata-ai/openchart-core';
 import type { SequenceTarget } from '@opendata-ai/openchart-engine';
 import { clamp01 } from '../motion/easing';
-import { makeGhost } from '../motion/element-tween';
+import { makeGhost, removeGhost } from '../motion/element-tween';
 import { bindAnnotationGeometry } from '../renderers/annotations';
+import { underRange } from '../renderers/range-layer';
 import { createSVGElement, setAttrs } from '../renderers/svg-dom';
 import { prepareAxes } from './axes';
 import { mix, project, reproject } from './projection';
@@ -13,7 +14,7 @@ function between(p: number, start: number, end: number) {
   return clamp01((p - start) / (end - start));
 }
 
-function bindReveal(group: SVGElement, text: boolean) {
+function bindReveal(group: SVGElement, text: boolean, fill: SVGElement | null) {
   const dot = group.querySelectorAll(
     '.oc-annotation-dot, .oc-annotation-footnote-marker, .oc-annotation-footnote-number',
   );
@@ -21,7 +22,6 @@ function bindReveal(group: SVGElement, text: boolean) {
     '.oc-annotation-label, .oc-annotation-subtitle, .oc-annotation-bg',
   );
   const leaders = group.querySelectorAll('.oc-annotation-connector');
-  const fill = group.querySelector('rect.oc-annotation-range, .oc-annotation-line');
   const style = group.getAttribute('style');
   group.setAttribute('data-oc-note-motion', '');
   return {
@@ -131,7 +131,7 @@ function authoredBounds(target: SequenceTarget, spec: Annotation | undefined, a:
 }
 
 function bandMotion(
-  group: SVGElement,
+  shape: SVGElement | null,
   note: ResolvedAnnotation,
   own: SequenceTarget,
   other: SequenceTarget,
@@ -139,7 +139,6 @@ function bandMotion(
 ) {
   const rect = note.rect;
   const line = note.line;
-  const shape = group.querySelector<SVGElement>('rect.oc-annotation-range, .oc-annotation-line');
   if (!shape || (!rect && !line)) return;
   const spec = own.annotations[note.specIndex!];
   const a = line?.start ?? rect!;
@@ -206,14 +205,19 @@ function bindNote(
   own: SequenceTarget,
   other: SequenceTarget,
   peer?: ResolvedAnnotation,
+  underlay = underRange(group),
 ) {
   const geometry = bindAnnotationGeometry(group, note);
-  const reveal = peer ? undefined : bindReveal(group, note.type === 'text');
-  const band = bandMotion(group, note, own, other, peer);
+  const shape =
+    underlay ?? group.querySelector<SVGElement>('rect.oc-annotation-range, .oc-annotation-line');
+  const reveal = peer ? undefined : bindReveal(group, note.type === 'text', shape);
+  const band = bandMotion(shape, note, own, other, peer);
   const at = anchor(note);
   const otherAnchor = peer && anchor(peer);
   const movement =
     at && otherAnchor ? delta(at, otherAnchor) : (band?.shift ?? textDelta(note, own, other));
+  // A zoom can put the point near the right edge, flipping its number to the left.
+  const disc = note.footnote && peer?.footnote ? delta(note.footnote, peer.footnote) : undefined;
   // A placement change can swap text anchors. The ink box has a stable left edge.
   const label = note.bounds && peer?.bounds ? delta(note.bounds, peer.bounds) : movement;
   return {
@@ -224,7 +228,7 @@ function bindNote(
         band?.paint(t, ink) ??
         (reveal && at ? viewport(own, other, t).visibility(at.x + shift.x, at.y + shift.y) : 1);
       const { settle, trace } = reveal?.sample((1 - t) * visibility) ?? { settle: 0, trace: 1 };
-      geometry(shift, ink, settle, trace);
+      geometry(shift, ink, settle, trace, disc && offset(disc, t));
     },
     dispose() {
       reveal?.dispose();
@@ -294,12 +298,15 @@ function footnotes({ source, svg }: MotionScene, ghosts: SVGElement[]) {
   };
 }
 
-function exitLayer(svg: SVGElement, ghosts: SVGElement[]) {
-  const current = svg.querySelector<SVGElement>('.oc-annotations');
+function exitLayer(svg: SVGElement, ghosts: SVGElement[], under = false) {
+  const name = under ? 'oc-annotations-under' : 'oc-annotations';
+  const current = svg.querySelector<SVGElement>(`.${name}`);
   if (current) return current;
   const layer = createSVGElement('g');
-  layer.setAttribute('class', 'oc-annotations');
-  (svg.querySelector('.oc-graphic') ?? svg).appendChild(layer);
+  layer.setAttribute('class', name);
+  const parent = svg.querySelector('.oc-graphic') ?? svg;
+  if (under) parent.prepend(layer);
+  else parent.appendChild(layer);
   ghosts.push(layer);
   return layer;
 }
@@ -327,7 +334,10 @@ export function prepareAnnotations(scene: MotionScene): Painter {
     layer ??= exitLayer(svg, ghosts);
     const copy = ghost(group, layer);
     ghosts.push(copy);
-    exits.push(bindNote(copy, note, from, to));
+    const rect = underRange(group);
+    const underlay = rect && ghost(rect, exitLayer(svg, ghosts, true));
+    if (underlay) ghosts.push(underlay);
+    exits.push(bindNote(copy, note, from, to, undefined, underlay));
   }
   function paint(p: number) {
     axes.paint(p);
@@ -342,7 +352,7 @@ export function prepareAnnotations(scene: MotionScene): Painter {
       axes.dispose();
       footer.dispose();
       for (const note of live) note.dispose();
-      for (const el of ghosts) el.remove();
+      for (const el of ghosts) removeGhost(el);
     },
   };
 }

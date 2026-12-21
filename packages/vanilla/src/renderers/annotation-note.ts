@@ -33,13 +33,14 @@ export function renderNoteDisc(
   fontFamily: string,
   ctx: RenderContext,
   inPlot: boolean,
+  radius = 8,
 ): void {
   const circle = createSVGElement('circle', ctx.factory);
   setAttrs(circle, {
     class: inPlot ? 'oc-annotation-footnote-marker' : 'oc-footnote-disc',
     cx: point.x,
     cy: point.y,
-    r: 8,
+    r: radius,
     fill: ink,
     stroke: ink,
     'stroke-width': 0,
@@ -53,7 +54,7 @@ export function renderNoteDisc(
     'dominant-baseline': 'central',
     'text-anchor': 'middle',
     'font-family': fontFamily,
-    'font-size': 10.5,
+    'font-size': Math.min(10.5, radius * 1.5),
     'font-weight': 700,
     fill: surface,
   });

@@ -1,6 +1,7 @@
 import { findNoteTarget, syncNoteTargetGeometry } from '../a11y/graphic-root';
 import { createRangeHatch } from '../pattern-utils';
 import { createRenderContext, type RenderContext } from '../render-context';
+import { underRange } from './range-layer';
 /**
  * Annotation rendering: range rects, reference lines, labels with connectors.
  */
@@ -150,6 +151,7 @@ function renderAnnotation(
   interactive = true,
   ctx: RenderContext = createRenderContext(),
   hatch?: string,
+  under?: SVGElement,
 ): void {
   const g = createSVGElement('g', ctx.factory);
   g.setAttribute('class', `oc-annotation oc-annotation-${annotation.type}`);
@@ -200,7 +202,11 @@ function renderAnnotation(
     if (!hatch && annotation.opacity !== undefined) {
       rect.setAttribute('fill-opacity', String(annotation.opacity));
     }
-    paint.appendChild(rect);
+    if (under && annotation.zIndex === undefined) {
+      rect.setAttribute('data-annotation-index', String(annotation.specIndex ?? index));
+      if (facet != null) rect.setAttribute('data-facet-instance', facet);
+      under.appendChild(rect);
+    } else paint.appendChild(rect);
   }
 
   // Reference line
@@ -391,6 +397,7 @@ export function renderAnnotations(
   layout: ChartLayout,
   interactive = true,
   ctx: RenderContext = createRenderContext(),
+  under?: SVGElement,
 ): void {
   if (layout.annotations.length === 0) return;
 
@@ -406,7 +413,7 @@ export function renderAnnotations(
     const annotation = layout.annotations[i];
     const hatch =
       annotation.fillPattern === 'hatch' ? createRangeHatch(parent, annotation, ctx) : undefined;
-    renderAnnotation(g, annotation, i, bgColor, layout.a11y.hidden, interactive, ctx, hatch);
+    renderAnnotation(g, annotation, i, bgColor, layout.a11y.hidden, interactive, ctx, hatch, under);
   }
 }
 
@@ -417,6 +424,7 @@ export function updateAnnotationGeometry(
   bgColor?: string,
   ctx: RenderContext = createRenderContext(),
 ): void {
+  const separate = underRange(group);
   const scratch = createSVGElement('g', ctx.factory);
   renderAnnotation(
     scratch,
@@ -428,10 +436,16 @@ export function updateAnnotationGeometry(
     ctx,
     // The mounted range already owns its paint. A scratch group has no SVG defs.
     annotation.fillPattern === 'hatch'
-      ? (group.querySelector('rect.oc-annotation-range')?.getAttribute('fill') ?? undefined)
+      ? ((separate ?? group.querySelector('rect.oc-annotation-range'))?.getAttribute('fill') ??
+          undefined)
       : undefined,
   );
   const fresh = scratch.firstElementChild!;
+  if (separate && annotation.rect) {
+    // Preserve the live paint server and edit listeners while the label reconciles.
+    setAttrs(separate, { ...annotation.rect });
+    fresh.querySelector('rect.oc-annotation-range')?.remove();
+  }
   const reconcile = (parent: Element, freshParent: Element): void => {
     const previous = [...parent.children].filter((child) =>
       [...child.classList].some((name) => name.startsWith('oc-annotation-')),
@@ -523,12 +537,18 @@ export function bindAnnotationGeometry(group: SVGElement, note: ResolvedAnnotati
   const c = note.label?.connector;
   const { bounds, dot } = note;
   const clearance = dot ? dot.radius + dot.strokeWidth / 2 : 0;
-  return (anchor: Point, label: Point, settle: number, reveal: number) => {
+  return (
+    anchor: Point,
+    label: Point,
+    settle: number,
+    reveal: number,
+    discShift: Point = anchor,
+  ) => {
     moveLabel(label.x, label.y);
     if (dotElement && dot) setAttrs(dotElement, { cx: dot.x + anchor.x, cy: dot.y + anchor.y });
     if (disc) {
-      const x = cx + anchor.x;
-      const y = cy + anchor.y;
+      const x = cx + discShift.x;
+      const y = cy + discShift.y;
       setAttrs(disc, { cx: x, cy: y });
       if (hit) setAttrs(hit, { cx: x, cy: y });
       if (number) setAttrs(number, { x, y });

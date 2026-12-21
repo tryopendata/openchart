@@ -2,7 +2,7 @@ import type { ChartLayout, RectMark } from '@opendata-ai/openchart-core';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const EXCLUDED =
-  'a, button, input, textarea, select, [contenteditable], [role=button], [data-element-ref], .oc-legend, .oc-annotations';
+  'a, button, input, textarea, select, [contenteditable], [role=button], [data-element-ref], .oc-legend, .oc-annotations, .oc-annotations-under';
 
 /** Passive paint: pointer events always reach marks, notes and author controls. */
 export function wireRowHover(

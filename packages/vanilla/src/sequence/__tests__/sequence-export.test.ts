@@ -381,7 +381,7 @@ it('samples live companion paints on acceptance and keeps them stable until refr
   const fill = () =>
     new DOMParser()
       .parseFromString(frame(), 'image/svg+xml')
-      .querySelector('[data-annotation-id="spring"] rect')
+      .querySelector('.oc-annotations-under > rect[data-annotation-index="0"]')
       ?.getAttribute('fill');
   expect(fill()).toBe('#246888');
   host.style.setProperty('--oc-positive', '#784234');

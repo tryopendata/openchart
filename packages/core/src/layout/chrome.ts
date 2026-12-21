@@ -224,14 +224,30 @@ export function computeNoteBandHeight(
   theme: ResolvedTheme,
 ): number {
   if (typeof input !== 'number' && input.noteBandHeight !== undefined) return input.noteBandHeight;
-  const count =
-    typeof input === 'number'
-      ? input
-      : (input.footnotes?.reduce((sum, note) => sum + (note.lines?.length ?? 1), 0) ?? 0) +
-        (input.seriesSummary?.reduce((sum, entry) => sum + entry.lines.length, 0) ?? 0);
-  return count <= 0
-    ? 0
-    : count * theme.fonts.sizes.small * FOOTNOTE_LINE_HEIGHT + FOOTNOTE_BAND_GAP;
+  if (typeof input === 'number') return measureNoteBand(input, 0, theme);
+  const notes = input.footnotes?.reduce((sum, note) => sum + (note.lines?.length ?? 1), 0) ?? 0;
+  const summary = input.seriesSummary?.reduce((sum, entry) => sum + entry.lines.length, 0) ?? 0;
+  return measureNoteBand(notes, summary, theme);
+}
+
+/** Leave two pixels between consecutive 16px numbered discs. */
+export function noteLineHeight(size: number): number {
+  return Math.max(18, size * FOOTNOTE_LINE_HEIGHT);
+}
+
+/** Only numbered notes require disc clearance. Summary lines use normal leading. */
+export function measureNoteBand(
+  notes: number,
+  summary: number,
+  theme: ResolvedTheme,
+  fixed = false,
+): number {
+  if (notes + summary <= 0) return 0;
+  const size = theme.fonts.sizes.small;
+  // Fixed frames reserve all source lines before placement, including inline notes.
+  // Keep the existing plot budget. The list uses any unused lines for disc clearance.
+  if (fixed) return (notes + summary) * size * FOOTNOTE_LINE_HEIGHT + FOOTNOTE_BAND_GAP;
+  return notes * noteLineHeight(size) + summary * size * FOOTNOTE_LINE_HEIGHT + FOOTNOTE_BAND_GAP;
 }
 
 function measuredWatermark(

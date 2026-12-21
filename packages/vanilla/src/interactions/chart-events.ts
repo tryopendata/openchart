@@ -120,7 +120,9 @@ export function wireChartEvents(
   }
 
   if (handlers.onAnnotationClick) {
-    const annotationElements = svg.querySelectorAll('.oc-annotation, [data-note-spec-index]');
+    const annotationElements = svg.querySelectorAll(
+      '.oc-annotation, .oc-annotations-under rect[data-annotation-index], [data-note-spec-index]',
+    );
 
     for (let i = 0; i < annotationElements.length; i++) {
       const el = annotationElements[i];

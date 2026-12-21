@@ -36,6 +36,7 @@ import { renderLegend } from './renderers/legend';
 import { renderChromeLogo } from './renderers/logo';
 import { renderMarks } from './renderers/marks';
 import { renderMetrics } from './renderers/metrics';
+import { reserveRangeLayer } from './renderers/range-layer';
 import { createSVGElement, SVG_NS, setAttrs } from './renderers/svg-dom';
 import { resolvedSurface } from './theme-tokens';
 
@@ -265,6 +266,7 @@ export function drawChartSVG(
     // Axes render outside clip (labels extend beyond chart area).
     // In canvas mark mode the canvas paints gridlines under the marks;
     // ticks, tick labels, and axis titles stay SVG.
+    const under = canvasMarks ? undefined : reserveRangeLayer(svg, layout, ctx);
     renderAxes(svg, layout, { skipGridlines: canvasMarks }, ctx);
 
     // Marks are clipped to chart area so area fills don't cover chrome.
@@ -365,7 +367,7 @@ export function drawChartSVG(
     // Annotations go under the data-label overlay so a refline or range
     // passes behind a label's knockout halo instead of over it; auto
     // placement already keeps annotation text clear of data labels.
-    renderAnnotations(svg, layout, interactiveControls, ctx);
+    renderAnnotations(svg, layout, interactiveControls, ctx, under);
 
     if (markLabelsOverlay) {
       svg.appendChild(markLabelsOverlay);
@@ -546,6 +548,7 @@ function renderFacetedPanels(
     };
 
     // Panel axes (ticks already suppressed for inner panels by the engine)
+    const under = reserveRangeLayer(g, panelLayout, ctx);
     renderAxes(g, panelLayout, undefined, ctx);
 
     // Panel clip path
@@ -577,7 +580,7 @@ function renderFacetedPanels(
     g.appendChild(clippedGroup);
 
     // Panel annotations, under the label overlay (same order as the single path)
-    renderAnnotations(g, panelLayout, interactive, ctx);
+    renderAnnotations(g, panelLayout, interactive, ctx, under);
 
     if (panelLabelsOverlay) {
       g.appendChild(panelLabelsOverlay);

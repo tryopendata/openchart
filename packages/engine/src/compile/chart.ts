@@ -246,6 +246,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   const { options, economy, watermark } = prepared;
   const { strategy, reserves } = sizing;
   const noteCapacity = reserves.noteLines;
+  const fixedNotes = resolveChromeLayout(chartSpec, options) === 'subtract';
   let noteReserve = sizing.noteReserve;
   const responsive = (input.spec as ChartSpec).responsive;
   const responsiveConfig =
@@ -298,7 +299,10 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
       }),
     );
     if (summaryLines > 0)
-      noteReserve = Math.max(noteReserve, noteBandHeight(noteCapacity, summaryLines, theme));
+      noteReserve = Math.max(
+        noteReserve,
+        noteBandHeight(noteCapacity, summaryLines, theme, fixedNotes),
+      );
     // Complete fallback strings are known now. The frame activates this reserve
     // only if its measured endpoint fit chooses fallback; no late re-budget.
     const fallbackLines = seriesSummaryLineCount(
@@ -306,7 +310,8 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
         endpointLabelsDemoted: true,
       }),
     );
-    if (fallbackLines > 0) endpointSummaryBand = noteBandHeight(noteCapacity, fallbackLines, theme);
+    if (fallbackLines > 0)
+      endpointSummaryBand = noteBandHeight(noteCapacity, fallbackLines, theme, fixedNotes);
   }
 
   // The plan and the budget build the same figure frame from these reserves.
@@ -568,7 +573,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   }
 
   // Place legend in its final position relative to the computed chart area.
-  // effectiveAxisGap lifts a top legend above the inline-tick overhang zone
+  // Lift a top legend above both the annotation rows and inline-tick overhang
   // the margin stack reserved below it.
   const finalLegend = placeLegend(
     plan.legendContent,
@@ -584,7 +589,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     options.width,
     theme,
     plan.xAxisExtent,
-    dims.effectiveAxisGap,
+    dims.effectiveAxisGap + dims.reference.top,
   );
 
   // Every legend on the chart. The color legend is primary (and stays in the
@@ -716,6 +721,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
       Math.max(noteCapacity, annotationNoteLineCount(footnotes ?? [])),
       seriesSummaryLineCount(seriesSummary),
       theme,
+      fixedNotes,
     ),
   );
   const noteOverflow = resolveNoteOverflow(

@@ -100,7 +100,7 @@ describe('auto-thinning footnote reserve', () => {
     const footnotes = layout.chrome.footnotes ?? [];
     expect(footnotes.length).toBeGreaterThan(0);
     expect(layout.area.height).toBeCloseTo(baseline.area.height, 6);
-    const band = footnotes.length * layout.theme.fonts.sizes.small * 1.3 + 4;
+    const band = footnotes.length * Math.max(18, layout.theme.fonts.sizes.small * 1.3) + 4;
     expect(layout.chrome.noteBandHeight).toBeGreaterThanOrEqual(band);
     expect(layout.dimensions.height - baseline.dimensions.height).toBeCloseTo(
       layout.chrome.noteBandHeight!,
@@ -375,9 +375,10 @@ describe('auto-thinning in faceted charts', () => {
     const growth = grown.chrome.grownHeight!;
     expect(growth).toBeGreaterThan(0);
     expect(grown.dimensions.height - baseline.dimensions.height).toBeCloseTo(growth);
-    expect(grown.area.height - baseline.area.height).toBeCloseTo(growth);
+    const discClearance = grown.chrome.noteBandHeight! - baseline.chrome.noteBandHeight!;
+    expect(grown.area.height - baseline.area.height).toBeCloseTo(growth - discClearance);
     expect(grown.facet!.panels.length).toBe(baseline.facet!.panels.length);
-    expect(grown.chrome.noteBandHeight).toBe(baseline.chrome.noteBandHeight);
+    expect(grown.chrome.noteBandHeight).toBe(4 + 18 * facetedSpec.annotations!.length);
   });
 
   it('reserves each facet source once and keeps the grid fixed when notes disappear', () => {

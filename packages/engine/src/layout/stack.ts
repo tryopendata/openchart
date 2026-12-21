@@ -51,7 +51,7 @@ export function stackHeight(
 /**
  * The bands above and below the plot. From the SVG top edge:
  *   topPad, chromeTop (title / subtitle / eyebrow), metrics (KPI bar),
- *   search (series-search band), the outside reference lane, topLegendBand,
+ *   search (series-search band), topLegendBand, the outside reference lane,
  *   axisGap, then the plot; below it `bottom` (x-axis extent, padding,
  *   chrome bottom, note band).
  */
@@ -72,8 +72,8 @@ export function stackTop(bands: VerticalBands, lane: number): number {
     bands.chromeTop +
     bands.metrics +
     bands.search +
-    lane +
     bands.topLegendBand +
+    lane +
     bands.axisGap
   );
 }

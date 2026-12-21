@@ -373,3 +373,41 @@ it('keeps a bar callout ring and repeats its filled numeral beside the bold note
     'finding',
   );
 });
+
+it('keeps single-line discs apart and matches authored ink at small text sizes', () => {
+  const { chart, note } = mount({
+    ...spec,
+    theme: { fonts: { sizes: { small: 10 } } },
+    annotations: [
+      { type: 'text', x: 10, y: 'A', text: 'First', fill: '#943256' },
+      { type: 'text', x: 20, y: 'B', text: 'Second', fill: '#237610' },
+    ],
+  });
+  const discs = [0, 1].map((i) => note(i).querySelector('.oc-footnote-disc')!);
+  expect(discs.map((el) => el.getAttribute('fill'))).toEqual(['#943256', '#237610']);
+  expect(
+    Number(discs[1].getAttribute('cy')) - Number(discs[0].getAttribute('cy')),
+  ).toBeGreaterThanOrEqual(18);
+  expect(chart.layout.chrome.noteBandHeight).toBe(40);
+});
+
+it('fits numbered discs inside an explicitly fixed, small-type note band', () => {
+  const { chart, note } = mount({
+    ...spec,
+    chromeLayout: 'subtract',
+    theme: { fonts: { sizes: { small: 10 } } },
+    annotations: [
+      { type: 'text', x: 10, y: 'A', text: 'First' },
+      { type: 'text', x: 20, y: 'B', text: 'Second' },
+    ],
+  });
+  const [a, b] = [0, 1].map((i) => note(i).querySelector('.oc-footnote-disc')!);
+  expect(
+    Number(b.getAttribute('cy')) -
+      Number(a.getAttribute('cy')) -
+      Number(a.getAttribute('r')) -
+      Number(b.getAttribute('r')),
+  ).toBeCloseTo(2);
+  expect(chart.layout.chrome.noteBandHeight).toBe(30);
+  expect(chart.layout.dimensions.height).toBe(400);
+});

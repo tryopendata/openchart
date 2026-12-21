@@ -33,7 +33,9 @@ describe('facet chrome growth', () => {
       grow.chrome.topHeight + grow.chrome.bottomHeight + (grow.chrome.noteBandHeight ?? 0);
     expect(grow.dimensions.height).toBeCloseTo(650 + added);
     expect(grow.chrome.grownHeight).toBeCloseTo(added);
-    expect(grow.area.height - subtract.area.height).toBeCloseTo(added);
+    expect(grow.area.height - subtract.area.height).toBeCloseTo(
+      subtract.chrome.topHeight + subtract.chrome.bottomHeight + subtract.chrome.noteBandHeight!,
+    );
     expect(grow.chrome.footnotes).toHaveLength(2);
     expect(
       grow.facet!.panels.every((panel) => panel.annotations.every((a) => a.footnoteIndex)),

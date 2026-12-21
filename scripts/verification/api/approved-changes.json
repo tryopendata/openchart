@@ -5619,6 +5619,14 @@
     {
       "change": "~ declaration engine:AnnotationContext c32e8f48b556 -> 981528957bda",
       "reason": "Share plot-local mark geometry and color provenance with annotation resolution."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value measureNoteBand",
+      "reason": "Reserve space for numbered discs without changing unnumbered summary spacing."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value noteLineHeight",
+      "reason": "Use the same minimum disc clearance in SVG and figure measurement."
     }
   ]
 }

@@ -181,3 +181,15 @@ it('moves the ink without jumping when an event flips sides', () => {
     expect(sample).toEqual(event(left, 'end'));
   }
 });
+
+it('pulls the leader back from the intermediate bubble ring as its radius shrinks', () => {
+  const before = structuredClone(previous);
+  const after = structuredClone(next);
+  before.dot!.radius = 15.5;
+  after.dot!.radius = 5.5;
+  const frame = interpolateAnnotationGeometry(before, after, 0.5);
+  expect(frame.dot!.radius).toBe(10.5);
+  expect(frame.label!.connector).toEqual(
+    refreshConnector(frame.label!.connector!, frame.bounds!, 11, true),
+  );
+});

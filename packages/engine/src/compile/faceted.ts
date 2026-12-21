@@ -564,7 +564,12 @@ export function compileFaceted(
   );
   const resolvedNoteBand = Math.max(
     noteReserve,
-    noteBandHeight(annotationNoteLineCount(wrappedFootnotes), 0, theme),
+    noteBandHeight(
+      annotationNoteLineCount(wrappedFootnotes),
+      0,
+      theme,
+      resolveChromeLayout(panelChartSpec, options) === 'subtract',
+    ),
   );
   const noteOverflow = resolveNoteOverflow(
     dims,
