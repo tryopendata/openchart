@@ -5,7 +5,7 @@
  * lead the full width above the grid. The sizes are those cells at the wall's
  * widest (1376px of content, 32px gutters), so the static chart's text matches
  * the live chart, which lays out at the cell's own size. Narrower screens, and a
- * filtered wall, show every tile in the standard shape.
+ * filtered wall, use the standard width with room for tall charts.
  */
 import type { GalleryEntry } from "../../lib/gallery-types";
 import type { TileSize } from "../shared/tiles/tile-spec";
@@ -17,6 +17,10 @@ export type TileShape = "lead" | "feature" | "wide" | "square" | "standard";
 export type WallEntry = GalleryEntry & {
   /** Default "standard". */
   shape?: TileShape;
+  /** Share a taller row with a wide US map, without changing either column span. */
+  tall?: boolean;
+  /** Space for fixed-size labels and playback controls even at phone widths. */
+  minHeight?: number;
   /** Keep the legend or endpoint labels on the tile, where color carries the headline's finding. */
   keepKey?: boolean;
 };
@@ -35,7 +39,7 @@ export const SHAPE_SIZES: Record<TileShape, TileSize> = {
   lead: { width: span(6), height: 600 },
 };
 
-/** The shape every tile takes on a narrow screen or a filtered wall. */
+/** The default size on a narrow screen or a filtered wall. */
 export const NARROW_SIZE = SHAPE_SIZES.standard;
 
 /** An entry's shape on the arranged wall. */
@@ -44,6 +48,12 @@ export const shapeOf = (entry: WallEntry): TileShape => entry.shape ?? "standard
 /** The layout an entry's tile draws at, and the narrow one it switches to, if it differs. */
 export function tileSizesFor(entry: WallEntry): { size: TileSize; narrow?: TileSize } {
   const shape = shapeOf(entry);
+  if (entry.tall) {
+    // The contiguous US and insets need about 60% of the width plus 100px for the key.
+    const size = { ...SHAPE_SIZES[shape], height: 620 };
+    const height = shape === "wide" ? 380 : (entry.minHeight ?? NARROW_SIZE.height);
+    return { size, narrow: { ...NARROW_SIZE, height } };
+  }
   return shape === "standard"
     ? { size: NARROW_SIZE }
     : { size: SHAPE_SIZES[shape], narrow: NARROW_SIZE };

@@ -312,6 +312,7 @@ export const galleryEntries: readonly WallEntry[] = [
     demo: "maps/congressional-districts-income",
     kind: "maps",
     shape: "wide",
+    tall: true,
     keepKey: true,
     title: "Median household income across 436 congressional districts",
     description:
@@ -322,6 +323,7 @@ export const galleryEntries: readonly WallEntry[] = [
     slug: "austin-311-by-district",
     demo: "maps/austin-districts",
     kind: "maps",
+    tall: true,
     title: "District 9 filed the most 311 requests in Austin",
     description:
       "Austin's 10 council districts come from a custom TopoJSON file given to geo.features. Color shades 2025 311 requests; text labels each district.",
@@ -356,13 +358,13 @@ export const galleryEntries: readonly WallEntry[] = [
     docs: "/docs/correlation/bubble-playback/",
   },
   {
-    slug: "japan-population-pyramid",
-    demo: "comparison/pyramid-playback",
-    kind: "comparison",
-    title: "Japan's population pyramid, 1950 to 2100",
+    slug: "earthquake-camera-tour",
+    demo: "maps/earthquake-tour",
+    kind: "maps",
+    title: "A camera tour of January 2026's large earthquakes",
     description:
-      "People 65 and older went from 5% of Japan in 1950 to 30% in 2025. mark.mirror sets men and women back to back, and encoding.time plays the years.",
-    docs: "/docs/comparison/pyramid/",
+      "15 of the 33 earthquakes of magnitude 5.5 and up were in the Western Pacific. Each state sets geo.focus on one region's points, and the camera pans there.",
+    docs: "/docs/behavior/scrollytelling/",
   },
   {
     slug: "unemployment-claims-time-lapse",
@@ -378,6 +380,7 @@ export const galleryEntries: readonly WallEntry[] = [
     demo: "maps/county-election-2024",
     kind: "maps",
     shape: "wide",
+    tall: true,
     keepKey: true,
     title: "Trump carried most US counties in 2024",
     description:
@@ -385,13 +388,15 @@ export const galleryEntries: readonly WallEntry[] = [
     docs: "/docs/maps/county-map/",
   },
   {
-    slug: "earthquake-camera-tour",
-    demo: "maps/earthquake-tour",
-    kind: "maps",
-    title: "A camera tour of January 2026's large earthquakes",
+    slug: "japan-population-pyramid",
+    demo: "comparison/pyramid-playback",
+    kind: "comparison",
+    tall: true,
+    minHeight: 510,
+    title: "Japan's population pyramid, 1950 to 2100",
     description:
-      "15 of the 33 earthquakes of magnitude 5.5 and up were in the Western Pacific. Each state sets geo.focus on one region's points, and the camera pans there.",
-    docs: "/docs/behavior/scrollytelling/",
+      "People 65 and older went from 5% of Japan in 1950 to 30% in 2025. mark.mirror sets men and women back to back, and encoding.time plays the years.",
+    docs: "/docs/comparison/pyramid/",
   },
   {
     slug: "state-birth-spikes",

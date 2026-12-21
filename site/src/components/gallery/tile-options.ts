@@ -1,6 +1,6 @@
 /**
  * How the gallery cuts and sizes each entry's tile: its shape's size on the
- * wall (and the standard shape it narrows to), the standard shape under an
+ * wall (and its narrow size), the standard shape under an
  * entry page, whether it keeps the chart's key, and how much of a table it
  * shows. The tile component and the route that writes the static files both
  * read it, so a tile never points at a file that was not written.
@@ -21,7 +21,7 @@ function specOptions(entry: WallEntry): TileSpecOptions {
   return { keepKey: entry.keepKey, table };
 }
 
-/** The tile on the wall: the entry's shape, narrowing to the standard shape. */
+/** The tile on the wall: the entry's arranged and narrow sizes. */
 export function wallTileOptions(entry: WallEntry): TileOptions {
   return { ...tileSizesFor(entry), spec: specOptions(entry) };
 }
