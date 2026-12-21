@@ -234,7 +234,6 @@ export function placeReferenceLabel(
   const line = resolved.line;
   if (!label || !line || !annotation.labelPlacement) return;
   const horizontal = annotation.y !== undefined;
-  const initial = { x: label.x, y: label.y };
   const bounds = () => estimateLabelBounds(label, measure);
   // Containment for this label; an outside label that falls back inside is
   // held to the plot's vertical extent, clear of the lane above it.
@@ -244,7 +243,6 @@ export function placeReferenceLabel(
     box.y >= region.y &&
     box.x + box.width <= region.x + region.width &&
     box.y + box.height <= region.y + region.height;
-  let target = horizontal ? line.end : line.start;
   let placement = annotation.labelPlacement;
 
   if (annotation.labelOffset !== undefined) {
@@ -392,10 +390,8 @@ export function placeReferenceLabel(
   label.background = colors?.annotationPlate;
   label.bounds = bounds();
   resolved.bounds = label.bounds;
-  if (placement === 'outside' || Math.hypot(label.x - initial.x, label.y - initial.y) > 8) {
-    // A displaced label points to its rule, never a nearby observation.
-    if (placement !== 'outside')
-      target = horizontal ? { x: initial.x, y: line.start.y } : { x: line.start.x, y: initial.y };
+  if (placement === 'outside') {
+    const target = horizontal ? line.end : line.start;
     label.connector = refreshConnector(
       {
         from: { ...target },
@@ -406,7 +402,7 @@ export function placeReferenceLabel(
         arrow: false,
         // The whole leader stays left of the right-gutter text, even when a
         // tall neighbor displaces this label. Persist through sweep/tween rebuilds.
-        ...(placement === 'outside' && horizontal && annotation.labelOffset === undefined
+        ...(horizontal && annotation.labelOffset === undefined
           ? { labelAttachment: 'left-center' as const }
           : {}),
       },

@@ -145,7 +145,7 @@ it('auto avoids both occupied ends by sliding while retaining the authored side'
   expect(a.label!.y).toBe(originalY);
   expect(a.bounds!.x).toBeGreaterThanOrEqual(160);
   expect(a.bounds!.x + a.bounds!.width).toBeLessThanOrEqual(450);
-  expect(a.label!.connector).toBeDefined();
+  expect(a.label!.connector).toBeUndefined();
 });
 
 it('keeps outside references beyond dual-axis endpoints and the right legend', async () => {
@@ -398,4 +398,26 @@ describe('partially admitted top reference lane', () => {
       expect(annotation.label!.bounds!.y).toBeGreaterThan(titleBottom);
     expect(warnings.filter((m) => m.includes('exceed their available lane'))).toHaveLength(1);
   });
+});
+
+it('keeps a displaced average label inside the plot without a leader along the rule', () => {
+  const { annotations, area } = compileChart(
+    {
+      mark: 'line',
+      data: [1, 1, 3, 8].map((y, x) => ({ x, y })),
+      encoding: {
+        x: { field: 'x', type: 'ordinal' },
+        y: { field: 'y', type: 'quantitative', scale: { domain: [0, 10] } },
+      },
+      annotations: [{ type: 'refline', y: 5.8, label: '2005–24 average' }],
+    },
+    { width: 700, height: 400 },
+  );
+  const { label, bounds } = annotations[0];
+  expect(label!.style.textAnchor).toBe('start');
+  expect(bounds!.x).toBeGreaterThanOrEqual(area.x);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(area.x + area.width);
+  expect(bounds!.y).toBeGreaterThanOrEqual(area.y);
+  expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(area.y + area.height);
+  expect(label!.connector).toBeUndefined();
 });
