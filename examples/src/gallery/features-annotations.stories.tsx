@@ -966,7 +966,7 @@ function AnnotationExample({
   dark = false,
 }: {
   spec: ChartSpec;
-  height?: number;
+  height?: number | string;
   width?: number;
   dark?: boolean;
 }) {
@@ -1012,7 +1012,10 @@ export function AnnotationScatter() {
 }
 
 export function AnnotationFacets() {
-  return <AnnotationExample spec={annotationFacetsSpec} />;
+  // The two panels stack on narrow screens. Leave room for the lower axis and source.
+  return (
+    <AnnotationExample spec={annotationFacetsSpec} height="clamp(400px, 980px - 100vw, 560px)" />
+  );
 }
 
 export function AnnotationNoLane() {
