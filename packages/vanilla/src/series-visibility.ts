@@ -4,9 +4,7 @@
  * authored-hidden series overrides it. A new spec clears both.
  */
 
-import type { Annotation, ChartInput, LayerInput } from '@opendata-ai/openchart-core';
-import { isLayerSpec } from '@opendata-ai/openchart-core';
-import { chartRows } from './mount-types';
+import type { Annotation, ChartInput, ChartLayout, LayerInput } from '@opendata-ai/openchart-core';
 
 type MountSpec = ChartInput | LayerInput;
 
@@ -17,7 +15,7 @@ export interface SeriesVisibility {
    * Toggle one series. Returns whether it is now hidden, or null when the
    * toggle was refused because it would hide the last visible series.
    */
-  toggle(spec: MountSpec, series: string): boolean | null;
+  toggle(spec: MountSpec, layout: ChartLayout, series: string): boolean | null;
   /** Drop every runtime toggle. */
   clear(): void;
 }
@@ -47,26 +45,22 @@ export function createSeriesVisibility(): SeriesVisibility {
     return userHidden.includes(series);
   }
 
-  function toggle(spec: MountSpec, series: string): boolean | null {
+  function toggle(spec: MountSpec, layout: ChartLayout, series: string): boolean | null {
     const wasHidden = isHidden(spec, series);
-    const field = wasHidden ? undefined : seriesField(spec);
-    if (field) {
-      const userHidden = new Set(spec.hiddenSeries ?? []);
-      let visibleAfter = 0;
-      const allSeries = new Set<string>();
-      for (const row of chartRows(spec.data)) {
-        allSeries.add(String(row[field]));
+    if (!wasHidden) {
+      // Playback keeps even hidden marks in its base. Check their identities against
+      // the toggles, including series omitted from a truncated or excluded legend.
+      const visible = new Set<string>();
+      for (const mark of layout.marks) {
+        if ('seriesKey' in mark && mark.seriesKey !== undefined && !isHidden(spec, mark.seriesKey))
+          visible.add(mark.seriesKey);
       }
-      for (const s of allSeries) {
-        if (s === series) continue;
-        if (runtimeShownSeries.has(s)) {
-          visibleAfter++;
-          continue;
-        }
-        if (runtimeHiddenSeries.has(s)) continue;
-        if (!userHidden.has(s)) visibleAfter++;
+      // Some mark types and faceted layouts only expose series through their legend.
+      if (!visible.size && 'entries' in layout.legend && layout.legend.channel !== 'size') {
+        for (const entry of layout.legend.entries)
+          if (!entry.overflow && entry.active !== false) visible.add(entry.label);
       }
-      if (visibleAfter === 0) return null;
+      if (visible.has(series) && visible.size === 1) return null;
     }
     if (wasHidden) {
       runtimeHiddenSeries.delete(series);
@@ -85,21 +79,4 @@ export function createSeriesVisibility(): SeriesVisibility {
   }
 
   return { apply, toggle, clear };
-}
-
-/**
- * The field the legend toggles: a categorical color field, or the strokeDash
- * field on a color-less line. Mirrors the engine's `seriesField`, which picks
- * the rows `hiddenSeries` filters.
- */
-function seriesField(spec: MountSpec): string | undefined {
-  if (isLayerSpec(spec)) return undefined;
-  const { encoding, mark } = spec;
-  const color = encoding?.color;
-  if (color && !('condition' in color) && 'field' in color && color.type !== 'quantitative')
-    return color.field || undefined;
-  const markType = typeof mark === 'string' ? mark : mark?.type;
-  if (markType !== 'line') return undefined;
-  const dash = encoding?.strokeDash;
-  return dash && 'field' in dash ? dash.field || undefined : undefined;
 }

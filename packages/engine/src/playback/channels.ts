@@ -79,23 +79,35 @@ export function matrixChannelEncoding(
  * and are log when their scale is. Every other quantitative field becomes a carried
  * channel, so tooltips read each period's own value.
  */
-export function playbackChannels(markType: MarkType, encoding: Encoding): PlaybackChannel[] {
+export function playbackChannels(markType: MarkType, encoding: Encoding) {
   const drawnNames = markType === 'bar' ? BAR_DRAWN_CHANNELS : POINT_DRAWN_CHANNELS;
-  const channels: (PlaybackChannel & { source?: string })[] = [];
+  const channels: (PlaybackChannel & { sources: string[] })[] = [];
   for (const name of drawnNames) {
     const channel = fieldChannel(encoding[name]);
     if (!channel || channel.type !== 'quantitative') continue;
-    channels.push({ name, field: channel.field, log: channel.scale?.type === 'log' });
-  }
-  const used = new Set(channels.map(({ field }) => field));
-  for (const [source, channel] of encodedChannels(encoding)) {
-    if (channel.type !== 'quantitative' || used.has(channel.field)) continue;
-    used.add(channel.field);
     channels.push({
+      name,
+      field: channel.field,
+      log: channel.scale?.type === 'log',
+      sources: [name],
+    });
+  }
+  // Share the values, but keep a diagnostic location for every authored reader.
+  const byField = new Map(channels.map((channel) => [channel.field, channel]));
+  for (const [source, channel] of encodedChannels(encoding)) {
+    if (channel.type !== 'quantitative' || drawnNames.some((name) => name === source)) continue;
+    const existing = byField.get(channel.field);
+    if (existing) {
+      existing.sources.push(source);
+      continue;
+    }
+    const carried = {
       name: `${CARRIED_CHANNEL_PREFIX}${channel.field}`,
       field: channel.field,
-      source,
-    });
+      sources: [source],
+    };
+    byField.set(channel.field, carried);
+    channels.push(carried);
   }
   return channels;
 }

@@ -159,8 +159,8 @@ export function createChartPlaybackHost(options: {
     current = null;
   }
 
-  function hiddenKeysFor(layout: ChartLayout, spec: ChartInput, playback: ChartPlayback) {
-    return hiddenSeriesKeys(playback.base, spec, compiler.hiddenSeriesFor(layout));
+  function hiddenKeysFor(layout: ChartLayout, playback: ChartPlayback) {
+    return hiddenSeriesKeys(playback, compiler.hiddenSeriesFor(layout));
   }
 
   function exportSource(compiled?: ChartLayout): PlaybackExportSource | null {
@@ -169,7 +169,7 @@ export function createChartPlaybackHost(options: {
     if (!compiled || !other) {
       return { layout: current.layout, playback: current.playback, hiddenKeys: current.hiddenKeys };
     }
-    const hiddenKeys = hiddenKeysFor(compiled, current.spec, other);
+    const hiddenKeys = hiddenKeysFor(compiled, other);
     return { layout: compiled, playback: other, hiddenKeys };
   }
 
@@ -204,7 +204,7 @@ export function createChartPlaybackHost(options: {
         teardown();
         return;
       }
-      const hiddenKeys = hiddenKeysFor(args.layout, spec, playback);
+      const hiddenKeys = hiddenKeysFor(args.layout, playback);
       const next = { spec, layout: args.layout, playback, hiddenKeys };
       const { mounted } = run;
       if (!mounted || !current || !samePlaybackShape(shapeOf(current.spec), shapeOf(spec))) {

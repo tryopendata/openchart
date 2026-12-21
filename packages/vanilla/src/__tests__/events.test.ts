@@ -150,11 +150,20 @@ describe('chart event handlers', () => {
       chart.destroy();
     });
 
-    it('keeps the last series visible when toggling a chart with wrapped rows', () => {
+    it.each([
+      { source: 'wrapped rows', input: { data: { values: lineSpec.data } } },
+      {
+        source: 'filtered-out series',
+        input: {
+          data: [...lineSpec.data, { date: '2020-01-01', value: 0, country: 'CA' }],
+          transform: [{ filter: { field: 'value', gt: 0 } }],
+        },
+      },
+    ])('keeps the last series visible when toggling a chart with $source', ({ input }) => {
       const toggles: [string, boolean][] = [];
       const chart = createChart(
         container,
-        { ...lineSpec, data: { values: lineSpec.data }, legend: { show: true }, animation: false },
+        { ...lineSpec, ...input, legend: { show: true }, animation: false },
         { onLegendToggle: (series, visible) => toggles.push([series, visible]) },
       );
       try {

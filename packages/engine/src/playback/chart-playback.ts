@@ -78,7 +78,7 @@ function observedValues(
 
 /** A time spec's transformed rows pivoted into the observed (not yet gap-filled) matrix. */
 interface PivotedSpec {
-  /** The authored spec after sugar expansion. */
+  /** The expanded spec with effective types and category ranks. */
   source: ChartSpec;
   warnings: WarningScope;
   identity: string;
@@ -100,7 +100,8 @@ function pivotSpecRows(
   warn: WarningScope,
 ): PivotedSpec {
   const prepared = prepareCheckedChart(spec, { ...options, [WARNINGS]: warn });
-  const source = prepared.expandedSpec;
+  // The matrix drops sort-only fields. Keep the order ranked on all transformed rows.
+  const source = { ...prepared.expandedSpec, encoding: prepared.chartSpec.encoding } as ChartSpec;
   const markType = specMarkType(source);
   const encoding = source.encoding as Encoding & { time: EncodingChannel };
   const time = { ...encoding.time, type: encoding.time.type as PlaybackTimeType };
@@ -175,7 +176,7 @@ export function compilePaintedChartPlayback(
   const timing = resolvePlayback(source.playback, observed.periods.length);
   const sampler = createFrameSampler(observed, channels, timing.gaps);
   const { matrix } = sampler;
-  // The authored spec: sugar turns a value sort into a fixed domain in `source`.
+  // Read the authored value sort before preparation replaces it with a category list.
   collectPlaybackWarnings({ matrix, channels, timing, time: pivot.time, spec }, pivot.warnings);
 
   const frame = freezeChartFrame(source, { ...options, [WARNINGS]: warn }, matrix);

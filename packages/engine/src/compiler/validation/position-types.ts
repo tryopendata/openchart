@@ -16,18 +16,23 @@ function channelType(channel: Input, columns: Columns, bound: boolean): FieldTyp
   return column.type;
 }
 
+function resolveChannel(channel: unknown, columns: Columns, bound = false) {
+  if (!channel || typeof channel !== 'object' || Array.isArray(channel)) return channel;
+  const input = channel as Input;
+  if (input.type !== undefined) return input;
+  const type = channelType(input, columns, bound);
+  return type ? { ...input, type } : input;
+}
+
 /** Keep authored channels untouched, including explicit types and non-field encodings. */
 export function resolveChannelTypes(encoding: Input, columns: Columns, mark: MarkType): Channels {
-  const resolved = { ...encoding } as Channels;
-  for (const [key, channel] of Object.entries(resolved)) {
-    if (
-      key === 'order' ||
-      !channel ||
-      typeof channel !== 'object' ||
-      Array.isArray(channel) ||
-      channel.type !== undefined
-    )
+  const resolved = { ...encoding };
+  for (const [key, channel] of Object.entries(encoding)) {
+    if (key === 'order') continue;
+    if (key === 'tooltip' && Array.isArray(channel)) {
+      resolved[key] = channel.map((entry) => resolveChannel(entry, columns));
       continue;
+    }
     // Null-only whisker bounds describe incomplete intervals, not categorical axes.
     const bound =
       mark === 'errorbar' &&
@@ -35,10 +40,9 @@ export function resolveChannelTypes(encoding: Input, columns: Columns, mark: Mar
         key === 'y2' ||
         (key === 'x' && !!encoding.x2) ||
         (key === 'y' && !!encoding.y2));
-    const type = channelType(channel, columns, bound);
-    if (type) resolved[key] = { ...channel, type };
+    resolved[key] = resolveChannel(channel, columns, bound);
   }
-  return resolved;
+  return resolved as Channels;
 }
 
 function mismatch(path: string, message: string, suggestion: string): ValidationError {

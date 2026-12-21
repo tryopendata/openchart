@@ -381,7 +381,7 @@ export function createChart<TData extends DataRow = DataRow>(
   }
 
   function toggleSeriesVisibility(series: string): boolean {
-    const hidden = visibility.toggle(currentSpec, series);
+    const hidden = visibility.toggle(currentSpec, currentLayout, series);
     if (hidden === null) return false;
     render();
     return hidden;
