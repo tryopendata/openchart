@@ -1,0 +1,73 @@
+# Plan: OpenChart v10 authored spec contract
+
+Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
+plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
+Started: 2026-12-21. Timebox: none. Landing branch: deliver/v10-contract.
+Gate: `bun run build && bun run typecheck && bun run lint && bun run test`. Filtered tests: `bun run test -- <path>`. Typecheck: `bun run typecheck`.
+Runner: plain commands. Worktree setup: `bun install --frozen-lockfile`. T3 provisions isolated branches. Use gpt-6.3-astra throughout.
+
+## Spec
+
+The [reviewed RFC](rfc-v10-spec-contract.md) defines the behavior, fixtures and release checks. Keep all A–H decisions except expressly deferred work (#224–240). Keep the release process separate from the requested merge and push. Use actionable authored JSON pointers for spec failures and developer errors for invalid registrations. Preserve the last successfully mounted document on rejection.
+
+## Contracts
+
+Keep core types independent. Engine owns validation, immutable input planning and layout. Vanilla consumes resolved observations. Adapters own lifecycle only. Use existing public functions. New ChartRendererKey derives from builtin.ts with unreachable keys removed. window-offset.ts validates offsets in direct and authored transforms. Use shared scope, column effects and aggregate planning below validation and preparation. The release checks exercise public entries from packed artifacts.
+
+## Phases
+
+### Phase 1: Complete figures and safe public boundaries
+
+Demo: bun run test -- figure-routing renderer-lifetime authored-offsets point-fit
+Test cases: full nested line and points through both compilers with diagnostics, first-leaf inspection warning, rejection of faceted overlays at the author, root and child zero reference lines, structured fixes, wrong families. Exercise all four offsets at zero, one, either edge and invalid integers. Check missing roles, unknown questions and generated figures. Clear and dispose nested identical and stale overrides, reach all keys, reject unknowns. Check explicit fit on and off, bar fill and overall alpha in both orientations and exports.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/engine/src/charts/registry.ts, packages/engine/src/charts/builtin.ts, packages/engine/src/charts/__tests__/registry.test.ts, packages/engine/src/charts/__tests__/renderer-keys.test.ts, packages/engine/src/compile/chart.ts, packages/engine/src/compile/faceted.ts, packages/engine/src/compile/series-summary.ts, packages/engine/src/charts/scatter/playback-frames.ts, packages/engine/src/playback/__tests__/chart-playback.test.ts, packages/engine/README.md | G1 | packages/engine/src/charts/__tests__/renderer-lifetime.test.ts | astra | pending | | overrides survive interleaving |
+| b | M | packages/engine/src/transforms/, packages/engine/src/design/recommend.ts, packages/engine/src/design/__tests__/, packages/engine/src/compiler/validation/chart.ts, packages/engine/src/compiler/validation/raw-chart.ts, packages/engine/src/compiler/validation/__tests__/ | B | packages/engine/src/compiler/__tests__/authored-offsets.test.ts | astra | pending | | correct guard at both boundaries |
+| c | M | packages/engine/src/charts/bar/, packages/engine/src/charts/column/, packages/engine/src/charts/scatter/index.ts, packages/engine/src/charts/scatter/__tests__/, packages/engine/src/charts/post-process.ts, packages/core/src/helpers/, packages/core/src/types/mark.ts, packages/vanilla/src/, packages/engine/src/__tests__/, examples/src/ | E | packages/engine/src/compile/__tests__/point-fit.test.ts | astra | pending | | paint and explicit fit |
+
+#### Lane a brief
+
+Implement G1 in full, including registry resets, all reachable keys, ownership and dispatch failure on all paths. Preserve public lookup and usable renderers. Replace the old registry tests that promise arbitrary keys or lost defaults. Mutations: reset built-ins on clear, remove newer identical registrations through older tokens. Review: lane for the public renderer contract.
+
+#### Lane b brief
+
+Implement B offset checks and recommendations. Share the safe integer check across direct and authored calls, keep frames signed. Guard required and supplied roles, questions, and data. Validate and compile every suggestion. Mutations: permit negative offsets, treat inherited question names as valid. Other B work belongs to the integration owner.
+
+#### Lane c brief
+
+Implement E paint and explicit regression only. Include both orientations and output paths for alpha and explicit styling, examples and helper intent. Preserve playback restrictions and authored opt-outs. Mutations: restore implicit regression, drop fill opacity in one orientation. Report other affected sites for integration.
+
+Integration owns routing, inspection warnings, facet rejection, actionable suggestions and public re-exports. Run each filtered suite, typecheck, lint and the full gate.
+
+### Phase 2: Ordered observations and shared coordinates
+
+Depends on: phase 1
+Demo: compile recipe 10 and compare with a grouped transform, then overlay points on a categorical line.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/engine/src/compiler/validation/, packages/engine/src/compiler/__tests__/, packages/engine/src/transforms/columns.ts | C E | | astra | pending | | field provenance and mark compatibility |
+| b | M | packages/engine/src/compile/layer.ts, packages/engine/src/compile/layer-scales.ts, packages/engine/src/layout/scales.ts, packages/engine/src/compile/__tests__/shared-coordinates.test.ts | C E | | astra | pending | | aligned positions |
+| c | M | packages/engine/src/compile/inline-measures.ts, packages/engine/src/compiler/measure-plan.ts, packages/engine/src/compile/__tests__/inline-measures.test.ts | D | | astra | pending | | one grouped operation |
+| d | M | packages/engine/src/legend/, packages/engine/src/compile/legend.ts | E | | astra | pending | | independent guide visibility |
+
+### Phase 3: Public inputs and release verification
+
+Depends on: phase 2
+Demo: packed consumers validate, narrow and mount the cookbook.
+
+| Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a | M | packages/vanilla/src/, packages/react/src/, packages/vue/src/, packages/svelte/src/ | F | | astra | pending | | adapter inputs |
+| b | M | scripts/generate-llms.mjs, docs/agent-patterns.md, docs/generating-specs.md, site/src/content/ | H | | astra | pending | | runnable agent docs |
+| c | M | packages/engine/src/playback/, packages/engine/src/race/, packages/engine/src/compiler/index.ts, packages/engine/src/compile/warnings.ts | G2 | | astra | pending | | scoped diagnostics |
+
+## Log
+
+Baseline 22747d6f. Technical critique completed on the RFC. The RFC records decisions. T3 assigns lane branch names. The release owner runs the full CI checks after integration.
+
+## Follow-ups
+
+Deferred work is tracked in GitHub issues #224–240.
