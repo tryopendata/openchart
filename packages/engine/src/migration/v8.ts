@@ -46,11 +46,11 @@ const node = (value: unknown): Node | undefined =>
     : undefined;
 
 /** A layer resolves shared annotations against the first leaf's scales and marks. */
-function usesSeriesInk(spec: Node): boolean {
+function usesMarkAwareDots(spec: Node): boolean {
   const first = Array.isArray(spec.layer) && node(spec.layer[0]);
-  if (first) return usesSeriesInk(first);
+  if (first) return usesMarkAwareDots(first);
   const mark = typeof spec.mark === 'string' ? spec.mark : node(spec.mark)?.type;
-  return mark === 'line' || mark === 'area';
+  return mark === 'line' || mark === 'area' || mark === 'point';
 }
 
 /**
@@ -238,7 +238,7 @@ export function migrateSpecV8<T>(
             if (
               annotation.connector !== false &&
               !connector?.arrow &&
-              usesSeriesInk(current.mark || current.layer ? current : inherited)
+              usesMarkAwareDots(current.mark || current.layer ? current : inherited)
             )
               setDefault('dot', true);
           }
