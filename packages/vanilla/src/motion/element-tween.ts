@@ -432,7 +432,10 @@ export function makeGhost(source: Element, parent: Element): Element {
   const toSvg = svgOf(parent);
   if (fromSvg && toSvg && fromSvg !== toSvg) {
     const copies: Element[] = [];
-    rehomeRefs(ghost, fromSvg, toSvg, new Map(), copies);
+    // Sequence painters remove range groups directly. Keep copied patterns inside
+    // the ghost so disposing the painter also drops its private paint servers.
+    const owner = ghost.matches('g.oc-annotation-range') ? ghost : toSvg;
+    rehomeRefs(ghost, fromSvg, owner, new Map(), copies);
     if (copies.length > 0) ghostDefs.set(ghost, copies);
   }
   parent.appendChild(ghost);

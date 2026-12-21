@@ -1,4 +1,5 @@
 import { findNoteTarget, syncNoteTargetGeometry } from '../a11y/graphic-root';
+import { createRangeHatch } from '../pattern-utils';
 import { createRenderContext, type RenderContext } from '../render-context';
 /**
  * Annotation rendering: range rects, reference lines, labels with connectors.
@@ -147,6 +148,7 @@ function renderAnnotation(
   hidden = false,
   interactive = true,
   ctx: RenderContext = createRenderContext(),
+  hatch?: string,
 ): void {
   const g = createSVGElement('g', ctx.factory);
   g.setAttribute('class', `oc-annotation oc-annotation-${annotation.type}`);
@@ -192,8 +194,9 @@ function renderAnnotation(
       width: annotation.rect.width,
       height: annotation.rect.height,
     });
-    if (annotation.fill) rect.setAttribute('fill', annotation.fill);
-    if (annotation.opacity !== undefined) {
+    const fill = hatch ?? annotation.fill;
+    if (fill) rect.setAttribute('fill', fill);
+    if (!hatch && annotation.opacity !== undefined) {
       rect.setAttribute('fill-opacity', String(annotation.opacity));
     }
     paint.appendChild(rect);
@@ -447,7 +450,10 @@ export function renderAnnotations(
   // defaults to 'transparent', which made every halo a no-op on default themes.
   const bgColor = resolvedSurface(layout.theme);
   for (let i = 0; i < layout.annotations.length; i++) {
-    renderAnnotation(g, layout.annotations[i], i, bgColor, layout.a11y.hidden, interactive, ctx);
+    const annotation = layout.annotations[i];
+    const hatch =
+      annotation.fillPattern === 'hatch' ? createRangeHatch(parent, annotation, ctx) : undefined;
+    renderAnnotation(g, annotation, i, bgColor, layout.a11y.hidden, interactive, ctx, hatch);
   }
 }
 
@@ -467,6 +473,10 @@ export function updateAnnotationGeometry(
     undefined,
     undefined,
     ctx,
+    // The mounted range already owns its paint. A scratch group has no SVG defs.
+    annotation.fillPattern === 'hatch'
+      ? (group.querySelector('rect.oc-annotation-range')?.getAttribute('fill') ?? undefined)
+      : undefined,
   );
   const fresh = scratch.firstElementChild!;
   const reconcile = (parent: Element, freshParent: Element): void => {
