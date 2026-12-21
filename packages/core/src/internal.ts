@@ -1,5 +1,6 @@
 export { colorChannels } from './colors/contrast';
 export { hasExplicitColor } from './explicit-color';
+export { activeAnnotationSource } from './helpers/annotation-source';
 export { chromeTracking, measureChromeRun } from './layout/chrome-tracking';
 export { ENTRANCE_MATCHERS } from './motion/choreography';
 /** Pixel metrics shared by the version-matched compiler and renderers. */

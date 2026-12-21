@@ -7,7 +7,7 @@ import type {
   ResolvedAnnotation,
   TextAnnotation,
 } from '@opendata-ai/openchart-core';
-import { annotationSource } from '@opendata-ai/openchart-core';
+import { activeAnnotationSource } from '@opendata-ai/openchart-core/internal';
 import { clampAnnotationsToBounds } from './collisions';
 import type { AnnotationContext } from './compute';
 import { refreshConnector } from './geometry';
@@ -55,7 +55,7 @@ export function createAnnotationEditContext(
   layout: ChartLayout,
   spec: unknown,
 ): AnnotationEditContext {
-  const source = annotationSource(spec);
+  const source = activeAnnotationSource(spec, layout.dimensions.width);
   const entries: Entry[] = [];
   const panels = layout.facet
     ? layout.facet.panels.map((p) => ({ annotations: p.annotations, facet: p.key }))
