@@ -5581,10 +5581,6 @@
       "reason": "Renderers receive the resolved rule cap, range pattern and note disc center."
     },
     {
-      "change": "~ declaration core:ResolvedLabel 84b2edee9289 -> f565d741e886",
-      "reason": "Rebuild automatic leaders from text midlines after a move or transition."
-    },
-    {
       "change": "~ declaration core:chart.schema.json#RangeAnnotation 07b95e8409f7 -> 3526482becd0",
       "reason": "Range annotations accept a hatch fill in charts and sequence companions."
     },
@@ -5597,7 +5593,11 @@
       "reason": "Range annotations accept a hatch fill in charts and sequence companions."
     },
     {
-      "change": "~ declaration engine:AnnotationContext c32e8f48b556 -> b42013fb3e26",
+      "change": "~ declaration core:ResolvedLabel 84b2edee9289 -> 991995ecf6bb",
+      "reason": "Rebuild automatic leaders from text midlines after a move or transition."
+    },
+    {
+      "change": "~ declaration engine:AnnotationContext c32e8f48b556 -> c2c398a8c4e1",
       "reason": "Use plot-local series geometry and theme provenance for annotation defaults."
     }
   ]

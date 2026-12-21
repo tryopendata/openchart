@@ -189,7 +189,7 @@ export function migrateSpecV8<T>(
           };
           if (annotation.type === 'refline' || annotation.type === 'range')
             setDefault('fontSize', 11);
-          if (annotation.type === 'refline') {
+          if (annotation.type === 'refline' && current.type !== 'barlist') {
             const colors = node(node(current.theme ?? inherited.theme)?.colors);
             if (!colors?.annotationRule && !colors?.annotationLabel)
               setDefault('stroke', '#666666');
@@ -396,7 +396,12 @@ export function migrateSpecV8<T>(
                 light,
                 dark: V8_DARK_FILL[index],
               })),
-            annotationLabel: { light: legacyDark ? '#d1d5db' : '#333333', dark: '#d1d5db' },
+            // A lone rule token supplies both the line and its label.
+            ...(authoredColors.annotationRule && !authoredColors.annotationLabel
+              ? {}
+              : {
+                  annotationLabel: { light: legacyDark ? '#d1d5db' : '#333333', dark: '#d1d5db' },
+                }),
             annotationLeader: { light: legacyDark ? '#9aa0a6' : '#8f8f8f', dark: '#9aa0a6' },
             annotationMuted: { light: legacyDark ? '#9ca3af' : '#6b7280', dark: '#9ca3af' },
             annotationRule: { light: '#666666', dark: '#666666' },

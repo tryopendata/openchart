@@ -8,7 +8,7 @@ import {
   type ThemeConfig,
 } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { compileChart, compileGeoMap } from '../../compile';
+import { compileBarList, compileChart, compileGeoMap } from '../../compile';
 import { migrateSpecV8 } from '../v8';
 
 const rows = [
@@ -235,5 +235,48 @@ describe('released typography and sequential colors', () => {
       fontFamily: expect.stringContaining('Schibsted'),
       fontWeight: 700,
     });
+  });
+});
+
+describe('reference line migration', () => {
+  it.each([
+    ['#127341', '#127341', '#127341'],
+    [{ light: '#883366', dark: '#aabbcc' }, '#883366', '#aabbcc'],
+  ] as const)('preserves the shared rule ink %j for both line and name', (annotationRule, light, dark) => {
+    const { spec } = migrateSpecV8({
+      ...columns,
+      theme: { colors: { annotationRule } },
+      annotations: [{ type: 'refline' as const, y: 20, label: 'Threshold' }],
+    });
+    for (const darkMode of [false, true]) {
+      const [line] = compileChart(spec, { width: 600, height: 400, darkMode }).annotations;
+      const ink = darkMode ? dark : light;
+      expect(line).toMatchObject({
+        stroke: ink,
+        strokeDasharray: '4 3',
+        strokeWidth: 1,
+        label: { text: 'Threshold', style: { fill: ink } },
+      });
+    }
+  });
+
+  it('leaves bar list rules solid in the axis color', () => {
+    const { spec } = migrateSpecV8({
+      type: 'barlist' as const,
+      data: rows,
+      encoding: {
+        label: { field: 'name', type: 'nominal' as const },
+        value: { field: 'value', type: 'quantitative' as const },
+      },
+      annotations: [{ type: 'refline' as const, x: 20 }],
+    });
+    const layout = compileBarList(spec, { width: 600, height: 400 });
+    expect(layout.referenceLines).toEqual([
+      expect.objectContaining({
+        stroke: layout.theme.colors.axis,
+        strokeWidth: 1,
+        strokeDasharray: undefined,
+      }),
+    ]);
   });
 });
