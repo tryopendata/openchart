@@ -85,3 +85,28 @@ async function checkPublisherRecipe(consumer, defaults) {
     assert.deepEqual(hostTheme, saved);
   }
 }
+
+/** Check every published React snippet as a standalone TSX module in the packed app. */
+export function checkReactGuide(consumer, guidePath) {
+  const guide = readFileSync(guidePath, 'utf8');
+  const paths = [...guide.matchAll(/```tsx\n([\s\S]*?)```/g)].map(([, code], index) => {
+    const path = join(consumer, `react-example-${index + 1}.tsx`);
+    writeFileSync(path, code);
+    return path;
+  });
+  assert.ok(paths.length, 'No React examples found');
+  const program = ts.createProgram(paths, {
+    strict: true,
+    noEmit: true,
+    target: ts.ScriptTarget.ES2022,
+    module: ts.ModuleKind.ESNext,
+    moduleResolution: ts.ModuleResolutionKind.Bundler,
+    jsx: ts.JsxEmit.ReactJSX,
+    lib: ['lib.es2022.d.ts', 'lib.dom.d.ts'],
+    types: ['geojson', 'react'],
+  });
+  const diagnostics = ts.getPreEmitDiagnostics(program).map(d =>
+    `${d.file?.fileName ?? 'React'} TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, '\n')}`
+  );
+  assert.deepEqual(diagnostics, []);
+}

@@ -110,3 +110,16 @@ export const guidePlacement: typeof APPROVED_C7_ATTRIBUTION = {
     changes: { legend: { 'legends.1.bounds.y': [289.2, 87.2] } },
   },
 };
+
+// These continuous scatter fixtures compare the fitted line and every point
+// against v8. Request that fit only on the comparison copy, never in migration.
+export const fittedScatters = new Set([
+  '../gallery/charts-scatter-distribution.stories.tsx.basicScatterSpec',
+  '../gallery/charts-scatter-distribution.stories.tsx.bubbleSpec',
+  '../gallery/charts-scatter-distribution.stories.tsx.colorScatterSpec',
+  '../gallery/charts-scatter-distribution.stories.tsx.trendScatterSpec',
+  '../gallery/charts-scatter-distribution.stories.tsx.interactiveSpec',
+  '../gallery/charts-scatter-distribution.stories.tsx.svgParitySpec',
+  '../gallery/charts-scatter-distribution.stories.tsx.canvasParitySpec',
+  '../gallery/showcase.stories.tsx.scatterSpec',
+]);

@@ -1,5 +1,3 @@
-import { guidePlacement } from './migration-v10-guide-changes';
-
 /// <reference types="vite/client" />
 /**
  * v8 -> v9 migration parity, measured against real v8.9.1 compile output.
@@ -94,6 +92,7 @@ import {
   type DesignApproval,
 } from './migration-v8-design-changes';
 import { APPROVED_CATEGORICAL_Y_ORDER } from './migration-v8-y-order-changes';
+import { fittedScatters, guidePlacement } from './migration-v10-comparisons';
 import {
   flatten,
   GEOMETRY_CATEGORIES,
@@ -128,19 +127,6 @@ const hydrate = (value: unknown): unknown =>
       ? topologies[child.$topology]
       : child,
   );
-
-// These continuous scatter fixtures compare the fitted line and every point
-// against v8. Request that fit only on the comparison copy, never in migration.
-const fittedScatters = new Set([
-  '../gallery/charts-scatter-distribution.stories.tsx.basicScatterSpec',
-  '../gallery/charts-scatter-distribution.stories.tsx.bubbleSpec',
-  '../gallery/charts-scatter-distribution.stories.tsx.colorScatterSpec',
-  '../gallery/charts-scatter-distribution.stories.tsx.trendScatterSpec',
-  '../gallery/charts-scatter-distribution.stories.tsx.interactiveSpec',
-  '../gallery/charts-scatter-distribution.stories.tsx.svgParitySpec',
-  '../gallery/charts-scatter-distribution.stories.tsx.canvasParitySpec',
-  '../gallery/showcase.stories.tsx.scatterSpec',
-]);
 
 // biome-ignore lint/suspicious/noExplicitAny: fixtures are untyped v8 JSON.
 function compile(spec: any, { width, name }: Entry) {

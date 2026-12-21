@@ -24,10 +24,27 @@ import "@opendata-ai/openchart-react/styles.css";
 ```
 
 ```tsx
-import { Chart, type ChartSpec } from "@opendata-ai/openchart-react";
+import { Chart, type ChartInput } from "@opendata-ai/openchart-react";
 
-export function Inflation({ spec }: { spec: ChartSpec }) {
+export function Inflation({ spec }: { spec: ChartInput }) {
   return <Chart spec={spec} style={{ height: 400 }} />;
+}
+```
+
+When the rows come from a host, keep the column names in TypeScript. The chart can infer field types and count rows without a measure field.
+
+```tsx
+import { Chart, type ChartInput } from "@opendata-ai/openchart-react";
+
+type Sale = { region: string; amount: number };
+
+export function Orders({ rows }: { rows: Sale[] }) {
+  const spec = {
+    mark: "bar",
+    data: { values: rows },
+    encoding: { x: { field: "region" }, y: { aggregate: "count" } },
+  } satisfies ChartInput<Sale>;
+  return <Chart spec={spec} style={{ height: 320 }} />;
 }
 ```
 
@@ -35,7 +52,7 @@ export function Inflation({ spec }: { spec: ChartSpec }) {
 
 | Component | Renders | Ref handle |
 | --- | --- | --- |
-| `Chart` | `ChartSpec` or `LayerSpec` | `ChartHandle` |
+| `Chart` | `ChartInput` or `LayerInput` | `ChartHandle` |
 | `DataTable` | `TableSpec` | `DataTableHandle` |
 | `Graph` | `GraphSpec` | `GraphHandle` |
 | `Sankey` | `SankeySpec` | `SankeyHandle` |
@@ -43,7 +60,7 @@ export function Inflation({ spec }: { spec: ChartSpec }) {
 | `GeoMap` | `GeoMapSpec` | `GeoMapHandle` |
 | `BarList` | `BarListSpec` | `BarListHandle` |
 | `Race` | `RaceSpec` | `RaceHandle` |
-| `Visualization` | any `VizSpec`, routed to the component above by spec kind | none |
+| `Visualization` | any `VizInput`, routed to the component above by spec kind | none |
 | `ChartStory` | a chart or map driven through scroll steps | `ChartStoryHandle` |
 | `VizThemeProvider` | nothing; supplies `theme` and `darkMode` to every component inside it | none |
 
@@ -54,7 +71,14 @@ Every component that renders a spec takes `spec`, `theme`, `darkMode`, `classNam
 When editing a chart, pass `onInvalidSpec` to keep the last valid visualization mounted while you show a validation error. This works for `Visualization`, its eight component families and the options to `useChart` and `useTable`. The next valid spec updates the same view.
 
 ```tsx
-<Chart spec={draft} onInvalidSpec={(error) => setMessage(error.message)} />
+import { Chart, type ChartInput, type LayerInput } from "@opendata-ai/openchart-react";
+
+export function Preview({ draft, setMessage }: {
+  draft: ChartInput | LayerInput;
+  setMessage: (message: string) => void;
+}) {
+  return <Chart spec={draft} onInvalidSpec={(error) => setMessage(error.message)} />;
+}
 ```
 
 Without the callback, a rejected update reaches React’s error boundary, which can replace the view. An invalid first mount, a change that requires a new mount, or a rendering failure still goes to the boundary. Imperative calls to `instance.update` throw directly to their caller.
@@ -65,7 +89,7 @@ Without the callback, a rejected update reaches React’s error boundary, which 
 
 | Prop | Type | Maps to |
 | --- | --- | --- |
-| `spec` | `ChartSpec \| LayerSpec` | The mounted spec. A change calls `update()`. |
+| `spec` | `ChartInput \| LayerInput` | The mounted spec. A change calls `update()`. |
 | `theme` | `ThemeConfig` | `MountOptions.theme`, merged over the provider theme. |
 | `darkMode` | `'auto' \| 'force' \| 'off'` | `MountOptions.darkMode`. |
 | `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. A change calls `setInteraction()` in place. |

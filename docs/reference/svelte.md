@@ -25,8 +25,8 @@ import "@opendata-ai/openchart-svelte/styles.css";
 
 ```svelte
 <script lang="ts">
-import { Chart, type ChartSpec } from "@opendata-ai/openchart-svelte";
-let { spec }: { spec: ChartSpec } = $props();
+import { Chart, type ChartInput } from "@opendata-ai/openchart-svelte";
+let { spec }: { spec: ChartInput } = $props();
 </script>
 
 <Chart {spec} style="height: 400px" />
@@ -36,7 +36,7 @@ let { spec }: { spec: ChartSpec } = $props();
 
 | Component | Renders | Exported methods (through `bind:this`) |
 | --- | --- | --- |
-| `Chart` | `ChartSpec` or `LayerSpec` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `refreshTheme()`, `getInstance()` |
+| `Chart` | `ChartInput` or `LayerInput` | `getSelectedElement()`, `select(ref, options?)`, `deselect()`, `refreshTheme()`, `getInstance()` |
 | `DataTable` | `TableSpec` | `refreshTheme()` |
 | `Graph` | `GraphSpec` | search, selection, highlight and camera methods, `update(spec)` and `refreshTheme()` |
 | `Sankey` | `SankeySpec` | `refreshTheme()` |
@@ -44,7 +44,7 @@ let { spec }: { spec: ChartSpec } = $props();
 | `GeoMap` | `GeoMapSpec` | `refreshTheme()`, `getInstance()` |
 | `Race` | `RaceSpec` | `refreshTheme()`, `getInstance()` |
 | `BarList` | `BarListSpec` | `refreshTheme()` |
-| `Visualization` | any `VizSpec`, routed to the component above by spec kind | none |
+| `Visualization` | any `VizInput`, routed to the component above by spec kind | none |
 | `ChartStory` | a chart or map driven through scroll steps | `goTo(index)`, `getInstance()` |
 | `VizThemeProvider` | its `children` snippet, with `theme` and `darkMode` set for every component inside | none |
 
@@ -60,7 +60,7 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 
 | Prop | Type | Maps to |
 | --- | --- | --- |
-| `spec` | `ChartSpec \| LayerSpec` | The mounted spec. A change calls `update()`. |
+| `spec` | `ChartInput \| LayerInput` | The mounted spec. A change calls `update()`. |
 | `theme` | `ThemeConfig` | `MountOptions.theme`, merged over the provider theme. |
 | `darkMode` | `'auto' \| 'force' \| 'off'` | `MountOptions.darkMode`. |
 | `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. A change calls `setInteraction()` in place. |

@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { loadedOpenChartPackages, runConsumer, unpackagedFiles } from '../verification/consumers/consumer-run.mjs';
-import { checkGuide } from '../verification/consumers/guide.mjs';
+import { checkGuide, checkReactGuide } from '../verification/consumers/guide.mjs';
 import { installPackedRelease, PackedReleaseError } from '../verification/consumers/install.mjs';
 import { packStagedPackages } from '../verification/consumers/pack.mjs';
 import { RELEASE_PACKAGES, rewriteForRelease, stagePackages } from '../verification/consumers/stage.mjs';
@@ -92,6 +92,10 @@ describe('packed release consumers', () => {
 
   test('the v10 guide examples typecheck and run against the installed tarballs', async () => {
     await checkGuide(complete, join(repoRoot, 'docs/migrating-v10.md'));
+  });
+
+  test('React reference examples typecheck against installed declarations', () => {
+    checkReactGuide(complete, join(repoRoot, 'docs/reference/react.md'));
   });
 
   test('every export entry resolves to its file inside the installed tarball', () => {
@@ -180,10 +184,12 @@ describe('packed release consumers', () => {
   });
 
   test('adapter registrations compose, clear and dispose in the installed engine', () => {
-    const { result, loadedFiles } = runConsumer(complete, 'renderer-contract.mjs', { svelte:true });
-    const original = ['A: 1','B: 3','C: 4'];
-    const newer = ['newer','newer','newer'];
-    assert.deepEqual(result,[newer,newer,original,['current','current','current'],original]);
+    const { result, loadedFiles } = runConsumer(complete, 'renderer-contract.mjs', {
+      svelte: true,
+    });
+    const original = ['A: 1', 'B: 3', 'C: 4'];
+    const newer = ['newer', 'newer', 'newer'];
+    assert.deepEqual(result, [newer, newer, original, ['current', 'current', 'current'], original]);
     assert.deepEqual(unpackagedFiles(loadedFiles, complete), []);
   });
 
@@ -199,10 +205,13 @@ describe('packed release consumers', () => {
     assert.deepEqual(unpackagedFiles(loadedFiles, bare), []);
   });
 
-  test('authored inputs and guard narrowing survive declaration bundling',()=>{
-    const types=typecheckConsumer(complete,'authored-inputs.mts',{resolution:'nodenext',dom:true});
-    assert.deepEqual(types.diagnostics,[]);
-    assert.deepEqual(types.unpackagedFiles,[]);
+  test('authored inputs and guard narrowing survive declaration bundling', () => {
+    const types = typecheckConsumer(complete, 'authored-inputs.mts', {
+      resolution: 'nodenext',
+      dom: true,
+    });
+    assert.deepEqual(types.diagnostics, []);
+    assert.deepEqual(types.unpackagedFiles, []);
   });
 
   test('framework and optional-subpath type imports check against the packed declarations', () => {
