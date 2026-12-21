@@ -69,3 +69,28 @@ describe('compact annotation hiding', () => {
     expect(layout.unplacedAnnotations ?? []).toEqual([]);
   });
 });
+
+it.each([
+  330, 360, 680,
+])('keeps labeled rules and ranges inline without automatic thinning at %i', (width) => {
+  for (const axisTick of [12, 14]) {
+    const layout = compileChart(
+      {
+        ...base,
+        responsive: { autoThin: false },
+        annotations: [
+          { type: 'range', x1: 2, x2: 8, label: 'Window' },
+          { type: 'refline', y: 5, label: 'Average' },
+          { type: 'refline', x: 6, label: 'Event' },
+          { type: 'refline', x: 1, label: 'Full only', responsive: 'hide' },
+        ],
+      },
+      { width, height: 600, theme: { fonts: { sizes: { axisTick } } } },
+    );
+    const visible = layout.annotations.map(({ label }) => label?.visible && label.text);
+    expect(visible).toEqual(
+      width < 400 ? ['Window', 'Average', 'Event'] : ['Window', 'Average', 'Event', 'Full only'],
+    );
+    expect(layout.chrome.footnotes ?? []).toEqual([]);
+  }
+});

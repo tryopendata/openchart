@@ -167,7 +167,12 @@ export function computeAnnotations(
     if (annotation.responsive === 'hide' && ctx.strategy.annotationPosition === 'tooltip-only') {
       continue;
     }
-    if (isCompact && annotation.responsive !== false) {
+    // Thresholds and periods still need their names when callouts move to tooltips.
+    if (
+      isCompact &&
+      annotation.responsive !== false &&
+      (annotation.type === 'text' || !annotation.label)
+    ) {
       continue;
     }
     let resolved: ResolvedAnnotation | null = null;
