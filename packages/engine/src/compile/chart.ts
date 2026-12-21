@@ -586,11 +586,12 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   const allLegends: LegendLayout[] = [finalLegend, ...(sizeLegend ? [sizeLegend] : [])];
 
   // Compute annotations from spec, passing legend + mark + brand bounds as obstacles
+  const placementMarks = chartSpec.annotations.length
+    ? (options.observationWindow?.placementMarks(marks, chartArea) ?? marks)
+    : marks;
   const obstacles = collectAnnotationObstacles({
     legend: finalLegend,
-    marks: chartSpec.annotations.length
-      ? (options.observationWindow?.placementMarks(marks, chartArea) ?? marks)
-      : marks,
+    marks: placementMarks,
     scales,
     dims,
     watermark,
@@ -616,9 +617,9 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     fontFamily: theme.fonts.family,
     colors: theme.colors,
     authoredColors: theme._authored?.colors,
-    explicitRangeFill: hasExplicitColor(theme, 'annotationRangeFill'),
+    rangeFillAuthored: hasExplicitColor(theme, 'annotationRangeFill'),
     seriesPaths: chartSpec.annotations.some((a) => a.type === 'text' && a.dot === undefined)
-      ? annotationSeriesPaths(marks)
+      ? annotationSeriesPaths(placementMarks)
       : undefined,
     padding: theme.spacing.padding,
     smallFontSize: theme.fonts.sizes.small,

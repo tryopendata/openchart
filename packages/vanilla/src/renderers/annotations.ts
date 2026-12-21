@@ -211,6 +211,7 @@ function renderAnnotation(
       'stroke-width': annotation.strokeWidth ?? 1,
     });
     if (annotation.stroke) line.setAttribute('stroke', annotation.stroke);
+    if (annotation.strokeLinecap) line.setAttribute('stroke-linecap', annotation.strokeLinecap);
     if (annotation.strokeDasharray) {
       line.setAttribute('stroke-dasharray', annotation.strokeDasharray);
     }

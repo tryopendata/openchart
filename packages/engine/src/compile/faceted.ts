@@ -475,7 +475,7 @@ export function compileFaceted(
       fontFamily: theme.fonts.family,
       colors: theme.colors,
       authoredColors: theme._authored?.colors,
-      explicitRangeFill: hasExplicitColor(theme, 'annotationRangeFill'),
+      rangeFillAuthored: hasExplicitColor(theme, 'annotationRangeFill'),
       seriesPaths: chartSpec.annotations.some((a) => a.type === 'text' && a.dot === undefined)
         ? annotationSeriesPaths(panelMarks)
         : undefined,

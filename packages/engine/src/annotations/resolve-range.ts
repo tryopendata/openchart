@@ -23,7 +23,7 @@ export function resolveRangeAnnotation(
   isDark: boolean,
   fontFamily?: string,
   colors?: ThemeColors,
-  _explicitRangeFill = false,
+  _rangeFillAuthored = false,
 ): ResolvedAnnotation | null {
   let x = chartArea.x;
   let y = chartArea.y;

@@ -56,7 +56,7 @@ export interface AnnotationContext {
   /** Line and area paths in this plot, for matching callout markers. */
   seriesPaths?: readonly SeriesPath[];
   /** Publisher or author supplied the range ink, even if it equals the default. */
-  explicitRangeFill?: boolean;
+  rangeFillAuthored?: boolean;
   hiddenNotes?: ReadonlySet<number>;
   scales: ResolvedScales;
   chartArea: Rect;
@@ -209,7 +209,7 @@ export function computeAnnotations(
           ctx.isDark,
           ctx.fontFamily,
           ctx.colors,
-          ctx.explicitRangeFill,
+          ctx.rangeFillAuthored,
         );
         break;
       case 'refline':

@@ -770,7 +770,7 @@ export interface ResolvedLabel {
     /** Fixed label attachment for outside-reference gutter leaders; retained during animation. */
     labelAttachment?: 'left-center';
     /** Midlines relative to the callout bounds and the edge used for vertical leaders. */
-    textAttach?: { first: number; last: number; edge: 'start' | 'end' };
+    textAttach?: { first: number; last: number; edge: 'start' | 'end' | 'middle' };
     /** Recompute straight or curved geometry after moving the label. */
     autoStyle?: true;
     /** Connector line color. */
