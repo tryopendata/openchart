@@ -51,7 +51,7 @@ describe('computeAnnotations', () => {
       expect(annotations[0].line!.end.y).toBe(chartArea.y + chartArea.height);
     });
 
-    it('refline has dashed style by default', () => {
+    it('quantitative refline has round dots by default', () => {
       const spec = makeSpec([{ type: 'refline', y: 20 }]);
       const scales = computeScales(spec, chartArea, spec.data);
       const annotations = computeAnnotations(spec, {
@@ -64,7 +64,11 @@ describe('computeAnnotations', () => {
         measure: annotationMeasureForTest,
       });
 
-      expect(annotations[0].strokeDasharray).toBeDefined();
+      expect(annotations[0]).toMatchObject({
+        strokeDasharray: '0.1 3.4',
+        strokeWidth: 1.4,
+        strokeLinecap: 'round',
+      });
     });
 
     it('refline label defaults to fontSize 12', () => {

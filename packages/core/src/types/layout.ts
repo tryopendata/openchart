@@ -769,6 +769,10 @@ export interface ResolvedLabel {
     targetLabel?: Rect;
     /** Fixed label attachment for outside-reference gutter leaders; retained during animation. */
     labelAttachment?: 'left-center';
+    /** Midlines relative to the callout bounds and the edge used for vertical leaders. */
+    textAttach?: { first: number; last: number; edge: 'start' | 'end' | 'middle' };
+    /** Recompute straight or curved geometry after moving the label. */
+    autoStyle?: true;
     /** Connector line color. */
     stroke: string;
     /** Connector style: straight line, curved arrow, or vertical drop-line through the data point. */
@@ -823,6 +827,12 @@ export interface ResolvedAnnotation {
   stroke?: string;
   /** Opacity. */
   opacity?: number;
+  /** Round caps form the dots on a dotted reference line. */
+  strokeLinecap?: 'round';
+  /** Pattern to draw instead of a flat range fill. */
+  fillPattern?: 'hatch';
+  /** Center of the numbered disc for a demoted callout. */
+  footnote?: Point;
   /** Line dash pattern for reflines. */
   strokeDasharray?: string;
   /** Stroke width. */

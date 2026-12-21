@@ -90,7 +90,10 @@ describe('wrapped annotation notes', () => {
       expect(layout.dimensions.height - baseline.dimensions.height).toBeCloseTo(band);
     } else {
       expect(layout.dimensions.height).toBe(500);
-      expect(baseline.area.height - layout.area.height).toBeCloseTo(band);
+      const lines = notes.reduce((n, note) => n + note.lines!.length, 0);
+      expect(baseline.area.height - layout.area.height).toBeCloseTo(
+        lines * layout.theme.fonts.sizes.small * 1.3 + 4,
+      );
     }
   });
 });

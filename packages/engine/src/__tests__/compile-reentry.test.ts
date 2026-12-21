@@ -168,12 +168,16 @@ describe('single-pass compile', () => {
 });
 
 describe('note overflow without re-entry', () => {
-  // A host measure whose wrapping is not monotone in the note ordinal: note 2
-  // wraps far wider than the widest-ordinal capacity predicted.
-  const measureText = (text: string, fontSize: number) => ({
-    width: text.startsWith('2. ') && text.length > 3 ? 10_000 : text.length * fontSize * 0.55,
-    height: fontSize,
-  });
+  // Ordinals now occupy a fixed column. Simulate a font loading after the
+  // reserve was measured so the same body needs more lines when rendered.
+  function changingMetrics() {
+    let loaded = false;
+    return (text: string, fontSize: number) => {
+      const wider = loaded && text.includes(' ');
+      if (text.includes('number 5')) loaded = true;
+      return { width: text.length * fontSize * (wider ? 1.8 : 0.55), height: fontSize };
+    };
+  }
   const crowded: ChartSpec = {
     ...annotated,
     data: Array.from({ length: 8 }, (_, x) => ({ x, y: x % 3 })),
@@ -186,19 +190,23 @@ describe('note overflow without re-entry', () => {
   };
 
   it('grows the figure by the overflow when notes sit outside the budget', () => {
-    const layout = compileChart(crowded, { width: 200, height: 340, measureText });
+    const layout = compileChart(crowded, {
+      width: 200,
+      height: 500,
+      measureText: changingMetrics(),
+    });
     expect(entries.count).toBe(1);
     expect(layout.chrome.footnotes?.length ?? 0).toBeGreaterThan(1);
     const band = layout.chrome.noteBandHeight!;
     const monotone = compileChart(crowded, {
       width: 200,
-      height: 340,
+      height: 500,
       measureText: (text, fontSize) => ({ width: text.length * fontSize * 0.55, height: fontSize }),
     });
     // The overflow grew only the figure; the plot stayed where the reserve put it.
     expect(band).toBeGreaterThan(monotone.chrome.noteBandHeight!);
     expect(layout.area).toEqual(monotone.area);
-    expect(layout.dimensions.height).toBeCloseTo(340 + band, 8);
+    expect(layout.dimensions.height).toBeCloseTo(500 + band, 8);
     expect(layout.chrome.grownHeight).toBeCloseTo(band, 8);
   });
 
@@ -206,10 +214,15 @@ describe('note overflow without re-entry', () => {
     const diagnostics: string[] = [];
     const layout = compileChart(
       { ...crowded, chromeLayout: 'subtract' },
-      { width: 200, height: 340, measureText, onDiagnostic: (d) => diagnostics.push(d.code) },
+      {
+        width: 200,
+        height: 500,
+        measureText: changingMetrics(),
+        onDiagnostic: (d) => diagnostics.push(d.code),
+      },
     );
     expect(entries.count).toBe(1);
-    expect(layout.dimensions.height).toBe(340);
+    expect(layout.dimensions.height).toBe(500);
     expect(layout.area.height).toBeGreaterThan(0);
     expect(diagnostics).toContain('layout.note-capacity');
   });
@@ -219,12 +232,12 @@ describe('note overflow without re-entry', () => {
     const diagnostics: string[] = [];
     const layout = compileLayer({ layer: [leaf], annotations } as LayerSpec, {
       width: 200,
-      height: 340,
-      measureText,
+      height: 500,
+      measureText: changingMetrics(),
       chromeLayout: 'subtract',
       onDiagnostic: (d) => diagnostics.push(d.code),
     });
-    expect(layout.dimensions.height).toBe(340);
+    expect(layout.dimensions.height).toBe(500);
     expect(layout.area.height).toBeGreaterThan(0);
     expect(diagnostics.filter((code) => code === 'layout.note-capacity')).toHaveLength(1);
   });

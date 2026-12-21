@@ -227,7 +227,7 @@ it('preserves names, literal notes, point filters and dates without a chart', ()
           ],
         },
       },
-      { id: 'r', type: 'range', y1: 0, y2: 2, labelAnchor: 'auto' },
+      { id: 'r', type: 'range', y1: 0, y2: 2, labelAnchor: 'auto', fillPattern: 'hatch' },
       { id: 'l', type: 'refline', x: '2024-02-29', strokeDash: [1, 2], labelPlacement: 'outside' },
     ],
     steps: [
@@ -472,6 +472,7 @@ it.each([
   [{ ...literal, fill: 'url(https://invalid.example/)' }, '.fill'],
   [{ ...literal, subtitleFontSize: 0 }, '.subtitleFontSize'],
   [{ ...literal, responsive: 'show' }, '.responsive'],
+  [{ id: 'r', type: 'range', y1: 0, y2: 1, fillPattern: 'auto' }, '.fillPattern'],
   [{ id: 'r', type: 'range' }, ''],
   [{ id: 'r', type: 'range', x1: '2024-04-01' }, '.x2'],
   [{ id: 'r', type: 'range', y1: 2, y2: 1 }, '.y2'],

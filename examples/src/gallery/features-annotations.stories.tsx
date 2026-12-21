@@ -11,18 +11,31 @@
 
 import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
 import { applyEditTransaction } from '@opendata-ai/openchart-core';
-import { Chart } from '@opendata-ai/openchart-react';
+import { Chart, useVizDarkMode, useVizTheme } from '@opendata-ai/openchart-react';
 import { createChart } from '@opendata-ai/openchart-vanilla';
 import { useEffect, useRef, useState } from 'react';
 import { Demo, GalleryPage, Section } from '../components';
 import { nvidiaStock, temperatureAnomaly, usInflation, usPayrolls } from '../data';
 import {
+  annotationBandsSpec,
+  annotationBarsSpec,
+  annotationCompactSpec,
   annotationCrowdedSpec,
   annotationCurveSpecs,
+  annotationEditSpec,
+  annotationEventsSpec,
+  annotationFacetsSpec,
+  annotationForecastSpec,
   annotationGestureSpec,
+  annotationHeroSpec,
+  annotationNoLaneSpec,
   annotationNotesSpecs,
   annotationReferenceDualAxisSpec,
   annotationReferenceSpecs,
+  annotationReferenceStylesSpec,
+  annotationScatterSpec,
+  annotationSeriesSpec,
+  labelGestureSpec,
 } from './features-annotations.demos';
 
 const ACCENT = '#0e7490';
@@ -699,15 +712,39 @@ export const Annotations = () => (
 
 /** Interactive geometry fixture, deliberately outside the visual baseline registry. */
 export function AnnotationGestures() {
+  return <EditableAnnotations initial={annotationGestureSpec} />;
+}
+
+export function AnnotationLabelGestures() {
+  const [revision, reset] = useState(0);
+  return (
+    <>
+      <EditableAnnotations key={revision} initial={labelGestureSpec} />
+      <button type="button" onClick={() => reset((value) => value + 1)}>
+        Reset
+      </button>
+    </>
+  );
+}
+
+function EditableAnnotations({ initial }: { initial: ChartSpec }) {
+  const theme = useVizTheme();
+  const darkMode = useVizDarkMode();
   const host = useRef<HTMLDivElement>(null);
+  const editor = useRef<ReturnType<typeof createChart> | null>(null);
+  const appearance = useRef({ theme, darkMode });
+  useEffect(() => {
+    appearance.current = { theme, darkMode };
+    editor.current?.setTheme(appearance.current);
+  }, [theme, darkMode]);
   const [count, setCount] = useState(0);
   useEffect(() => {
     if (!host.current) return;
-    let spec = structuredClone(annotationGestureSpec);
+    let spec = structuredClone(initial);
     let revision = 0;
     const chart = createChart(host.current, spec, {
       interaction: 'edit',
-      darkMode: 'auto',
+      ...appearance.current,
       revision,
       onEdit: (tx) => {
         const result = applyEditTransaction(spec, tx);
@@ -718,6 +755,7 @@ export function AnnotationGestures() {
         chart.update(spec, { revision });
       },
     });
+    editor.current = chart;
     const replace = () => {
       spec = structuredClone(spec);
       chart.update(spec, { revision: ++revision });
@@ -735,9 +773,10 @@ export function AnnotationGestures() {
       host.current?.removeEventListener('fixture-replace', replace);
       host.current?.removeEventListener('fixture-export', exportSVG);
       host.current?.removeEventListener('fixture-layout', expose);
+      editor.current = null;
       chart.destroy();
     };
-  }, []);
+  }, [initial]);
   return (
     <div style={{ paddingTop: 56 }}>
       <div
@@ -762,10 +801,12 @@ function AnnotationInvariantChart({
   testId?: string;
   renderer?: 'svg' | 'canvas';
 }) {
+  const theme = useVizTheme();
+  const darkMode = useVizDarkMode();
   const host = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = host.current!;
-    const chart = createChart(node, spec, { renderer, darkMode: 'auto' });
+    const chart = createChart(node, spec, { renderer, darkMode, theme });
     // A fixed plot budget can render a taller grow-mode figure. Keep the next
     // example below the actual SVG while leaving the authored budget unchanged.
     const spaceFigure = () => {
@@ -798,7 +839,7 @@ function AnnotationInvariantChart({
       node.removeEventListener('fixture-export', exportSVG);
       chart.destroy();
     };
-  }, [spec, renderer]);
+  }, [spec, renderer, darkMode, theme]);
   return <div ref={host} data-testid={testId} style={{ height }} />;
 }
 export function AnnotationCurves() {
@@ -906,6 +947,118 @@ export function AnnotationNotesSizing() {
         height="auto"
         testId="annotation-auto-height"
       />
+    </div>
+  );
+}
+
+export function AnnotationHero() {
+  return (
+    <div style={{ maxWidth: 760, margin: '0 auto' }}>
+      <AnnotationInvariantChart spec={annotationHeroSpec} testId="annotation-hero" height={440} />
+    </div>
+  );
+}
+
+function AnnotationExample({
+  spec,
+  height = 400,
+  width = 760,
+  dark = false,
+}: {
+  spec: ChartSpec;
+  height?: number | string;
+  width?: number;
+  dark?: boolean;
+}) {
+  return (
+    <div style={{ maxWidth: width, margin: '0 auto', paddingTop: 56 }}>
+      <div style={{ height, background: dark ? '#09090b' : undefined }}>
+        <Chart spec={spec} darkMode={dark ? 'force' : undefined} />
+      </div>
+    </div>
+  );
+}
+
+export function AnnotationReferenceStyles() {
+  return <AnnotationExample spec={annotationReferenceStylesSpec} />;
+}
+
+export function AnnotationEvents() {
+  return <AnnotationExample spec={annotationEventsSpec} />;
+}
+
+export function AnnotationForecast() {
+  return <AnnotationExample spec={annotationForecastSpec} />;
+}
+
+export function AnnotationBands() {
+  return <AnnotationExample spec={annotationBandsSpec} />;
+}
+
+export function AnnotationDark() {
+  return <AnnotationExample spec={annotationHeroSpec} dark height={440} />;
+}
+
+export function AnnotationSeries() {
+  return <AnnotationExample spec={annotationSeriesSpec} height={460} />;
+}
+
+export function AnnotationBars() {
+  return <AnnotationExample spec={annotationBarsSpec} height={340} />;
+}
+
+export function AnnotationScatter() {
+  return <AnnotationExample spec={annotationScatterSpec} height={440} />;
+}
+
+export function AnnotationFacets() {
+  // The two panels stack on narrow screens. Leave room for the lower axis and source.
+  return (
+    <AnnotationExample spec={annotationFacetsSpec} height="clamp(400px, 980px - 100vw, 560px)" />
+  );
+}
+
+export function AnnotationNoLane() {
+  // The dashboard tile leaves too little height for a lane above the plot.
+  return <AnnotationExample spec={annotationNoLaneSpec} height={140} />;
+}
+
+export function AnnotationCompact() {
+  return <AnnotationExample spec={annotationCompactSpec} width={360} height={440} />;
+}
+
+export function AnnotationEdit() {
+  const [spec, setSpec] = useState(annotationEditSpec);
+  return (
+    <div style={{ maxWidth: 760, margin: '0 auto', paddingTop: 56 }}>
+      <div style={{ height: 400 }}>
+        <Chart
+          spec={spec}
+          interaction="edit"
+          onEdit={(transaction) => {
+            const result = applyEditTransaction(spec, transaction);
+            if (!result.ok) throw new Error(result.error.reason);
+            setSpec(result.spec);
+          }}
+        />
+      </div>
+      <button
+        type="button"
+        style={{
+          margin: '12px 16px',
+          padding: '6px 12px',
+          font: '500 13px system-ui',
+          border: '1px solid currentColor',
+          borderRadius: 5,
+          background: 'transparent',
+          color: 'inherit',
+          opacity: spec === annotationEditSpec ? 0.55 : 1,
+        }}
+        disabled={spec === annotationEditSpec}
+        onClick={() => setSpec(annotationEditSpec)}
+      >
+        Reset placement
+      </button>
     </div>
   );
 }

@@ -1,3 +1,4 @@
+/** Sample resolved annotation positions during data updates. */
 import type { Point, ResolvedAnnotation } from '@opendata-ai/openchart-core';
 import { refreshConnector } from './geometry';
 import { markerClearance } from './resolve-text';
@@ -15,16 +16,20 @@ export function interpolateAnnotationGeometry(
     y: a.y + (b.y - a.y) * t,
   });
   if (before.label && result.label) {
-    const pos = point(before.label, result.label);
-    const dx = pos.x - result.label.x;
-    const dy = pos.y - result.label.y;
-    result.label.x = pos.x;
-    result.label.y = pos.y;
+    // The same ink can change SVG anchors when a label flips at a plot edge.
+    const flip = before.label.style.textAnchor !== result.label.style.textAnchor;
+    const start = flip && before.bounds && result.bounds ? before.bounds : before.label;
+    const end = flip && before.bounds && result.bounds ? result.bounds : result.label;
+    const dx = (start.x - end.x) * (1 - t);
+    const dy = (start.y - end.y) * (1 - t);
+    result.label.x += dx;
+    result.label.y += dy;
     if (result.label.bounds) {
       result.label.bounds.x += dx;
       result.label.bounds.y += dy;
     }
-    if (result.bounds) {
+    // Without a subtitle the block and the label can share a single rectangle.
+    if (result.bounds && result.bounds !== result.label.bounds) {
       result.bounds.x += dx;
       result.bounds.y += dy;
     }
@@ -33,7 +38,11 @@ export function interpolateAnnotationGeometry(
       result.subtitle.y += dy;
     }
   }
-  if (before.dot && result.dot) Object.assign(result.dot, point(before.dot, result.dot));
+  if (before.footnote && result.footnote) result.footnote = point(before.footnote, result.footnote);
+  if (before.dot && result.dot) {
+    Object.assign(result.dot, point(before.dot, result.dot));
+    result.dot.radius = before.dot.radius + (result.dot.radius - before.dot.radius) * t;
+  }
   if (before.line && result.line) {
     result.line.start = point(before.line.start, result.line.start);
     result.line.end = point(before.line.end, result.line.end);

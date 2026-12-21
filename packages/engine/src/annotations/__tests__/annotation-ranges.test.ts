@@ -543,6 +543,7 @@ describe('computeAnnotations', () => {
           x1: '2020-01-01',
           x2: '2021-01-01',
           label: 'Not shifted',
+          labelAnchor: 'top',
         },
       ]);
       const scales = computeScales(spec, chartArea, spec.data);

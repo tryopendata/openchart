@@ -120,11 +120,12 @@ describe('top reference lane: plot height steps down by at most one capped row',
   it('keeps authored chrome at 358x400: the lane yields first', () => {
     const { layout, budget } = compile(overflowSpec, 358, 400);
     expect(layout.chrome.subtitle).toBeDefined();
-    // One row (2017 + 2022) fits the 25% share; the 2020 label falls back
-    // inside the plot, clear of the lane above it.
-    expect(budget.reference.rows.map((r) => r.members)).toEqual([[0, 2]]);
-    const fallback = verticalLabels(layout).find((a) => a.specIndex === 1)!;
-    expect(fallback.bounds!.y).toBeGreaterThanOrEqual(layout.area.y);
+    // Three unwrapped rows fit in the quarter-height cap.
+    expect(budget.reference.rows.map((r) => r.members)).toEqual([[0], [1], [2]]);
+    for (const rule of verticalLabels(layout)) {
+      expect(rule.bounds!.y + rule.bounds!.height).toBeLessThan(layout.area.y);
+      expect(rule.line!.start.y).toBeCloseTo(rule.bounds!.y);
+    }
     expect(budget.degraded).not.toContain('chrome-compact');
     expect(budget.degraded).not.toContain('chrome-hidden');
   });
@@ -132,6 +133,7 @@ describe('top reference lane: plot height steps down by at most one capped row',
 
 describe('top reference lane packing', () => {
   const label = (index: number, width = 80, height = 30): ReferenceLaneLabel => ({
+    kind: 'rule',
     index,
     width,
     height,
@@ -140,51 +142,59 @@ describe('top reference lane packing', () => {
   const container = { x: 0, width: 1000 };
 
   it('shares a row between labels whose extents do not overlap; stacks overlapping ones', () => {
-    const positions = [100, 400, 130, 700];
+    const positions = [10, 400, 40, 700];
     const rows = packReferenceRows(
       [label(0), label(1), label(2, 80, 50), label(3)],
-      (i) => positions[i],
+      (i) => ({ x: positions[i] }),
       plot,
       container,
     );
     // 0, 1 and 3 are far apart; 2 overlaps 0 and opens a second row.
     expect(rows.map((r) => r.members)).toEqual([[0, 1, 3], [2]]);
     expect(rows.map((r) => r.height)).toEqual([30, 50]);
-    expect(referenceLaneHeights(rows)).toEqual([30 + 8 + 24, 30 + 8 + 50 + 8 + 24]);
+    expect(referenceLaneHeights(rows)).toEqual([30 + 8 + 8, 30 + 8 + 50 + 8 + 8]);
   });
 
   it('is deterministic and keeps source order within rows', () => {
     const labels = [label(0), label(1), label(2), label(3)];
-    const xOf = (i: number) => [500, 100, 520, 300][i];
+    const xOf = (i: number) => ({ x: [500, 100, 512, 300][i] });
     const first = packReferenceRows(labels, xOf, plot, container);
     expect(packReferenceRows(labels, xOf, plot, container)).toEqual(first);
-    expect(first.map((r) => r.members)).toEqual([[0, 1, 3], [2]]);
+    expect(first).toEqual([
+      {
+        members: [0, 1, 2, 3],
+        height: 30,
+        sides: { 0: 'end', 1: 'start', 2: 'start', 3: 'start' },
+      },
+    ]);
   });
 
   it('gives each label its own row without rule positions, and skips unresolved rules', () => {
     expect(packReferenceRows([label(0), label(1)]).map((r) => r.members)).toEqual([[0], [1]]);
     expect(
-      packReferenceRows([label(0), label(1)], (i) => (i === 0 ? null : 50), plot, container).map(
-        (r) => r.members,
-      ),
+      packReferenceRows(
+        [label(0), label(1)],
+        (i) => (i === 0 ? null : { x: 50 }),
+        plot,
+        container,
+      ).map((r) => r.members),
     ).toEqual([[1]]);
   });
 
-  it('places non-overlapping labels on one row in a compiled chart', () => {
+  it('stacks long labels at their full width in a narrow figure', () => {
     const { layout, budget } = compile(overflowSpec, 358, 800);
-    const [first, second, third] = verticalLabels(layout);
-    // 2017 and 2022 sit far enough apart to share the first row; 2020 overlaps both.
-    expect(budget.reference.rows.map((r) => r.members)).toEqual([[0, 2], [1]]);
-    expect(first.bounds!.y).toBeCloseTo(third.bounds!.y);
-    expect(second.bounds!.y).toBeGreaterThan(first.bounds!.y + first.bounds!.height);
-    expect(first.bounds!.x + first.bounds!.width).toBeLessThanOrEqual(third.bounds!.x);
-    for (const a of [first, second, third])
-      expect(a.bounds!.y + a.bounds!.height).toBeLessThanOrEqual(layout.area.y);
+    const labels = verticalLabels(layout);
+    expect(budget.reference.rows.map((r) => r.members)).toEqual([[0], [1], [2]]);
+    for (const [i, rule] of labels.entries()) {
+      expect(rule.bounds!.y).toBeCloseTo(labels[0].bounds!.y + i * 23.6);
+      expect(rule.bounds!.y + rule.bounds!.height).toBeLessThan(layout.area.y);
+      expect(rule.label!.lines).toBeUndefined();
+    }
   });
 });
 
 describe('top reference lane cap', () => {
-  // Rules close together overlap, so each label needs its own row.
+  // Multiple long labels compete for the same rows.
   const crowded: ChartSpec = {
     mark: 'point',
     data: [
@@ -207,15 +217,21 @@ describe('top reference lane cap', () => {
   };
 
   it('admits rows up to the share cap; excess labels fall back inside with one warning', () => {
-    const { layout, warnings, budget } = compile(crowded, 640, 500);
+    // Two labels can now share a row. Ten events need five rows, one beyond the cap.
+    const annotations = [...crowded.annotations!, ...crowded.annotations!];
+    const { layout, warnings, budget } = compile({ ...crowded, annotations }, 640, 500);
     expect(budget.reference.top).toBeLessThanOrEqual(500 * REFERENCE_LANE_SHARE_MAX);
+    expect(budget.reference.rows.map((row) => row.members)).toEqual([
+      [0, 1],
+      [2, 3],
+      [4, 5],
+      [6, 7],
+    ]);
     const admitted = new Set(budget.reference.rows.flatMap((r) => r.members));
-    expect(admitted.size).toBeGreaterThan(0);
-    expect(admitted.size).toBeLessThan(5);
     const labels = verticalLabels(layout);
     const lane = labels.filter((a) => admitted.has(a.specIndex!));
     const titleBottom = layout.chrome.subtitle!.y + layout.chrome.subtitle!.style.fontSize;
-    expect(labels).toHaveLength(5);
+    expect(labels.map((a) => a.specIndex)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
     for (const a of labels) {
       const b = a.bounds!;
       if (admitted.has(a.specIndex!)) {
@@ -227,7 +243,7 @@ describe('top reference lane cap', () => {
       expect(b.y).toBeGreaterThan(titleBottom);
       expect(b.y).toBeGreaterThanOrEqual(layout.area.y);
       expect(b.y + b.height).toBeLessThanOrEqual(layout.area.y + layout.area.height + 1e-9);
-      expect(lane).toHaveLength(2);
+      expect(a.label!.y).toBeCloseTo(layout.area.y + 16);
       for (const other of lane) {
         const o = other.bounds!;
         const overlaps =
@@ -316,7 +332,7 @@ describe('facet reference lane cap', () => {
     return { rows, top, bottom };
   };
 
-  // Each wrapped label is 62px tall, so a lane row costs 94px (one) to 374px (all five).
+  // The five single-line rows cost 31.6px through 126px including padding.
   it.each([
     500, 1000, 1800,
   ])('caps each panel lane at the share of its grid row at 640x%s', (height) => {
@@ -335,13 +351,15 @@ describe('facet reference lane cap', () => {
         typeof compileChart
       >);
       const above = lane.filter((a) => a.bounds!.y + a.bounds!.height <= panel.area.y);
-      expect(above.length).toBeLessThan(5);
-      if (height > 500) expect(above.length).toBeGreaterThan(0);
-      else expect(above).toHaveLength(0);
+      expect(above.map((a) => a.specIndex)).toEqual(
+        height === 500 ? [0] : height === 1000 ? [0, 1, 2] : [0, 1, 2, 3, 4],
+      );
       expect(lane).toHaveLength(5);
       for (const a of lane) expect(a.bounds!.y).toBeGreaterThan(panel.header.y);
     }
-    expect(laneWarnings(warnings).length).toBeGreaterThan(0);
+    expect(laneWarnings(warnings)).toEqual(
+      height === 1800 ? [] : [expect.stringContaining('available lane')],
+    );
   });
 
   it('admits every row once the figure is tall enough, without a warning', () => {
@@ -373,7 +391,7 @@ describe('facet reference lane cap', () => {
 });
 
 describe('facet grid lane admission', () => {
-  // Five labels of `height` px: lane heights height + 32, then + height + 8 per row.
+  // Five labels of `height` px: lane heights height + 16, then + height + 8 per row.
   const grid = (height: number, labelHeight = 40) =>
     computeFacetGrid(
       ['A', 'B'],
@@ -384,31 +402,36 @@ describe('facet grid lane admission', () => {
         measure: () => ({
           ...NO_REFERENCE_RESERVE,
           labelWidth: 80,
-          labels: [0, 1, 2, 3, 4].map((index) => ({ index, width: 80, height: labelHeight })),
+          labels: [0, 1, 2, 3, 4].map((index) => ({
+            kind: 'rule' as const,
+            index,
+            width: 80,
+            height: labelHeight,
+          })),
         }),
         innerAxisWidth: 0,
       },
     );
 
   it('admits the leading rows that fit the share of the grid row', () => {
-    // One grid row of 600px: the cap is 150px, so the first two rows (72, 120) fit.
+    // One grid row of 600px: the cap is 150px, so the first two rows (56, 104) fit.
     const { panels } = grid(600);
     expect(panels).toHaveLength(2);
     for (const panel of panels) {
       expect(panel.referenceReserve!.rows.map((r) => r.members)).toEqual([[0], [1]]);
-      expect(panel.area.y - panel.referenceContainer!.y).toBe(120);
-      expect(panel.referenceReserve!.rows[0].above).toBe(120);
+      expect(panel.area.y - panel.referenceContainer!.y).toBeCloseTo(104);
+      expect(panel.referenceReserve!.rows[0].above).toBeCloseTo(104);
     }
   });
 
   it('measures a short grid at the height it grows to', () => {
     // Too short for the panel minimum: the lane is what fits a minimum-height
-    // row (20 + 100 + 24 + lane, lane <= 25%): 10px labels give 42 (fits 46.5),
-    // then 60 (over 51). minimumHeight includes it, and the grown grid agrees.
+    // row (20 + 100 + lane). A 26px row fits, two rows at 44px exceed 25%.
+    // The minimum height includes the admitted lane, and the grown grid agrees.
     // The one row's 24px axis band hangs below the grid area, outside it.
     const { panels, minimumHeight } = grid(100, 10);
     expect(panels[0].referenceReserve!.rows.map((r) => r.members)).toEqual([[0]]);
-    expect(minimumHeight).toBeCloseTo(20 + 100 + 42);
+    expect(minimumHeight).toBeCloseTo(20 + 100 + 26);
     const grown = grid(minimumHeight!, 10);
     expect(grown.panels[0].area.height).toBeCloseTo(100);
     expect(grown.panels[0].referenceReserve!.rows.map((r) => r.members)).toEqual([[0]]);
@@ -440,4 +463,18 @@ describe('right reference lane edge inset', () => {
     expect(width - (b.x + b.width)).toBeGreaterThanOrEqual(pad - 1e-9);
     expect(width - (b.x + b.width)).toBeLessThan(pad + 1);
   });
+});
+
+it('shares a row at the band edge and reserves exactly twelve pixels of inside padding', () => {
+  const labels: ReferenceLaneLabel[] = [
+    { kind: 'band', index: 0, width: 80, height: 16 },
+    { kind: 'rule', index: 1, width: 80, height: 16 },
+    { kind: 'band', index: 2, width: 80, height: 16 },
+    { kind: 'band', index: 3, width: 80, height: 16 },
+  ];
+  const edges = [{ x: 191, x2: 100 }, { x: 110 }, { x: 400, x2: 492 }, { x: 180, x2: 210 }];
+  expect(packReferenceRows(labels, (i) => edges[i], { x: 0 }, { x: 0, width: 640 })).toEqual([
+    { members: [0], height: 16, sides: { 0: 'start' } },
+    { members: [1, 3], height: 16, sides: { 1: 'end', 3: 'start' } },
+  ]);
 });

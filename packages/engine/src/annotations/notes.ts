@@ -17,17 +17,20 @@ export function wrapAnnotationNotes(
 ): AnnotationFootnote[] {
   const size = theme.fonts.sizes.small;
   const weight = theme.fonts.weights.normal;
-  const maxWidth = Math.max(1, width - 2 * theme.spacing.padding);
+  // Leave room on every line for the 16px disc and its gap. Keep the ordinal
+  // in the public text and rich runs for non-graphical consumers.
+  const maxWidth = Math.max(1, width - 2 * theme.spacing.padding - 22);
   const measure = (text: string, style: { fontSize: number; fontWeight?: number | string }) =>
     measureText?.(text, style.fontSize, Number(style.fontWeight) || weight, undefined, 'normal')
       .width ?? estimateTextWidth(text, style.fontSize, Number(style.fontWeight) || weight);
   return notes.map((note) => {
     const lines = wrapAnnotationText(
-      `${note.index}. ${note.text}${note.subtitle ? `\n${note.subtitle}` : ''}`,
+      `${note.text}${note.subtitle ? `\n${note.subtitle}` : ''}`,
       maxWidth,
       { fontSize: size, fontWeight: weight },
       measure,
     );
+    lines[0] = `${note.index}. ${lines[0] ?? ''}`;
     return { ...note, lines, spans: lines.map(parseAnnotationSpans) };
   });
 }
@@ -56,20 +59,9 @@ export function annotationNoteCapacity(
         ]
       : [],
   );
-  // Reserve the widest source ordinal so placement and drag changes cannot
-  // change capacity, including with proportional numeral fonts.
-  const size = theme.fonts.sizes.small;
-  const weight = theme.fonts.weights.normal;
-  const measure = (text: string) =>
-    measureText?.(text, size, weight, undefined, 'normal').width ??
-    estimateTextWidth(text, size, weight);
-  let widestIndex = 1;
-  for (let index = 2; index <= texts.length; index++) {
-    if (measure(`${index}. `) > measure(`${widestIndex}. `)) widestIndex = index;
-  }
   return annotationNoteLineCount(
     wrapAnnotationNotes(
-      texts.map((note) => ({ ...note, index: widestIndex })),
+      texts.map((note, i) => ({ ...note, index: i + 1 })),
       width,
       theme,
       measureText,

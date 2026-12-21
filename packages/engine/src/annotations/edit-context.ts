@@ -1,17 +1,25 @@
 /** Frozen, engine-owned geometry for a single annotation editing gesture. */
 import type {
+  AnnotationOffset,
   ChartLayout,
   ElementRef,
   Rect,
   ResolvedAnnotation,
   TextAnnotation,
 } from '@opendata-ai/openchart-core';
-import { annotationSource } from '@opendata-ai/openchart-core';
+import { activeAnnotationSource } from '@opendata-ai/openchart-core/internal';
 import { clampAnnotationsToBounds } from './collisions';
 import type { AnnotationContext } from './compute';
 import { refreshConnector } from './geometry';
 import { moveAnnotationBy } from './move';
-import { markerClearance, resolveTextAnnotation, textConnectorSeed } from './resolve-text';
+import {
+  markerClearance,
+  resolveDot,
+  resolveTextAnnotation,
+  textConnectorSeed,
+} from './resolve-text';
+import { adoptPointMarker } from './series-marker';
+import { footnotePosition } from './thinning';
 
 // Keep measurement functions and scales out of serializable public layout objects.
 // Each compiled annotation owns the exact inputs which produced its geometry.
@@ -31,6 +39,7 @@ interface Entry {
   ref: Extract<ElementRef, { type: 'annotation' }>;
   resolved: ResolvedAnnotation;
   base: ResolvedAnnotation;
+  defaultDot: boolean;
   connectorSeed?: NonNullable<ResolvedAnnotation['label']>['connector'];
   anchor: 'left' | 'right';
   context: AnnotationContext;
@@ -47,7 +56,7 @@ export function createAnnotationEditContext(
   layout: ChartLayout,
   spec: unknown,
 ): AnnotationEditContext {
-  const source = annotationSource(spec);
+  const source = activeAnnotationSource(spec, layout.dimensions.width);
   const entries: Entry[] = [];
   const panels = layout.facet
     ? layout.facet.panels.map((p) => ({ annotations: p.annotations, facet: p.key }))
@@ -71,6 +80,7 @@ export function createAnnotationEditContext(
         context.measure,
         context.fontFamily,
         context.colors,
+        context,
       );
       if (!base) continue;
       entries.push({
@@ -84,7 +94,9 @@ export function createAnnotationEditContext(
         resolved: structuredClone(resolved),
         base,
         anchor,
+        defaultDot: metadata.authored.dot === undefined,
         connectorSeed: textConnectorSeed(
+          resolved,
           metadata.authored,
           context.scales,
           context.isDark,
@@ -118,6 +130,30 @@ function entryFor(ctx: AnnotationEditContext, ref: ElementRef): Entry {
   if (matches.length !== 1)
     throw new Error('Annotation reference is missing or ambiguous in this edit context');
   return matches[0];
+}
+
+/** Measure the dropped block against the plot and anchor used after pinning. */
+export function inverseReferenceOffset(
+  layout: ChartLayout,
+  pinned: ChartLayout,
+  ref: ElementRef,
+  delta: AnnotationOffset,
+): AnnotationOffset | undefined {
+  if (ref.type !== 'annotation') return;
+  const bounds = (chart: ChartLayout) => {
+    const annotations =
+      ref.facetInstance === undefined
+        ? chart.annotations
+        : chart.facet?.panels.find((panel) => panel.key === ref.facetInstance)?.annotations;
+    return annotations?.find((annotation) => annotation.specIndex === ref.index)?.bounds;
+  };
+  const start = bounds(layout);
+  const base = bounds(pinned);
+  if (!start || !base) return;
+  return {
+    dx: Math.round((start.x - base.x + (delta.dx ?? 0)) * 1e10) / 1e10,
+    dy: Math.round((start.y - base.y + (delta.dy ?? 0)) * 1e10) / 1e10,
+  };
 }
 
 /** Convert the rendered block box to an explicit placement, preserving its alignment. */
@@ -157,6 +193,7 @@ export function previewAnnotationMove(
     context.measure,
     context.topBound,
   );
+  if (annotation.footnote) annotation.footnote = footnotePosition(annotation, context.chartArea);
   return annotation;
 }
 
@@ -168,14 +205,20 @@ export function previewConnectorBend(
 ): ResolvedAnnotation {
   if (!Number.isFinite(bend) || bend < -1 || bend > 1)
     throw new RangeError('Connector bend must be between -1 and 1');
-  const annotation = structuredClone(entryFor(ctx, ref).resolved);
+  const entry = entryFor(ctx, ref);
+  const annotation = structuredClone(entry.resolved);
   const connector = annotation.label?.connector;
-  if (connector?.style === 'curve')
+  if (connector?.style === 'curve') {
+    // Dragging a bend authors a curve, even when the original style was automatic.
+    delete connector.autoStyle;
     annotation.label!.connector = refreshConnector(
       { ...connector, bend },
       annotation.bounds!,
       markerClearance(annotation.dot),
     );
+  }
+  if (annotation.footnote)
+    annotation.footnote = footnotePosition(annotation, entry.context.chartArea);
   return annotation;
 }
 
@@ -198,7 +241,21 @@ export function previewConnectorOffset(
   else {
     connector.endpoint.x += delta.dx;
     connector.endpoint.y += delta.dy;
-    if (annotation.dot) {
+    if (annotation.dot && entry.defaultDot) {
+      const { isDark, colors, pointMarkers } = entry.context;
+      annotation.dot = resolveDot(
+        undefined,
+        true,
+        connector.arrow,
+        connector.endpoint.x,
+        connector.endpoint.y,
+        isDark,
+        connector.stroke,
+        colors,
+        entry.context,
+      );
+      if (annotation.dot) adoptPointMarker(annotation.dot, pointMarkers);
+    } else if (annotation.dot) {
       annotation.dot.x += delta.dx;
       annotation.dot.y += delta.dy;
     }
@@ -208,5 +265,7 @@ export function previewConnectorOffset(
     annotation.bounds!,
     markerClearance(annotation.dot),
   );
+  if (annotation.footnote)
+    annotation.footnote = footnotePosition(annotation, entry.context.chartArea);
   return annotation;
 }

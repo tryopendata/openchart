@@ -40,7 +40,7 @@ export const ROLE_MATCH: Record<EntranceRole, MatchFields> = {
       '.oc-area-interior-label',
     ],
   },
-  annotation: { selectors: ['.oc-annotation'] },
+  annotation: { selectors: ['.oc-annotation', '.oc-annotations-under > rect'] },
   'tilemap-tile': { selectors: ['.oc-tilemap-tile'] },
   'map-feature': { selectors: ['.oc-map-feature'] },
   'map-bulk': {

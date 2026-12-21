@@ -15,8 +15,10 @@ import {
   truncateToWidth,
   wrapText,
 } from '@opendata-ai/openchart-core';
-import { measureChromeRun } from '@opendata-ai/openchart-core/internal';
+import { measureChromeRun, noteLineHeight } from '@opendata-ai/openchart-core/internal';
 import { createRenderContext, type RenderContext } from '../render-context';
+import { resolvedSurface } from '../theme-tokens';
+import { renderNoteDisc } from './annotation-note';
 import { applyTextStyle, createSVGElement, setAttrs, XLINK_NS } from './svg-dom';
 
 /** Return the authored chrome text with its resolved display prefix. */
@@ -255,10 +257,17 @@ export function renderChrome(
   const bandHeight =
     layout.chrome.noteBandHeight ?? computeNoteBandHeight(layout.chrome, layout.theme);
   let noteLine = 0;
+  const small = layout.theme.fonts.sizes.small;
+  const lines = chrome.footnotes?.reduce((n, f) => n + (f.lines?.length ?? 1), 0) ?? 0;
+  const summaries = chrome.seriesSummary?.reduce((n, f) => n + f.lines.length, 0) ?? 0;
+  const space = bandHeight - summaries * small * FOOTNOTE_LINE_HEIGHT - 4;
+  const lineHeight = lines
+    ? Math.min(noteLineHeight(small), Math.max(small * FOOTNOTE_LINE_HEIGHT, space / lines))
+    : 0;
   if (chrome.footnotes && chrome.footnotes.length > 0) {
     const fontSize = layout.theme.fonts.sizes.small;
     const pad = layout.theme.spacing.padding;
-    const lineHeight = fontSize * FOOTNOTE_LINE_HEIGHT;
+
     const style = {
       fontFamily: layout.theme.fonts.family,
       fontSize,
@@ -268,6 +277,12 @@ export function renderChrome(
       textAnchor: 'start' as const,
     };
 
+    const notes = layout.facet?.panels.flatMap((panel) => panel.annotations) ?? layout.annotations;
+    const ink = new Map(
+      notes
+        .filter((note) => note.footnoteIndex !== undefined)
+        .map((note) => [note.footnoteIndex, note.label?.style.fill]),
+    );
     const list = createSVGElement('g', ctx.factory);
     list.setAttribute('role', 'list');
     list.setAttribute('aria-label', 'Annotation notes, in source order');
@@ -279,7 +294,7 @@ export function renderChrome(
         layout.theme.spacing.chartToFooter +
         textAscent(fontSize) +
         noteLine * lineHeight;
-      const el = createSVGElement('text', ctx.factory);
+      const el = createSVGElement('g', ctx.factory);
       el.setAttribute('class', 'oc-footnotes');
       el.setAttribute('role', 'listitem');
       if (interactive && !layout.a11y.hidden) el.setAttribute('tabindex', '0');
@@ -289,29 +304,46 @@ export function renderChrome(
       );
       if (f.specIndex !== undefined) el.setAttribute('data-note-spec-index', String(f.specIndex));
       if (f.id !== undefined) el.setAttribute('data-note-id', f.id);
-      setAttrs(el, { x: pad, y });
-      applyTextStyle(el, style);
+      renderNoteDisc(
+        el,
+        { x: pad + 8, y: y - fontSize * 0.35 },
+        f.index,
+        ink.get(f.index) ?? layout.theme.colors.annotationLabel,
+        resolvedSurface(layout.theme),
+        style.fontFamily,
+        ctx,
+        false,
+        Math.min(8, (lineHeight - Math.min(2, lineHeight / 2)) / 2),
+      );
+      const body = createSVGElement('text', ctx.factory);
+      const x = pad + 22;
+      setAttrs(body, { class: 'oc-footnote-body', x, y });
+      applyTextStyle(body, style);
+      el.appendChild(body);
+      const prefix = `${f.index}. `;
+      const bodyText = (text: string) =>
+        text.startsWith(prefix) ? text.slice(prefix.length) : text;
       const lines = f.lines ?? [`${f.index}. ${f.text}`];
       lines.forEach((line, index) => {
         const span = createSVGElement('tspan', ctx.factory);
-        setAttrs(span, { x: pad, dy: index === 0 ? 0 : lineHeight });
+        setAttrs(span, { x, dy: index === 0 ? 0 : lineHeight });
         const runs = f.spans?.[index];
         if (runs) {
           for (const run of runs) {
             const part = createSVGElement('tspan', ctx.factory);
             if (run.bold) part.setAttribute('font-weight', '700');
-            part.textContent = run.text;
+            part.textContent = index === 0 && run === runs[0] ? bodyText(run.text) : run.text;
             span.appendChild(part);
           }
-        } else span.textContent = line;
-        el.appendChild(span);
+        } else span.textContent = index === 0 ? bodyText(line) : line;
+        body.appendChild(span);
       });
       noteLine += f.lines?.length ?? 1;
       list.appendChild(el);
     }
   }
 
-  let summaryLine = noteLine;
+  let summaryLine = 0;
   for (const entry of chrome.seriesSummary ?? []) {
     const size = layout.theme.fonts.sizes.small;
     const el = createSVGElement('text', ctx.factory);
@@ -323,6 +355,7 @@ export function renderChrome(
         bottomOffset +
         layout.theme.spacing.chartToFooter +
         textAscent(size) +
+        noteLine * lineHeight +
         summaryLine * size * FOOTNOTE_LINE_HEIGHT,
     });
     applyTextStyle(el, {

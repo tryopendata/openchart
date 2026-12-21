@@ -1,11 +1,11 @@
-/** Batch keyboard nudges for text annotations and range labels. */
+/** Batch keyboard nudges for callouts, range labels and reference labels. */
 import type {
   ChartLayout,
   ElementRef,
   ResolvedAnnotation,
   TextAnnotation,
 } from '@opendata-ai/openchart-core';
-import { annotationSource } from '@opendata-ai/openchart-core';
+import { activeAnnotationSource } from '@opendata-ai/openchart-core/internal';
 import {
   createAnnotationEditContext,
   inverseLabelPlacement,
@@ -32,8 +32,8 @@ function beginNudge(
   svg: SVGElement,
   ref: Extract<ElementRef, { type: 'annotation' }>,
 ): PendingNudge | undefined {
-  const authored = annotationSource(spec).annotations[ref.index];
-  if (authored?.type === 'range') {
+  const authored = activeAnnotationSource(spec, layout.dimensions.width).annotations[ref.index];
+  if (authored?.type === 'range' || authored?.type === 'refline') {
     const label = findElementByRef(svg, ref)?.querySelector<SVGTextElement>('.oc-annotation-label');
     if (!label) return;
     return { gesture: createLabelGesture(label, authored, ref), dx: 0, dy: 0 };

@@ -68,7 +68,7 @@ function nearestSlides(bounds: Rect, spans: Span[]): number[] {
   return [interval.left, interval.right].sort((a, b) => Math.abs(a) - Math.abs(b));
 }
 
-function fitsPlot(bounds: Rect, plot: Rect, dx: number): boolean {
+function fitsInside(bounds: Rect, plot: Rect, dx: number): boolean {
   const x = bounds.x + dx;
   return (
     x >= plot.x &&
@@ -82,7 +82,7 @@ function fitsPlot(bounds: Rect, plot: Rect, dx: number): boolean {
 export function fitRangeLabels(
   annotations: ResolvedAnnotation[],
   sources: Annotation[],
-  { chartArea, obstacles, measure }: AnnotationContext,
+  { chartArea, obstacles, measure, referenceReserve }: AnnotationContext,
 ): void {
   for (const range of annotations) {
     const { label, bounds, rect } = range;
@@ -91,7 +91,8 @@ export function fitRangeLabels(
     if (
       source.type !== 'range' ||
       source.labelOffset !== undefined ||
-      source.labelAnchor !== undefined
+      source.labelAnchor !== undefined ||
+      referenceReserve?.rows.some((row) => row.members.includes(range.specIndex!))
     )
       continue;
     if (!obstacles.some((o) => o.kind === 'line' && detectCollision(bounds, o))) continue;
@@ -103,8 +104,7 @@ export function fitRangeLabels(
     for (const obstacle of obstacles) if (obstacle.kind !== 'line') block(obstacle);
     for (const other of annotations) if (other !== range && other.bounds) block(other.bounds);
     for (const dx of nearestSlides(bounds, spans)) {
-      // Keep the band center under the text, even when the band is very narrow.
-      if (Math.abs(dx) > bounds.width / 2 || !fitsPlot(bounds, chartArea, dx)) continue;
+      if (!fitsInside(bounds, rect, dx) || !fitsInside(bounds, chartArea, dx)) continue;
       moveAnnotationBy(range, label, dx, 0, measure);
       break;
     }

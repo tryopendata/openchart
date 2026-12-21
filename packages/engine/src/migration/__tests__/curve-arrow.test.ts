@@ -21,7 +21,7 @@ const callout = (connector: unknown): TextAnnotation => ({
   x: 5,
   y: 5,
   text: 'Peak',
-  // Authored, so v8 styling materializes nothing else on the callout.
+  // Authored wrapping isolates the arrow and point marker defaults.
   maxWidth: 240,
   offset: { dx: -60, dy: -80 },
   connector: connector as TextAnnotation['connector'],
@@ -62,7 +62,10 @@ describe('migrateSpecV8 curve connector arrows', () => {
   it('keeps an authored arrow: false on an object-form curve', () => {
     const source = chart({ type: 'curve', arrow: false });
     const { spec } = migrateSpecV8(source);
-    expect(spec.annotations?.[1]).toEqual(callout({ type: 'curve', arrow: false }));
+    expect(spec.annotations?.[1]).toEqual({
+      ...callout({ type: 'curve', arrow: false }),
+      dot: true,
+    });
     expect(connectorRepairs(source)).toEqual([]);
     expect(drawnArrow(spec)).toBe(false);
   });
@@ -105,7 +108,10 @@ describe('migrateSpecV8 curve connector arrows', () => {
   ])('leaves %s without an arrow', (_name, connector, styling) => {
     const source = chart(connector);
     const { spec } = migrateSpecV8(source, { styling });
-    expect(spec.annotations?.[1]).toEqual(callout(connector));
+    expect(spec.annotations?.[1]).toEqual({
+      ...callout(connector),
+      ...(styling ? {} : { dot: true }),
+    });
     expect(connectorRepairs(source, styling)).toEqual([]);
     expect(drawnArrow(spec)).toBe(false);
   });

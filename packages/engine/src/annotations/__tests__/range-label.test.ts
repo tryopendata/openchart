@@ -7,9 +7,12 @@ import {
 import { describe, expect, it } from 'vitest';
 import fixtures from '../../../../../scripts/verification/inputs.json';
 import { compileChart } from '../../compile';
+import { layoutAnnotations } from './annotations.test-support';
 
 const chart = fixtures.find((row) => row.id === 'change-over-time/line-series')!.spec as ChartSpec;
 const range = chart.annotations![1] as RangeAnnotation;
+
+const peakBand = { ...range, x1: '2020-11-01', x2: '2024-01-01', label: 'Peak' };
 
 function render(
   change: Partial<RangeAnnotation> = {},
@@ -28,22 +31,26 @@ describe('automatic range labels', () => {
     for (const axisTick of [12, 13, 14]) {
       it(`keeps the 2021 peak legible at ${width}px with ${axisTick}px ticks`, () => {
         for (const dark of [false, true]) {
-          const layout = render({}, width, axisTick, dark);
-          const fixed = render({ labelAnchor: 'top' }, width, axisTick, dark);
+          const layout = render(peakBand, width, axisTick, dark);
+          const fixed = render({ ...peakBand, labelAnchor: 'top' }, width, axisTick, dark);
           const { bounds, label, rect } = layout.annotations[1];
           const peak = layout.marks
             .flatMap((m) => (m.type === 'line' ? m.points : []))
             .reduce((highest, p) => (p.y < highest.y ? p : highest));
           expect(peak.row).toMatchObject({ country: 'China', date: '2021-01-01', gdp: 8.4 });
-          expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(peak.x - 6);
-          expect(bounds!.x).toBeGreaterThanOrEqual(layout.area.x);
-          expect(bounds!.x + bounds!.width).toBeGreaterThan(rect!.x);
-          expect(label).toMatchObject({ text: 'Pandemic', y: rect!.y + 14, visible: true });
-          expect(label!.x).toBeCloseTo(bounds!.x + bounds!.width / 2);
+          expect(bounds!.x).toBeGreaterThanOrEqual(peak.x + 6);
+          expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(rect!.x + rect!.width);
+          expect(label).toMatchObject({
+            text: 'Peak',
+            x: expect.closeTo(bounds!.x),
+            y: expect.closeTo(rect!.y + 16),
+            style: { textAnchor: 'start' },
+            visible: true,
+            bounds,
+          });
           expect(rect).toEqual(fixed.annotations[1].rect);
           expect(layout.annotations[0]).toEqual(fixed.annotations[0]);
           expect(layout.marks).toEqual(fixed.marks);
-          if (width === 680) expect(layout.annotations[1]).toEqual(fixed.annotations[1]);
         }
       });
     }
@@ -59,8 +66,9 @@ describe('automatic range labels', () => {
   ] satisfies Partial<RangeAnnotation>[])('honors an explicit %j over a peak', (change) => {
     const { label, rect } = render(change).annotations[1];
     expect(label).toMatchObject({
-      x: rect!.x + rect!.width / 2 + (change.labelOffset?.dx ?? 0),
-      y: rect!.y + 14 + (change.labelOffset?.dy ?? 0),
+      x: expect.closeTo(rect!.x + rect!.width / 2 + (change.labelOffset?.dx ?? 0)),
+      y: expect.closeTo(rect!.y + 14 + (change.labelOffset?.dy ?? 0)),
+      style: { textAnchor: 'middle', fill: '#27272a' },
       text: 'Pandemic',
     });
   });
@@ -77,9 +85,9 @@ describe('automatic range labels', () => {
   it('uses the measured word and the part of the slope at label height', () => {
     const measured = (width: number) =>
       compileChart(
-        { ...chart, annotations: [{ ...range, label: 'Pandémie' }] },
+        { ...chart, annotations: [{ ...peakBand, x1: '2020-05-01', label: 'Pandémie' }] },
         {
-          width: 320,
+          width: 680,
           height: 460,
           measureText: (text, size, weight) => ({
             width: text === 'Pandémie' ? width : estimateTextWidth(text, size, weight),
@@ -88,52 +96,65 @@ describe('automatic range labels', () => {
         },
       );
     const narrow = measured(30).annotations[0];
-    const center = narrow.rect!.x + narrow.rect!.width / 2;
     // The coarse bucket crosses the word, but the segment itself is clear.
-    expect(narrow.label).toMatchObject({ x: center, text: 'Pandémie' });
+    expect(narrow.label).toMatchObject({ x: expect.closeTo(narrow.rect!.x + 6), text: 'Pandémie' });
     const wide = measured(56);
     const china = wide.marks.find((m) => m.type === 'line' && m.points[0].row.country === 'China');
     if (china?.type !== 'line') throw new Error('Missing China series');
-    const [start, peak] = china.points.slice(2, 4);
+    const [peak, end] = china.points.slice(3, 5);
     const { bounds, label } = wide.annotations[0];
     const bottom = bounds!.y + bounds!.height + 3;
-    const crossing = peak.x - ((peak.x - start.x) * (bottom - peak.y)) / (start.y - peak.y);
+    const crossing = peak.x + ((end.x - peak.x) * (bottom - peak.y)) / (end.y - peak.y);
     expect(bounds!.width).toBe(56);
-    expect(bounds!.x + bounds!.width).toBeCloseTo(crossing - 6, 10);
+    expect(bounds!.x).toBeCloseTo(crossing + 6, 10);
     expect(label).toMatchObject({ text: 'Pandémie', bounds });
   });
 
-  it('slides to the right of an earlier peak when the plot has room', () => {
-    const change = { label: 'COVID', x1: '2021-09-01', x2: '2022-06-01' };
-    const { bounds, rect } = render(change).annotations[1];
-    expect(bounds!.x).toBeGreaterThan(rect!.x + rect!.width / 2 - bounds!.width / 2);
-    expect(bounds!.x).toBeLessThan(rect!.x + rect!.width / 2);
-  });
-
-  it('preserves the original placement when either slide would leave the band behind', () => {
-    const change = { x1: '2020-09-01', x2: '2021-06-01' };
-    expect(render(change).annotations[1]).toEqual(
-      render({ ...change, labelAnchor: 'top' }).annotations[1],
-    );
+  it('keeps the inset when clearing a peak would put the end of the word outside the band', () => {
+    const { rect, bounds, label } = render({ ...peakBand, x2: '2022-10-15' }).annotations[1];
+    const clear = render(peakBand).annotations[1];
+    expect(rect!.width).toBeGreaterThan(bounds!.width + 12);
+    expect(clear.bounds!.x + clear.bounds!.width).toBeGreaterThan(rect!.x + rect!.width);
+    expect(label).toMatchObject({
+      x: expect.closeTo(rect!.x + 6),
+      y: expect.closeTo(rect!.y + 16),
+      text: 'Peak',
+      style: { textAnchor: 'start' },
+      visible: true,
+    });
   });
 
   it('does not trade a collision with a peak for one with another label', () => {
-    const neighbor: RangeAnnotation = { ...range, label: '2019', labelOffset: { dx: -50 } };
+    const neighbor: RangeAnnotation = { ...peakBand, label: '2022', labelAnchor: 'right' };
     const layout = compileChart(
-      { ...chart, annotations: [range, neighbor] },
+      { ...chart, annotations: [peakBand, neighbor] },
       { width: 320, height: 460 },
     );
-    expect(layout.annotations[0].label).toEqual(
-      render({ labelAnchor: 'top' }).annotations[1].label,
-    );
-    expect(layout.annotations[1].label).toEqual(render(neighbor).annotations[1].label);
+    const [blocked, pinned] = layout.annotations;
+    const clear = render(peakBand).annotations[1];
+    expect(clear.bounds!.x + clear.bounds!.width).toBeGreaterThan(pinned.bounds!.x);
+    expect(blocked.label!.x).toBeCloseTo(blocked.rect!.x + 6);
+    expect(pinned.label).toMatchObject({
+      text: '2022',
+      x: expect.closeTo(pinned.rect!.x + pinned.rect!.width - 4),
+      y: expect.closeTo(pinned.rect!.y + 14),
+      style: { textAnchor: 'end', fill: '#27272a' },
+    });
   });
 
-  it('retains the full label at its original position when no slide can fit', () => {
+  it('keeps the full unwrapped label at the inside inset without a lane', () => {
     const label = 'Intervalle '.repeat(10);
-    const layout = render({ label });
-    expect(layout.annotations[1].bounds!.width).toBeGreaterThan(layout.area.width);
-    expect(layout.annotations[1]).toEqual(render({ label, labelAnchor: 'top' }).annotations[1]);
+    const [band] = layoutAnnotations([{ ...range, label }]);
+    expect(band.bounds!.width).toBeGreaterThan(band.rect!.width);
+    expect(band.label).toMatchObject({
+      text: label,
+      visible: true,
+      x: expect.closeTo(band.rect!.x + 6),
+      y: expect.closeTo(band.rect!.y + 16),
+      style: { textAnchor: 'start' },
+    });
+    expect(band.label!.lines).toBeUndefined();
+    expect(band.label!.connector).toBeUndefined();
   });
 });
 
@@ -149,7 +170,7 @@ it('avoids each panel’s own peak without shifting an adjacent clear label', ()
     {
       ...chart,
       data,
-      annotations: [{ ...range, x1: '2020-02-01', x2: '2020-11-01' }],
+      annotations: [peakBand],
       encoding: { ...chart.encoding, row: { field: 'panel', type: 'nominal' } },
     },
     { width: 330, height: 820 },
@@ -159,8 +180,11 @@ it('avoids each panel’s own peak without shifting an adjacent clear label', ()
     .flatMap((m) => (m.type === 'line' ? m.points : []))
     .reduce((p, q) => (p.y < q.y ? p : q));
   const { bounds, label } = a.annotations[0];
-  expect(label?.text).toBe('Pandemic');
-  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(peak.x - 6);
+  expect(label?.text).toBe('Peak');
+  expect(bounds!.x).toBeGreaterThanOrEqual(peak.x + 6);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(
+    a.annotations[0].rect!.x + a.annotations[0].rect!.width,
+  );
   const { label: clear, rect } = b.annotations[0];
-  expect(clear!.x).toBeCloseTo(rect!.x + rect!.width / 2);
+  expect(clear!.x).toBeCloseTo(rect!.x + 6);
 });

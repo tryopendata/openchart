@@ -16,9 +16,9 @@ export function editToTransaction(
   spec: unknown,
   edit: GestureEdit,
   revision?: string | number,
+  source = annotationSource(spec),
 ): EditTransaction | null {
   const root = object(spec) ?? {};
-  const source = annotationSource(spec);
   const ops: EditOp[] = [];
   const set = (path: string, value: unknown, expect?: EditOp['expect']) =>
     ops.push({ op: 'set', path, value, ...(expect ? { expect } : {}) });

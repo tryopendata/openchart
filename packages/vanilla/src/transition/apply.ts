@@ -3,6 +3,7 @@ import { buildArcPath } from '@opendata-ai/openchart-engine';
 import { interpolateAnnotationGeometry } from '@opendata-ai/openchart-engine/internal';
 import { syncNoteTargetGeometry } from '../a11y/graphic-root';
 import { updateAnnotationGeometry } from '../renderers/annotations';
+import { underRange } from '../renderers/range-layer';
 
 import {
   applyCanvasGridlinesState,
@@ -228,7 +229,7 @@ export function applyTweenState(tw: Tween, elapsed: number, clock: TransitionClo
           interpolateAnnotationGeometry(tw.before, tw.after, eased),
           tw.background,
         );
-      } else if (tw.kind === 'enter') {
+      } else if (tw.kind === 'enter' && tw.el.classList.contains('oc-annotation-text')) {
         // Subtle 6px upward settle paired with opacity fade so entering callouts
         // glide into place organically instead of popping flatly.
         const dy = (1 - eased) * 6;
@@ -249,6 +250,7 @@ export function applyTweenState(tw: Tween, elapsed: number, clock: TransitionClo
   if (tw.fromOpacity !== undefined && tw.toOpacity !== undefined) {
     const opacity = String(tw.fromOpacity + (tw.toOpacity - tw.fromOpacity) * eased);
     tw.el.style.opacity = opacity;
+    if (tw.tweenType === 'annotation') syncRangeOpacity(tw.el);
     if (tw.tweenType === 'area' && tw.opacityPeers) {
       for (const el of tw.opacityPeers) el.style.opacity = opacity;
     }
@@ -365,6 +367,7 @@ export function snapTweenToFinal(tw: Tween): void {
 
   if (tw.toOpacity !== undefined) {
     tw.el.style.opacity = String(tw.toOpacity);
+    if (tw.tweenType === 'annotation') syncRangeOpacity(tw.el);
     if (tw.tweenType === 'area' && tw.opacityPeers) {
       for (const el of tw.opacityPeers) el.style.opacity = '';
     }
@@ -374,4 +377,11 @@ export function snapTweenToFinal(tw: Tween): void {
   if (tw.tweenType === 'point' && tw.suppressedOpacity !== undefined) {
     tw.el.setAttribute('opacity', tw.suppressedOpacity);
   }
+}
+
+/** The rectangle and label share the same entrance, even across SVG groups. */
+function syncRangeOpacity(group: SVGElement) {
+  const rect = underRange(group);
+  if (!rect) return;
+  rect.style.opacity = group.style.opacity;
 }

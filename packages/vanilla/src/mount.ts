@@ -1,4 +1,4 @@
-import { annotationSource } from './interactions/edit-transactions';
+import { activeAnnotationSource } from '@opendata-ai/openchart-core/internal';
 import { createPlacementSession } from './interactions/placement';
 import { type ReaderHostEvent, registerReaderHost } from './interactions/reader-arbitration';
 import { wireRowHover } from './interactions/row-hover';
@@ -428,6 +428,7 @@ export function createChart<TData extends DataRow = DataRow>(
       editing,
       spec: () => currentSpec,
       layout: () => currentLayout,
+      pinnedLayout: (spec) => compile(spec, sample(accepted.options, spec), true, undefined, true),
       svg: () => svgElement,
       destroyed: () => destroyed,
     });
@@ -660,7 +661,7 @@ export function createChart<TData extends DataRow = DataRow>(
       );
     }
 
-    const authoredAnnotations = annotationSource(currentSpec);
+    const authoredAnnotations = activeAnnotationSource(currentSpec, currentLayout.dimensions.width);
     const notePath = (index: number) =>
       target?.annotationPaths?.[index] ?? `${authoredAnnotations.path}/${index}`;
     for (const el of svgElement.querySelectorAll('[data-annotation-index]'))
@@ -697,7 +698,7 @@ export function createChart<TData extends DataRow = DataRow>(
         options?.onMarkLeave ||
         options?.onAnnotationClick)
     ) {
-      const specAnnotations = target?.annotations ?? edits.annotations();
+      const specAnnotations = target?.annotations ?? authoredAnnotations.annotations;
       track(wireChartEvents(svgElement, currentLayout, specAnnotations, options));
     }
 
@@ -716,7 +717,7 @@ export function createChart<TData extends DataRow = DataRow>(
       }
     };
 
-    const dragAnnotations = edits.annotations();
+    const dragAnnotations = authoredAnnotations.annotations;
 
     // Wire annotation drag editing
     if (!editSuppressed && editing) {

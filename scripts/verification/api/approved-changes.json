@@ -533,6 +533,10 @@
       "reason": "Expose the v9 document preflight and its opt-in, reversible repair report."
     },
     {
+      "change": "+ @opendata-ai/openchart-engine value migrateSpecV10",
+      "reason": "Repair saved v9 callout offsets once and flag uncertain positions for visual review."
+    },
+    {
       "change": "~ declaration core:GraphEnterPhaseConfig efcea25d4128 -> 69a880b805e9",
       "reason": "Graphs accept boolean stagger only. The migration replaces the previously ignored object with true."
     },
@@ -5351,6 +5355,58 @@
     {
       "change": "+ @opendata-ai/openchart-core/internal value colorChannels",
       "reason": "Share named and HSL color parsing with the graph renderer without a second copy of d3-color."
+    },
+    {
+      "change": "~ declaration core:RangeAnnotation d07fc79020de -> b47cd1ace05a",
+      "reason": "Range annotations accept a hatch fill in charts and sequence companions."
+    },
+    {
+      "change": "~ declaration core:ResolvedAnnotation e4311709501c -> 6fbb92f77b45",
+      "reason": "Renderers receive the resolved rule cap, range pattern and note disc center."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#RangeAnnotation 07b95e8409f7 -> 3526482becd0",
+      "reason": "Range annotations accept a hatch fill in charts and sequence companions."
+    },
+    {
+      "change": "~ declaration core:sequence.schema.json#SequenceAnnotation e59b9592dd59 -> 819dcfcd8c06",
+      "reason": "Range annotations accept a hatch fill in charts and sequence companions."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#RangeAnnotation 07b95e8409f7 -> 3526482becd0",
+      "reason": "Range annotations accept a hatch fill in charts and sequence companions."
+    },
+    {
+      "change": "~ declaration core:ResolvedLabel 84b2edee9289 -> 991995ecf6bb",
+      "reason": "Rebuild automatic leaders from text midlines after a move or transition."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value defaultRangeOpacity",
+      "reason": "Use the same neutral tint and alpha handling during placement and in the committed range."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value inverseReferenceOffset",
+      "reason": "Pin dragged or nudged labels against the plot geometry after releasing their lane."
+    },
+    {
+      "change": "~ declaration engine:refreshConnector 2d9644aa2a4c -> aabd66d66428",
+      "reason": "Preserve a bound SVG leader shape while recomputing its attachment during sequence motion."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value activeAnnotationSource",
+      "reason": "Resolve the same breakpoint annotation overrides for editing, selection and rendering."
+    },
+    {
+      "change": "~ declaration engine:AnnotationContext c32e8f48b556 -> 981528957bda",
+      "reason": "Share plot-local mark geometry and color provenance with annotation resolution."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value measureNoteBand",
+      "reason": "Reserve space for numbered discs without changing unnumbered summary spacing."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value noteLineHeight",
+      "reason": "Use the same minimum disc clearance in SVG and figure measurement."
     },
     {
       "change": "+ @opendata-ai/openchart-core type ChartInput",

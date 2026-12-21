@@ -126,3 +126,83 @@ for (const cancellation of ['Escape', 'pointercancel', 'touchcancel', 'replaceme
     await expect(page.getByTestId('edit-count')).toHaveText('0');
   });
 }
+
+for (const name of ['Launch', 'Target', 'Pilot', 'Review', 'Halfway']) {
+  test(`pin and reset ${name} without moving the dropped label`, async ({ page }) => {
+    await page.setViewportSize({ width: 860, height: 800 });
+    await page.goto('/?story=features--annotation-label-gestures&mode=preview');
+    const host = page.getByTestId('annotation-gesture-host');
+    const label = host.locator('.oc-annotation-label').filter({ hasText: name });
+    await expect(label).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(() => label.evaluate((el) => el.getBoundingClientRect().right)).toBeGreaterThan(100);
+    const box = async () => label.evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return { x, y, width, height };
+    });
+    const before = await box();
+    const x = Math.round(before.x + before.width / 2);
+    const y = Math.round(before.y + before.height / 2);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 18, y + 35, { steps: 4 });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    const preview = await box();
+    expect(preview.x).toBeCloseTo(before.x - 18, 0);
+    expect(preview.y).toBeCloseTo(before.y + 35, 0);
+    await page.mouse.up();
+    await expect(page.getByTestId('edit-count')).toHaveText('1');
+    const after = await box();
+    expect(Math.abs(after.x - preview.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after.y - preview.y)).toBeLessThanOrEqual(1);
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
+    await expect(page.getByTestId('edit-count')).toHaveText('0');
+    await expect.poll(box).toEqual(before);
+  });
+}
+
+test('the editor follows an explicit dark gallery theme on a light system', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/?story=features--annotation-label-gestures&mode=preview&theme=dark');
+  const host = page.getByTestId('annotation-gesture-host');
+  await expect(host.locator('svg')).toBeVisible();
+  await expect(host).toHaveClass(/oc-dark/);
+  await expect(host.locator('.oc-annotation-dot')).toHaveAttribute('fill', 'none');
+  await host.dispatchEvent('fixture-layout');
+  const layout = JSON.parse((await host.getAttribute('data-layout'))!);
+  expect(layout.annotations.find((a: {type: string}) => a.type === 'range')).toMatchObject({
+    fill: '#fafafa',
+    opacity: 0.1,
+  });
+});
+
+test('dragging the tint pins the matching label while keeping the interval fixed', async ({ page }) => {
+  await page.setViewportSize({ width: 860, height: 800 });
+  await page.goto('/?story=features--annotation-label-gestures&mode=preview');
+  const host = page.getByTestId('annotation-gesture-host');
+  const label = host.locator('.oc-annotation-label').filter({ hasText: 'Pilot' });
+  const rect = host.locator('.oc-annotations-under rect.oc-annotation-range').first();
+  await expect(label).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await expect
+    .poll(() => rect.evaluate((el) => el.getBoundingClientRect().width))
+    .toBeGreaterThan(100);
+  const band = (await rect.boundingBox())!;
+  const position = () => label.evaluate((el) => {
+    const { x, y } = el.getBoundingClientRect();
+    return { x, y };
+  });
+  const start = await position();
+  const x = Math.round(band.x + band.width / 3);
+  const y = Math.round(band.y + band.height * 0.78);
+  await page.mouse.click(x, y);
+  await expect(rect).toHaveAttribute('data-selected', 'true');
+  await page.mouse.down();
+  await page.mouse.move(x + 20, y + 15, { steps: 4 });
+  const dropped = { x: expect.closeTo(start.x + 20, 0), y: expect.closeTo(start.y + 15, 0) };
+  await expect.poll(position).toEqual(dropped);
+  await page.mouse.up();
+  await expect(page.getByTestId('edit-count')).toHaveText('1');
+  await expect.poll(position).toEqual(dropped);
+  expect(await rect.boundingBox()).toEqual(band);
+});

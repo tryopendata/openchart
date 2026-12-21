@@ -39,7 +39,6 @@ const spring = {
   x1: '2024-03-01',
   x2: '2024-06-01',
   label: 'Spring',
-  opacity: 0.1,
 };
 const selected = freeze(north());
 const source = freeze(context());
@@ -94,7 +93,7 @@ it('normalizes the active replacement and permits the same base ID across widths
   const chart = chartWith([fixed], [mobile], 320);
   expect(resolve([{ ref: 'fixed' }], definitions, chart)).toEqual({
     ok: true,
-    value: [{ ...mobile, opacity: 0.1 }],
+    value: [mobile],
     warnings: [],
   });
 });

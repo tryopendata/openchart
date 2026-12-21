@@ -54,8 +54,6 @@ describe('computeAnnotations', () => {
     });
 
     it('text annotation label has a connector to the data point', () => {
-      // The default 8px anchor offset produces a sub-MIN_CONNECTOR_LENGTH stub,
-      // which is suppressed. Push the label out so a real leader survives.
       const spec = makeSpec([
         { type: 'text', x: '2020-01-01', y: 20, text: 'Note', offset: { dx: 0, dy: -60 } },
       ]);
@@ -73,15 +71,14 @@ describe('computeAnnotations', () => {
       const px = (scales.x!.scale as ScaleTime<number, number>)(new Date('2020-01-01'));
       const py = (scales.y!.scale as ScaleLinear<number, number>)(20);
       const { bounds, label } = annotations[0];
-      const { from, to, endpoint, style, arrow } = label!.connector!;
-      expect([style, arrow, endpoint]).toEqual(['straight', false, { x: px, y: py }]);
-      // The leader leaves below the label block and runs straight at the point,
-      // stopping short of it.
-      expect(from.y).toBeGreaterThan(bounds!.y + bounds!.height);
-      expect(to.y).toBeGreaterThan(from.y);
-      expect(to.y).toBeLessThan(py);
-      const cross = (to.x - from.x) * (py - from.y) - (to.y - from.y) * (px - from.x);
-      expect(cross).toBeCloseTo(0, 6);
+      expect(label!.connector).toMatchObject({
+        style: 'curve',
+        arrow: false,
+        endpoint: { x: px, y: py },
+        from: { x: expect.closeTo(bounds!.x - 6), y: expect.closeTo(label!.y - 0.35 * 13) },
+        control: { x: px, y: expect.closeTo(label!.y - 0.35 * 13) },
+        to: { x: px, y: expect.closeTo(py - 7.75) },
+      });
     });
 
     it('returns null for text annotation with invalid data value', () => {

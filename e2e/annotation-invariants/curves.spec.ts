@@ -1,7 +1,7 @@
+/** Check the rendered bends, callout gaps and exported geometry across themes and viewports. */
 import type { ChartLayout } from '@opendata-ai/openchart-core';
 import { expect, test } from '@playwright/test';
 import { settleEntrances } from '../settle';
-import { CONNECTOR_STANDOFF } from '../../packages/engine/src/annotations/constants';
 
 for (const width of [320, 390, 768, 1280])
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -24,21 +24,14 @@ for (const width of [320, 390, 768, 1280])
         const annotation = layout.annotations[0];
         const bounds = annotation.bounds!;
         const connector = annotation.label!.connector!;
-        // Existing geometry uses a 2px inflated box, then advances along the ray.
-        // Standoff is not the shortest Euclidean distance to the unpadded box.
-        const cx = bounds.x + bounds.width / 2;
-        const cy = bounds.y + bounds.height / 2;
-        const dx = connector.endpoint!.x - cx;
-        const dy = connector.endpoint!.y - cy;
-        const rayExit = Math.min(
-          (bounds.width / 2 + 2) / Math.abs(dx),
-          (bounds.height / 2 + 2) / Math.abs(dy),
-        );
-        const standoff = Math.hypot(
-          connector.from.x - (cx + dx * rayExit),
-          connector.from.y - (cy + dy * rayExit),
-        );
-        expect(Math.abs(standoff - CONNECTOR_STANDOFF)).toBeLessThanOrEqual(1);
+        // The matrix places a one-line subtitle above and left of the data point.
+        const subtitle = annotation.subtitle!;
+        const origin = {
+          x: expect.closeTo(bounds.x + bounds.width + 6, 3),
+          y: expect.closeTo(subtitle.y - 0.35 * subtitle.style.fontSize, 3),
+        };
+        expect(connector.exit).toBe('horizontal');
+        expect(connector.from).toMatchObject(origin);
         const gapToPoint = Math.hypot(
           connector.to.x - connector.endpoint!.x,
           connector.to.y - connector.endpoint!.y,
@@ -56,13 +49,17 @@ for (const width of [320, 390, 768, 1280])
         expect(bounds.y + bounds.height).toBeLessThanOrEqual(layout.dimensions.height + 1);
         const geometry = await chart.evaluate((host) => {
           const svg = host.querySelector('svg')!;
+          const path = svg.querySelector<SVGPathElement>('path.oc-annotation-connector')!;
+          const start = path.getPointAtLength(0);
           return {
+            start: { x: start.x, y: start.y },
             height: svg.getBoundingClientRect().height,
-            path: host.querySelector('path.oc-annotation-connector')?.getAttribute('d'),
+            path: path.getAttribute('d'),
             inline: host.querySelectorAll('.oc-annotation-label').length,
             notes: host.querySelectorAll('.oc-annotation-footnote-marker').length,
           };
         });
+        expect(geometry.start).toEqual(origin);
         expect(geometry.height).toBeCloseTo(layout.dimensions.height, 1);
         expect(geometry.path).toContain(' Q ');
         expect(geometry.path).not.toMatch(/NaN|Infinity/);

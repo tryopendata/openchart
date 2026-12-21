@@ -34,6 +34,7 @@ import {
   refreshConnector,
   unionRects,
 } from './geometry';
+import { stampTextAttach } from './leader';
 import { markerClearance } from './resolve-text';
 
 /**
@@ -122,14 +123,15 @@ export function moveAnnotationBy(
   movedLabel.bounds = estimateLabelBounds(movedLabel, measure);
   const blockBounds = annotationBlockBounds(annotation, movedLabel, measure);
 
+  annotation.label = movedLabel;
+  annotation.bounds = blockBounds;
   if (movedLabel.connector) {
+    if (textAnchor && textAnchor !== label.style.textAnchor)
+      movedLabel.connector = stampTextAttach(annotation, movedLabel.connector);
     movedLabel.connector = refreshConnector(
       movedLabel.connector,
       blockBounds,
       markerClearance(annotation.dot),
     );
   }
-
-  annotation.label = movedLabel;
-  annotation.bounds = blockBounds;
 }

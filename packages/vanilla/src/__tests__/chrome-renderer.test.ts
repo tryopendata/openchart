@@ -120,11 +120,16 @@ it('uses the engine note lines for rendering, footer spacing, and static export'
   let previousBottom = 0;
   for (const [i, note] of notes.entries()) {
     const resolved = layout.chrome.footnotes![i];
-    expect([...note.querySelectorAll(':scope > tspan')].map((span) => span.textContent)).toEqual(
-      resolved.lines,
-    );
+    const body = note.querySelector('.oc-footnote-body')!;
+    const number = note.querySelector('.oc-footnote-number')!;
+    expect(
+      [...body.children].map((span, index) =>
+        index === 0 ? `${number.textContent}. ${span.textContent}` : span.textContent,
+      ),
+    ).toEqual(resolved.lines);
+    expect(Number(body.getAttribute('x'))).toBeGreaterThan(Number(number.getAttribute('x')) + 8);
     expect(note.getAttribute('data-note-id')).toBe(resolved.id);
-    const top = Number(note.getAttribute('y'));
+    const top = Number(body.getAttribute('y'));
     expect(top).toBeGreaterThan(previousBottom);
     previousBottom = top + (resolved.lines!.length - 1) * layout.theme.fonts.sizes.small * 1.3;
   }
@@ -221,7 +226,7 @@ it('grows an exported figure in grow mode only by the notes it draws', () => {
   expect(withoutNotes.querySelectorAll('.oc-footnotes')).toHaveLength(0);
   expect(height(withNotes)).toBeGreaterThan(height(withoutNotes));
   // The source still sits below the last note once the band is added late.
-  expect(y(withNotes, '.oc-source')).toBeGreaterThan(y(withNotes, '.oc-footnotes'));
+  expect(y(withNotes, '.oc-source')).toBeGreaterThan(y(withNotes, '.oc-footnote-body'));
   expect(y(withNotes, '.oc-source')).toBeLessThanOrEqual(height(withNotes));
 });
 

@@ -364,7 +364,9 @@ it('clips a retained range before label placement and hides wholly offscreen anc
   const band = layout.annotations[0];
   expect(band.rect!.x).toBeCloseTo(plotClip.x);
   expect(band.rect!.width).toBeCloseTo(plotClip.width);
-  expect(band.label!.x).toBeCloseTo(plotClip.x + plotClip.width / 2);
+  expect(band.label!.x).toBeCloseTo(plotClip.x + 6);
+  expect(band.label!.y).toBeCloseTo(plotClip.y + 16);
+  expect(band.label!.style.textAnchor).toBe('start');
   expect(result.ok && result.warnings.map((w) => [w.code, w.path])).toEqual([
     ['annotation-hidden', 'annotations[0]'],
     ['annotation-hidden', 'annotations[1]'],

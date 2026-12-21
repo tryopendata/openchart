@@ -380,36 +380,7 @@ describe('known layout bugs', () => {
     expect(labelBounds?.height).toBeLessThan(unionBounds?.height ?? 0);
   });
 
-  // Regression: `anchor: 'top'`/`'bottom'` render with textAnchor 'start', so the
-  // block used to hang entirely to the RIGHT of its data point — "above" read as
-  // "up and to the right", and authors had to hand-compute a negative dx of about
-  // half the block width to re-center it. The block now straddles the point
-  // horizontally; the TEXT inside stays left-aligned (ragged right).
-  describe('top/bottom anchored blocks straddle their data point', () => {
-    const centerOffsetFor = (annotation: Record<string, unknown>) => {
-      const layout = compileChart(
-        {
-          mark: 'line' as const,
-          data: [
-            { m: 'Jan', v: 10 },
-            { m: 'Feb', v: 50 },
-            { m: 'Mar', v: 30 },
-          ],
-          encoding: {
-            x: { field: 'm' as const, type: 'ordinal' as const },
-            y: { field: 'v' as const, type: 'quantitative' as const },
-          },
-          annotations: [annotation],
-        },
-        { width: 800, height: 460 },
-      );
-      const resolved = layout.annotations?.[0];
-      const bounds = resolved?.label?.bounds;
-      const pointX = resolved?.dot?.x;
-      if (!bounds || pointX === undefined) throw new Error('annotation did not resolve');
-      return bounds.x + bounds.width / 2 - pointX;
-    };
-
+  describe('top and bottom blocks align an edge with the data point', () => {
     /** The block's horizontal span expressed relative to the data point. */
     const spanAround = (annotation: Record<string, unknown>) => {
       const layout = compileChart(
@@ -432,66 +403,38 @@ describe('known layout bugs', () => {
       const bounds = resolved?.label?.bounds;
       const pointX = resolved?.dot?.x;
       if (!bounds || pointX === undefined) throw new Error('annotation did not resolve');
-      return { left: bounds.x - pointX, right: bounds.x + bounds.width - pointX };
+      return {
+        left: bounds.x - pointX,
+        right: bounds.x + bounds.width - pointX,
+        align: resolved.label!.style.textAnchor,
+      };
     };
 
-    test('a single-line top-anchored block centers on its point', () => {
-      expect(
-        centerOffsetFor({ type: 'text', x: 'Feb', y: 50, text: 'Peak here', anchor: 'top' }),
-      ).toBeCloseTo(0, 1);
+    test.each([
+      ['top', 'Peak here'],
+      ['top', 'Hurricanes and\na strike cut'],
+      ['bottom', 'Two lines\nhere now'],
+    ])('a %s block starts at its point for %j', (anchor, text) => {
+      const block = spanAround({ type: 'text', x: 'Feb', y: 50, text, anchor });
+      expect(block.left).toBeCloseTo(0, 6);
+      expect(block.right).toBeGreaterThan(0);
+      expect(block.align).toBe('start');
     });
 
-    test('a multi-line top-anchored block centers on its point', () => {
-      expect(
-        centerOffsetFor({
-          type: 'text',
-          x: 'Feb',
-          y: 50,
-          text: 'Hurricanes and\na strike cut',
-          anchor: 'top',
-        }),
-      ).toBeCloseTo(0, 1);
-    });
-
-    test('a multi-line bottom-anchored block centers on its point', () => {
-      expect(
-        centerOffsetFor({
-          type: 'text',
-          x: 'Feb',
-          y: 50,
-          text: 'Two lines\nhere now',
-          anchor: 'bottom',
-        }),
-      ).toBeCloseTo(0, 1);
-    });
-
-    test('the text inside stays left-aligned, not center-aligned', () => {
-      const layout = compileChart(
-        {
-          mark: 'line' as const,
-          data: [
-            { m: 'Jan', v: 10 },
-            { m: 'Feb', v: 50 },
-          ],
-          encoding: {
-            x: { field: 'm' as const, type: 'ordinal' as const },
-            y: { field: 'v' as const, type: 'quantitative' as const },
-          },
-          annotations: [
-            { type: 'text' as const, x: 'Feb', y: 50, text: 'Two\nlines', anchor: 'top' as const },
-          ],
-        },
-        { width: 800, height: 460 },
-      );
-      expect(layout.annotations?.[0]?.label?.style?.textAnchor).toBe('start');
+    test('a multiline block mirrors when it would run past the last point', () => {
+      const block = spanAround({
+        type: 'text',
+        x: 'Mar',
+        y: 30,
+        text: 'Two\nlines',
+        anchor: 'top',
+      });
+      expect(block.right).toBeCloseTo(0, 6);
+      expect(block.left).toBeLessThan(0);
+      expect(block.align).toBe('end');
     });
 
     test('left/right anchors are unaffected (block sits beside the point)', () => {
-      // "Beside", not "straddling": the whole block clears the point by exactly the
-      // ANCHOR_OFFSET setback (28px), so the point lies OUTSIDE the block's x-span.
-      // A sign check alone (`centerOffset < 0`) still passes for a centered block
-      // that has merely drifted — which is the regression this guards.
-
       const left = spanAround({ type: 'text', x: 'Feb', y: 50, text: 'Left side', anchor: 'left' });
       // Whole block to the LEFT: its near (right) edge stops at least one setback
       // short of the point, so the point never falls inside the span. On this
@@ -513,10 +456,9 @@ describe('known layout bugs', () => {
       expect(right.left).toBeCloseTo(ANCHOR_OFFSET, 1);
       expect(right.right).toBeGreaterThan(right.left);
 
-      // And the contrast that gives "beside" its meaning: a top anchor STRADDLES,
-      // i.e. the point lies strictly inside the block's x-span.
+      // The top anchor takes no horizontal setback.
       const top = spanAround({ type: 'text', x: 'Feb', y: 50, text: 'Left side', anchor: 'top' });
-      expect(top.left).toBeLessThan(0);
+      expect(top.left).toBeCloseTo(0, 6);
       expect(top.right).toBeGreaterThan(0);
     });
   });

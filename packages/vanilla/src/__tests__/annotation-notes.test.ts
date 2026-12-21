@@ -213,7 +213,7 @@ const overlapSpec: ChartSpec = {
 function noteGeometry(svg: SVGElement, index: number) {
   const paint = svg.querySelector<SVGElement>(`.oc-graphic [data-annotation-index="${index}"]`)!;
   const target = svg.querySelector<SVGElement>(`[data-note-marker-index="${index}"][tabindex]`)!;
-  return { paint, target, circle: paint?.querySelector('circle') };
+  return { paint, target, circle: paint?.querySelector('.oc-annotation-footnote-marker') };
 }
 
 function circleGeometry(circle?: Element | null) {
@@ -328,4 +328,98 @@ it('lets the editor drag a note anchor above the value label and redraws the mov
   expect(circleGeometry(moved.target.querySelector('.oc-note-hit'))).toEqual(
     circleGeometry(moved.circle),
   );
+});
+
+it('keeps a bar callout ring and repeats its filled numeral beside the bold note', () => {
+  const m = mount();
+  const annotation = m.chart.layout.annotations[0];
+  const point = annotation.dot!;
+  const group = m.svg.querySelector('[data-annotation-id="first"]')!;
+  const circle = (element: Element, selector: string) => {
+    const node = element.querySelector(selector)!;
+    return ['cx', 'cy', 'r', 'fill', 'stroke'].map((key) => node.getAttribute(key));
+  };
+  const ink = annotation.label!.style.fill;
+  expect(circle(group, '.oc-annotation-dot')).toEqual([
+    String(point.x),
+    String(point.y),
+    '4',
+    '#ffffff',
+    point.stroke,
+  ]);
+  expect(circle(group, '.oc-annotation-footnote-marker')).toEqual([
+    String(point.x + 15),
+    String(point.y - 9),
+    '8',
+    ink,
+    ink,
+  ]);
+  for (const number of [
+    group.querySelector('.oc-annotation-footnote-number')!,
+    m.note(0).querySelector('.oc-footnote-number')!,
+  ]) {
+    expect([
+      number.textContent,
+      number.getAttribute('fill'),
+      number.getAttribute('font-size'),
+      number.getAttribute('font-weight'),
+    ]).toEqual(['1', '#ffffff', '10.5', '700']);
+  }
+  expect(m.note(0).querySelector('.oc-footnote-disc')!.getAttribute('fill')).toBe(ink);
+  expect(m.note(0).querySelector('.oc-footnote-body')!.textContent).toBe(
+    'A findingSupporting context',
+  );
+  expect(m.note(0).querySelector('.oc-footnote-body [font-weight="700"]')!.textContent).toBe(
+    'finding',
+  );
+});
+
+it('keeps single-line discs apart and matches authored ink at small text sizes', () => {
+  const { chart, note } = mount({
+    ...spec,
+    theme: { fonts: { sizes: { small: 10 } } },
+    annotations: [
+      { type: 'text', x: 10, y: 'A', text: 'First', fill: '#943256' },
+      { type: 'text', x: 20, y: 'B', text: 'Second', fill: '#237610' },
+    ],
+  });
+  const discs = [0, 1].map((i) => note(i).querySelector('.oc-footnote-disc')!);
+  expect(discs.map((el) => el.getAttribute('fill'))).toEqual(['#943256', '#237610']);
+  expect(
+    Number(discs[1].getAttribute('cy')) - Number(discs[0].getAttribute('cy')),
+  ).toBeGreaterThanOrEqual(18);
+  expect(chart.layout.chrome.noteBandHeight).toBe(40);
+});
+
+it('fits numbered discs inside an explicitly fixed, small-type note band', () => {
+  const { chart, note } = mount({
+    ...spec,
+    chromeLayout: 'subtract',
+    theme: { fonts: { sizes: { small: 10 } } },
+    annotations: [
+      { type: 'text', x: 10, y: 'A', text: 'First' },
+      { type: 'text', x: 20, y: 'B', text: 'Second' },
+    ],
+  });
+  const [a, b] = [0, 1].map((i) => note(i).querySelector('.oc-footnote-disc')!);
+  expect(
+    Number(b.getAttribute('cy')) -
+      Number(a.getAttribute('cy')) -
+      Number(a.getAttribute('r')) -
+      Number(b.getAttribute('r')),
+  ).toBeCloseTo(2);
+  expect(chart.layout.chrome.noteBandHeight).toBe(30);
+  expect(chart.layout.dimensions.height).toBe(400);
+});
+
+it('keeps the numeral and disc drawable at the smallest supported fixed font size', () => {
+  const { note } = mount({
+    ...spec,
+    chromeLayout: 'subtract',
+    theme: { fonts: { sizes: { small: 1 } } },
+  });
+  const disc = note(0).querySelector('.oc-footnote-disc')!;
+  const number = note(0).querySelector('.oc-footnote-number')!;
+  expect(Number(disc.getAttribute('r'))).toBeGreaterThan(0);
+  expect(Number(number.getAttribute('font-size'))).toBeGreaterThan(0);
 });

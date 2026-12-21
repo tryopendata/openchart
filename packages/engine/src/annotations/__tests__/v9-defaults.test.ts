@@ -216,3 +216,65 @@ it('draws the leader that auto placement scored, even when the initial stub was 
   expect(gap).toBeGreaterThan(20);
   expect(label.connector).toBeDefined();
 });
+
+describe('v8 annotation styling', () => {
+  const line: ChartSpec = {
+    mark: 'line',
+    data: [
+      { x: '2021-01-01', y: 0 },
+      { x: '2022-01-01', y: 5 },
+      { x: '2023-01-01', y: 10 },
+    ],
+    encoding: { x: { field: 'x', type: 'temporal' }, y: { field: 'y', type: 'quantitative' } },
+  };
+  const peak = {
+    type: 'text',
+    x: '2022-01-01',
+    y: 5,
+    text: 'Peak',
+    offset: { dx: 40, dy: -90 },
+  } as const;
+
+  it.each([
+    true,
+    undefined,
+  ])('keeps a straight leader and open marker for connector %s', (connector) => {
+    const source: ChartSpec = { ...line, annotations: [{ ...peak, connector }] };
+    const result = migrateSpecV8(source);
+    const [note] = compileChart(result.spec, { width: 800, height: 600 }).annotations;
+    expect(note.label!.connector).toMatchObject({
+      style: 'straight',
+      arrow: false,
+      stroke: '#8f8f8f',
+    });
+    expect(note.dot).toMatchObject({
+      fill: '#ffffff',
+      stroke: '#8f8f8f',
+      strokeWidth: 1.5,
+      radius: 4,
+    });
+    expect(result.spec.annotations).toEqual([
+      { ...peak, connector: 'straight', maxWidth: null, dot: true },
+    ]);
+    expect(migrateSpecV8(result.spec)).toEqual({ spec: result.spec, repairs: [] });
+  });
+
+  it('retains square dotted strokes and leaves custom dashes alone', () => {
+    const rule = { type: 'refline', y: 5, style: 'dotted' } as const;
+    const { spec } = migrateSpecV8({
+      ...line,
+      annotations: [rule, { ...rule, y: 8, strokeDash: [5, 2], strokeWidth: 3 }],
+    });
+    const { annotations } = compileChart(spec, { width: 800, height: 600 });
+    expect(
+      annotations.map(({ strokeWidth, strokeDasharray, strokeLinecap }) => ({
+        strokeWidth,
+        strokeDasharray,
+        strokeLinecap,
+      })),
+    ).toEqual([
+      { strokeWidth: 1, strokeDasharray: '2 2', strokeLinecap: undefined },
+      { strokeWidth: 3, strokeDasharray: '5 2', strokeLinecap: undefined },
+    ]);
+  });
+});

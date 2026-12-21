@@ -313,3 +313,140 @@ it.each([
   for (const key of ['x', 'y', 'width', 'height'] as const)
     expect(committed.bounds![key]).toBeCloseTo(preview.bounds![key], 8);
 });
+
+describe('automatic callout editing', () => {
+  const annotation: TextAnnotation = {
+    type: 'text',
+    id: 'callout',
+    text: 'First line\nLast line',
+    x: 5,
+    y: 5,
+    anchor: 'right',
+    offset: { dx: 52, dy: 4.55 },
+  };
+
+  it('switches the exit from the first line to the vertical edge during a drag', () => {
+    const spec = { ...editSpec, annotations: [annotation] };
+    const layout = compileChart(spec, options);
+    const note = layout.annotations[0];
+    const ctx = createAnnotationEditContext(layout, spec);
+    expect(note.label!.connector).toMatchObject({
+      style: 'straight',
+      exit: 'horizontal',
+      from: { x: expect.closeTo(note.bounds!.x - 6), y: expect.closeTo(note.dot!.y) },
+    });
+    const moved = previewAnnotationMove(ctx, ref, { dx: -80, dy: -100 });
+    expect(moved.label!.connector).toMatchObject({
+      style: 'straight',
+      exit: 'vertical',
+      from: {
+        x: expect.closeTo(note.dot!.x),
+        y: expect.closeTo(moved.bounds!.y + moved.bounds!.height + 6),
+      },
+    });
+    expect(moved.dot).toEqual(note.dot);
+  });
+
+  it('restores a suppressed leader when either end moves clear of the block', () => {
+    const spec: ChartSpec = { ...editSpec, annotations: [{ ...annotation, offset: { dx: -28 } }] };
+    const layout = compileChart(spec, options);
+    expect(layout.annotations[0].label!.connector).toBeUndefined();
+    const ctx = createAnnotationEditContext(layout, spec);
+    for (const note of [
+      previewAnnotationMove(ctx, ref, { dx: 80, dy: -70 }),
+      previewConnectorOffset(ctx, ref, 'to', { dx: -80, dy: 70 }),
+    ]) {
+      const label = note.label!;
+      const y = label.y + 13 * 1.3 - 0.35 * 13;
+      expect(label.connector).toMatchObject({
+        style: 'curve',
+        autoStyle: true,
+        exit: 'horizontal',
+        from: { x: expect.closeTo(note.bounds!.x - 6), y: expect.closeTo(y) },
+        control: { x: expect.closeTo(note.dot!.x), y: expect.closeTo(y) },
+      });
+    }
+  });
+
+  it('authors a bend on an automatically curved callout', () => {
+    const note = { ...annotation, offset: { dx: 52, dy: -80 } };
+    const spec = { ...editSpec, annotations: [note] };
+    const layout = compileChart(spec, options);
+    const preview = previewConnectorBend(createAnnotationEditContext(layout, spec), ref, 0.4);
+    const committed = compileChart(
+      { ...spec, annotations: [{ ...note, connector: { type: 'curve', bend: 0.4 } }] },
+      options,
+    );
+    expect(preview).toEqual(committed.annotations[0]);
+  });
+});
+
+it('matches the series color and pullback again when a callout endpoint moves off the line', () => {
+  const note: TextAnnotation = {
+    type: 'text',
+    id: 'callout',
+    x: '2021-01-01',
+    y: 5,
+    text: 'Plateau',
+    anchor: 'right',
+    offset: { dx: 40, dy: -60 },
+  };
+  const spec: ChartSpec = {
+    mark: 'line',
+    data: [
+      { year: '2020-01-01', value: 5 },
+      { year: '2022-01-01', value: 5 },
+    ],
+    encoding: {
+      x: { field: 'year', type: 'temporal' },
+      y: { field: 'value', type: 'quantitative', scale: { domain: [0, 10] } },
+    },
+    annotations: [note],
+  };
+  const layout = compileChart(spec, options);
+  expect(layout.annotations[0].dot!.strokeWidth).toEqual(2);
+  const delta = { dx: 0, dy: 20 };
+  const preview = previewConnectorOffset(
+    createAnnotationEditContext(layout, spec),
+    ref,
+    'to',
+    delta,
+  );
+  const committed = compileChart(
+    { ...spec, annotations: [{ ...note, connectorOffset: { to: delta } }] },
+    options,
+  );
+  expect(preview).toEqual(committed.annotations[0]);
+});
+
+it.each([30, -70])('previews the numbered note beside the moved marker at dx %i', (dx) => {
+  const note: TextAnnotation = {
+    type: 'text',
+    id: 'callout',
+    x: 8.5,
+    y: 5,
+    text: 'Delay',
+    anchor: 'left',
+    offset: { dx: -80, dy: -50 },
+    connector: true,
+  };
+  const spec = { ...editSpec, responsive: { compactAnnotationLimit: 0 }, annotations: [note] };
+  const size = { width: 360, height: 400 };
+  const layout = compileChart(spec, size);
+  const delta = { dx, dy: -7 };
+  const preview = previewConnectorOffset(
+    createAnnotationEditContext(layout, spec),
+    ref,
+    'to',
+    delta,
+  );
+  const committed = compileChart(
+    { ...spec, annotations: [{ ...note, connectorOffset: { to: delta } }] },
+    size,
+  ).annotations[0];
+  expect(committed.footnote).toEqual({
+    x: committed.dot!.x + (dx > 0 ? -15 : 15),
+    y: committed.dot!.y - 9,
+  });
+  expect(preview).toEqual(committed);
+});

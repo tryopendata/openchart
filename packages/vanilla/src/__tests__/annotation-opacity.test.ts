@@ -65,7 +65,7 @@ function check(root: ParentNode) {
   }
   const range = root.querySelector('rect.oc-annotation-range')!;
   expect(range.getAttribute('fill-opacity')).toBe('0.5');
-  expect(range.parentElement?.classList.contains('oc-annotation')).toBe(true);
+  expect(range.parentElement?.classList.contains('oc-annotations-under')).toBe(true);
 }
 it('composites reference line and text once in static SVG', () => {
   const root = new DOMParser().parseFromString(

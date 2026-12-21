@@ -263,16 +263,23 @@ alias was removed.
 
 ### Annotation tokens
 
-`theme.colors` accepts `annotationLabel`, `annotationMuted`, `annotationLeader`,
-`annotationRule`, `annotationRangeFill`, `annotationMarkerFill`, and
-`annotationPlate`, each as a color or `{ light, dark }` pair. Their CSS equivalents
-are `--oc-annotation-label`, `--oc-annotation-muted`, `--oc-annotation-leader`,
-`--oc-annotation-rule`, `--oc-annotation-range-fill`, `--oc-annotation-marker-fill`,
-and `--oc-annotation-plate`. Explicit annotation colors override the tokens.
-Arrow connectors match label ink. Existing `annotationText`/`annotationFill`
-uses are unchanged. Default rule ink is #888888 in light mode and #9ca3af in
-dark mode; range fill is #f0c040. Marker and plate fills follow the resolved
-neutral surface unless explicitly authored.
+Set each annotation color under `theme.colors` as a single color or a `{ light, dark }` pair. A color on the annotation takes precedence.
+
+| Theme field | Publisher CSS | Light | Dark |
+| --- | --- | --- | --- |
+| `annotationLabel` | `--oc-annotation-label` | `#27272a` | `#d1d5db` |
+| `annotationMuted` | `--oc-annotation-muted` | `#52525b` | `#9ca3af` |
+| `annotationLeader` | `--oc-annotation-leader` | `#85858a` | `#9aa0a6` |
+| `annotationRule` | `--oc-annotation-rule` | `#6b6b70` | `#9ca3af` |
+| `annotationRangeFill` | `--oc-annotation-range-fill` | `#09090b` | `#fafafa` |
+| `annotationMarkerFill` | `--oc-annotation-marker-fill` | Surface | Surface |
+| `annotationPlate` | `--oc-annotation-plate` | Surface | Surface |
+
+The default range tint uses 6.5% opacity in light mode and 10% in dark mode. An opaque range color supplied through `fill`, the theme or publisher CSS gets 10% in either mode. A translucent color keeps its own alpha. Setting `opacity` on the range replaces the multiplier. For example, `fill: 'rgba(0, 102, 167, 0.3)'` gives a 30% tint, or 15% with `opacity: 0.5`. Hatch lines use twice the multiplier, capped at 1.
+
+Automatic range labels use `annotationMuted`. With a custom fill, the label mixes 45% of the fill color with 55% of `annotationLabel`. Pinned range labels use `annotationLabel`.
+
+An arrow takes the callout's text color. Other leaders use `annotationLeader`. The surface fills an open ring or outlines a series-colored dot. Explicit text backgrounds and horizontal reference labels in the outside gutter can use `annotationPlate`. The generic `annotationText` and `annotationFill` fields retain their other uses.
 
 ## Categorical palette slots
 

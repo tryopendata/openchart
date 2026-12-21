@@ -71,7 +71,7 @@ export function acquireReaderHost(instance: object, owner: object) {
 }
 /** Controls that retain their own keyboard and pointer gestures. */
 export const READER_CONTROLS =
-  'a,button,input,textarea,select,summary,[contenteditable],[role=button],.oc-annotations,.oc-selection-overlay,.oc-anchor-handle,.oc-connector-handle';
+  'a,button,input,textarea,select,summary,[contenteditable],[role=button],.oc-annotations,.oc-annotations-under,.oc-selection-overlay,.oc-anchor-handle,.oc-connector-handle';
 /** Check the gesture target and its ancestors for a dedicated control. */
 export function readerEventExcluded(target: EventTarget | null): boolean {
   return target instanceof Element && !!target.closest(READER_CONTROLS);

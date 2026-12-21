@@ -7,6 +7,6 @@ it('removes the public footnoteBandHeight alias and prefers resolved note-band m
   expect(publicCore).not.toHaveProperty('footnoteBandHeight');
   const theme = resolveTheme();
   expect(computeNoteBandHeight({ noteBandHeight: 87 }, theme)).toBe(87);
-  expect(computeNoteBandHeight(2, theme)).toBeCloseTo(2 * theme.fonts.sizes.small * 1.3 + 4);
+  expect(computeNoteBandHeight(2, theme)).toBeCloseTo(2 * 18 + 4);
   expect(computeNoteBandHeight(0, theme)).toBe(0);
 });

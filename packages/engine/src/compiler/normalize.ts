@@ -176,17 +176,12 @@ export function normalizeAnnotations(
         };
       // Omitted ink resolves through theme tokens; authored ink stays intact.
       case 'range':
-        return {
-          ...ann,
-          opacity: ann.opacity ?? 0.1,
-        };
+        return { ...ann };
       case 'refline':
         return {
           ...ann,
           labelPlacement:
             ann.labelPlacement ?? (ann.labelAnchor === undefined ? 'auto' : undefined),
-          style: ann.style ?? 'dashed',
-          strokeWidth: ann.strokeWidth ?? 1,
         };
       default:
         return ann;

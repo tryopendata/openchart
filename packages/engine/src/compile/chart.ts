@@ -21,10 +21,12 @@ import type {
   ResponsiveConfig,
 } from '@opendata-ai/openchart-core';
 import { estimateTextWidth, isAxislessMark } from '@opendata-ai/openchart-core';
+import { hasExplicitColor } from '@opendata-ai/openchart-core/internal';
 import { collectPinnedOverlapWarnings } from '../annotations/collisions';
 import { computeAnnotations } from '../annotations/compute';
+import { annotationMarkContext } from '../annotations/mark-context';
 import { annotationNoteLineCount, wrapAnnotationNotes } from '../annotations/notes';
-import { resolvePosition } from '../annotations/position';
+import { resolvePosition, resolvePositionEdge } from '../annotations/position';
 import { admitReferenceRows } from '../annotations/reference-layout';
 import { thinAnnotations } from '../annotations/thinning';
 import { attachMarkMetadata } from '../charts/_shared/mark-metadata';
@@ -256,6 +258,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   const { options, economy, watermark } = prepared;
   const { strategy, reserves } = sizing;
   const noteCapacity = reserves.noteLines;
+  const fixedNotes = resolveChromeLayout(chartSpec, options) === 'subtract';
   let noteReserve = sizing.noteReserve;
   const responsive = (input.spec as ChartSpec).responsive;
   const responsiveConfig =
@@ -271,9 +274,20 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
           const xScale = computeScales(renderSpec, area, renderSpec.data, theme.locale).x;
           return (index) => {
             const annotation = chartSpec.annotations[index];
-            return annotation?.type === 'refline' && annotation.x !== undefined
-              ? resolvePosition(annotation.x, xScale)
-              : null;
+            if (annotation?.type === 'refline' && annotation.x !== undefined) {
+              const x = resolvePosition(annotation.x, xScale);
+              return x === null ? null : { x };
+            }
+            if (
+              annotation?.type !== 'range' ||
+              annotation.x1 === undefined ||
+              annotation.x2 === undefined
+            )
+              return null;
+            const edge = annotation.extendToEdges === false ? resolvePosition : resolvePositionEdge;
+            const x = edge(annotation.x1, xScale, 'start');
+            const x2 = edge(annotation.x2, xScale, 'end');
+            return x === null || x2 === null ? null : { x, x2 };
           };
         }
       : undefined;
@@ -297,7 +311,10 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
       }),
     );
     if (summaryLines > 0)
-      noteReserve = Math.max(noteReserve, noteBandHeight(noteCapacity, summaryLines, theme));
+      noteReserve = Math.max(
+        noteReserve,
+        noteBandHeight(noteCapacity, summaryLines, theme, fixedNotes),
+      );
     // Complete fallback strings are known now. The frame activates this reserve
     // only if its measured endpoint fit chooses fallback; no late re-budget.
     const fallbackLines = seriesSummaryLineCount(
@@ -305,7 +322,8 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
         endpointLabelsDemoted: true,
       }),
     );
-    if (fallbackLines > 0) endpointSummaryBand = noteBandHeight(noteCapacity, fallbackLines, theme);
+    if (fallbackLines > 0)
+      endpointSummaryBand = noteBandHeight(noteCapacity, fallbackLines, theme, fixedNotes);
   }
 
   // The plan and the budget build the same figure frame from these reserves.
@@ -568,7 +586,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   }
 
   // Place legend in its final position relative to the computed chart area.
-  // effectiveAxisGap lifts a top legend above the inline-tick overhang zone
+  // Lift a top legend above both the annotation rows and inline-tick overhang
   // the margin stack reserved below it.
   const finalLegend = placeLegend(
     plan.legendContent,
@@ -584,7 +602,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     options.width,
     theme,
     plan.xAxisExtent,
-    dims.effectiveAxisGap,
+    dims.effectiveAxisGap + dims.reference.top,
   );
 
   // Every legend on the chart. The color legend is primary (and stays in the
@@ -597,11 +615,12 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   const allLegends: LegendLayout[] = visibleLegends(finalLegend, sizeLegend);
 
   // Compute annotations from spec, passing legend + mark + brand bounds as obstacles
+  const placementMarks = chartSpec.annotations.length
+    ? (options.observationWindow?.placementMarks(marks, chartArea) ?? marks)
+    : marks;
   const obstacles = collectAnnotationObstacles({
     legend: finalLegend,
-    marks: chartSpec.annotations.length
-      ? (options.observationWindow?.placementMarks(marks, chartArea) ?? marks)
-      : marks,
+    marks: placementMarks,
     scales,
     dims,
     watermark,
@@ -628,6 +647,8 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     fontFamily: theme.fonts.family,
     colors: theme.colors,
     authoredColors: theme._authored?.colors,
+    rangeFillAuthored: hasExplicitColor(theme, 'annotationRangeFill'),
+    ...annotationMarkContext(chartSpec, placementMarks, !!options.observationWindow),
     padding: theme.spacing.padding,
     smallFontSize: theme.fonts.sizes.small,
     onWarn: (message) =>
@@ -723,6 +744,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
       Math.max(noteCapacity, annotationNoteLineCount(footnotes ?? [])),
       seriesSummaryLineCount(seriesSummary),
       theme,
+      fixedNotes,
     ),
   );
   const noteOverflow = resolveNoteOverflow(

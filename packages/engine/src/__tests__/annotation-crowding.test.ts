@@ -146,11 +146,18 @@ describe('when callouts cannot all fit, they demote to footnotes', () => {
     expect(checked).toBeGreaterThan(0);
   });
 
-  test('the footnote list is numbered from one, with no gaps or repeats', () => {
-    const footnotes = thinned().chrome.footnotes ?? [];
-    expect(footnotes.length).toBeGreaterThan(0);
-    expect(footnotes.map((f) => f.index)).toEqual(
-      Array.from({ length: footnotes.length }, (_, i) => i + 1),
-    );
+  test('the footnote list keeps the source ordinals when the first callout fits inline', () => {
+    const layout = thinned();
+    expect(layout.annotations.map((a) => [a.label?.text, a.footnoteIndex])).toEqual([
+      [long('AAA '), undefined],
+      [long('BBB '), 2],
+      [long('CCC '), 3],
+      [long('DDD '), 4],
+    ]);
+    expect(layout.chrome.footnotes?.map((f) => [f.index, f.text])).toEqual([
+      [2, long('BBB ')],
+      [3, long('CCC ')],
+      [4, long('DDD ')],
+    ]);
   });
 });

@@ -1,3 +1,4 @@
+import { inverseReferenceOffset } from '@opendata-ai/openchart-engine/internal';
 import { findNoteTarget } from './a11y/graphic-root';
 /**
  * Select and edit interaction for chart mounts: element selection with its
@@ -18,6 +19,7 @@ import type {
   TextAnnotation,
 } from '@opendata-ai/openchart-core';
 import { applyEditTransaction, cssTokenDefault } from '@opendata-ai/openchart-core';
+import { activeAnnotationSource } from '@opendata-ai/openchart-core/internal';
 import {
   buildElementRef,
   findElementByRef,
@@ -30,7 +32,7 @@ import {
   withElementPath,
 } from './interactions';
 import { createAnnotationNudges } from './interactions/annotation-nudges';
-import { annotationSource, editToTransaction } from './interactions/edit-transactions';
+import { editToTransaction } from './interactions/edit-transactions';
 import type { GestureEdit } from './interactions/gesture-edit';
 import { PLACEMENT_SURFACE_CLASS } from './interactions/placement';
 import { findSelectionTargets } from './interactions/selection';
@@ -40,17 +42,17 @@ import { createTextEditOverlay, createTextEditOverlayAtPosition } from './text-e
 function makeEditable(svg: SVGElement): void {
   svg.setAttribute('tabindex', '0');
   svg.style.outline = 'none';
-  for (const axis of svg.querySelectorAll<SVGElement>('[data-axis]')) {
-    axis.style.pointerEvents = 'auto';
+  for (const target of svg.querySelectorAll<SVGElement>('[data-axis], rect.oc-annotation-range')) {
+    target.style.pointerEvents = 'auto';
   }
 }
 
-function selectionLabel(ref: ElementRef, spec: ChartInput | LayerInput): string {
+function selectionLabel(ref: ElementRef, spec: ChartInput | LayerInput, width: number): string {
   switch (ref.type) {
     case 'chrome':
       return ref.key.charAt(0).toUpperCase() + ref.key.slice(1);
     case 'annotation': {
-      const text = getElementText(ref, spec)?.trim();
+      const text = getElementText(ref, spec, width)?.trim();
       if (!text) return `Annotation ${ref.index + 1}`;
       const characters = [...text];
       return `Annotation: ${characters.length > 60 ? `${characters.slice(0, 59).join('')}…` : text}`;
@@ -76,6 +78,7 @@ export interface EditSessionContext {
   editing: boolean;
   spec(): ChartInput | LayerInput;
   layout(): ChartLayout;
+  pinnedLayout(spec: ChartInput | LayerInput): ChartLayout;
   svg(): SVGElement | null;
   destroyed(): boolean;
 }
@@ -85,8 +88,6 @@ export interface EditSession {
   readonly isTextEditing: boolean;
   /** Turn a gesture into an edit transaction and hand it to `onEdit`. */
   emit(edit: GestureEdit): void;
-  /** The current spec's annotations, as edit gestures index them. */
-  annotations(): Annotation[];
   select(target: ElementRef, options?: SelectOptions): void;
   deselect(): void;
   /** Commit any keyboard nudge in progress. */
@@ -109,10 +110,7 @@ export interface EditSession {
 export function createEditSession(ctx: EditSessionContext): EditSession {
   const { container, options, selectable, editing } = ctx;
 
-  let selectedElement: ElementRef | null =
-    selectable && options?.selectedElement
-      ? withElementPath(options.selectedElement, ctx.spec())
-      : null;
+  let selectedElement: ElementRef | null = selectable ? (options?.selectedElement ?? null) : null;
   let overlayElement: SVGGElement | null = null;
   let stampedElements: SVGElement[] = [];
   let hadSelectionBeforeAttach = false;
@@ -139,7 +137,32 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
 
   function emitEdit(edit: GestureEdit): void {
     const spec = ctx.spec();
-    const tx = editToTransaction(spec, edit, editRevision);
+    const source = activeAnnotationSource(spec, ctx.layout().dimensions.width);
+    // The first pin can release an entire lane and change the text anchor.
+    // Measure the new zero-offset position once on release, never on pointermove.
+    if (
+      (edit.type === 'range-label' || edit.type === 'refline-label') &&
+      edit.annotation.labelOffset === undefined
+    ) {
+      const pin = editToTransaction(
+        spec,
+        { ...edit, labelOffset: { dx: 0, dy: 0 } },
+        editRevision,
+        source,
+      );
+      if (!pin) return;
+      const result = applyEditTransaction(spec, pin);
+      if (!result.ok) return;
+      const labelOffset = inverseReferenceOffset(
+        ctx.layout(),
+        ctx.pinnedLayout(result.spec),
+        edit.element,
+        edit.labelOffset,
+      );
+      if (!labelOffset) return;
+      edit = { ...edit, labelOffset };
+    }
+    const tx = editToTransaction(spec, edit, editRevision, source);
     if (!tx) return;
     if (!applyEditTransaction(spec, tx).ok) return;
     // Placement gestures previewed the committed geometry, so the update that
@@ -156,7 +179,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
   }
 
   function getSpecAnnotations(): Annotation[] {
-    return annotationSource(ctx.spec()).annotations;
+    return activeAnnotationSource(ctx.spec(), ctx.layout().dimensions.width).annotations;
   }
 
   function closeTextEditor(): void {
@@ -213,7 +236,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
 
     let targets = findSelectionTargets(svgElement, target);
     if (!targets.length) return;
-    const ref = withElementPath(target, ctx.spec());
+    const ref = withElementPath(target, ctx.spec(), ctx.layout().dimensions.width);
     const changed = !refsEqual(selectedElement, ref);
 
     if (selectedElement && changed) {
@@ -232,7 +255,10 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
 
     selectedElement = ref;
     showSelection(svgElement, ref, targets);
-    if (changed) announceSelection(`Selected ${selectionLabel(ref, ctx.spec())}`);
+    if (changed)
+      announceSelection(
+        `Selected ${selectionLabel(ref, ctx.spec(), ctx.layout().dimensions.width)}`,
+      );
     options?.onSelect?.(ref);
 
     if (selectOptions?.focus !== false) {
@@ -261,7 +287,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     const specAnnotations = getSpecAnnotations();
     if (!isTextEditable(selectedElement, specAnnotations)) return;
 
-    const currentText = getElementText(selectedElement, ctx.spec());
+    const currentText = getElementText(selectedElement, ctx.spec(), ctx.layout().dimensions.width);
     if (currentText === null) return;
 
     const target = findElementByRef(svgElement, selectedElement);
@@ -300,29 +326,31 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     textEditCleanup = overlay.destroy;
   }
 
+  const refFor = (target: Element) => buildElementRef(target, getSpecAnnotations(), ctx.spec());
+  function pointerTarget(svg: SVGElement, event: MouseEvent | TouchEvent): Element {
+    const target = event.target as Element;
+    if (refFor(target) || target.classList.contains(PLACEMENT_SURFACE_CLASS)) return target;
+    const point = 'touches' in event ? event.touches[0] : event;
+    if (!point) return target;
+    return (
+      document
+        .elementsFromPoint?.(point.clientX, point.clientY)
+        .find(
+          (candidate) =>
+            svg.contains(candidate) && !candidate.matches('[data-axis]') && refFor(candidate),
+        ) ?? target
+    );
+  }
+
   function wireSelectionEvents(svg: SVGElement): () => void {
     let hovered: Element | null = null;
     let hoverOverlay: SVGGElement | null = null;
-    const refFor = (target: Element) => buildElementRef(target, getSpecAnnotations(), ctx.spec());
-    const pointerTarget = (event: MouseEvent): Element => {
-      const target = event.target as Element;
-      if (refFor(target)) return target;
-      return (
-        document
-          .elementsFromPoint?.(event.clientX, event.clientY)
-          .find(
-            (candidate) =>
-              svg.contains(candidate) && !candidate.matches('[data-axis]') && refFor(candidate),
-          ) ?? target
-      );
-    };
-
     const handleClick = (e: Event) => {
       const mouseEvent = e as MouseEvent;
       // The placement surface sits over the marks and owns the click; forwarding it to the
       // mark underneath would select that mark and pull focus out of the placement editor.
       if ((mouseEvent.target as Element).classList.contains(PLACEMENT_SURFACE_CLASS)) return;
-      const target = pointerTarget(mouseEvent);
+      const target = pointerTarget(svg, mouseEvent);
 
       // Keep the mark's existing click callbacks when the reader surface covered it.
       if (target !== mouseEvent.target) {
@@ -344,7 +372,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     };
 
     const handleMouseEnter = (e: Event) => {
-      const hit = pointerTarget(e as MouseEvent);
+      const hit = pointerTarget(svg, e as MouseEvent);
       const target = hit.closest('.oc-gridline')
         ? null
         : hit.closest(
@@ -377,7 +405,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
 
     const handleDblClick = (e: Event) => {
       const mouseEvent = e as MouseEvent;
-      const target = pointerTarget(mouseEvent);
+      const target = pointerTarget(svg, mouseEvent);
       const specAnnotations = getSpecAnnotations();
       const ref = buildElementRef(target, specAnnotations, ctx.spec());
 
@@ -523,16 +551,26 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     svg.addEventListener('focusout', flushNudges);
     window.addEventListener('blur', flushNudges);
     const startGesture = (event: MouseEvent | TouchEvent) => {
-      const target = event.target as Element;
-      const ref = buildElementRef(target, getSpecAnnotations(), ctx.spec());
+      // The reader surface and gridlines can sit in front of a draggable band.
+      const hit = editing ? pointerTarget(svg, event) : (event.target as Element);
+      const target = hit.matches('rect.oc-annotation-range') ? hit : (event.target as Element);
+      const ref = refFor(target);
       const previousLayout = ctx.layout();
       // Capture the specific handle before a controlled update replaces it.
       const role = target.closest('.oc-connector-handle, .oc-anchor-handle, .oc-annotation-label');
-      const roleClass = role?.getAttribute('class');
-      const endpoint = role?.getAttribute('data-endpoint');
+      const roleClass = target.matches('rect.oc-annotation-range')
+        ? 'oc-annotation-label'
+        : role?.getAttribute('class');
+      const endpoint = role?.getAttribute('data-endpoint') ?? null;
       annotationNudges.flush();
       const svgElement = ctx.svg();
-      if (ctx.destroyed() || !ref || !svgElement || ctx.layout() === previousLayout) return;
+      if (
+        ctx.destroyed() ||
+        !ref ||
+        !svgElement ||
+        (ctx.layout() === previousLayout && target === event.target)
+      )
+        return;
       const group = findElementByRef(svgElement, ref);
       if (!group) return;
       const handleHost = role?.classList.contains('oc-anchor-handle')
@@ -586,6 +624,8 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     cleanupKeyboardEdit = wireKeyboardEditEvents(svg);
 
     if (selectedElement) {
+      // A controlled selection can arrive before the next layout commits its breakpoint.
+      selectedElement = withElementPath(selectedElement, ctx.spec(), ctx.layout().dimensions.width);
       const targets = findSelectionTargets(svg, selectedElement);
       if (targets.length) {
         showSelection(svg, selectedElement, targets);
@@ -614,7 +654,6 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       return isTextEditingActive;
     },
     emit: emitEdit,
-    annotations: getSpecAnnotations,
     select: selectElement,
     deselect: deselectElement,
     flush: () => annotationNudges.flush(),
@@ -622,7 +661,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       editRevision = revision;
     },
     setSelection(ref) {
-      selectedElement = selectable && ref ? withElementPath(ref, ctx.spec()) : null;
+      selectedElement = selectable ? (ref ?? null) : null;
     },
     takeSettled(prevLayout, layoutOnly) {
       const settled =

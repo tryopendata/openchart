@@ -188,8 +188,11 @@ case.
 | `colors.gridline` | `rgba(0,0,0,0.05)` | `rgba(255,255,255,0.06)` |
 | `colors.hairline` | `rgba(0,0,0,0.14)` | `rgba(255,255,255,0.14)` |
 | `colors.axis` | `#71717a` | `#a1a1aa` |
-| `colors.annotationRule` | `#888888` | `#9ca3af` |
-| `colors.annotationRangeFill` | `#f0c040` | `#f0c040` |
+| `colors.annotationLabel` | `#27272a` | `#d1d5db` |
+| `colors.annotationMuted` | `#52525b` | `#9ca3af` |
+| `colors.annotationLeader` | `#85858a` | `#9aa0a6` |
+| `colors.annotationRule` | `#6b6b70` | `#9ca3af` |
+| `colors.annotationRangeFill` | `#09090b` | `#fafafa` |
 | `colors.annotationMarkerFill` / `annotationPlate` | Resolved neutral surface | Resolved neutral surface |
 
 `axis` is the tick-label ink and must clear WCAG AA (4.5:1) on its
@@ -235,12 +238,17 @@ text falls back down the stack. The faces are measured as loaded, and a late
 font triggers a new layout. Monospace is JetBrains Mono, used by the
 `terminal` preset and any mono-family theme.
 
-Annotation primary text defaults to 13px/400 with a 12px subtitle at that size
-(the ratio is 12/13, rounded). Reference/range labels use the theme small size.
-Callouts wrap within 240px or the available plot width; compact charts keep one
-eligible inline callout by default and move the rest to complete numbered notes.
-Curves use quiet leaders unless an arrow is authored. Explicit weights, colors,
-widths, and responsive opt-outs remain authoritative.
+### Annotations
+
+Callouts use 13px regular text with 1.3 line spacing, a 12px subtitle and weight 700 for `**bold**` spans. The default line width is 14 em (182px), reduced to fit the padded plot down to 4 em. A leader starts 6px from the aligned edge or the first or last line of text. It curves when it departs more than 10 degrees from both axes.
+
+A single line or area within 6px of the point supplies the color of a 4px-radius dot with a 2px surface outline. Ambiguous matches keep an open ring. A scatter ring clears the largest matching point by 3.5px and leaves its center visible.
+
+Reference labels use the small type size (12px) at weight 400. Quantitative scales use 1.4px round dots. Other scales use a solid 1px stroke. Horizontal labels sit at a clear end. Vertical lines extend up beside their labels in rows below the top legend.
+
+Range labels use the small size at weight 500. They start 6px inside the band's left edge and share the rows above the plot when the band is too narrow. The default tint is 6.5% in light mode and 10% in dark mode. A hatch uses 45-degree strokes spaced 6px apart. SVG paints both treatments under the grid unless the range sets `zIndex`. Canvas charts keep the shading above the marks.
+
+Compact charts normally keep one eligible callout inline. Each numbered note retains the point marker and uses a 16px disc in the label color beside it. The list repeats the disc with at least 18px per line. In a fixed `subtract` layout only the list disc shrinks when needed to leave a 2px gap.
 
 ## Spacing, lines, and radius
 

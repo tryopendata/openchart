@@ -274,6 +274,7 @@ const s8: RuleProperties = {
 };
 const sb: RuleProperties = {
   type: r11,
+  fillPattern: { e: ['none', 'hatch'] },
   label: r3,
   x1: ry,
   x2: ry,

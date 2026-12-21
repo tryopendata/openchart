@@ -3,8 +3,6 @@ import type {
   GeoMapSpec,
   GraphSpec,
   LayerSpec,
-  RangeAnnotation,
-  RefLineAnnotation,
   SankeySpec,
   TableSpec,
   TextAnnotation,
@@ -207,7 +205,7 @@ describe('normalizeSpec', () => {
       });
     });
 
-    it('normalizes annotations with default styles', () => {
+    it('leaves context-dependent annotation defaults to layout', () => {
       const spec: ChartSpec = {
         ...lineSpec,
         annotations: [
@@ -218,23 +216,11 @@ describe('normalizeSpec', () => {
       };
 
       const result = normalizeSpec(spec) as NormalizedChartSpec;
-      const refline = result.annotations[0] as RefLineAnnotation;
-      expect(refline.style).toBe('dashed');
-      expect(refline.strokeWidth).toBe(1);
-
-      // Normalize must NOT stamp typography onto text annotations. The
-      // annotation layer owns fontSize (DEFAULT_ANNOTATION_FONT_SIZE) and
-      // fontWeight (the lede rule, which promotes a subtitle-bearing primary
-      // line to bold only when the author left the weight unset). Defaulting
-      // them here makes `fontWeight` always defined, so the lede rule can
-      // never fire and the size default can never apply.
-      const text = result.annotations[1] as TextAnnotation;
-      expect(text.fontSize).toBeUndefined();
-      expect(text.fontWeight).toBeUndefined();
-      expect(text.opacity).toBeUndefined();
-
-      const range = result.annotations[2] as RangeAnnotation;
-      expect(range.opacity).toBe(0.1);
+      expect(result.annotations).toEqual([
+        { type: 'refline', y: 15, labelPlacement: 'auto' },
+        { type: 'text', x: '2020-01-01', y: 10, text: 'Start' },
+        { type: 'range', y1: 10, y2: 20 },
+      ]);
     });
 
     it('preserves author-set annotation typography through normalization', () => {

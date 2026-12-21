@@ -11,7 +11,7 @@ const measureChrome: MeasureTextFn = (text, size, _weight, _family, variant) => 
   height: size,
 });
 
-it('keeps a numeric note on one line when its proportional figures fit', () => {
+it('keeps the numeral column clear on both lines of a narrow numeric note', () => {
   const theme = resolveTheme();
   const note = { index: 1, text: '-11 -11' };
   const [result] = wrapAnnotationNotes(
@@ -20,10 +20,10 @@ it('keeps a numeric note on one line when its proportional figures fit', () => {
     theme,
     measureChrome,
   );
-  expect(result.lines).toEqual(['1. -11 -11']);
+  expect(result.lines).toEqual(['1. -11', '-11']);
 });
 
-it('reserves enough lines for the widest proportional note number', () => {
+it('reserves the same disc width for narrow and wide digits', () => {
   const theme = resolveTheme();
   const annotations: TextAnnotation[] = Array.from({ length: 8 }, (_, x) => ({
     type: 'text',
@@ -32,7 +32,9 @@ it('reserves enough lines for the widest proportional note number', () => {
     text: '-11 -11',
   }));
   const width = 38 + 2 * theme.spacing.padding;
-  // A note numbered 1 fits. Number 8 is wider and wraps each note in the reserve.
+  expect(
+    wrapAnnotationNotes([{ index: 8, text: '-11 -11' }], width, theme, measureChrome)[0].lines,
+  ).toEqual(['8. -11', '-11']);
   expect(annotationNoteCapacity(annotations, width, theme, measureChrome)).toBe(16);
 });
 

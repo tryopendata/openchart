@@ -3,6 +3,7 @@ import { rememberAnnotationGeometry } from './edit-context';
 import {
   defaultReferenceContainer,
   NO_REFERENCE_RESERVE,
+  placeBandLabel,
   placeReferenceLabel,
   type ReferenceLanes,
   type ReferenceReserve,
@@ -35,9 +36,17 @@ import {
   nudgeRefLineLabel,
   resolveAnnotationCollisions,
 } from './collisions';
-import { DEFAULT_ANNOTATION_FONT_SIZE, SUBTITLE_FONT_WEIGHT, subtitleFontSize } from './constants';
+import {
+  ANCHOR_OFFSET,
+  CALLOUT_MAX_WIDTH_EM,
+  DEFAULT_ANNOTATION_FONT_SIZE,
+  SUBTITLE_FONT_WEIGHT,
+  subtitleFontSize,
+  TARGET_LABEL_REACH,
+} from './constants';
 import { type AnnotationMeasureTextFn, stopAtTargetLabel } from './geometry';
-import { annotationBlockBounds, moveAnnotationTo } from './move';
+import type { SeriesPath } from './mark-context';
+import { annotationBlockBounds, moveAnnotationBy, moveAnnotationTo } from './move';
 import { findBestPlacement, isAutoPlacement, type PlacementObstacle } from './placement';
 import { resolvePosition } from './position';
 import { fitRangeLabels } from './range-label';
@@ -49,8 +58,16 @@ import {
   resolveTextAnnotation,
   textConnectorSeed,
 } from './resolve-text';
+import { adoptPointMarker } from './series-marker';
 
+/** Layout and mark geometry for one plot or facet. */
 export interface AnnotationContext {
+  /** Line and area paths in this plot, for matching callout markers. */
+  seriesPaths?: readonly SeriesPath[];
+  /** Scatter and bubble centers and radii in plot pixels. */
+  pointMarks?: ReadonlyArray<{ x: number; y: number; r: number }>;
+  /** Publisher or author supplied the range ink, even if it equals the default. */
+  rangeFillAuthored?: boolean;
   hiddenNotes?: ReadonlySet<number>;
   scales: ResolvedScales;
   chartArea: Rect;
@@ -88,12 +105,52 @@ export interface AnnotationContext {
 }
 
 /**
- * Default callout wrap width: up to 240px inside the padded plot, but never
+ * Default callout wrap width: up to 14 em inside the padded plot, but never
  * narrower than about four ems, so a tiny plot does not stack one glyph per line.
  */
 function defaultCalloutMaxWidth(annotation: TextAnnotation, ctx: AnnotationContext): number {
-  const floor = (annotation.fontSize ?? DEFAULT_ANNOTATION_FONT_SIZE) * 4;
-  return Math.max(floor, Math.min(240, ctx.chartArea.width - 2 * (ctx.padding ?? 16)));
+  const fontSize = annotation.fontSize ?? DEFAULT_ANNOTATION_FONT_SIZE;
+  const floor = fontSize * 4;
+  return Math.max(
+    floor,
+    Math.min(fontSize * CALLOUT_MAX_WIDTH_EM, ctx.chartArea.width - 2 * (ctx.padding ?? 16)),
+  );
+}
+
+/** Keep an unpinned vertical callout clear of the point and its own value label. */
+function fitVerticalCallout(
+  resolved: ResolvedAnnotation,
+  annotation: TextAnnotation,
+  ctx: AnnotationContext,
+  dataLabels: Rect[],
+): void {
+  const { label, bounds } = resolved;
+  if (
+    !label ||
+    !bounds ||
+    annotation.offset ||
+    annotation.connectorOffset ||
+    (annotation.anchor !== 'top' && annotation.anchor !== 'bottom')
+  )
+    return;
+  const seed =
+    label.connector ?? textConnectorSeed(resolved, annotation, ctx.scales, ctx.isDark, ctx.colors);
+  if (!seed?.endpoint || seed.style === 'drop-line') return;
+  const { x, y } = seed.endpoint;
+  const above = annotation.anchor === 'top';
+  let target = y;
+  for (const box of dataLabels) {
+    if (x < box.x || x > box.x + box.width) continue;
+    if (above && y - (box.y + box.height) <= TARGET_LABEL_REACH) target = Math.min(target, box.y);
+    if (!above && box.y - y <= TARGET_LABEL_REACH) target = Math.max(target, box.y + box.height);
+  }
+  if (target === y && label.connector) return;
+  const dy = above
+    ? target - ANCHOR_OFFSET - (bounds.y + bounds.height)
+    : target + ANCHOR_OFFSET - bounds.y;
+  if (above ? dy >= 0 : dy <= 0) return;
+  label.connector = seed;
+  moveAnnotationBy(resolved, label, 0, dy, ctx.measure);
 }
 
 /**
@@ -109,20 +166,6 @@ function defaultCalloutMaxWidth(annotation: TextAnnotation, ctx: AnnotationConte
  * annotation collisions are resolved using a greedy placement algorithm.
  * Finally, labels are clamped to stay within the total SVG bounds.
  */
-/**
- * A default annotation dot on a point that already carries an endpoint marker
- * takes the marker's colors, so the two draw as one ring instead of two.
- */
-function adoptPointMarker(
-  dot: NonNullable<ResolvedAnnotation['dot']>,
-  markers: AnnotationContext['pointMarkers'],
-): void {
-  const marker = markers?.find((m) => Math.abs(m.x - dot.x) < 0.5 && Math.abs(m.y - dot.y) < 0.5);
-  if (!marker) return;
-  dot.fill = marker.fill;
-  dot.stroke = marker.stroke;
-}
-
 export function computeAnnotations(
   spec: NormalizedChartSpec,
   ctx: AnnotationContext & { authoredColors?: ThemeConfig['colors'] },
@@ -161,7 +204,12 @@ export function computeAnnotations(
     if (annotation.responsive === 'hide' && ctx.strategy.annotationPosition === 'tooltip-only') {
       continue;
     }
-    if (isCompact && annotation.responsive !== false) {
+    // Thresholds and periods still need their names when callouts move to tooltips.
+    if (
+      isCompact &&
+      annotation.responsive !== false &&
+      (annotation.type === 'text' || !annotation.label)
+    ) {
       continue;
     }
     let resolved: ResolvedAnnotation | null = null;
@@ -176,7 +224,9 @@ export function computeAnnotations(
           ctx.measure,
           ctx.fontFamily,
           ctx.colors,
+          ctx,
         );
+        if (resolved) fitVerticalCallout(resolved, annotation, ctx, dataLabels);
         if (resolved && ctx.svg.width > 0 && ctx.svg.height > 0 && isAutoPlacement(annotation)) {
           const px = resolvePosition(annotation.x, ctx.scales.x);
           const py = resolvePosition(annotation.y, ctx.scales.y);
@@ -203,6 +253,7 @@ export function computeAnnotations(
           ctx.isDark,
           ctx.fontFamily,
           ctx.colors,
+          ctx.rangeFillAuthored,
         );
         break;
       case 'refline':
@@ -238,6 +289,15 @@ export function computeAnnotations(
       // nothing), so carry the spec index along -- it's the only stable way back
       // to the authored annotation from here on (reference lanes key on it too).
       resolved.specIndex = specIndex;
+      if (annotation.type === 'range' && resolved.label)
+        placeBandLabel(
+          resolved,
+          ctx.chartArea,
+          ctx.referenceContainer ?? defaultReferenceContainer(ctx.svg, ctx.topBound),
+          referenceReserve,
+          ctx.measure,
+          ctx.onWarn,
+        );
       if (annotation.type === 'refline' && annotation.labelPlacement)
         placeReferenceLabel(
           annotation,
@@ -295,6 +355,7 @@ export function computeAnnotations(
       // below rebuilds; a too-short initial stub left the label unconnected.
       if (resolved.label)
         resolved.label.connector ??= textConnectorSeed(
+          resolved,
           annotation,
           ctx.scales,
           ctx.isDark,

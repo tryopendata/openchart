@@ -1,5 +1,7 @@
 import { findNoteTarget, syncNoteTargetGeometry } from '../a11y/graphic-root';
+import { createRangeHatch } from '../pattern-utils';
 import { createRenderContext, type RenderContext } from '../render-context';
+import { underRange } from './range-layer';
 /**
  * Annotation rendering: range rects, reference lines, labels with connectors.
  */
@@ -20,6 +22,7 @@ import {
 } from '@opendata-ai/openchart-engine';
 import { automaticControlPoint, refreshConnector } from '@opendata-ai/openchart-engine/internal';
 import { resolvedSurface } from '../theme-tokens';
+import { renderCalloutDot, renderNoteDisc } from './annotation-note';
 import { applyKnockoutHalo, applyTextStyle, createSVGElement, setAttrs } from './svg-dom';
 
 /** Stroke width shared by every connector voice except the drop-line hairline. */
@@ -147,6 +150,8 @@ function renderAnnotation(
   hidden = false,
   interactive = true,
   ctx: RenderContext = createRenderContext(),
+  hatch?: string,
+  under?: SVGElement,
 ): void {
   const g = createSVGElement('g', ctx.factory);
   g.setAttribute('class', `oc-annotation oc-annotation-${annotation.type}`);
@@ -192,11 +197,16 @@ function renderAnnotation(
       width: annotation.rect.width,
       height: annotation.rect.height,
     });
-    if (annotation.fill) rect.setAttribute('fill', annotation.fill);
-    if (annotation.opacity !== undefined) {
+    const fill = hatch ?? annotation.fill;
+    if (fill) rect.setAttribute('fill', fill);
+    if (!hatch && annotation.opacity !== undefined) {
       rect.setAttribute('fill-opacity', String(annotation.opacity));
     }
-    paint.appendChild(rect);
+    if (under && annotation.zIndex === undefined) {
+      rect.setAttribute('data-annotation-index', String(annotation.specIndex ?? index));
+      if (facet != null) rect.setAttribute('data-facet-instance', facet);
+      under.appendChild(rect);
+    } else paint.appendChild(rect);
   }
 
   // Reference line
@@ -211,14 +221,14 @@ function renderAnnotation(
       'stroke-width': annotation.strokeWidth ?? 1,
     });
     if (annotation.stroke) line.setAttribute('stroke', annotation.stroke);
+    if (annotation.strokeLinecap) line.setAttribute('stroke-linecap', annotation.strokeLinecap);
     if (annotation.strokeDasharray) {
       line.setAttribute('stroke-dasharray', annotation.strokeDasharray);
     }
     paint.appendChild(line);
   }
 
-  // Footnote marker: annotation was demoted by auto-thinning. Render a numbered
-  // dot at the data point instead of the full label text.
+  // A demoted callout retains its endpoint beside the numbered control.
   if (annotation.footnoteIndex != null && annotation.label) {
     if (annotation.specIndex !== undefined)
       g.setAttribute('data-note-marker-index', String(annotation.specIndex));
@@ -230,49 +240,18 @@ function renderAnnotation(
       'aria-label',
       `Annotation ${annotation.footnoteIndex}: ${annotation.label.text.replaceAll('**', '')}${interactive ? '. Activate to read the note.' : ''}`,
     );
-    // Prefer the data point. A suppressed connector (too short to be worth
-    // drawing) still leaves a resolved dot there, so fall through to it before
-    // giving up on the label position.
-    const cx =
-      annotation.label.connector?.endpoint?.x ??
-      annotation.label.connector?.to.x ??
-      annotation.dot?.x ??
-      annotation.label.x;
-    const cy =
-      annotation.label.connector?.endpoint?.y ??
-      annotation.label.connector?.to.y ??
-      annotation.dot?.y ??
-      annotation.label.y;
-    const r = 8;
-    const circle = createSVGElement('circle', ctx.factory);
-    circle.setAttribute('class', 'oc-annotation-footnote-marker');
-    setAttrs(circle, {
-      cx,
-      cy,
-      r,
-      fill: bgColor ?? '#ffffff',
-      stroke: annotation.label.style.fill ?? '#666',
-      'stroke-width': 1.5,
-    });
-    paint.appendChild(circle);
-
-    const num = createSVGElement('text', ctx.factory);
-    num.setAttribute('class', 'oc-annotation-footnote-number');
-    setAttrs(num, {
-      x: cx,
-      y: cy,
-      'dominant-baseline': 'central',
-      'text-anchor': 'middle',
-    });
-    applyTextStyle(num, {
-      ...annotation.label.style,
-      fontSize: 9,
-      fontWeight: 600,
-      textAnchor: 'middle',
-      dominantBaseline: 'central',
-    });
-    num.textContent = String(annotation.footnoteIndex);
-    paint.appendChild(num);
+    renderCalloutDot(paint, annotation.dot, ctx);
+    const { label, dot, footnote } = annotation;
+    renderNoteDisc(
+      paint,
+      footnote ?? dot ?? label.connector?.endpoint ?? label,
+      annotation.footnoteIndex,
+      label.style.fill ?? '#666',
+      bgColor ?? '#ffffff',
+      label.style.fontFamily,
+      ctx,
+      true,
+    );
     parent.appendChild(g);
     return;
   }
@@ -338,23 +317,7 @@ function renderAnnotation(
       }
     }
 
-    // Endpoint marker: rendered AFTER the connector but BEFORE the label text so
-    // it sits on top of the leader and under any text halo. The engine resolves
-    // dot.x/y at the data point (never the pulled-back connector tip) and picks
-    // the stroke so marker and leader read as one system.
-    if (annotation.dot) {
-      const dot = createSVGElement('circle', ctx.factory);
-      dot.setAttribute('class', 'oc-annotation-dot');
-      setAttrs(dot, {
-        cx: annotation.dot.x,
-        cy: annotation.dot.y,
-        r: annotation.dot.radius,
-        fill: annotation.dot.fill,
-        stroke: annotation.dot.stroke,
-        'stroke-width': annotation.dot.strokeWidth,
-      });
-      paint.appendChild(dot);
-    }
+    renderCalloutDot(paint, annotation.dot, ctx);
 
     const text = createSVGElement('text', ctx.factory);
     text.setAttribute('class', 'oc-annotation-label');
@@ -434,6 +397,7 @@ export function renderAnnotations(
   layout: ChartLayout,
   interactive = true,
   ctx: RenderContext = createRenderContext(),
+  under?: SVGElement,
 ): void {
   if (layout.annotations.length === 0) return;
 
@@ -446,7 +410,10 @@ export function renderAnnotations(
   // defaults to 'transparent', which made every halo a no-op on default themes.
   const bgColor = resolvedSurface(layout.theme);
   for (let i = 0; i < layout.annotations.length; i++) {
-    renderAnnotation(g, layout.annotations[i], i, bgColor, layout.a11y.hidden, interactive, ctx);
+    const annotation = layout.annotations[i];
+    const hatch =
+      annotation.fillPattern === 'hatch' ? createRangeHatch(parent, annotation, ctx) : undefined;
+    renderAnnotation(g, annotation, i, bgColor, layout.a11y.hidden, interactive, ctx, hatch, under);
   }
 }
 
@@ -457,6 +424,7 @@ export function updateAnnotationGeometry(
   bgColor?: string,
   ctx: RenderContext = createRenderContext(),
 ): void {
+  const separate = underRange(group);
   const scratch = createSVGElement('g', ctx.factory);
   renderAnnotation(
     scratch,
@@ -466,8 +434,18 @@ export function updateAnnotationGeometry(
     undefined,
     undefined,
     ctx,
+    // The mounted range already owns its paint. A scratch group has no SVG defs.
+    annotation.fillPattern === 'hatch'
+      ? ((separate ?? group.querySelector('rect.oc-annotation-range'))?.getAttribute('fill') ??
+          undefined)
+      : undefined,
   );
   const fresh = scratch.firstElementChild!;
+  if (separate && annotation.rect) {
+    // Preserve the live paint server and edit listeners while the label reconciles.
+    setAttrs(separate, { ...annotation.rect });
+    fresh.querySelector('rect.oc-annotation-range')?.remove();
+  }
   const reconcile = (parent: Element, freshParent: Element): void => {
     const previous = [...parent.children].filter((child) =>
       [...child.classList].some((name) => name.startsWith('oc-annotation-')),
@@ -482,8 +460,11 @@ export function updateAnnotationGeometry(
       );
       if (target) {
         used.add(target);
-        for (const attr of [...target.attributes])
+        for (const attr of [...target.attributes]) {
+          // The edit session owns the cursor and hit testing across animation frames.
+          if (attr.name === 'style' && target.matches('rect.oc-annotation-range')) continue;
           if (!child.hasAttribute(attr.name)) target.removeAttribute(attr.name);
+        }
         for (const attr of [...child.attributes]) target.setAttribute(attr.name, attr.value);
         if (target.classList.contains('oc-annotation-opacity')) reconcile(target, child);
         else target.replaceChildren(...child.childNodes);
@@ -546,13 +527,12 @@ function bindLabel(group: SVGElement) {
 /** Bind a fixed note shape once. Offsets are relative to its canonical SVG, in pixels. */
 export function bindAnnotationGeometry(group: SVGElement, note: ResolvedAnnotation) {
   const moveLabel = bindLabel(group);
-  const marker = group.querySelector<SVGElement>(
-    '.oc-annotation-dot, .oc-annotation-footnote-marker',
-  );
+  const dotElement = group.querySelector<SVGElement>('.oc-annotation-dot');
+  const disc = group.querySelector<SVGElement>('.oc-annotation-footnote-marker');
   const number = group.querySelector<SVGElement>('.oc-annotation-footnote-number');
   const hit = findNoteTarget(group)?.querySelector<SVGElement>('.oc-note-hit');
-  const cx = Number(marker?.getAttribute('cx'));
-  const cy = Number(marker?.getAttribute('cy'));
+  const cx = Number(disc?.getAttribute('cx'));
+  const cy = Number(disc?.getAttribute('cy'));
   const line = group.querySelector<SVGElement>(
     'line.oc-annotation-connector,path.oc-annotation-connector',
   );
@@ -560,19 +540,26 @@ export function bindAnnotationGeometry(group: SVGElement, note: ResolvedAnnotati
   const c = note.label?.connector;
   const { bounds, dot } = note;
   const clearance = dot ? dot.radius + dot.strokeWidth / 2 : 0;
-  return (anchor: Point, label: Point, settle: number, reveal: number) => {
+  return (
+    anchor: Point,
+    label: Point,
+    settle: number,
+    reveal: number,
+    discShift: Point = anchor,
+  ) => {
     moveLabel(label.x, label.y);
-    if (marker) {
-      const x = cx + anchor.x;
-      const y = cy + anchor.y;
-      setAttrs(marker, { cx: x, cy: y });
+    if (dotElement && dot) setAttrs(dotElement, { cx: dot.x + anchor.x, cy: dot.y + anchor.y });
+    if (disc) {
+      const x = cx + discShift.x;
+      const y = cy + discShift.y;
+      setAttrs(disc, { cx: x, cy: y });
       if (hit) setAttrs(hit, { cx: x, cy: y });
       if (number) setAttrs(number, { x, y });
     }
     if (!line || !c?.endpoint || !bounds) return;
     const endpoint = { x: c.endpoint.x + anchor.x, y: c.endpoint.y + anchor.y };
     const box = { ...bounds, x: bounds.x + label.x, y: bounds.y + label.y + settle };
-    const rebuilt = refreshConnector({ ...c, endpoint }, box, clearance, true);
+    const rebuilt = refreshConnector({ ...c, endpoint }, box, clearance, true, true);
     if (rebuilt) traceConnector(line, arrow, rebuilt, reveal);
   };
 }

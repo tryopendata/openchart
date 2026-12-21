@@ -63,19 +63,26 @@ export function heightContextResolver(params: {
   watermarkAt: (height: number) => boolean;
 }): (height: number) => HeightContext {
   const { options, breakpoint, chartSpec, theme, annotationsInline, watermarkAt } = params;
-  const reserveNotes =
-    options.stableNoteBand === true ||
-    !outsideBudget(resolveChromeLayout(chartSpec, options), 'notes');
+  const fixedNotes = !outsideBudget(resolveChromeLayout(chartSpec, options), 'notes');
+  const reserveNotes = options.stableNoteBand === true || fixedNotes;
   return (height) => {
     const sized = height === options.height ? options : { ...options, height };
     const base = getLayoutStrategy(breakpoint, getHeightClass(height));
+    const strategy: LayoutStrategy = annotationsInline
+      ? { ...base, annotationPosition: 'inline' }
+      : base;
     const reserves = measureAuthoredReserves(chartSpec, sized.width, theme, sized.measureText, {
       compactNotes: isCompactContainer(sized) && chartSpec.compactAnnotationLimit != null,
       reserveNotes,
+      fixedNotes,
+      referenceVisibility: {
+        tooltipOnly: strategy.annotationPosition === 'tooltip-only',
+        hiddenNotes: options.observationWindow?.hiddenNotes,
+      },
     });
     return {
       options: sized,
-      strategy: annotationsInline ? { ...base, annotationPosition: 'inline' } : base,
+      strategy,
       watermark: watermarkAt(height),
       reserves,
       noteReserve: options.frozenBudget

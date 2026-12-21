@@ -71,7 +71,7 @@ it('traces a leader outward from the ring before settling the text and plate tog
   expect(attr(line, 'y2') - attr(line, 'y1')).toBeCloseTo(((length - 3) * (0.15 - 0.08)) / 0.72, 2);
   frames.paint(0.61);
   expect(attr(dot, 'opacity')).toBe(1);
-  expect(attr(line, 'y2')).toBeCloseTo(attr(dot, 'cy') - 7.75);
+  expect(attr(line, 'y2')).toBeCloseTo(attr(dot, 'cy') - 8);
   expect(attr(line, 'y2') - attr(line, 'y1')).toBeCloseTo(
     ((length - 1.5) * (0.61 - 0.08)) / 0.72,
     2,
@@ -105,8 +105,8 @@ it('keeps Spring on both dates without re-fading the retained fill or its label'
         right = north(pair, 6, p).x;
       expect(attr(rect, 'x')).toBeCloseTo(left);
       expect(attr(rect, 'width')).toBeCloseTo(right - left);
-      expect(attr(label.querySelector('tspan')!, 'x')).toBeCloseTo((left + right) / 2);
-      expect(attr(rect, 'fill-opacity')).toBe(0.1);
+      expect(attr(label.querySelector('tspan')!, 'x')).toBeCloseTo(left + 6);
+      expect(attr(rect, 'fill-opacity')).toBe(0.065);
       if (start === 'intro') {
         expect(attr(rect, 'opacity')).toBeCloseTo(p);
         expect(attr(label, 'opacity')).toBeLessThan(p);
@@ -245,10 +245,18 @@ it('keeps the compact number and its footnote in sync on entry and departure', (
     const number = view.svg.querySelector('.oc-annotation-footnote-number')!;
     const footer = view.svg.querySelector('.oc-footnotes')!;
     const april = north(pair, 4, 0.61);
-    expect(attr(circle, 'cx')).toBeCloseTo(april.x);
-    expect(attr(number, 'x')).toBeCloseTo(april.x);
-    expect(attr(number, 'y')).toBeCloseTo(april.y);
-    expect([number.textContent, footer.textContent]).toEqual(['1', '1. April low']);
+    const dot = circle.closest('.oc-annotation')!.querySelector('.oc-annotation-dot')!;
+    expect(attr(dot, 'cx')).toBeCloseTo(april.x);
+    expect(attr(dot, 'cy')).toBeCloseTo(april.y);
+    expect(attr(circle, 'cx')).toBeCloseTo(april.x + 15);
+    expect(attr(circle, 'cy')).toBeCloseTo(april.y - 9);
+    expect(attr(number, 'x')).toBeCloseTo(april.x + 15);
+    expect(attr(number, 'y')).toBeCloseTo(april.y - 9);
+    expect([
+      number.textContent,
+      footer.querySelector('.oc-footnote-number')!.textContent,
+      footer.querySelector('.oc-footnote-body')!.textContent,
+    ]).toEqual(['1', '1', 'April low']);
     expect(attr(footer, 'opacity')).toBeCloseTo(0.5);
     frames.dispose();
     if (exit)
@@ -379,9 +387,15 @@ it('reveals a compact footnote with its marker on a seekable fade intro', () => 
   expect([foot.style.opacity, notes.style.opacity]).toEqual(['', '']);
 });
 
-it('keeps partially clipped range bounds on the projected dates when seeking in either direction', () => {
+it.each([
+  undefined,
+  'top',
+  'left',
+  'right',
+] as const)('keeps a clipped range and its %s label attached when seeking in either direction', (labelAnchor) => {
   const spec = sequence();
-  spec.steps[2].spec.encoding!.x!.scale!.domain = ['2024-04-01', '2024-07-01'];
+  if (labelAnchor) Object.assign(spec.annotations![0], { labelAnchor });
+  spec.steps[2].spec.encoding!.x!.scale!.domain = ['2024-04-01', '2024-05-15'];
   const pair = custom(spec);
   const rect = pair.svg.querySelector('rect.oc-annotation-range')!;
   const frames = prepareAnnotations(pair);
@@ -392,15 +406,28 @@ it('keeps partially clipped range bounds on the projected dates when seeking in 
       (1 - p) * pair.from.plotClip.x + p * pair.to.plotClip.x,
     );
     expect(attr(rect, 'x')).toBeCloseTo(left);
-    expect(attr(rect, 'width')).toBeCloseTo(north(pair, 6, p).x - left);
+    const right = Math.min(
+      north(pair, 6, p).x,
+      (1 - p) * (pair.from.plotClip.x + pair.from.plotClip.width) +
+        p * (pair.to.plotClip.x + pair.to.plotClip.width),
+    );
+    expect(attr(rect, 'width')).toBeCloseTo(right - left);
     const label = pair.svg.querySelector('.oc-annotation-range text tspan')!;
-    expect(attr(label, 'x')).toBeCloseTo((left + north(pair, 6, p).x) / 2);
+    const expected =
+      labelAnchor === 'top'
+        ? (left + right) / 2
+        : labelAnchor === 'right'
+          ? right - 4
+          : labelAnchor === 'left'
+            ? left + 4
+            : left + 6;
+    expect(attr(label, 'x')).toBeCloseTo(expected);
   }
 });
 
 it('projects the authored y band before clipping either end to the moving viewport', () => {
   const spec = sequence();
-  spec.annotations![0] = { id: 'spring', type: 'range', y1: 42, y2: 51 };
+  spec.annotations![0] = { id: 'spring', type: 'range', y1: 42, y2: 51, label: 'Spring' };
   spec.steps[2].spec.encoding!.y = { scale: { domain: [43, 50] } };
   spec.steps[2].spec.annotations = [{ ref: 'spring' }];
   const pair = custom(spec);
@@ -414,6 +441,8 @@ it('projects the authored y band before clipping either end to the moving viewpo
     const bottom = Math.min(north(pair, 4, p).y, (1 - p) * (a.y + a.height) + p * (b.y + b.height));
     expect(attr(rect, 'y')).toBeCloseTo(top);
     expect(attr(rect, 'height')).toBeCloseTo(bottom - top);
+    const label = pair.svg.querySelector('.oc-annotation-range text')!;
+    expect(attr(label, 'y')).toBeCloseTo(top + 16);
   }
 });
 
@@ -431,6 +460,47 @@ it('keeps the incoming ring on April while the x scale is still moving', () => {
     frames.paint(p);
     expect(Number(dot.getAttribute('cx'))).toBeCloseTo(before.x + (after.x - before.x) * p, 1);
     expect(Number(dot.getAttribute('cy'))).toBeCloseTo(before.y + (after.y - before.y) * p, 1);
+  }
+  frames.dispose();
+});
+
+it.each([
+  'fade',
+  'draw',
+] as const)('synchronizes range ink and text during a seekable %s intro', (style) => {
+  const { svg, to } = custom(sequence());
+  const over = svg.querySelector<SVGElement>('.oc-annotations')!;
+  const under = svg.querySelector<SVGElement>('.oc-annotations-under')!;
+  expect(under?.querySelector('rect.oc-annotation-range')).toBeTruthy();
+  const intro = prepareIntro(svg, to, style);
+  for (const p of [0, 0.97, 0.3, 1]) {
+    intro.paint(p);
+    const fraction = style === 'fade' ? p : Math.max(0, (p - 0.94) / 0.06);
+    expect(parseFloat(under.style.opacity)).toBeCloseTo(fraction);
+    expect(over.style.opacity).toBe(under.style.opacity);
+  }
+  intro.dispose();
+  expect([under.style.opacity, over.style.opacity]).toEqual(['', '']);
+});
+
+it('moves a retained note disc to the opposite side of the point during zoom', () => {
+  const spec = sequence();
+  spec.annotations!.push({ id: 'june', type: 'text', x: '2024-06-01', y: 51, text: 'June' });
+  Object.assign(spec.annotations![1], { priority: -1 });
+  for (const i of [1, 2]) spec.steps[i].spec.annotations = [{ ref: 'low' }, { ref: 'june' }];
+  const pair = custom(spec, 330);
+  const group = pair.svg.querySelector('[data-annotation-id="june"]')!;
+  const disc = group.querySelector('.oc-annotation-footnote-marker')!;
+  const number = group.querySelector('.oc-annotation-footnote-number')!;
+  const dot = group.querySelector('.oc-annotation-dot')!;
+  const frames = prepareAnnotations(pair);
+  for (const p of [0, 0.8, 0.2, 1]) {
+    frames.paint(p);
+    const june = north(pair, 6, p);
+    expect(attr(dot, 'cx')).toBeCloseTo(june.x);
+    expect(attr(disc, 'cx')).toBeCloseTo(june.x + 15 - 30 * p);
+    expect(attr(number, 'x')).toBeCloseTo(attr(disc, 'cx'));
+    expect(attr(number, 'y')).toBeCloseTo(june.y - 9);
   }
   frames.dispose();
 });

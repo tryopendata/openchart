@@ -17,28 +17,36 @@ export const FALLBACK_FONT_FAMILY = 'Inter, system-ui, sans-serif';
 export const DEFAULT_LINE_HEIGHT = 1.3;
 
 /** Default fill color for range annotations. */
-export const DEFAULT_RANGE_FILL = '#f0c040';
+export const DEFAULT_RANGE_FILL = '#09090b';
 
-/** Default opacity for range annotations. */
-export const DEFAULT_RANGE_OPACITY = 0.15;
+export const DARK_RANGE_FILL = '#fafafa';
+export const NEUTRAL_RANGE_OPACITY = 0.065;
+export const NEUTRAL_RANGE_OPACITY_DARK = 0.1;
+export const AUTHORED_RANGE_OPACITY = 0.1;
+export const LEADER_STANDOFF = 6;
+export const LEADER_XHEIGHT_RATIO = 0.35;
+export const CALLOUT_MAX_WIDTH_EM = 14;
+export const DOTTED_REFLINE_DASH = '0.1 3.4';
+export const DOTTED_REFLINE_WIDTH = 1.4;
+export const LANE_LABEL_GAP = 6;
 
 /** Default dash pattern for reference lines. */
 export const DEFAULT_REFLINE_DASH = '4 3';
 
 // Theme-aware defaults for text and stroke colors
-export const LIGHT_TEXT_FILL = '#333333';
+export const LIGHT_TEXT_FILL = '#27272a';
 export const DARK_TEXT_FILL = '#d1d5db';
-export const LIGHT_REFLINE_STROKE = '#888888';
+export const LIGHT_REFLINE_STROKE = '#6b6b70';
 export const DARK_REFLINE_STROKE = '#9ca3af';
 
 // Quiet connector voice: gray hairline leaders (non-arrowed straight, drop-line).
 // Arrowed connectors take the label's text ink instead, so the emphasis callout
 // reads as one gesture with the words.
-export const LIGHT_CONNECTOR_STROKE = '#8f8f8f';
+export const LIGHT_CONNECTOR_STROKE = '#85858a';
 export const DARK_CONNECTOR_STROKE = '#9aa0a6';
 
 // Muted text fill for annotation subtitles (~60% perceived contrast vs primary)
-export const LIGHT_MUTED_TEXT_FILL = '#6b7280';
+export const LIGHT_MUTED_TEXT_FILL = '#52525b';
 export const DARK_MUTED_TEXT_FILL = '#9ca3af';
 
 // Background fills used as the default "open ring" dot interior

@@ -8,8 +8,9 @@ import type {
   TextAnnotation,
 } from '@opendata-ai/openchart-core';
 import { elementRef } from '@opendata-ai/openchart-core';
+import { activeAnnotationSource } from '@opendata-ai/openchart-core/internal';
 import { applySrOnlyStyles } from '../dom-helpers';
-import { annotationSource } from './edit-transactions';
+import { underRange } from '../renderers/range-layer';
 
 /**
  * Find a DOM element inside the SVG that matches the given ElementRef.
@@ -18,7 +19,11 @@ export function findElementByRef(svg: SVGElement, ref: ElementRef): SVGElement |
   switch (ref.type) {
     case 'annotation': {
       return (
-        [...svg.querySelectorAll<SVGElement>('[data-annotation-index]')].find((el) => {
+        [
+          ...svg.querySelectorAll<SVGElement>(
+            '[data-annotation-index]:not(rect.oc-annotation-range)',
+          ),
+        ].find((el) => {
           const path = el.getAttribute('data-annotation-path') ?? `/annotations/${ref.index}`;
           return (
             Number(el.getAttribute('data-annotation-index')) === ref.index &&
@@ -68,7 +73,9 @@ function findByAttribute(svg: SVGElement, attribute: string, value: string): SVG
 export function findSelectionTargets(svg: SVGElement, ref: ElementRef): SVGElement[] {
   if (ref.type === 'series') return seriesElements(svg, ref.series);
   const element = findElementByRef(svg, ref);
-  return element ? [element] : [];
+  if (!element) return [];
+  const band = underRange(element);
+  return band ? [element, band] : [element];
 }
 
 /**
@@ -80,13 +87,15 @@ export function encodePointerToken(token: string): string {
 
 export function buildElementRef(
   element: Element,
-  _specAnnotations: Annotation[],
+  specAnnotations: Annotation[],
   spec?: ChartInput | LayerInput,
 ): ElementRef | null {
   const annotationEl = element.closest('[data-annotation-index]');
   if (annotationEl) {
     const index = Number(annotationEl.getAttribute('data-annotation-index'));
-    const id = annotationEl.getAttribute('data-annotation-id') ?? undefined;
+    const id = annotationEl.matches('rect.oc-annotation-range')
+      ? specAnnotations[index]?.id
+      : (annotationEl.getAttribute('data-annotation-id') ?? undefined);
     return {
       ...elementRef.annotation(
         index,
@@ -153,7 +162,11 @@ function seriesElements(svg: SVGElement, series: string | null): SVGElement[] {
  * Chrome refs use `/chrome/<key>`; legend and legend-entry refs use `/legend`
  * (entries are derived from data, so the legend config is their authored object).
  */
-export function withElementPath(ref: ElementRef, spec: ChartInput | LayerInput): ElementRef {
+export function withElementPath(
+  ref: ElementRef,
+  spec: ChartInput | LayerInput,
+  width?: number,
+): ElementRef {
   if (ref.type === 'series') {
     const colored = hasColorEncoding(spec);
     return { ...ref, path: ref.path ?? (colored ? '/encoding/color' : '/mark') };
@@ -161,7 +174,7 @@ export function withElementPath(ref: ElementRef, spec: ChartInput | LayerInput):
   if (ref.path !== undefined) return ref;
   switch (ref.type) {
     case 'annotation':
-      return { ...ref, path: `${annotationSource(spec).path}/${ref.index}` };
+      return { ...ref, path: `${activeAnnotationSource(spec, width).path}/${ref.index}` };
     case 'chrome':
       return { ...ref, path: `/chrome/${ref.key}` };
     case 'legend':
@@ -191,7 +204,7 @@ export function getEditableElements(
     }
   }
 
-  const { annotations, path } = annotationSource(spec);
+  const { annotations, path } = activeAnnotationSource(spec, layout.dimensions.width);
   for (let i = 0; i < annotations.length; i++) {
     const panels = layout.facet?.panels;
     if (panels) {
@@ -236,7 +249,11 @@ export function isTextEditable(ref: ElementRef, specAnnotations: Annotation[]): 
 /**
  * Get the current text content for an element ref.
  */
-export function getElementText(ref: ElementRef, spec: ChartInput | LayerInput): string | null {
+export function getElementText(
+  ref: ElementRef,
+  spec: ChartInput | LayerInput,
+  width?: number,
+): string | null {
   if (ref.type === 'chrome') {
     const chromeConfig = 'chrome' in spec ? spec.chrome : undefined;
     const entry = chromeConfig?.[ref.key] ?? (spec as unknown as Record<string, unknown>)[ref.key];
@@ -247,7 +264,7 @@ export function getElementText(ref: ElementRef, spec: ChartInput | LayerInput): 
     return null;
   }
   if (ref.type === 'annotation') {
-    const { annotations } = annotationSource(spec);
+    const { annotations } = activeAnnotationSource(spec, width);
     const annotation = annotations[ref.index];
     if (annotation?.type === 'text') return (annotation as TextAnnotation).text ?? null;
     if (annotation?.label) return annotation.label;
@@ -343,6 +360,8 @@ export function renderSelectionOverlay(
   g.setAttribute('class', 'oc-selection-overlay');
 
   for (const target of targets.slice(0, 200)) {
+    // An unlabeled band has an empty group in the upper layer.
+    if (target.matches('g.oc-annotation-range') && !target.childElementCount) continue;
     const bbox = rootBounds(
       svg,
       target,
