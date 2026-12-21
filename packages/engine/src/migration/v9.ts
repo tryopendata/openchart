@@ -28,6 +28,8 @@ export interface MigrationResult {
   repairs: SpecRepair[];
   /** Remaining structural and semantic problems in the copy. */
   errors: ValidationError[];
+  /** Authored positions to check visually. These do not affect validity. */
+  notices?: Array<{ path: string; message: string }>;
 }
 
 function report(spec: unknown, repairs: SpecRepair[], errors: ValidationError[]): MigrationResult {

@@ -677,6 +677,10 @@
       "reason": "Expose the v9 document preflight and its opt-in, reversible repair report."
     },
     {
+      "change": "+ @opendata-ai/openchart-engine value migrateSpecV10",
+      "reason": "Repair saved v9 callout offsets once and flag uncertain positions for visual review."
+    },
+    {
       "change": "~ declaration core:GraphEnterPhaseConfig efcea25d4128 -> 69a880b805e9",
       "reason": "Graphs accept boolean stagger only. The migration replaces the previously ignored object with true."
     },
