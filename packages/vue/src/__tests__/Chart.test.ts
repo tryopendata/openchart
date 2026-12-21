@@ -399,3 +399,34 @@ it('replaces slice reader panel hosts silently without losing pins or recreating
   wrapper.unmount();
   expect(second.querySelector('.oc-reader-panel')).toBeNull();
 });
+
+it('preflights a complete layered figure before replacing the renderer', async () => {
+  const data = [
+    { period: 'A', sales: 3 },
+    { period: 'B', sales: 7 },
+  ];
+  const encoding = {
+    x: { field: 'period', type: 'ordinal' as const },
+    y: { field: 'sales', type: 'quantitative' as const },
+  };
+  const spec = {
+    animation: false as const,
+    layer: [
+      { mark: 'line' as const, data, encoding },
+      { mark: 'point' as const, data, encoding },
+    ],
+  };
+  const marks = (root: Element) =>
+    Array.from(root.querySelectorAll('[data-mark-id]'), (node) =>
+      node.getAttribute('data-mark-id'),
+    );
+  const expected = ['line-0', 'point-1', 'point-2'];
+  const wrapper = mount(Chart, { props: { spec: barSpec, renderer: 'auto' } });
+  try {
+    await wrapper.setProps({ spec, renderer: 'svg' });
+    await flushPromises();
+    expect(marks(wrapper.element)).toEqual(expected);
+  } finally {
+    wrapper.unmount();
+  }
+});
