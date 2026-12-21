@@ -1,6 +1,6 @@
 import type {
-  ChartSpec,
-  LayerSpec,
+  ChartInput,
+  LayerInput,
   ReaderChangeMeta,
   ReaderSelection,
   ReaderSliceSelection,
@@ -16,21 +16,21 @@ export type { SliceReaderController } from './slice-reader';
 export function createReader(
   container: HTMLElement,
   instance: ChartInstance,
-  spec: ChartSpec | LayerSpec,
+  spec: ChartInput | LayerInput,
   onChange: (selection: ReaderSelection, meta: ReaderChangeMeta) => void,
   options?: ReaderPresentationOptions & { mode?: 'observations' },
 ): ReaderController;
 export function createReader(
   container: HTMLElement,
   instance: ChartInstance,
-  spec: ChartSpec | LayerSpec,
+  spec: ChartInput | LayerInput,
   onChange: (selection: ReaderSliceSelection, meta: ReaderChangeMeta) => void,
   options: ReaderPresentationOptions & { mode: 'slices' },
 ): SliceReaderController;
 export function createReader(
   container: HTMLElement,
   instance: ChartInstance,
-  spec: ChartSpec | LayerSpec,
+  spec: ChartInput | LayerInput,
   onChange:
     | ((selection: ReaderSelection, meta: ReaderChangeMeta) => void)
     | ((selection: ReaderSliceSelection, meta: ReaderChangeMeta) => void),

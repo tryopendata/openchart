@@ -1,5 +1,5 @@
 /** Coordinate exclusive reader ownership with the mounted chart's navigation. */
-import type { ChartSpec, GeoMapSpec, LayerSpec } from '@opendata-ai/openchart-core';
+import type { ChartInput, GeoMapSpec, LayerInput } from '@opendata-ai/openchart-core';
 /** Private instance bridge. No global selection state or DOM interception. */
 export type ReaderHostEvent = {
   kind: 'layout' | 'editing' | 'gesture-start' | 'gesture-end' | 'camera' | 'destroy';
@@ -10,7 +10,7 @@ export interface ReaderInteractionHost {
   isEditing(): boolean;
   /** Sequence views allow inspection only while settled. */
   sequenceMode?(): 'moving' | 'settled' | undefined;
-  getSpec?(): ChartSpec | LayerSpec | GeoMapSpec;
+  getSpec?(): ChartInput | LayerInput | GeoMapSpec;
   subscribe(listener: (event: ReaderHostEvent) => void): () => void;
 }
 interface Registration {

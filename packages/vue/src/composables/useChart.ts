@@ -7,11 +7,11 @@
  */
 
 import type {
+  ChartInput,
   ChartLayout,
-  ChartSpec,
   CompileOptions,
   DarkMode,
-  LayerSpec,
+  LayerInput,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
 import type { ChartInstance, MountOptions } from '@opendata-ai/openchart-vanilla';
@@ -61,7 +61,7 @@ export interface UseChartReturn {
  * the chart. A reactive `options` object is followed too.
  */
 export function useChart(
-  spec: Ref<ChartSpec | LayerSpec>,
+  spec: Ref<ChartInput | LayerInput>,
   options?: UseChartOptions,
 ): UseChartReturn {
   const containerRef = ref<HTMLDivElement | null>(null);

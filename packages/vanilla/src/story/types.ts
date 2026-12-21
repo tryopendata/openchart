@@ -1,10 +1,10 @@
-import type { ChartSpec, DataRow, GeoMapSpec, LayerSpec } from '@opendata-ai/openchart-core';
+import type { ChartInput, DataRow, GeoMapSpec, LayerInput } from '@opendata-ai/openchart-core';
 import type { CameraTarget } from './camera-math';
 
 /** A spec a story can drive: what `ChartInstance.update()` accepts, plus geo maps. */
 export type StorySpec<TData extends DataRow = DataRow> =
-  | ChartSpec<TData>
-  | LayerSpec<TData>
+  | ChartInput<TData>
+  | LayerInput<TData>
   | GeoMapSpec;
 
 /** Deep-partial patch applied onto the accumulated spec at each step. */
@@ -23,7 +23,7 @@ export interface StoryStep {
    * require the caller to know the color field is nested under `encoding`.
    * Pass `null` to clear a highlight set by an earlier step.
    */
-  highlight?: string[] | null;
+  highlight?: readonly string[] | null;
   /**
    * Pan/zoom the camera to a data-coordinate region (resolved via the
    * chart's compiled scales) or a raw viewBox-space `CameraTarget`. Pass

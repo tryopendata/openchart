@@ -1,7 +1,7 @@
 /** Inspect and compare observed values at a shared domain position. */
 import type {
-  ChartSpec,
-  LayerSpec,
+  ChartInput,
+  LayerInput,
   ReaderChangeMeta,
   ReaderSlice,
   ReaderSliceSelection,
@@ -17,7 +17,7 @@ import {
   readerEventExcluded,
   readerSequenceMode,
 } from './interactions/reader-arbitration';
-import type { ChartInstance } from './mount';
+import { type ChartInstance, chartRows } from './mount-types';
 import type { ReaderPresentationOptions, ReaderSetOptions } from './reader-options';
 import { createReaderPanel } from './reader-panel';
 import { slicePanelModel } from './reader-view-model';
@@ -26,7 +26,7 @@ import { validSelection, visibleSelection, visibleSlices } from './sequence/insp
 /** Controls for a reader bound to date slices. */
 export interface SliceReaderController {
   readonly selection: ReaderSliceSelection;
-  update(spec: ChartSpec | LayerSpec, visibleObservationKeys?: ReadonlySet<string>): void;
+  update(spec: ChartInput | LayerInput, visibleObservationKeys?: ReadonlySet<string>): void;
   pin(slice: ReaderSlice): void;
   clear(): void;
   setSelection(next: ReaderSliceSelection, options?: ReaderSetOptions): void;
@@ -38,7 +38,7 @@ const NS = 'http://www.w3.org/2000/svg';
 export function createSliceReader(
   container: HTMLElement,
   instance: ChartInstance,
-  initial: ChartSpec | LayerSpec,
+  initial: ChartInput | LayerInput,
   onChange: (selection: ReaderSliceSelection, meta: ReaderChangeMeta) => void,
   initialOptions: ReaderPresentationOptions,
 ): SliceReaderController {
@@ -366,7 +366,8 @@ export function createSliceReader(
         }
       }
       const previousState = state;
-      const dataReplaced = 'layer' in spec || 'layer' in next || next.data !== spec.data;
+      const dataReplaced =
+        'layer' in spec || 'layer' in next || chartRows(next.data) !== chartRows(spec.data);
       spec = next;
       if (dataReplaced) revision++;
       const nextIndex = buildIndex(visibleKeys);

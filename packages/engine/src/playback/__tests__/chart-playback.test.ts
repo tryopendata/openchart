@@ -80,6 +80,32 @@ describe('spike: the frozen frame', () => {
 });
 
 describe('frames', () => {
+  it('plays wrapped observations with inferred positions without changing the source', () => {
+    const values = bubbleRows();
+    const input = {
+      mark: 'point',
+      data: { values },
+      encoding: {
+        x: { field: 'gdp' },
+        y: { field: 'life' },
+        time: { field: 'year', type: 'temporal' },
+        key: { field: 'country', type: 'nominal' },
+      },
+    } as const;
+    const original = structuredClone(input);
+    const playback = compileChartPlayback(input, compileOptions);
+    expect(playback.observedAt('Avalon', 1)).toEqual({
+      periodLabel: '2001',
+      filled: false,
+      values: { gdp: '400', life: '55' },
+    });
+    expect(playback.warnings).toEqual([
+      'Inferred encoding.x.type as "quantitative" from data values for field "gdp"',
+      'Inferred encoding.y.type as "quantitative" from data values for field "life"',
+    ]);
+    expect(input).toEqual(original);
+  });
+
   it('returns one entry per base key, in base order, at every t', () => {
     const playback = compile();
     // Largest peak population first, so small bubbles draw on top.

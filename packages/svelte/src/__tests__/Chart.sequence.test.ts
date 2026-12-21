@@ -215,8 +215,12 @@ it('keeps the zoom when deep state is reassigned with the same binding and a new
 });
 
 it('retains a stable controlled highlight through recreation and binding removal', async () => {
+  const base = rates();
   const view = render(Harness, {
-    props: { spec: rates(), initial: chartSequence({ ...sequence(), start: 'manual' }) },
+    props: {
+      spec: { ...base, data: { values: base.data } },
+      initial: chartSequence({ ...sequence(), start: 'manual' }),
+    },
   });
   try {
     const order = () =>

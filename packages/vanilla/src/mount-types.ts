@@ -3,12 +3,13 @@
 import type {
   AnnotationPlacementTool,
   ChartEventHandlers,
+  ChartInput,
   ChartLayout,
-  ChartSpec,
   CompileOptions,
   DarkMode,
+  DataRow,
   ElementRef,
-  LayerSpec,
+  LayerInput,
   SequenceDiagnostic,
   ThemeConfig,
 } from '@opendata-ai/openchart-core';
@@ -17,6 +18,11 @@ import type { GIFExportOptions } from './export-gif';
 import type { PlaybackController } from './playback/types';
 import type { ChartSequenceController, SequenceBinding } from './sequence/bridge';
 import type { TransitionHandle } from './transition';
+
+/** Return the authored source rows without copying or choosing a layer's dataset. */
+export function chartRows(data: ChartInput['data'] | undefined): DataRow[] {
+  return Array.isArray(data) ? data : (data?.values ?? []);
+}
 
 /**
  * What a chart lets the reader do with its elements.
@@ -96,7 +102,7 @@ export interface UpdateOptions {
   appearance?: Pick<MountOptions, 'theme' | 'darkMode'>;
   /** Apply a controlled series highlight in the same update. Null clears it.
    * Omitted or malformed values keep the incoming spec's highlight. */
-  highlight?: string[] | null;
+  highlight?: readonly string[] | null;
   /** Omit to keep and revalidate the companion. Pass null to remove it. */
   sequence?: SequenceBinding | null;
   /** Source revision for subsequent edit transactions. */
@@ -126,7 +132,7 @@ export interface ChartInstance {
   /** The armed tool, or null. */
   getPlacementTool(): AnnotationPlacementTool | null;
   /** Recompile and render. A sequence rejected through onSequenceDiagnostic returns false. */
-  update(spec: ChartSpec | LayerSpec, options?: UpdateOptions): undefined | false;
+  update(spec: ChartInput | LayerInput, options?: UpdateOptions): undefined | false;
   /** Replace theme overrides and dark mode without replaying the entrance. */
   setTheme(options: Pick<MountOptions, 'theme' | 'darkMode'>): void;
   /** Resample publisher styles without changing explicit appearance options. */
@@ -137,7 +143,7 @@ export interface ChartInstance {
    * or null when no transition applies (the render already swapped instantly).
    * For headless frame capture (e.g. GIF export of a spec-swap stepper).
    */
-  beginManualUpdate(spec: ChartSpec | LayerSpec): TransitionHandle | null;
+  beginManualUpdate(spec: ChartInput | LayerInput): TransitionHandle | null;
   /** Re-compile at current container dimensions. */
   resize(): void;
   /**
@@ -177,7 +183,7 @@ export interface ChartInstance {
   /** Whether inline text editing (the annotation/chrome text overlay) is active. */
   readonly isTextEditing: boolean;
   /** Set highlight values on the color encoding and re-render. Pass null to clear. */
-  setHighlight(values: string[] | null): void;
+  setHighlight(values: readonly string[] | null): void;
   /**
    * Reset a "you draw it" (`youDrawIt`) drawing: clears the reader's guess and
    * returns to the drawing state. No-op when youDrawIt isn't enabled.

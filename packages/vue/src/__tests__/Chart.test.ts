@@ -328,6 +328,7 @@ describe('interaction mode and listener parity', () => {
   });
 
   it('emits highlight-change from the series search', async () => {
+    const highlights: string[][] = [];
     const spec = {
       mark: 'line',
       data: ['Germany', 'France'].flatMap((country, i) => [
@@ -341,13 +342,21 @@ describe('interaction mode and listener parity', () => {
       },
       seriesSearch: true,
     } as ChartSpec;
-    const wrapper = mount(Chart, { props: { spec, autoResize: false }, attachTo: document.body });
+    const wrapper = mount(Chart, {
+      props: {
+        spec: { ...spec, data: { values: spec.data } },
+        autoResize: false,
+        onHighlightChange: (values) => highlights.push(values),
+      },
+      attachTo: document.body,
+    });
     await flushPromises();
     const input = wrapper.element.querySelector('.oc-series-search-input') as HTMLInputElement;
     input.value = 'ger';
     input.dispatchEvent(new Event('input', { bubbles: true }));
     input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     expect(wrapper.emitted('highlight-change')).toEqual([[['Germany']]]);
+    expect(highlights).toEqual([['Germany']]);
     wrapper.unmount();
   });
 });

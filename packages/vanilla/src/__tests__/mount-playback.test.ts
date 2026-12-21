@@ -72,13 +72,18 @@ describe('chart.playback', () => {
     expect(mount(staticSpec()).chart.playback).toBeNull();
   });
 
-  it('keeps its identity and listeners through a compatible update, at the same period', () => {
+  it('keeps the current period and listeners through a rejected update and a wrapped retry', () => {
     const { chart } = mount(timeSpec());
     const controller = playback(chart);
     const periods: string[] = [];
     controller.on('period', (period) => periods.push(period.label));
     controller.seek(1);
-    chart.update(timeSpec({ data: rows(2) }));
+    const incoming = rows(2);
+    expect(() =>
+      chart.update({ ...timeSpec(), data: { values: [...incoming, incoming[0]] } }),
+    ).toThrow("/data/values: Spec error: 2 rows have country = 'Avalon' and year = 2000.");
+    expect(controller.getState().t).toBe(1);
+    chart.update({ ...timeSpec(), data: { values: incoming } });
     expect(chart.playback).toBe(controller);
     expect(controller.getState().t).toBe(1);
     controller.seek(2);

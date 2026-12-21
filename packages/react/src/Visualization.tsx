@@ -1,6 +1,6 @@
 /**
  * Visualization routing component: renders the component for the spec's family. Use this
- * when rendering arbitrary VizSpec values.
+ * when rendering arbitrary VizInput values.
  *
  * A draft of the mounted family goes straight to the mounted child, whose binding keeps the
  * last accepted view on rejection. A draft of another family, including a misspelled type,
@@ -12,7 +12,6 @@
 
 import type {
   BarListSpec,
-  ChartSpec,
   DarkMode,
   GeoMapSpec,
   GraphSpec,
@@ -21,7 +20,7 @@ import type {
   TableSpec,
   ThemeConfig,
   TileMapSpec,
-  VizSpec,
+  VizInput,
 } from '@opendata-ai/openchart-core';
 import { captureMountDraft, type MountOptions } from '@opendata-ai/openchart-vanilla';
 import { type CSSProperties, type JSX, useEffect, useRef, useState } from 'react';
@@ -29,7 +28,7 @@ import { BarList, preflightBarList } from './BarList';
 import { reportInvalidSpec } from './binding/invalid-spec';
 import { Chart } from './Chart';
 import { DataTable } from './DataTable';
-import { preflightChart } from './families/chart';
+import { type ChartDocument, preflightChart } from './families/chart';
 import { preflightGraph } from './families/graph';
 import { preflightTable } from './families/table';
 import { GeoMap, preflightGeoMap } from './GeoMap';
@@ -40,7 +39,7 @@ import { preflightTileMap, TileMap } from './TileMap';
 
 export interface VisualizationProps {
   /** The visualization spec to render. */
-  spec: VizSpec;
+  spec: VizInput;
   /** Handle rejected spec updates in place. Without a handler React receives the error. */
   onInvalidSpec?: (error: Error) => void;
   /** Receive compiler warnings when there is no structured diagnostic. */
@@ -87,7 +86,7 @@ type Look = Pick<VisualizationProps, 'theme' | 'darkMode'>;
 
 /** What the mounted child last received; it keeps this while a switch is pending or refused. */
 interface Forwarded {
-  spec: VizSpec;
+  spec: VizInput;
   look: Look;
 }
 
@@ -98,9 +97,9 @@ interface Forwarded {
 type Refusal = ReturnType<typeof captureMountDraft>;
 
 /**
- * Routes a VizSpec to the appropriate rendering component.
+ * Routes a VizInput to the appropriate rendering component.
  *
- * Accepts any VizSpec and renders it with the correct component based on the spec's type
+ * Accepts any VizInput and renders it with the correct component based on the spec's type
  * field. For event handlers, use Chart, DataTable, or Graph directly.
  */
 export function Visualization({
@@ -175,7 +174,7 @@ export function Visualization({
     default:
       return (
         <Chart
-          spec={childSpec as ChartSpec}
+          spec={childSpec as ChartDocument}
           {...shared}
           sequence={sequence}
           onSequenceDiagnostic={onSequenceDiagnostic}

@@ -8,6 +8,7 @@ import { render } from '@testing-library/svelte';
 import { flushSync } from 'svelte';
 import { describe, expect, it } from 'vitest';
 import fixtures from '../../../../scripts/verification/inputs.json';
+import { inheritedOverlay, overlayMarks } from '../../../vanilla/src/__test-fixtures__/specs';
 import Visualization from '../Visualization.svelte';
 import VisualizationStateHarness from './VisualizationStateHarness.svelte';
 
@@ -204,4 +205,20 @@ describe('Visualization refused switches with reactive state', () => {
     expect(screen(view.container).size).toBe('36px');
     expect(focused()).toBe(row);
   });
+});
+
+it('checks the second nested leaf before replacing the current family', async () => {
+  const view = render(Visualization, { props: { spec: bars('Bars'), onWarn() {} } });
+  const before = view.container.innerHTML;
+  await expect(view.rerender({ spec: inheritedOverlay('missing') })).rejects.toThrow(
+    '/layer/1/layer/0/encoding/y/field',
+  );
+  expect(view.container.innerHTML).toBe(before);
+  await view.rerender({ spec: inheritedOverlay() });
+  expect(overlayMarks(view.container)).toEqual([
+    ['line-0', 'A'],
+    ['point-1', 'A'],
+    ['point-2', 'A'],
+  ]);
+  view.unmount();
 });

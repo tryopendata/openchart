@@ -3,6 +3,7 @@
  * point, circle and bar charts with `encoding.time`.
  */
 import type {
+  ChartInput,
   ChartSpec,
   CompileOptions,
   Encoding,
@@ -93,12 +94,12 @@ interface PivotedSpec {
  * @throws {PlaybackDataError} DUPLICATE_KEY_PERIOD when two rows share a key and period.
  */
 function pivotSpecRows(
-  spec: ChartSpec,
+  spec: ChartInput,
   options: CompileOptions,
   warn: (message: string) => void,
 ): PivotedSpec {
   const prepared = prepareCheckedChart(spec, { ...options, onWarn: warn });
-  const source = prepared.expandedSpec as ChartSpec;
+  const source = prepared.expandedSpec;
   const markType = specMarkType(source);
   const encoding = source.encoding as Encoding & { time: EncodingChannel };
   const time = { ...encoding.time, type: encoding.time.type as PlaybackTimeType };
@@ -137,7 +138,7 @@ export interface PaintedChartPlayback {
  * @throws {PlaybackDataError} DUPLICATE_KEY_PERIOD when two rows share a key and period.
  * @throws {RangeError} When `playback.step` overflows over the period count.
  */
-export function compileChartPlayback(spec: ChartSpec, options: CompileOptions): ChartPlayback {
+export function compileChartPlayback(spec: ChartInput, options: CompileOptions): ChartPlayback {
   assertChartInput(spec);
   if (!hasTimeEncoding(spec))
     throw new Error(
@@ -162,7 +163,7 @@ export function compileChartPlayback(spec: ChartSpec, options: CompileOptions): 
  * @throws The errors `compileChartPlayback` throws.
  */
 export function compilePaintedChartPlayback(
-  spec: ChartSpec,
+  spec: ChartInput,
   options: InternalCompileOptions,
 ): PaintedChartPlayback {
   const warnings: string[] = [];

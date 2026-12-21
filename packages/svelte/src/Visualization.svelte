@@ -1,6 +1,6 @@
 <!--
   Visualization routing component: renders the component for the spec's family. Use this
-  when rendering arbitrary VizSpec values.
+  when rendering arbitrary VizInput values.
 
   A draft for the mounted family goes straight to that component, which keeps its last
   valid view if it rejects the draft. A draft for another family is checked with that
@@ -15,17 +15,14 @@
 <script lang="ts">
 import type {
   BarListSpec,
-  DarkMode,
   GeoMapSpec,
   GraphSpec,
   RaceSpec,
   SankeySpec,
   TableSpec,
-  ThemeConfig,
   TileMapSpec,
-  VizSpec,
 } from '@opendata-ai/openchart-core';
-import { captureMountDraft, type MountOptions } from '@opendata-ai/openchart-vanilla';
+import { captureMountDraft } from '@opendata-ai/openchart-vanilla';
 import { untrack } from 'svelte';
 import BarList from './BarList.svelte';
 import { trackPlainData } from './binding/mount.svelte.js';
@@ -37,6 +34,7 @@ import Graph from './Graph.svelte';
 import Race from './Race.svelte';
 import Sankey from './Sankey.svelte';
 import TileMap from './TileMap.svelte';
+import type { ChartProps, VisualizationProps } from './types.js';
 
 let {
   spec,
@@ -48,20 +46,7 @@ let {
   onDiagnostic,
   class: className,
   style,
-}: {
-  spec: VizSpec;
-  /** Chart only. Use Chart directly to control playback through its instance. */
-  sequence?: MountOptions['sequence'];
-  onSequenceDiagnostic?: MountOptions['onSequenceDiagnostic'];
-  theme?: ThemeConfig;
-  darkMode?: DarkMode;
-  /** Receives compile warnings instead of the console. */
-  onWarn?: MountOptions['onWarn'];
-  /** Receives structured theme diagnostics in place of `onWarn`. */
-  onDiagnostic?: MountOptions['onDiagnostic'];
-  class?: string;
-  style?: string;
-} = $props();
+}: VisualizationProps = $props();
 
 // The family on screen and the inputs its component receives. A switch commits the spec and
 // appearance together, only after the new family's compiler accepts the draft.
@@ -118,7 +103,7 @@ $effect.pre(() => {
   <Race spec={shown.spec as RaceSpec} theme={shown.theme} darkMode={shown.darkMode} {onWarn} {onDiagnostic} class={className} {style} />
 {:else}
   <Chart
-    spec={shown.spec as Exclude<VizSpec, TableSpec | GraphSpec | SankeySpec | TileMapSpec | BarListSpec | GeoMapSpec | RaceSpec>}
+    spec={shown.spec as ChartProps['spec']}
     {sequence}
     {onSequenceDiagnostic}
     theme={shown.theme}

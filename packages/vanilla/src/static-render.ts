@@ -1,11 +1,11 @@
 /** Dispatch standalone SVG renders and serialize settled chart layouts. */
 import type {
   BarListSpec,
+  ChartInput,
   ChartLayout,
-  ChartSpec,
   CompileOptions,
   GeoMapSpec,
-  LayerSpec,
+  LayerInput,
   RaceSpec,
   Rect,
   ResolvedTheme,
@@ -44,8 +44,8 @@ import { drawTileMapSVG } from './tilemap-renderer';
 export type { StaticRenderOptions } from './static-common';
 /** Every spec `renderStaticSVG` draws. */
 export type StaticSpec =
-  | ChartSpec
-  | LayerSpec
+  | ChartInput
+  | LayerInput
   | TileMapSpec
   | GeoMapSpec
   | BarListSpec

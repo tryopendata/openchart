@@ -1,4 +1,10 @@
-import type { ChartSpec, LayerSpec, ReaderSelection } from '@opendata-ai/openchart-core';
+import type {
+  ChartInput,
+  ChartSpec,
+  LayerInput,
+  LayerSpec,
+  ReaderSelection,
+} from '@opendata-ai/openchart-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { createChart } from '../mount';
@@ -23,14 +29,14 @@ afterEach(() => {
   document.body.innerHTML = '';
 });
 
-function mount(initial: ChartSpec | LayerSpec = spec) {
+function mount(initial: ChartInput | LayerInput = spec) {
   const container = createContainer();
   const chart = createChart(container, initial);
   cleanup.push(() => chart.destroy());
   const changes: ReaderSelection[] = [];
   const reader = createReader(container, chart, initial, (selection) => changes.push(selection));
   cleanup.push(() => reader.destroy());
-  const update = (next: ChartSpec | LayerSpec, visibleKeys?: ReadonlySet<string>) => {
+  const update = (next: ChartInput | LayerInput, visibleKeys?: ReadonlySet<string>) => {
     chart.update(next);
     reader.update(next, visibleKeys);
   };
@@ -371,11 +377,11 @@ it('binds a wrapped single-leaf facet and keeps identity on a reader update', ()
     data: { values: data },
     encoding: { ...encoding, facet: { field: 'name', type: 'nominal' } },
     layer: [{ layer: [{ mark }] }],
-  };
-  const { reader, container, update } = mount(input as unknown as LayerSpec);
+  } satisfies LayerInput;
+  const { reader, container, update } = mount(input);
   container.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   expect(reader.selection.preview?.datum).toEqual(data[0]);
-  update({ ...spec, data: { values: data } } as unknown as ChartSpec);
+  update({ ...spec, data: { values: data } });
   reader.pin(data[1]);
   expect(reader.selection.pinned.map((pin) => pin.datum)).toEqual([data[1]]);
 });

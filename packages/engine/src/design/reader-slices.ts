@@ -1,9 +1,9 @@
 import type {
+  ChartInput,
   ChartLayout,
-  ChartSpec,
   DataRow,
   DesignDiagnostic,
-  LayerSpec,
+  LayerInput,
   ReaderComparisonOperand,
   ReaderComparisonResult,
   ReaderDomainValue,
@@ -104,7 +104,7 @@ export function compareReaderValues(
   };
 }
 export function buildReaderSliceIndex(
-  source: ChartSpec | LayerSpec,
+  source: ChartInput | LayerInput,
   layout: ChartLayout,
   options: ReaderSliceIndexOptions,
 ): ReaderSliceIndex {
@@ -186,7 +186,7 @@ export function buildReaderSliceIndex(
   const bindingKey = stable(binding);
   const data = spec.data,
     identities = resolveObservationIdentities(data, keyField, seriesField);
-  const rawData = Array.isArray(source.data) ? source.data : [];
+  const rawData = prepared.expandedSpec.data;
   const rawIdentities = resolveObservationIdentities(rawData, keyField, seriesField);
   const sourceObservationData = new Map(
     rawIdentities.flatMap((identity, i) =>
