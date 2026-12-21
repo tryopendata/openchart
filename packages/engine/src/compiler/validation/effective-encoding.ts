@@ -14,6 +14,17 @@ function checkRanges(encoding: Input, prefix: string, errors: ValidationError[])
     const input = encoding[channel];
     if (!record(input) || !record(input.scale) || !Array.isArray(input.scale.range)) continue;
     const range = input.scale.range;
+    if (
+      channel === 'size' &&
+      (range.length !== 2 || range.some((v) => Number.isFinite(v) && v < 0))
+    ) {
+      errors.push({
+        code: 'INVALID_VALUE',
+        path: prefix + '/encoding/size/scale/range',
+        message: 'A size scale needs two finite, nonnegative pixel sizes.',
+        suggestion: 'Provide a range such as [3, 20] or omit range for the mark defaults.',
+      });
+    }
     for (let index = 0; index < range.length; index++) {
       const item = range[index];
       if (channel === 'color' ? typeof item === 'string' : Number.isFinite(item)) continue;

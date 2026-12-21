@@ -10,7 +10,6 @@ import {
 import { SOURCE_MARK_TYPE, type SourceMarkSpec } from '../../compile/source-mark';
 import { hasTimeEncoding } from '../../playback/time-spec';
 import { applyColumnEffects, type Columns, sourceColumns } from '../../transforms/columns';
-import { isRecord } from '../authored/rule';
 import { validateMeasures } from '../measure-plan';
 import {
   densityOrderFieldError,
@@ -422,23 +421,6 @@ function validateChartBody(
         suggestion: `For constant colors, use mark.fill (e.g., mark: { type: "bar", fill: "#1b7fa3" }) instead of encoding.${channel}. Encoding channels require a data field: ${availableColumns}`,
       });
       continue;
-    }
-
-    if (channel === 'size' && isRecord(channelObj.scale)) {
-      const range = channelObj.scale.range;
-      if (
-        range !== undefined &&
-        (!Array.isArray(range) ||
-          range.length !== 2 ||
-          range.some((v) => !Number.isFinite(v) || v < 0))
-      ) {
-        errors.push({
-          code: 'INVALID_VALUE',
-          path: '/encoding/size/scale/range',
-          message: 'A size scale needs two finite, nonnegative pixel sizes.',
-          suggestion: 'Provide a range such as [3, 20] or omit range for the mark defaults.',
-        });
-      }
     }
 
     // Check field references a column in data (or will be created by a transform)
