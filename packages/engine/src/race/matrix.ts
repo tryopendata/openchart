@@ -1,7 +1,8 @@
 /** The race's matrix: the shared playback matrix with one `value` channel plus labels and colors. */
 import type { DataRow, RaceEncoding } from '@opendata-ai/openchart-core';
+import type { WarningTarget } from '../compile/warnings';
 import { PlaybackDataError } from '../playback/errors';
-import { buildPlaybackMatrix, type PlaybackMatrix } from '../playback/matrix';
+import { type PlaybackMatrix, pivotPlaybackMatrix } from '../playback/matrix';
 import { RaceDataError } from './errors';
 import type { RaceMatrix, ResolvedRaceOptions } from './types';
 
@@ -14,10 +15,10 @@ function buildValueMatrix(
   encoding: RaceEncoding,
   staticFields: string[],
   gaps: ResolvedRaceOptions['gaps'],
-  warn: (message: string) => void,
+  warn: WarningTarget,
 ): PlaybackMatrix {
   try {
-    return buildPlaybackMatrix(
+    return pivotPlaybackMatrix(
       rows,
       {
         identity: encoding.key.field,
@@ -50,7 +51,7 @@ export function buildRaceMatrix(
   rows: DataRow[],
   encoding: RaceEncoding,
   gaps: ResolvedRaceOptions['gaps'],
-  warn: (message: string) => void,
+  warn: WarningTarget,
 ): RaceMatrix {
   const labelField = encoding.label?.field;
   const colorField = encoding.color && 'field' in encoding.color ? encoding.color.field : undefined;

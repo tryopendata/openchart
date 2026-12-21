@@ -64,7 +64,7 @@ import { type HeightContext, isCompactContainer } from './height-context';
 import type { PanelRanks } from './rank';
 import type { FacetDirection } from './render-spec';
 import { buildSizeScale, sizeScaleDefaultsFor } from './size-scale';
-import { emitSpecWarnings } from './spec-sugar';
+import { layoutWarnings } from './warnings';
 
 /** Re-solves allowed while growing a short grid to its panel minimum. */
 const MAX_GROWTH_PASSES = 3;
@@ -81,13 +81,14 @@ export function compileFaceted(
   theme: ResolvedTheme,
   resolvedAnimation: ResolvedAnimation | undefined,
   crosshair: boolean,
-  seriesWarnings: string[],
+  reportSeries: () => void,
   initial: HeightContext,
   growTo: ((height: number) => HeightContext) | undefined,
   diagnosticSink: CompileOptions['onDiagnostic'],
   panelRanks?: PanelRanks,
 ): ChartLayout {
   const measure = createMeasureFn(initial.options.measureText);
+  const seriesWarnings: string[] = [];
 
   // Strip facet from encoding before passing to per-panel pipeline (panels
   // don't know they're faceted -- they compile as regular single charts).
@@ -390,9 +391,11 @@ export function compileFaceted(
     // Dev-mode contrast diagnostics: panels share one palette resolution, so
     // checking the first panel covers the figure without repeating warnings.
     if (options.dev && panelLayouts.length === 0) {
-      emitSpecWarnings(
+      layoutWarnings(
+        options,
+        'contrast',
+        '/theme',
         collectContrastWarnings(panelScales, chartSpec.markType, theme),
-        options.onWarn,
       );
     }
 
@@ -468,6 +471,7 @@ export function compileFaceted(
     // Compute annotations for this panel
     const annotationMeasure = annotationMeasureFn(options.measureText);
     const panelUnplaced = new Set<number>();
+    const annotationWarnings: string[] = [];
     unplacedByPanel.push(panelUnplaced);
     let panelAnnotations = computeAnnotations(panelSpecWithDomains, {
       onUnplaced: (i) => panelUnplaced.add(i),
@@ -485,10 +489,11 @@ export function compileFaceted(
       authoredColors: theme._authored?.colors,
       padding: theme.spacing.padding,
       smallFontSize: theme.fonts.sizes.small,
-      onWarn: (message) => emitSpecWarnings([message], options.onWarn),
+      onWarn: (message) => annotationWarnings.push(message),
       autoThin: panelSpecWithDomains.autoThin,
       topBound: dims.chrome.topHeight > 0 ? dims.topPad + dims.chrome.topHeight : undefined,
     });
+    layoutWarnings(options, 'annotation', '/annotations', annotationWarnings);
 
     // Auto-thinning, per panel. A panel is its own little chart: the box a label
     // must stay inside is the panel, not the figure. Thinning against the whole
@@ -616,7 +621,9 @@ export function compileFaceted(
     },
     facetRenderModeWarnings,
   );
-  emitSpecWarnings([...seriesWarnings, ...facetRenderModeWarnings], options.onWarn);
+  reportSeries();
+  layoutWarnings(options, 'description', '/encoding/description', seriesWarnings);
+  layoutWarnings(options, 'renderer', '/options/renderer', facetRenderModeWarnings);
 
   // Figure-level axes are null (axes live in panels)
   // Figure-level marks are the union of all panel marks (for tooltip/keyboard nav)

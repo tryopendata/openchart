@@ -11,7 +11,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { inferFieldType, resolveSchemeName } from '@opendata-ai/openchart-core';
 import { allocateField, reservedFields } from '../compiler/generated-fields';
-import { inheritLayer, type LayerScope } from '../compiler/layer-scope';
+import { inheritLayer, type LayerScope, LEAF_ORIGIN } from '../compiler/layer-scope';
 import { assertMarkOptions } from '../compiler/mark-options';
 import { collectRemovedSpecErrors, distributionGroupFields } from '../compiler/removed-spec-fields';
 import { invalidSpecError } from '../compiler/validation/collect';
@@ -20,6 +20,7 @@ import { transformedFieldType } from '../transforms/columns';
 import { expandChannelLegends } from './channel-legend';
 import { expandInlineMeasures } from './inline-measures';
 import { SOURCE_MARK_TYPE, type SourceMarkSpec } from './source-mark';
+import { advise, chartWarnings, type WarningTarget, type WarnSink } from './warnings';
 
 /** Retains a generated scheme range until the resolved theme is available. */
 export const THEME_SCHEME = Symbol('theme-scheme');
@@ -223,10 +224,14 @@ function expandDescriptionSugar(spec: Record<string, unknown>): Record<string, u
 /** Keys accepted for VL compatibility but ignored; warned once and stripped. */
 function stripIgnoredKeys(
   spec: Record<string, unknown>,
-  warnings: string[],
+  warnings: WarningTarget,
+  path = '',
 ): Record<string, unknown> {
   if (!('$schema' in spec)) return spec;
-  warnings.push(
+  advise(
+    warnings,
+    'ignored-schema',
+    `${path}/$schema`,
     '[openchart] "$schema" is accepted for Vega-Lite compatibility but ignored; it can be removed.',
   );
   const { $schema: _schema, ...rest } = spec;
@@ -256,7 +261,7 @@ function applyFixedSizeDefault(spec: Record<string, unknown>): Record<string, un
  */
 function expandChannelSugar(
   spec: Record<string, unknown>,
-  warnings: string[],
+  warnings: WarningTarget,
 ): Record<string, unknown> {
   const encoding = spec.encoding as Record<string, unknown> | undefined;
   if (!encoding || typeof encoding !== 'object') return spec;
@@ -353,7 +358,10 @@ function expandChannelSugar(
       updated.y = updated.theta;
       changed = true;
     } else if (hasTheta && !thetaMark) {
-      warnings.push(
+      advise(
+        warnings,
+        'ignored-theta',
+        '/encoding/theta',
         '[openchart] encoding.theta is only meaningful on arc, waffle, and parliament marks and was ignored.',
       );
       delete updated.theta;
@@ -370,7 +378,10 @@ function expandChannelSugar(
     const scale = parliamentColor?.scale as Record<string, unknown> | undefined;
     const hasExplicitColors = Array.isArray(scale?.range) && (scale.range as unknown[]).length > 0;
     if (parliamentColor && 'field' in parliamentColor && !hasExplicitColors) {
-      warnings.push(
+      advise(
+        warnings,
+        'party-colors',
+        '/encoding/color',
         '[openchart] parliament chart is using auto-palette colors. Party colors carry meaning; set them explicitly via encoding.color.scale.range (in party order), e.g. color: { field: "party", scale: { range: ["#1b7fa3", "#c44e52"] } }.',
       );
     }
@@ -606,14 +617,14 @@ function applyHistogramNormalize(spec: Record<string, unknown>): Record<string, 
 // ---------------------------------------------------------------------------
 
 /** A `playback` block does nothing on a chart without `encoding.time`. */
-function warnOnPlaybackWithoutTime(spec: Record<string, unknown>, warnings: string[]): void {
+function warnOnPlaybackWithoutTime(spec: Record<string, unknown>, warnings: WarningTarget): void {
   if (hasTimeEncoding(spec)) return;
   const ignored = playbackWithoutTimeWarning(spec, 'encoding.time');
-  if (ignored) warnings.push(ignored);
+  if (ignored) advise(warnings, 'no-time', '/playback', ignored);
 }
 
 /** Separate observation transforms from inline grouping for the selected leaf. */
-export function planChart(spec: Record<string, unknown>, warnings: string[]) {
+export function planChart(spec: Record<string, unknown>, warnings: WarningTarget) {
   warnOnPlaybackWithoutTime(spec, warnings);
   let out = unwrapDataValues(spec);
   out = {
@@ -639,11 +650,14 @@ export function planChart(spec: Record<string, unknown>, warnings: string[]) {
 /** Leave each leaf authored until the compiler has resolved its scope and width. */
 export function expandLayerDocument(
   spec: Record<string, unknown>,
-  warnings: string[],
+  warnings: WarningTarget,
+  path = '',
 ): Record<string, unknown> {
-  const root = stripIgnoredKeys(expandTopLevelTitle(unwrapDataValues(spec)), warnings);
-  const layer = (root.layer as Record<string, unknown>[]).map((child) =>
-    Array.isArray(child.layer) ? expandLayerDocument(child, warnings) : unwrapDataValues(child),
+  const root = stripIgnoredKeys(expandTopLevelTitle(unwrapDataValues(spec)), warnings, path);
+  const layer = (root.layer as Record<string, unknown>[]).map((child, i) =>
+    Array.isArray(child.layer)
+      ? expandLayerDocument(child, warnings, `${path}/layer/${i}`)
+      : unwrapDataValues(child),
   );
   return { ...root, layer };
 }
@@ -652,23 +666,31 @@ export function expandLayerDocument(
 // second traversal cannot prefix the same transform or resurrect an input channel.
 function expandLayerSugar(
   spec: Record<string, unknown>,
-  warnings: string[],
+  warnings: WarningTarget,
   parent?: LayerScope,
+  path = '',
 ): Record<string, unknown> {
-  const scope = inheritLayer(parent, spec, '');
+  const scope = inheritLayer(parent, spec, path);
   const { encoding: _encoding, transform: _transform, ...root } = spec;
-  const layer = (spec.layer as Record<string, unknown>[]).map((child) => {
-    if (Array.isArray(child.layer)) return expandLayerSugar(child, warnings, scope);
+  const layer = (spec.layer as Record<string, unknown>[]).map((child, i) => {
+    const childPath = `${path}/layer/${i}`;
+    if (Array.isArray(child.layer)) return expandLayerSugar(child, warnings, scope, childPath);
     if (child.type === 'race')
       throw new Error('Race specs cannot be layered. Render the race in its own container.');
-    const effective = inheritLayer(scope, child, '');
+    const effective = inheritLayer(scope, child, childPath);
     const input = {
       ...child,
       data: effective.data,
       encoding: effective.encoding,
       ...(effective.transforms.length ? { transform: effective.transforms } : {}),
     };
-    return planChart(input, warnings).expandedSpec;
+    if (Array.isArray(warnings) || typeof warnings === 'function')
+      return planChart(input, warnings).expandedSpec;
+    const origin = { path: childPath, scope: effective, labels: effective.labelsPath ?? childPath };
+    return {
+      ...planChart(input, chartWarnings(warnings, origin)).expandedSpec,
+      [LEAF_ORIGIN]: origin,
+    };
   });
   return { ...root, layer };
 }
@@ -677,12 +699,12 @@ function expandLayerSugar(
 // ---------------------------------------------------------------------------
 
 /**
- * Expand deprecated `valueFormat` into `encoding.value.format` for
- * sankey, tilemap, and barlist specs. Encoding-level format wins on conflict.
+ * Expand the deprecated tile map alias when an explicit value channel exists.
+ * Record maps without an encoding still use top-level valueFormat.
  */
 function expandValueFormatSugar(
   spec: Record<string, unknown>,
-  warnings: string[],
+  warnings: WarningTarget,
 ): Record<string, unknown> {
   const type = spec.type as string | undefined;
   if (type !== 'tilemap') return spec;
@@ -692,23 +714,25 @@ function expandValueFormatSugar(
   const channelKey = 'value';
   const valueCh = encoding?.[channelKey] as Record<string, unknown> | undefined;
 
-  // Only expand into encoding when encoding.value already exists (the shorthand
-  // tilemap/barlist API may not have explicit encoding — the normalizer infers it).
-  if (!valueCh || typeof valueCh !== 'object') {
-    if (type === 'tilemap') return spec;
-    warnings.push(`[openchart] valueFormat is deprecated; use encoding.${channelKey}.format.`);
-    return spec;
-  }
+  if (!valueCh || typeof valueCh !== 'object') return spec;
 
   if (valueCh.format !== undefined) {
     const { valueFormat: _vf, ...rest } = spec;
-    warnings.push(
+    advise(
+      warnings,
+      'deprecated-value-format',
+      '/valueFormat',
       `[openchart] valueFormat is deprecated; encoding.${channelKey}.format takes precedence and valueFormat was ignored.`,
     );
     return rest;
   }
 
-  warnings.push(`[openchart] valueFormat is deprecated; use encoding.${channelKey}.format.`);
+  advise(
+    warnings,
+    'deprecated-value-format',
+    '/valueFormat',
+    `[openchart] valueFormat is deprecated; use encoding.${channelKey}.format.`,
+  );
   const { valueFormat, ...rest } = spec;
   return {
     ...rest,
@@ -725,7 +749,7 @@ function checkSugarInput(spec: Record<string, unknown>, checkMarkOptions: boolea
 /** Apply the pre-validation sugar shared by typed specs. */
 export function expandTypedSpecSugar(
   spec: Record<string, unknown>,
-  warnings: string[] = [],
+  warnings: WarningTarget = [],
   checkMarkOptions = true,
 ): Record<string, unknown> {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return spec;
@@ -736,9 +760,8 @@ export function expandTypedSpecSugar(
 
 /**
  * Expand VL-idiom and encoding-level sugar on a raw chart or layer spec.
- * Non-chart specs (tables, graphs, sankey, tilemap, barlist) get valueFormat
- * expansion only. Race specs pass through unchanged. Deprecation warnings are
- * pushed onto `warnings`; callers surface each unique message once per compile.
+ * For typed specs only the tile map valueFormat alias expands. Collect one
+ * warning per occurrence in the supplied array.
  */
 export function expandSpecSugar(
   spec: Record<string, unknown>,
@@ -757,7 +780,7 @@ export function expandSpecSugar(
  */
 export function expandCheckedSpecSugar(
   spec: Record<string, unknown>,
-  warnings: string[] = [],
+  warnings: WarningTarget = [],
 ): Record<string, unknown> {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return spec;
   if (spec.type === 'race') return spec;
@@ -773,39 +796,9 @@ export function expandCheckedSpecSugar(
   return planChart(spec, warnings).expandedSpec;
 }
 
-/** Advisory-warning sink: a host callback, or the console.warn default. */
-export type WarnSink = (message: string) => void;
+export type { WarnSink } from './warnings';
 
-const emittedDeprecations = new WeakMap<WarnSink, Set<string>>();
-
-const defaultWarnSink: WarnSink = (message) => console.warn(message);
-
-/**
- * Surface sugar/deprecation warnings: emit each unique message once per compile.
- * Duplicates within a compile (e.g. the same dead channel on two layer children)
- * collapse to one warning.
- *
- * The engine is isomorphic and never touches the global `console` on its own:
- * `sink` is the host-provided `CompileOptions.onWarn` when present, so a host can
- * collect, reroute, or silence warnings (SSR, tests, dev overlays). It falls back
- * to `console.warn` only when no sink is passed, preserving the prior behavior.
- */
-export function emitSpecWarnings(warnings: string[], sink: WarnSink = defaultWarnSink): void {
-  if (warnings.length === 0) return;
-  const seen = new Set<string>();
-  const warningSink = sink === defaultWarnSink ? console.warn : sink;
-  let deprecated = emittedDeprecations.get(warningSink);
-  if (!deprecated) {
-    deprecated = new Set();
-    emittedDeprecations.set(warningSink, deprecated);
-  }
-  for (const warning of warnings) {
-    if (/deprecated|has no effect|removed in v8/i.test(warning)) {
-      if (deprecated.has(warning)) continue;
-      deprecated.add(warning);
-    }
-    if (seen.has(warning)) continue;
-    seen.add(warning);
-    sink(warning);
-  }
+/** Forward already resolved advisories from a single pass without parsing their prose. */
+export function emitSpecWarnings(warnings: string[], sink: WarnSink = console.warn): void {
+  for (const message of warnings) sink(message);
 }

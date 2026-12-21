@@ -12,7 +12,8 @@ import type {
   TextMarkLayout,
 } from '@opendata-ai/openchart-core';
 import { resolveHeadlessPaint } from '../compile/headless-paint';
-import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
+import { expandTypedSpecSugar } from '../compile/spec-sugar';
+import { deferWarnings, WARNINGS, type WarningScope, warningScope } from '../compile/warnings';
 import { assertAuthoredKind, normalizeCheckedKind, type SpecKind } from '../compiler/kind';
 import type { NormalizedSpec } from '../compiler/types';
 import { mapPeriodPlacement } from './map-period-placement';
@@ -36,23 +37,11 @@ export interface PreparedMapSpec<Normalized extends NormalizedSpec> {
   options: CompileOptions;
 }
 
-/** Warnings deduplicated across the playback's own pass and every frame compile. */
-export interface WarningCollector {
-  warnings: string[];
-  warn(message: string): void;
-  /** Compile options whose `onWarn` goes through the collector. */
-  options: CompileOptions;
-}
-
-/** Collect warnings once each, forwarding them to the caller's `onWarn`. */
-export function collectWarnings(options: CompileOptions): WarningCollector {
+/** Collect one run's matrix and frame advisories, including the static playhead path. */
+export function collectWarnings(options: CompileOptions) {
   const warnings: string[] = [];
-  const warn = (message: string) => {
-    if (warnings.includes(message)) return;
-    warnings.push(message);
-    emitSpecWarnings([message], options.onWarn);
-  };
-  return { warnings, warn, options: { ...options, onWarn: warn } };
+  const warn = warningScope(options.onWarn, warnings);
+  return { warnings, warn, options: { ...options, [WARNINGS]: warn } };
 }
 
 /**
@@ -65,14 +54,17 @@ export function prepareMapSpec<Authored, Normalized extends NormalizedSpec>(
   kind: SpecKind<Authored, Normalized>,
   wrongTypeMessage: string,
   optionsInput: CompileOptions,
+  warn: WarningScope,
 ): PreparedMapSpec<Normalized> {
   // The run checks the authored structure and resolves its paint once; its frames derive
   // from `expanded` and compile with `options`.
   assertAuthoredKind(authored, kind, wrongTypeMessage);
   const { spec, options } = resolveHeadlessPaint(authored, optionsInput);
-  const expanded = expandTypedSpecSugar(spec);
+  const sugar = deferWarnings(warn);
+  const expanded = expandTypedSpecSugar(spec, sugar);
   // Frame compiles emit the normalize warnings; this pass only needs the normalized spec.
   const { spec: normalized } = normalizeCheckedKind(expanded, kind);
+  sugar.release();
   return {
     expanded,
     normalized,

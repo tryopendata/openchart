@@ -8,6 +8,7 @@ import type {
   TileMapTileMark,
   TooltipContent,
 } from '@opendata-ai/openchart-core';
+import type { WarningScope } from '../compile/warnings';
 import { TILE_MAP_KIND, TILE_MAP_WRONG_TYPE } from '../tilemap/compile-tilemap';
 import type { NormalizedTileMapSpec } from '../tilemap/types';
 import { type PreparedMapSpec, prepareMapSpec, seriesTime } from './map-run';
@@ -39,10 +40,10 @@ export interface TilePlan {
  */
 export function planTilePlayback(
   spec: unknown,
-  warn: (message: string) => void,
+  warn: WarningScope,
   options: CompileOptions,
 ): TilePlan {
-  const prepared = prepareMapSpec(spec, TILE_MAP_KIND, TILE_MAP_WRONG_TYPE, options);
+  const prepared = prepareMapSpec(spec, TILE_MAP_KIND, TILE_MAP_WRONG_TYPE, options, warn);
   const { encoding, data } = prepared.normalized;
   const time = encoding.time;
   if (!time) {

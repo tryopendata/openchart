@@ -36,7 +36,8 @@ import {
 import type { InternalCompileOptions } from './internal-options';
 
 import { type PanelRanks, rankObservations } from './rank';
-import { emitSpecWarnings, planChart } from './spec-sugar';
+import { planChart } from './spec-sugar';
+import { advise, chartWarnings, WARNINGS, type WarningScope, warningScope } from './warnings';
 
 /** A chart spec resolved up to (but not including) theme and layout. */
 export interface PreparedChart {
@@ -79,14 +80,11 @@ export function applySpecSize<T extends CompileOptions>(spec: unknown, options: 
 }
 
 /** Mirrored bars whose transformed rows don't split into two sides draw a lopsided chart. */
-function warnOnTransformedMirrorSides(
-  chartSpec: NormalizedChartSpec,
-  onWarn: CompileOptions['onWarn'],
-): void {
+function warnOnTransformedMirrorSides(chartSpec: NormalizedChartSpec, scope: WarningScope): void {
   const color = chartSpec.encoding.color;
   if (chartSpec.markDef.mirror !== true || !color || !('field' in color)) return;
   const warning = mirrorSidesWarning(chartSpec.data, color.field);
-  if (warning) emitSpecWarnings([warning], onWarn);
+  if (warning) advise(scope, 'mirror-sides', '/encoding/color/field', warning);
 }
 
 /**
@@ -113,24 +111,19 @@ export function prepareCheckedChart(
   spec: unknown,
   optionsInput: InternalCompileOptions,
 ): PreparedChart {
-  const options = applySpecSize(spec, optionsInput);
-  const breakpoint = getBreakpoint(options.width);
+  const sized = applySpecSize(spec, optionsInput);
+  const breakpoint = getBreakpoint(sized.width);
   const input = spec as Record<string, unknown>;
   const { effective, bp } = effectiveChannels(input, breakpoint);
-  const sugarWarnings: string[] = [];
-  const { expandedSpec, channels, beforeGrouping } = planChart(effective, sugarWarnings);
-
-  // Normalize. Normalize-stage warnings (type mismatches,
-  // beeswarm point budget, sparkline mark advice) surface through the same
-  // console channel as the sugar warnings. Emit both together in one call so
-  // dedup spans the whole compile: a message produced by both a sugar pass and
-  // a normalize pass prints once, not once per stage.
-  const {
-    spec: normalized,
-    expanded,
-    warnings: normalizeWarnings,
-  } = normalizeCheckedChart(expandedSpec);
-  emitSpecWarnings([...sugarWarnings, ...normalizeWarnings], options.onWarn);
+  const origin = (spec as { [LEAF_ORIGIN]?: LeafOrigin })[LEAF_ORIGIN];
+  const scope = chartWarnings(
+    sized[WARNINGS] ?? warningScope(sized.onWarn),
+    origin,
+    bp && { breakpoint, encoding: bp.encoding },
+  );
+  const options = { ...sized, [WARNINGS]: scope };
+  const { expandedSpec, channels, beforeGrouping } = planChart(effective, scope);
+  const { spec: normalized, expanded } = normalizeCheckedChart(expandedSpec, scope);
 
   let chartSpec = normalized;
   const rawSpec = expandedSpec;
@@ -155,7 +148,6 @@ export function prepareCheckedChart(
   };
   const measureErrors = validatePreparedMeasures(chartSpec, rawSpec);
   if (measureErrors.length) {
-    const origin = (spec as { [LEAF_ORIGIN]?: LeafOrigin })[LEAF_ORIGIN];
     throw invalidSpecError(
       measureErrors.map((error) => {
         const channel = error.path.split('/')[2];
@@ -170,7 +162,7 @@ export function prepareCheckedChart(
       }),
     );
   }
-  if (pipeline.length) warnOnTransformedMirrorSides(chartSpec, options.onWarn);
+  if (pipeline.length) warnOnTransformedMirrorSides(chartSpec, scope);
 
   // Height-dependent responsive state (strategy, watermark, note reserve) is
   // resolved per height by the caller, so a faceted figure that grows to fit
@@ -194,7 +186,6 @@ export function prepareCheckedChart(
   chartSpec = applySparklineLabelDefault(chartSpec);
   const placementErrors = validatePreparedLabelPlacement(chartSpec);
   if (placementErrors.length) {
-    const origin = (spec as { [LEAF_ORIGIN]?: LeafOrigin })[LEAF_ORIGIN];
     const prefix =
       typeof bp?.labels === 'object' && bp.labels.placement !== undefined
         ? `${origin?.path ?? ''}/overrides/${breakpoint}`

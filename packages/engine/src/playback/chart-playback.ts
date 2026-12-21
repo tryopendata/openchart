@@ -14,8 +14,8 @@ import { createFrameDrawer, createFrameMarks } from '../charts/scatter/playback-
 import { resolveHeadlessPaint } from '../compile/headless-paint';
 import type { InternalCompileOptions } from '../compile/internal-options';
 import { prepareCheckedChart } from '../compile/prepare';
-import { emitSpecWarnings } from '../compile/spec-sugar';
 import { reportThemeSources } from '../compile/theme-sources';
+import { advise, WARNINGS, type WarningScope, warningScope } from '../compile/warnings';
 import { assertChartInput } from '../compiler/chart-kind';
 import { computeTooltipDescriptors } from '../tooltips/compute';
 import {
@@ -28,7 +28,7 @@ import type { ChartPlayback, FrameMark, ObservedValues } from './chart-types';
 import { collectPlaybackWarnings } from './chart-warnings';
 import { createFrameSampler, type FrameSampler } from './frame-sampler';
 import { freezeChartFrame, specMarkType } from './freeze';
-import { buildPlaybackMatrix, type PlaybackChannel, type PlaybackMatrix } from './matrix';
+import { type PlaybackChannel, type PlaybackMatrix, pivotPlaybackMatrix } from './matrix';
 import { resolvePlayback } from './options';
 import { createOverlaysAt } from './overlay-plan';
 import { paintOrder } from './overlays';
@@ -80,6 +80,7 @@ function observedValues(
 interface PivotedSpec {
   /** The authored spec after sugar expansion. */
   source: ChartSpec;
+  warnings: WarningScope;
   identity: string;
   time: EncodingChannel & PlaybackTimeEncoding;
   channels: PlaybackChannel[];
@@ -95,10 +96,10 @@ interface PivotedSpec {
  */
 function pivotSpecRows(
   spec: ChartInput,
-  options: CompileOptions,
-  warn: (message: string) => void,
+  options: InternalCompileOptions,
+  warn: WarningScope,
 ): PivotedSpec {
-  const prepared = prepareCheckedChart(spec, { ...options, onWarn: warn });
+  const prepared = prepareCheckedChart(spec, { ...options, [WARNINGS]: warn });
   const source = prepared.expandedSpec;
   const markType = specMarkType(source);
   const encoding = source.encoding as Encoding & { time: EncodingChannel };
@@ -110,13 +111,14 @@ function pivotSpecRows(
   const channels = playbackChannels(markType, encoding);
   const staticFields = playbackStaticFields(encoding, channels);
   const noun = markType === 'bar' ? 'bars' : 'points';
-  const observed = buildPlaybackMatrix(
+  const warnings = prepared.options[WARNINGS] ?? warn;
+  const observed = pivotPlaybackMatrix(
     identity.rows,
     { identity: identity.field, time, channels, staticFields, noun },
     'drop',
-    warn,
+    warnings,
   );
-  return { source, identity: identity.field, time, channels, observed, noun };
+  return { source, identity: identity.field, time, channels, observed, noun, warnings };
 }
 
 /** A compiled playback plus each frame's marks and overlays in paint order. */
@@ -167,22 +169,16 @@ export function compilePaintedChartPlayback(
   options: InternalCompileOptions,
 ): PaintedChartPlayback {
   const warnings: string[] = [];
-  // The validating prepare and the envelope compile both run the sugar and normalize
-  // passes, so each message is sent once.
-  const warn = (message: string) => {
-    if (warnings.includes(message)) return;
-    warnings.push(message);
-    emitSpecWarnings([message], options.onWarn);
-  };
+  const warn = warningScope(options.onWarn, warnings);
   const pivot = pivotSpecRows(spec, options, warn);
   const { source, channels, observed } = pivot;
   const timing = resolvePlayback(source.playback, observed.periods.length);
   const sampler = createFrameSampler(observed, channels, timing.gaps);
   const { matrix } = sampler;
   // The authored spec: sugar turns a value sort into a fixed domain in `source`.
-  collectPlaybackWarnings({ matrix, channels, timing, time: pivot.time, spec }, warn);
+  collectPlaybackWarnings({ matrix, channels, timing, time: pivot.time, spec }, pivot.warnings);
 
-  const frame = freezeChartFrame(source, { ...options, onWarn: warn }, matrix);
+  const frame = freezeChartFrame(source, { ...options, [WARNINGS]: warn }, matrix);
   const draw = createFrameDrawer(frame, frame.layout.dimensions.width, options.measureText);
   const order = baseKeyOrder(matrix, sampler);
   const { marksAt, fixedMarksAt } = createFrameMarks(draw, sampler, order, {
@@ -206,7 +202,9 @@ export function compilePaintedChartPlayback(
   const finalMarks = marksAt(finalPeriod);
   const baseMarks: Mark[] = frameMarksAt(finalPeriod).map(({ mark }) => mark);
   const trailKeys = source.playback?.trails
-    ? resolveTrailKeys(source.playback.trails, matrix.keys, warn)
+    ? resolveTrailKeys(source.playback.trails, matrix.keys, (message) =>
+        advise(warn, 'many-trails', '/playback/trails', message),
+      )
     : [];
   const keyIndexes = new Map(matrix.keys.map((key, index) => [key, index]));
 

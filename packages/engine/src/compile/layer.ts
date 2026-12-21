@@ -28,7 +28,6 @@ import { annotationNoteLineCount } from '../annotations/notes';
 import { draftLayerTheme, LEAF_ORIGIN, type LeafOrigin } from '../compiler/layer-scope';
 import { flattenForLayout } from '../compiler/normalize';
 import type { NormalizedChartSpec } from '../compiler/types';
-import { isLocaleWarning } from '../compiler/validation/locale';
 import { ENDPOINT_LEADER_THRESHOLD } from '../endpoint-labels/constants';
 import { placeEndpointEntries } from '../endpoint-labels/placement';
 import { authoredTitleFootprint, isYAxisHeader } from '../layout/axis-title-plan';
@@ -42,8 +41,8 @@ import type { InternalCompileOptions, LeafContext } from './internal-options';
 import { type DomainSources, type LayerDocument, layerDiagnosticRouter } from './layer-diagnostics';
 import { sharePositions } from './layer-scales';
 import { type PreparedChart, prepareCheckedChart } from './prepare';
-import { emitSpecWarnings } from './spec-sugar';
 import { resolveCompileTheme } from './theme-sources';
+import { deferWarnings, WARNINGS, warningScope } from './warnings';
 
 type ChartCompiler = (spec: unknown, options: InternalCompileOptions) => ChartLayout;
 
@@ -52,19 +51,18 @@ type ChartCompiler = (spec: unknown, options: InternalCompileOptions) => ChartLa
  * layout is final releases them; a leaf the assembly recompiles drops them, so
  * each leaf reports once.
  */
-function holdReports(options: CompileOptions) {
-  const warnings: string[] = [];
+function holdReports(options: InternalCompileOptions) {
+  const warnings = deferWarnings(options[WARNINGS] ?? warningScope(options.onWarn));
   const diagnostics: Parameters<NonNullable<CompileOptions['onDiagnostic']>>[0][] = [];
   return {
     sinks: {
-      onWarn: (message: string) => warnings.push(message),
+      [WARNINGS]: warnings,
       onDiagnostic: options.onDiagnostic
         ? (diagnostic: (typeof diagnostics)[number]) => diagnostics.push(diagnostic)
         : undefined,
     },
     release() {
-      // One call per message keeps the per-sink deprecation de-duplication.
-      for (const message of warnings) emitSpecWarnings([message], options.onWarn);
+      warnings.release();
       for (const diagnostic of diagnostics) options.onDiagnostic?.(diagnostic);
     },
   };
@@ -120,27 +118,10 @@ function drawLeaf(
  */
 export function compileLayer(
   spec: LayerSpec,
-  options: CompileOptions,
+  options: InternalCompileOptions,
   compileChart: ChartCompiler,
   authored: LayerDocument,
 ): ChartLayout {
-  const onWarn = options.onWarn;
-  const emittedLocaleWarnings = new Set<string>();
-  let frameLabelWarning = false;
-  options = {
-    ...options,
-    onWarn: (message) => {
-      if (isLocaleWarning(message)) {
-        if (emittedLocaleWarnings.has(message)) return;
-        emittedLocaleWarnings.add(message);
-      }
-      if (message.includes('Y-axis labels were shortened to fit frame.left')) {
-        if (frameLabelWarning) return;
-        frameLabelWarning = true;
-      }
-      emitSpecWarnings([message], onWarn);
-    },
-  };
   const leaves = flattenForLayout(spec);
   const diagnostics = layerDiagnosticRouter(authored, options.onDiagnostic);
 
@@ -217,6 +198,7 @@ export function compileLayer(
   const primaryContext: LeafContext = {};
   const primaryLayout = drawLeaf(shared.leaves[0], {
     ...layerOptions,
+    [WARNINGS]: prepared[0].options[WARNINGS],
     layerGuides: shared.leaves.map((leaf) => leaf.chartSpec),
     leafContext: primaryContext,
     onDiagnostic: diagnostics?.(0, 'both', shared.sources, prepared[0].breakpoint),
@@ -256,6 +238,7 @@ export function compileLayer(
             ...(leafIndex === 0
               ? holdReports(options).sinks
               : {
+                  [WARNINGS]: current.options[WARNINGS],
                   onDiagnostic: diagnostics?.(
                     leafIndex,
                     'leaf',
@@ -467,10 +450,12 @@ function compileLayerIndependent(
   const options0 = {
     layerGuides: prepared.map((leaf) => leaf.chartSpec),
     ...optionsWithReserve,
+    [WARNINGS]: prepared[0].options[WARNINGS],
     onDiagnostic: diagnostics?.(0, 'both', domainSources, prepared[0].breakpoint),
   };
   const options1 = {
     ...optionsWithReserve,
+    [WARNINGS]: prepared[1].options[WARNINGS],
     onDiagnostic: diagnostics?.(1, 'leaf', domainSources, prepared[1].breakpoint),
   };
   const primary0 = leaf0;
@@ -885,11 +870,12 @@ export function buildPrimarySpec(leaves: ChartSpec[], layerSpec: LayerSpec): Cha
     // clears the secondary axis spec's annotations.
     annotations: layerSpec.annotations ?? leaves[0].annotations,
     labels: layerSpec.labels ?? leaves[0].labels,
-    ...(layerSpec.labels !== undefined
+    ...(layerSpec.labels !== undefined || layerSpec.frame !== undefined
       ? {
           [LEAF_ORIGIN]: {
             ...(leaves[0] as { [LEAF_ORIGIN]?: LeafOrigin })[LEAF_ORIGIN],
-            labels: '',
+            ...(layerSpec.labels !== undefined ? { labels: '' } : {}),
+            ...(layerSpec.frame !== undefined ? { frame: '' } : {}),
           },
         }
       : {}),

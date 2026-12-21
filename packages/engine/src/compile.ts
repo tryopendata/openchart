@@ -28,6 +28,7 @@ import type {
 import { compileBarList as compileBarListImpl } from './barlist/compile-barlist';
 import { compileChartInternal } from './compile/chart';
 import { resolveHeadlessPaint } from './compile/headless-paint';
+import type { InternalCompileOptions } from './compile/internal-options';
 import { compileLayer as compileLayerImpl } from './compile/layer';
 import type { LayerDocument } from './compile/layer-diagnostics';
 import { applySpecSize } from './compile/prepare';
@@ -37,6 +38,7 @@ import {
   requestedViewport,
   resolveCompileTheme,
 } from './compile/theme-sources';
+import { WARNINGS, warningScope } from './compile/warnings';
 import { compileTimeChart } from './compile-chart-time';
 import { checkTable } from './compiler/authored';
 import { assertChartInput } from './compiler/chart-kind';
@@ -134,9 +136,13 @@ function compileLayerDocument(spec: unknown, options: CompileOptions): ChartLayo
     options,
     (checked) => {
       const painted = resolveHeadlessPaint(spec, checked, CHART_PAINT);
-      const expanded = expandLayer(painted.spec, options) as unknown as LayerSpec;
+      const scope = warningScope(checked.onWarn);
+      const expanded = expandLayerDocument(painted.spec, scope) as unknown as LayerSpec;
       // Fixes target the document as authored, before paint resolution.
-      return compileCheckedLayer(spec, expanded, painted.options);
+      return compileCheckedLayer(spec, expanded, {
+        ...painted.options,
+        [WARNINGS]: { ...scope, root: spec },
+      });
     },
     chartViewport,
   );
@@ -145,7 +151,7 @@ function compileLayerDocument(spec: unknown, options: CompileOptions): ChartLayo
 function compileCheckedLayer(
   spec: LayerDocument,
   expanded: LayerSpec,
-  options: CompileOptions,
+  options: InternalCompileOptions,
 ): ChartLayout {
   const resolvedOptions = applySpecSize(expanded, options);
   // Leaves can each report the overflow of the shared note band; keep one.
@@ -177,18 +183,6 @@ function assertLayerInput(spec: unknown): asserts spec is Record<string, unknown
       'compileLayer received a chart spec without a layer array. Use compileChart instead.',
     );
   assertChartInput(spec);
-}
-
-/**
- * Expand a checked layer document's sugar once. Leaf compiles re-run the (idempotent)
- * expansion after encoding inheritance; warning triggers are stripped or stamped here so each
- * warns exactly once.
- */
-function expandLayer(spec: Record<string, unknown>, options: CompileOptions) {
-  const warnings: string[] = [];
-  const expanded = expandLayerDocument(spec, warnings);
-  emitSpecWarnings(warnings, options.onWarn);
-  return expanded;
 }
 
 // ---------------------------------------------------------------------------

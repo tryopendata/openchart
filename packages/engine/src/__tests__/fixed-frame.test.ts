@@ -160,6 +160,41 @@ describe('authored fixed gutters', () => {
     expect(warnings.some((warning) => warning.includes('Outside reference labels'))).toBe(true);
   });
 
+  it('reports one shortened-label warning per nested frame author', () => {
+    const frame = { left: 30, right: 20 };
+    const warnings: string[] = [];
+    const expected = '[openchart] Y-axis labels were shortened to fit frame.left.';
+    const spec = {
+      data: [{ category: 'An exceptionally long category label', value: 1 }],
+      encoding: {
+        y: { field: 'category', type: 'nominal' },
+        x: { field: 'value', type: 'quantitative' },
+      },
+    };
+    const options = {
+      width: 330,
+      height: 360,
+      onWarn: (message: string) => warnings.push(message),
+    };
+    compileChart(
+      { ...spec, layer: [{ frame, layer: [{ mark: 'bar' }, { mark: 'point' }] }] },
+      options,
+    );
+    expect(warnings).toEqual([expected]);
+    warnings.length = 0;
+    compileChart(
+      {
+        ...spec,
+        layer: [
+          { mark: 'bar', frame },
+          { mark: 'point', frame },
+        ],
+      },
+      options,
+    );
+    expect(warnings).toEqual([expected, expected]);
+  });
+
   it('shortens shared layer labels with one figure warning', () => {
     const warnings: string[] = [];
     const data = [
