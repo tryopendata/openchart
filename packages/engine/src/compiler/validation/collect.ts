@@ -32,6 +32,7 @@ function validateAnnotationLayout(
   if (Array.isArray(spec.annotations)) {
     for (const [index, annotation] of spec.annotations.entries()) {
       if (
+        spec.type !== 'barlist' &&
         annotation?.type === 'refline' &&
         (annotation.x !== undefined) === (annotation.y !== undefined)
       ) {

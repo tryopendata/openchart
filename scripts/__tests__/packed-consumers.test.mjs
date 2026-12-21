@@ -182,6 +182,7 @@ describe('packed release consumers', () => {
   test('each framework adapter server-renders its Chart from the packed tarballs', () => {
     const { result, loadedFiles } = runConsumer(bare, 'framework-render.mjs', { svelte: true });
     assert.deepEqual(result, {
+      paint: Array(3).fill({ active: ['#112233'], restored: ['#2278ae'] }),
       react: '<div class="oc-chart-root"></div>',
       vue: '<div class="oc-chart-root" style=""></div>',
       svelte: '<!--[--><div class="oc-chart-root"></div><!--]-->',
