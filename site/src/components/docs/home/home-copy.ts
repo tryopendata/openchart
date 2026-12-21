@@ -14,9 +14,9 @@ type SectionsOf<Area extends AreaId> = Extract<
   { id: Area }
 >["sections"][number]["id"];
 
-/** One line under each area's heading, and in the row of areas under the lead figure. */
+/** Summaries in the navigation row, repeated under the headings of the three indexes. */
 export const areaSummaries: Record<AreaId, string> = {
-  guides: "Install it, wire it to your framework, or hand it to a coding agent.",
+  guides: "Installation, frameworks, coding agents, recipes and upgrades.",
   visualizations: "Charts, maps and tables, filed by the question each one answers.",
   "building-blocks": "The parts of a spec that most charts share, from encodings to export.",
   reference: "Every field, prop, method and token, for when you know what you need.",

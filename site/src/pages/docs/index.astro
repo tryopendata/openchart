@@ -121,20 +121,14 @@ const cellChart = (section: string) => {
     {guides && (
       <section class="docs-home-section" aria-labelledby="area-guides">
         <div class="rule-axis" aria-hidden="true"></div>
-        <div class="docs-home-head">
-          <h2 id="area-guides">{guides.label}</h2>
-          <p>{areaSummaries.guides}</p>
-        </div>
-        {start && (
-          <div class="docs-home-start">
-            {first && (
-              <div class="docs-home-first">
-                <h3>
-                  <a href={first.href}>{first.label}</a>
-                </h3>
-                <p>{descriptions.get(first.id)}</p>
-              </div>
-            )}
+        <div class="docs-home-start">
+          <div class="docs-home-first">
+            <h2 id="area-guides">
+              {first ? <a href={first.href}>{first.label}</a> : guides.label}
+            </h2>
+            {first && <p>{descriptions.get(first.id)}</p>}
+          </div>
+          {startRest.length > 0 && (
             <ul class="docs-home-rows docs-home-start-rest" role="list">
               {startRest.map((item) => (
                 <li>
@@ -143,8 +137,8 @@ const cellChart = (section: string) => {
                 </li>
               ))}
             </ul>
-          </div>
-        )}
+          )}
+        </div>
         <div class="docs-home-more">
           {moreGuides.map((section) => (
             <section aria-labelledby={`section-${section.id}`}>

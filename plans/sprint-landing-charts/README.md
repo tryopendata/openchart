@@ -14,13 +14,13 @@ Fix the reported landing and examples chart defects on desktop and mobile. Keep 
 
 ## Contracts and layout
 
-The hero uses buildHeroSpec in site/src/landing/hero.ts. The wall chooses demos in site/src/landing/vocabulary.ts and uses the shared tile and demo mount code. No shared API changes. Use Astra for implementation and review.
+The hero uses buildHeroSpec in site/src/landing/hero.ts. The wall chooses demos in site/src/landing/vocabulary.ts and uses the shared tile and demo mount code. No shared API changes. Use Astra for implementation and Gemini Neon for the final ce:code-reviewer pass. Merge to main locally and push when ready.
 
 ## Phase dictionary and cut line
 
 | Phase | Band | Focus | Brief file |
 | --- | --- | --- | --- |
-| Phase 1 (MVP) | Committed | Hero, vocabulary wall and examples fixes | [phase-1-mvp.md](phase-1-mvp.md) |
+| Phase 1 (MVP) | Committed | Hero, vocabulary wall, examples, docs home and playground links | [phase-1-mvp.md](phase-1-mvp.md) |
 
 ### Cut line: Deferred
 
@@ -35,13 +35,17 @@ Demo: `cd site && make dev` and check the forms and tiles listed above.
 
 | Lane | Size | Owns files | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- |
-| a | M | site/src/landing/hero.ts, site/src/components/landing/hero/hero-specs.test.ts, site/src/components/landing/hero/hero-layout.test.ts, site/e2e/landing-desk.spec.ts | astra | running | t3/fix-landing-electricity-charts | Callouts clear endpoints, facet plots clear ticks, bands keep their positions |
-| b | M | site/src/landing/vocabulary.ts, site/src/components/landing/vocabulary/vocabulary-tiles.test.ts, site/src/scripts/demo-mount.ts, site/src/scripts/demo-mount.test.ts, site/src/components/shared/tiles/tile-spec.ts, site/src/components/shared/tiles/tile-spec.test.ts, site/e2e/landing-vocabulary.spec.ts, site/src/styles/tiles.css, site/src/styles/landing-wall.css | astra | running | sprint/landing-charts-1b | Network fills its cell safely and only Trend line has a fit |
-| c | M | site/src/components/gallery/tile-size.ts, site/src/components/gallery/tile-options.ts, site/src/components/gallery/GalleryTile.astro, site/src/components/gallery/tile-size.test.ts, site/src/lib/gallery.ts, site/src/styles/gallery.css, site/e2e/gallery-layout.spec.ts, site/docs/DEVELOPMENT.md | astra | running | sprint/landing-charts-1c | Map details fill the available space and all pyramid ages fit |
+| a | M | site/src/landing/hero.ts, site/src/components/landing/hero/hero-specs.test.ts, site/src/components/landing/hero/hero-layout.test.ts, site/e2e/landing-desk.spec.ts | astra | merged | t3/fix-landing-electricity-charts | Callouts clear endpoints, facet plots clear ticks, bands keep their positions |
+| b | M | site/src/landing/vocabulary.ts, site/src/components/landing/vocabulary/vocabulary-tiles.test.ts, site/src/scripts/demo-mount.ts, site/src/scripts/demo-mount.test.ts, site/src/components/shared/tiles/tile-spec.ts, site/src/components/shared/tiles/tile-spec.test.ts, site/e2e/landing-vocabulary.spec.ts, site/src/styles/tiles.css, site/src/styles/landing-wall.css | astra | merged | t3/scale-network-distinguish-trends | Network fills its cell safely and only Trend line has a fit |
+| c | M | site/src/components/gallery/tile-size.ts, site/src/components/gallery/tile-options.ts, site/src/components/gallery/GalleryTile.astro, site/src/components/gallery/tile-size.test.ts, site/src/lib/gallery.ts, site/src/styles/gallery.css, site/e2e/gallery-layout.spec.ts, site/docs/DEVELOPMENT.md | astra | merged | t3/tall-choropleth-pyramid-tiles | Map details fill the available space and all pyramid ages fit |
+| d | M | site/src/lib/demo/example-spec.ts, site/src/lib/demo/example-spec.test.ts | astra | running | sprint/landing-charts-1d | Static examples yield their exact spec, while incomplete or dynamic examples are skipped |
 
-The integration pass also restores all twelve GDP country labels in the gallery preview, including the static tiles. Use explicit country ticks to preserve the other previews. On the docs home page, remove the Guides sentence and promote Getting started while preserving navigation.
+The integration pass also restores all twelve GDP country labels in the gallery preview, including the static tiles. Use explicit country ticks to preserve the other previews. On the docs home page, remove the Guides sentence and promote Getting started while preserving navigation. Use a shared Link component to open runnable docs code examples and demo toolbars in a new playground tab. Keep the existing figure URLs. Plain examples use compressed spec fragments.
 
 ## Log
+
+- Merged hero b914e652, vocabulary c4975c41 and gallery 7e24098d. Verified focused tests and site checks.
+- Added the examples, docs home and playground requests as they came in. Lane d starts from 7e24098d.
 
 - Base 74fb11aa. Use the existing stack order from All and the built-in y-axis gutter.
 - Review corrected the wall stylesheet path and added checks for 540px phone charts, auto-height facets and resizing a settled graph.

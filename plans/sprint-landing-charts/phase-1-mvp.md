@@ -34,3 +34,16 @@ Keep every column identifiable from the United States to India on the examples w
 ## Integration: Docs home
 
 Remove the introductory sentence under Guides on /docs/. Use Getting started as the heading without repeating it, and keep the existing links and navigation targets. Check the generated page.
+
+## Lane 1/d: Static documentation examples
+
+- **Goal** Identify complete, runnable chart specs in plain docs code blocks for a playground link.
+- **Contract** Export exampleSpec(language: string, body: string): VizSpec | undefined from site/src/lib/demo/example-spec.ts. Use collectSpecProblems or findSpecProblems from validate.ts and the existing TypeScript parser to read literal values without executing code.
+- **Key behaviors and edge cases** Support plain JSON specs and a single self-contained literal const spec in JS, TS, JSX, TSX and Vue/Svelte script blocks such as docs/getting-started.md. Skip malformed, ambiguous, dynamic and partial specs. Never run code or access external data.
+- **Quick proof** Check representative real examples and unsafe inputs. Ensure the returned spec matches the displayed one.
+- **Out of scope** Rendering links, wiring Markdown, dependencies and the playground itself.
+- **Done when** Focused Vitest and site typecheck pass.
+
+## Integration: Playground links
+
+Use a shared server-rendered Link component for demo toolbars and valid standalone docs examples. Open each in a new tab with opener protection. Verify the original docs page stays put and the matching chart loads with no copy or layout regressions.

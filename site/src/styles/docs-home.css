@@ -144,8 +144,12 @@
   }
 
   /* The heading is the target of the area row and of links from other pages. */
+  .docs-home-section h2 {
+    @apply text-ink font-display m-0 scroll-mt-6 text-3xl leading-[1.12] font-medium tracking-[-0.015em] sm:text-[2.625rem];
+  }
+
   .docs-home-head h2 {
-    @apply text-ink font-display m-0 scroll-mt-6 text-3xl leading-[1.12] font-medium tracking-[-0.015em] sm:text-[2.625rem] lg:col-span-7;
+    @apply lg:col-span-7;
   }
 
   .docs-home-head p {
@@ -162,15 +166,11 @@
 
   /* ---- Guides ---- */
   .docs-home-start {
-    @apply grid gap-8 lg:grid-cols-12;
+    @apply grid gap-8 pt-8 lg:grid-cols-12 lg:pt-10;
   }
 
   .docs-home-first {
     @apply grid content-start gap-3 lg:col-span-5;
-  }
-
-  .docs-home-section .docs-home-first h3 {
-    @apply font-display text-[2rem] leading-[1.1] font-medium tracking-[-0.01em];
   }
 
   .docs-home-first a {

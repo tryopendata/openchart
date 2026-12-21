@@ -160,6 +160,16 @@ describe("docs pages", () => {
     expect(png.subarray(1, 4).toString()).toBe("PNG");
   });
 
+  it("links the guides heading directly to Getting started without a second introduction", () => {
+    const home = page("dist", "docs/index.html");
+    const heading = home.querySelector("h2#area-guides");
+    expect(heading?.textContent?.trim()).toBe("Getting started");
+    expect(heading?.querySelector("a")?.getAttribute("href")).toBe(`/docs/${GETTING_STARTED}/`);
+    expect(home.querySelector("main")?.textContent).not.toContain(
+      "Install it, wire it to your framework, or hand it to a coding agent.",
+    );
+  });
+
   it("lists every page on the docs home", () => {
     const home = page("dist", "docs/index.html");
     for (const { id } of docs) {
