@@ -32,7 +32,9 @@ import {
   watermarkResolver,
 } from './display-defaults';
 import type { InternalCompileOptions } from './internal-options';
-import { emitSpecWarnings, expandCheckedSpecSugar } from './spec-sugar';
+import { mergeEncoding } from './merge-encoding';
+import { type PanelRanks, rankObservations } from './rank';
+import { emitSpecWarnings, planChart } from './spec-sugar';
 
 /** A chart spec resolved up to (but not including) theme and layout. */
 export interface PreparedChart {
@@ -44,6 +46,8 @@ export interface PreparedChart {
   options: InternalCompileOptions;
   chartSpec: NormalizedChartSpec;
   breakpoint: Breakpoint;
+  /** Local categorical orders for independent facet scales. */
+  panelRanks?: PanelRanks;
   /** How much chrome the container can afford. */
   economy: ChromeEconomy;
   /** A breakpoint override authored annotations, so they render inline. */
@@ -107,15 +111,16 @@ export function prepareCheckedChart(
   spec: unknown,
   optionsInput: InternalCompileOptions,
 ): PreparedChart {
-  // Expand VL-idiom and encoding-level sugar (data {values}, top-level title,
-  // sort-by-value, value defs, scheme names, theta, bin/timeUnit, ...) before
-  // validation + normalization, surfacing any deprecation warnings.
+  const options = applySpecSize(spec, optionsInput);
+  const breakpoint = getBreakpoint(options.width);
+  const input = spec as Record<string, unknown>;
+  const overrides = input.overrides as Partial<Record<string, BreakpointOverride>> | undefined;
+  const bp = overrides?.[breakpoint];
+  const effective = bp?.encoding
+    ? { ...input, encoding: mergeEncoding((input.encoding ?? {}) as object, bp.encoding) }
+    : input;
   const sugarWarnings: string[] = [];
-  const expandedSpec = expandCheckedSpecSugar(spec as Record<string, unknown>, sugarWarnings);
-
-  // Top-level width/height are fixed-size overrides (VL alignment): the
-  // authored size wins over the container-derived compile options.
-  const options = applySpecSize(expandedSpec, optionsInput);
+  const { expandedSpec, channels, beforeGrouping } = planChart(effective, sugarWarnings);
 
   // Normalize. Normalize-stage warnings (type mismatches,
   // beeswarm point budget, sparkline mark advice) surface through the same
@@ -132,26 +137,29 @@ export function prepareCheckedChart(
   let watermark =
     options.watermark ?? (rawSpec.watermark !== undefined ? chartSpec.watermark : true);
 
-  // Run data transforms (filter, bin, calculate, timeUnit) before any other data processing.
-  // Transforms are defined on the expanded spec (which includes any auto-generated
-  // transforms from encoding-level bin/timeUnit sugar), not the normalized spec,
-  // since NormalizedChartSpec doesn't carry the transform field.
-  const rawTransforms = rawSpec.transform as Transform[] | undefined;
-  if (rawTransforms && rawTransforms.length > 0) {
-    chartSpec = { ...chartSpec, data: runTransforms(chartSpec.data, rawTransforms) };
-    warnOnTransformedMirrorSides(chartSpec, options.onWarn);
-  }
+  // Rank on the records that enter the aggregate, while all source fields
+  // and the relative weights of panel and series groups are still available.
+  const pipeline = (rawSpec.transform as Transform[] | undefined) ?? [];
+  const observed = beforeGrouping
+    ? runTransforms(chartSpec.data, pipeline.slice(0, beforeGrouping))
+    : chartSpec.data;
+  const { chart, panelRanks } = rankObservations(chartSpec, channels, observed);
+  chartSpec = {
+    ...chart,
+    data:
+      beforeGrouping < pipeline.length
+        ? runTransforms(observed, pipeline.slice(beforeGrouping))
+        : observed,
+  };
+  if (pipeline.length) warnOnTransformedMirrorSides(chartSpec, options.onWarn);
 
   // Height-dependent responsive state (strategy, watermark, note reserve) is
   // resolved per height by the caller, so a faceted figure that grows to fit
   // its panels re-solves it at the grown height.
-  const breakpoint = getBreakpoint(options.width);
+
   // How much chrome the container can afford: a tile drops its grid, then its
   // axes, and caps x tick labels at compact widths. Explicit axis config wins.
   const economy = resolveChromeEconomy(options.width, options.height);
-
-  const overrides = rawSpec.overrides as Partial<Record<string, BreakpointOverride>> | undefined;
-  const bp = overrides?.[breakpoint];
 
   // Capture explicitness BEFORE applying any overrides.
   chartSpec = { ...chartSpec, userExplicit: collectUserExplicit(rawSpec, bp) };
@@ -196,6 +204,7 @@ export function prepareCheckedChart(
 
   return {
     expandedSpec,
+    panelRanks,
     rawSpec,
     options,
     chartSpec,

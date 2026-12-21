@@ -124,7 +124,7 @@ describe('expandEncodingSugar', () => {
       expect(result).toBe(spec);
     });
 
-    it('prepends generated transforms before existing transforms', () => {
+    it('appends generated transforms after authored transforms', () => {
       const spec = {
         mark: 'bar',
         data: [],
@@ -138,10 +138,10 @@ describe('expandEncodingSugar', () => {
       const result = expandEncodingSugar(spec);
 
       expect(result.transform).toHaveLength(2);
-      // Generated bin transform comes first
-      expect((result.transform as Array<Record<string, unknown>>)[0]).toHaveProperty('bin');
-      // User-defined filter comes after
-      expect((result.transform as Array<Record<string, unknown>>)[1]).toHaveProperty('filter');
+      expect(result.transform).toEqual([
+        ...spec.transform,
+        { bin: true, field: 'val', as: ['bin_val', 'bin_val_end'] },
+      ]);
     });
   });
 

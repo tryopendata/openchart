@@ -60,6 +60,7 @@ import { buildChartA11y } from './accessibility';
 import { computeChartScales } from './chart-scales';
 import { applyFillPatterns } from './fill-patterns';
 import { type HeightContext, isCompactContainer } from './height-context';
+import type { PanelRanks } from './rank';
 import type { FacetDirection } from './render-spec';
 import { buildSizeScale, sizeScaleDefaultsFor } from './size-scale';
 import { emitSpecWarnings } from './spec-sugar';
@@ -83,6 +84,7 @@ export function compileFaceted(
   initial: HeightContext,
   growTo: ((height: number) => HeightContext) | undefined,
   diagnosticSink: CompileOptions['onDiagnostic'],
+  panelRanks?: PanelRanks,
 ): ChartLayout {
   const measure = createMeasureFn(initial.options.measureText);
 
@@ -329,6 +331,11 @@ export function compileFaceted(
 
     // Inject shared domains via scale.domain on the encoding channels
     let panelEnc = { ...panelEncoding } as Record<string, unknown>;
+    const ranks = panelRanks?.get(gridPanel.key);
+    if (ranks)
+      for (const [key, sort] of Object.entries(ranks)) {
+        panelEnc[key] = { ...(panelEnc[key] as object), sort };
+      }
     if (sharedXDomain && panelEnc.x) {
       const xCh = panelEnc.x as Record<string, unknown>;
       panelEnc = {

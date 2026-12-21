@@ -187,6 +187,7 @@ export function compilePreparedChart(
             return { ...grown, noteReserve: Math.max(sizing.noteReserve, grown.noteReserve) };
           },
       options.onDiagnostic,
+      prepared.panelRanks,
     );
     const diagnostic = noteCapacityDiagnostic(layout);
     if (diagnostic) options.onDiagnostic?.(diagnostic);
@@ -209,7 +210,7 @@ export function compilePreparedChart(
     layout.marks.some((mark) => mark.type === 'arc') &&
     layout.marks.every((mark) => mark.type !== 'arc' || mark.label === undefined)
   ) {
-    return compileChartInternal(spec, optionsInput, true);
+    return compilePreparedChart(spec, optionsInput, prepared, true);
   }
   emitSpecWarnings(seriesWarnings, options.onWarn);
   if (options.onDiagnostic) {

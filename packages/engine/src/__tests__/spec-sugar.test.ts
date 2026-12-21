@@ -220,18 +220,18 @@ describe('channel-level legend on color', () => {
     },
   };
 
-  it('legend: null hides the legend via the top-level config', () => {
-    const result = expandSpecSugar({
-      ...base,
-      encoding: {
-        ...base.encoding,
-        color: { field: 'group', type: 'nominal', legend: null },
+  it('legend: null leaves the figure policy unchanged', () => {
+    const result = compileChart(
+      {
+        ...base,
+        encoding: {
+          ...base.encoding,
+          color: { field: 'group', type: 'nominal', legend: null },
+        },
       },
-    });
-    expect(result.legend).toEqual({ show: false });
-    expect((result.encoding as Record<string, Record<string, unknown>>).color.legend).toBe(
-      undefined,
+      OPTIONS,
     );
+    expect(result.legends).toEqual([]);
   });
 
   it('a channel legend config merges into the top-level legend, top level winning', () => {
@@ -452,16 +452,18 @@ describe('VL sort forms', () => {
   };
 
   function domainFor(sort: unknown): unknown {
-    const result = expandSpecSugar({
-      ...base,
-      encoding: {
-        ...base.encoding,
-        x: { ...base.encoding.x, sort },
+    const result = compileChart(
+      {
+        ...base,
+        encoding: {
+          ...base.encoding,
+          x: { ...base.encoding.x, sort },
+        },
       },
-    });
-    const x = (result.encoding as Record<string, Record<string, unknown>>).x;
-    expect(x.sort).toBeUndefined();
-    return (x.scale as Record<string, unknown> | undefined)?.domain;
+      OPTIONS,
+    );
+    const order = result.axes.x?.ticks.map((t) => t.label);
+    return order;
   }
 
   it("resolves sort: '-y' to a value-descending domain", () => {
@@ -481,33 +483,38 @@ describe('VL sort forms', () => {
   });
 
   it('sums duplicate category values before comparing (VL default op)', () => {
-    const result = expandSpecSugar({
-      ...base,
-      data: [
-        { cat: 'A', value: 10 },
-        { cat: 'A', value: 45 },
-        { cat: 'B', value: 50 },
-      ],
-      encoding: {
-        ...base.encoding,
-        x: { ...base.encoding.x, sort: '-y' },
+    const result = compileChart(
+      {
+        ...base,
+        data: [
+          { cat: 'A', value: 10 },
+          { cat: 'A', value: 45 },
+          { cat: 'B', value: 50 },
+        ],
+        encoding: {
+          ...base.encoding,
+          x: { ...base.encoding.x, sort: '-y' },
+        },
       },
-    });
-    const x = (result.encoding as Record<string, Record<string, unknown>>).x;
-    expect((x.scale as Record<string, unknown>).domain).toEqual(['A', 'B']);
+      OPTIONS,
+    );
+    const order = result.axes.x?.ticks.map((t) => t.label);
+    expect(order).toEqual(['A', 'B']);
   });
 
-  it('drops the sort when an explicit scale.domain is present', () => {
-    const result = expandSpecSugar({
-      ...base,
-      encoding: {
-        ...base.encoding,
-        x: { ...base.encoding.x, sort: '-y', scale: { domain: ['C', 'B', 'A'] } },
+  it('prefers an explicit scale.domain to a rank', () => {
+    const result = compileChart(
+      {
+        ...base,
+        encoding: {
+          ...base.encoding,
+          x: { ...base.encoding.x, sort: '-y', scale: { domain: ['C', 'B', 'A'] } },
+        },
       },
-    });
-    const x = (result.encoding as Record<string, Record<string, unknown>>).x;
-    expect(x.sort).toBeUndefined();
-    expect((x.scale as Record<string, unknown>).domain).toEqual(['C', 'B', 'A']);
+      OPTIONS,
+    );
+    const order = result.axes.x?.ticks.map((t) => t.label);
+    expect(order).toEqual(['C', 'B', 'A']);
   });
 
   it('passes canonical ascending/descending/null values through untouched', () => {

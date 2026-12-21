@@ -10,7 +10,7 @@ import type { ChartSpecOverride } from '@opendata-ai/openchart-core';
 import { normalizeAnnotations } from '../compiler/normalize';
 import type { NormalizedChartSpec } from '../compiler/types';
 import type { InternalCompileOptions } from './internal-options';
-import { mergeEncoding } from './merge-encoding';
+
 import { emitSpecWarnings } from './spec-sugar';
 
 /** One breakpoint's override block, with the encoding left open for merging. */
@@ -65,9 +65,8 @@ export interface AppliedOverride {
 }
 
 /**
- * Merge a breakpoint override into a normalized chart spec. Channels merge
- * per-key, and `axis` and `scale` deep-merge one level so a breakpoint can set
- * `axis: { title: 'foo' }` without dropping the base spec's `axis.tickCount`.
+ * Apply display overrides. Preparation already merged the active channels
+ * before deriving fields, so reapplying a field patch here would lose its alias.
  */
 export function applyBreakpointOverride(
   base: NormalizedChartSpec,
@@ -140,18 +139,6 @@ export function applyBreakpointOverride(
     chartSpec = {
       ...chartSpec,
       display: bp.display as NormalizedChartSpec['display'],
-    };
-  }
-  if (bp.encoding !== undefined) {
-    // Merge encoding so a breakpoint can flip on/off encoding.x.axis or
-    // encoding.y.axis (used by sparkline display mode to opt back in to
-    // axes at a specific breakpoint).
-    chartSpec = {
-      ...chartSpec,
-      encoding: mergeEncoding(
-        chartSpec.encoding,
-        bp.encoding as Record<string, Record<string, unknown> | undefined>,
-      ),
     };
   }
   if (options.watermark === undefined && typeof bp.watermark === 'boolean') {
