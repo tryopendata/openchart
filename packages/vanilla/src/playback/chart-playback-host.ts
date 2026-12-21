@@ -4,10 +4,10 @@
  * playhead-aware tooltips and layout readers.
  */
 import {
+  type ChartInput,
   type ChartLayout,
-  type ChartSpec,
   isLayerSpec,
-  type LayerSpec,
+  type LayerInput,
   type TooltipContent,
 } from '@opendata-ai/openchart-core';
 import { type ChartPlayback, hasTimeEncoding } from '@opendata-ai/openchart-engine';
@@ -34,17 +34,17 @@ import {
   timeShape,
 } from './update-rules';
 
-type MountSpec = ChartSpec | LayerSpec;
+type MountSpec = ChartInput | LayerInput;
 
 /** What an update must keep to carry a chart's run: mark type, time field and type, identity. */
-function shapeOf(spec: ChartSpec): unknown[] {
-  const encoding = spec.encoding as Record<string, unknown>;
+function shapeOf(spec: ChartInput): unknown[] {
+  const { encoding } = spec;
   const markType = typeof spec.mark === 'string' ? spec.mark : spec.mark.type;
   return [markType, ...timeShape(encoding.time), channelField(encoding.key)];
 }
 
 /** Whether a mounted spec plays over time. */
-export function isPlaybackSpec(spec: MountSpec): spec is ChartSpec {
+export function isPlaybackSpec(spec: MountSpec): spec is ChartInput {
   return !isLayerSpec(spec) && hasTimeEncoding(spec);
 }
 
@@ -142,7 +142,7 @@ export function createChartPlaybackHost(options: {
   const run = createPlaybackRun<ChartPlaybackMount>();
   // The rendered spec and layout (base, or base with legend state) and their playback.
   let current: {
-    spec: ChartSpec;
+    spec: ChartInput;
     layout: ChartLayout;
     playback: ChartPlayback;
     hiddenKeys: Set<string>;
@@ -159,7 +159,7 @@ export function createChartPlaybackHost(options: {
     current = null;
   }
 
-  function hiddenKeysFor(layout: ChartLayout, spec: ChartSpec, playback: ChartPlayback) {
+  function hiddenKeysFor(layout: ChartLayout, spec: ChartInput, playback: ChartPlayback) {
     return hiddenSeriesKeys(playback.base, spec, compiler.hiddenSeriesFor(layout));
   }
 

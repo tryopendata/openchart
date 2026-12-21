@@ -197,7 +197,10 @@ it('clears unkeyed slices on options-only source revision and clears keyed slice
   const first = mount(unkeyed);
   first.key('ArrowRight');
   first.key('Enter');
-  expect(first.reader.selection.pinned).toHaveLength(1);
+  const pinned = first.reader.selection.pinned;
+  expect(pinned.map((slice) => slice.x)).toEqual([{ kind: 'number', value: 1 }]);
+  first.chart.update({ ...unkeyed, data: { values: unkeyed.data } });
+  expect(first.reader.selection.pinned).toEqual(pinned);
   first.reader.setOptions({ mode: 'slices', revision: 'source-2' });
   expect(first.reader.selection.pinned).toHaveLength(0);
   const keyed = mount();

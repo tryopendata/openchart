@@ -269,9 +269,10 @@ describe('createChartStory', () => {
   });
 
   it('a beeswarm step over the mark cap falls back to the crossfade instead of snapping', () => {
+    const base = beeswarmStorySpec(600, 0);
     const story = createChartStory(container, {
-      spec: beeswarmStorySpec(600, 0),
-      steps: [{}, { spec: { data: beeswarmStorySpec(600, 7).data } }],
+      spec: { ...base, data: { values: base.data } },
+      steps: [{}, { spec: { data: { values: beeswarmStorySpec(600, 7).data } } }],
     });
 
     story.goTo(0);

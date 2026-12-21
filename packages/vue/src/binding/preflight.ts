@@ -6,11 +6,11 @@
  */
 import type {
   BarListSpec,
-  ChartSpec,
+  ChartInput,
   CompileOptions,
   GeoMapSpec,
   GraphSpec,
-  LayerSpec,
+  LayerInput,
   RaceSpec,
   SankeySpec,
   TableSpec,
@@ -36,7 +36,7 @@ const PREFLIGHT: CompileOptions = {
 };
 
 /** @throws The engine's INVALID_SPEC error for a draft a chart mount would refuse. */
-export function preflightChart(spec: ChartSpec | LayerSpec): void {
+export function preflightChart(spec: ChartInput | LayerInput): void {
   compileChart(spec, PREFLIGHT);
 }
 

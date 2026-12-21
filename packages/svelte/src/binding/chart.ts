@@ -8,10 +8,10 @@
 
 import type {
   ChartEventHandlers,
+  ChartInput,
   ChartLayout,
-  ChartSpec,
   ElementRef,
-  LayerSpec,
+  LayerInput,
 } from '@opendata-ai/openchart-core';
 import { compileChart } from '@opendata-ai/openchart-engine';
 import {
@@ -26,7 +26,7 @@ import { type DiagnosticHandlers, diagnosticSinks } from './diagnostics.js';
 import { PREFLIGHT_OPTIONS } from './preflight.js';
 
 /** A chart or layer spec, as `<Chart>` accepts it. */
-export type ChartMountSpec = ChartSpec | LayerSpec;
+export type ChartMountSpec = ChartInput | LayerInput;
 
 /** Controlled update options. Undefined leaves the chart alone, null clears once. */
 export type ChartCues = Pick<UpdateOptions, 'highlight' | 'sequence'>;

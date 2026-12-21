@@ -6,23 +6,23 @@ import { layoutSize } from './layout-size';
  */
 
 import type {
+  ChartInput,
   ChartLayout,
-  ChartSpec,
   CompileOptions,
-  LayerSpec,
+  LayerInput,
 } from '@opendata-ai/openchart-core';
 import { isLayerSpec } from '@opendata-ai/openchart-core';
 import { compileChart, compileLayer, legendGap } from '@opendata-ai/openchart-engine';
 
 /**
  * Fallback height when the container doesn't constrain height. For
- * auto-height ChartSpec mounts this is the fixed budget for the
+ * auto-height ChartInput mounts this is the fixed budget for the
  * visualization itself (padding + axes + plot); chrome, the top legend
  * block, and the metrics bar grow the figure on top of it.
  */
 export const FALLBACK_HEIGHT = 400;
 
-type MountSpec = ChartSpec | LayerSpec;
+type MountSpec = ChartInput | LayerInput;
 
 /** Measurement state for one mounted chart. */
 export interface ChartSizer {
@@ -34,8 +34,8 @@ export interface ChartSizer {
   dimensions(candidate: MountSpec): { width: number; height: number };
   /**
    * Compile at the container size, growing auto-height figures by their chrome.
-   * `compileSpec` replaces `compileChart` for ChartSpecs (the playback mount compiles
-   * time specs through it); LayerSpecs always use `compileLayer`.
+   * `compileSpec` replaces `compileChart` for charts (the playback mount compiles
+   * time specs through it); layers always use `compileLayer`.
    */
   compile(
     candidate: MountSpec,
@@ -57,8 +57,8 @@ export interface ChartSizer {
   shouldResize(width: number, height: number): boolean;
 }
 
-/** Compiles one ChartSpec at a size; `compileChart` by default. */
-export type ChartCompiler = (spec: ChartSpec, options: CompileOptions) => ChartLayout;
+/** Compiles one ChartInput at a size; `compileChart` by default. */
+export type ChartCompiler = (spec: ChartInput, options: CompileOptions) => ChartLayout;
 
 export interface ChartSizerOptions {
   /**
@@ -86,7 +86,7 @@ export function createChartSizer(
   // constrains the container's height:
   //   null  = unknown — every measurement so far was an all-zero rect
   //           (display:none / detached); keep re-checking each measure.
-  //   true  = auto-height — the figure grows with chrome (ChartSpec only).
+  //   true  = auto-height — the figure grows with chrome (ChartInput only).
   //   false = explicit height — fit inside the host's box (today's behavior).
   // The latch matters because the SVG's own style.height gives the container
   // a nonzero rect after the first render, so auto-height cannot be
@@ -111,7 +111,7 @@ export function createChartSizer(
 
   function dimensions(candidate: MountSpec): { width: number; height: number } {
     const rect = layoutSize(container);
-    const isSparkline = 'display' in candidate && (candidate as ChartSpec).display === 'sparkline';
+    const isSparkline = 'display' in candidate && candidate.display === 'sparkline';
     if (isSparkline) {
       let width = rect.width;
       let height = rect.height;
@@ -199,7 +199,7 @@ export function createChartSizer(
   ): ChartLayout {
     const { width, height } = dimensions(candidate);
 
-    // Auto-height growth applies to ChartSpec mounts only. LayerSpec and
+    // Auto-height growth applies to ChartInput mounts only. LayerInput and
     // sparkline mounts keep the fixed-fallback behavior.
     const growsWithChrome =
       isAutoHeight === true && !isLayerSpec(candidate) && candidate.display !== 'sparkline';

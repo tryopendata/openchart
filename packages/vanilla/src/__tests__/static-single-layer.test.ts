@@ -1,3 +1,4 @@
+import type { ChartInput, LayerInput } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
 import { renderStaticSVG } from '../static';
 
@@ -13,14 +14,12 @@ it('renders both panels through a one-leaf layer wrapper', () => {
       y: { field: 'y', type: 'quantitative' },
       facet: { field: 'x', type: 'nominal' },
     },
-  } as const;
+  } satisfies ChartInput;
   const options = { width: 600, height: 380, idPrefix: 'same' };
-  const draw = (document: unknown) =>
-    renderStaticSVG(document as Parameters<typeof renderStaticSVG>[0], options);
-  const svg = draw(spec);
+  const svg = renderStaticSVG(spec, options);
   expect(svg).toContain('East');
   expect(svg).toContain('West');
-  expect(draw({ layer: [spec] })).toBe(svg);
+  expect(renderStaticSVG({ layer: [spec] }, options)).toBe(svg);
 });
 it('shows each regional total once in the static SVG labels', () => {
   const data = [
@@ -34,9 +33,13 @@ it('shows each regional total once in the static SVG labels', () => {
   const encoding = {
     x: { field: 'v', type: 'quantitative', aggregate: 'sum' },
     y: { field: 'region', type: 'nominal' },
-  };
-  const input = { data: { values: data }, encoding, layer: [{ layer: [{ mark: 'bar' }] }] };
-  const svg = renderStaticSVG(input as unknown as Parameters<typeof renderStaticSVG>[0], {
+  } satisfies LayerInput['encoding'];
+  const input = {
+    data: { values: data },
+    encoding,
+    layer: [{ layer: [{ mark: 'bar' }] }],
+  } satisfies LayerInput;
+  const svg = renderStaticSVG(input, {
     width: 660,
     height: 420,
   });

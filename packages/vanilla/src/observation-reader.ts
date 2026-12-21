@@ -1,9 +1,10 @@
 /** Inspect and pin individual chart observations across layout changes. */
 import type {
+  ChartInput,
   ChartLayout,
   ChartSpec,
   DataRow,
-  LayerSpec,
+  LayerInput,
   ReaderChangeMeta,
   ReaderObservation,
   ReaderSelection,
@@ -29,7 +30,7 @@ import { validSelection, visibleSelection } from './sequence/inspection';
 export interface ReaderController {
   readonly selection: ReaderSelection;
   /** Call after chart.update(). Without an override, visibility follows compiled marks. */
-  update(spec: ChartSpec | LayerSpec, visibleKeys?: ReadonlySet<string>): void;
+  update(spec: ChartInput | LayerInput, visibleKeys?: ReadonlySet<string>): void;
   pin(datum: DataRow): void;
   clear(): void;
   setSelection(next: ReaderSelection, options?: ReaderSetOptions): void;
@@ -50,7 +51,7 @@ const seriesField = (spec: ChartSpec) =>
 export function createObservationReader(
   container: HTMLElement,
   instance: ChartInstance,
-  initial: ChartSpec | LayerSpec,
+  initial: ChartInput | LayerInput,
   onChange: (selection: ReaderSelection, meta: ReaderChangeMeta) => void,
   initialOptions: ReaderPresentationOptions = {},
 ): ReaderController {

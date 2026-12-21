@@ -4,10 +4,11 @@
  * authored-hidden series overrides it. A new spec clears both.
  */
 
-import type { Annotation, ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
+import type { Annotation, ChartInput, LayerInput } from '@opendata-ai/openchart-core';
 import { isLayerSpec } from '@opendata-ai/openchart-core';
+import { chartRows } from './mount-types';
 
-type MountSpec = ChartSpec | LayerSpec;
+type MountSpec = ChartInput | LayerInput;
 
 export interface SeriesVisibility {
   /** The spec with runtime toggles applied (text annotations drop while any series is hidden). */
@@ -42,7 +43,7 @@ export function createSeriesVisibility(): SeriesVisibility {
   function isHidden(spec: MountSpec, series: string): boolean {
     if (runtimeShownSeries.has(series)) return false;
     if (runtimeHiddenSeries.has(series)) return true;
-    const userHidden = (spec as { hiddenSeries?: string[] }).hiddenSeries ?? [];
+    const userHidden = spec.hiddenSeries ?? [];
     return userHidden.includes(series);
   }
 
@@ -50,11 +51,11 @@ export function createSeriesVisibility(): SeriesVisibility {
     const wasHidden = isHidden(spec, series);
     const field = wasHidden ? undefined : seriesField(spec);
     if (field) {
-      const userHidden = new Set((spec as { hiddenSeries?: string[] }).hiddenSeries ?? []);
+      const userHidden = new Set(spec.hiddenSeries ?? []);
       let visibleAfter = 0;
       const allSeries = new Set<string>();
-      for (const row of (spec as ChartSpec).data ?? []) {
-        allSeries.add(String((row as Record<string, unknown>)[field]));
+      for (const row of chartRows(spec.data)) {
+        allSeries.add(String(row[field]));
       }
       for (const s of allSeries) {
         if (s === series) continue;
@@ -69,7 +70,7 @@ export function createSeriesVisibility(): SeriesVisibility {
     }
     if (wasHidden) {
       runtimeHiddenSeries.delete(series);
-      const userHidden = (spec as { hiddenSeries?: string[] }).hiddenSeries ?? [];
+      const userHidden = spec.hiddenSeries ?? [];
       if (userHidden.includes(series)) runtimeShownSeries.add(series);
     } else {
       runtimeShownSeries.delete(series);
@@ -93,7 +94,7 @@ export function createSeriesVisibility(): SeriesVisibility {
  */
 function seriesField(spec: MountSpec): string | undefined {
   if (isLayerSpec(spec)) return undefined;
-  const { encoding, mark } = spec as ChartSpec;
+  const { encoding, mark } = spec;
   const color = encoding?.color;
   if (color && !('condition' in color) && 'field' in color && color.type !== 'quantitative')
     return color.field || undefined;
