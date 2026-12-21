@@ -133,3 +133,58 @@ it.each([
     ['C', 1],
   ]);
 });
+
+it('rejects an unusable time identity before grouping bar frames', () => {
+  rejection(
+    {
+      mark: 'bar',
+      data: [{ k: 'A', v: 2, t: { toString: null } }],
+      transform: [{ aggregate: [{ op: 'sum', field: 'v', as: 'total' }], groupby: ['k', 't'] }],
+      encoding: {
+        x,
+        y: { field: 'total', type: 'quantitative' },
+        time: { field: 't', type: 'ordinal' },
+      },
+    },
+    '/encoding/time/field',
+  );
+});
+
+it('rejects an empty size range at its owner before sharing radii', () => {
+  const point = { mark: 'point', encoding: { x: y, y, size: y } };
+  rejection(
+    {
+      layer: [
+        {
+          ...point,
+          data: [{ v: 1 }, { v: 2 }],
+          encoding: { ...point.encoding, size: { ...y, scale: { range: [] } } },
+        },
+        { ...point, data: [{ v: 3 }, { v: 4 }] },
+      ],
+    },
+    '/layer/0/encoding/size/scale/range',
+  );
+});
+
+it('reports a signed interval instead of dropping the negative bin in a normalized stack', () => {
+  const spec = {
+    mark: 'bar',
+    data: [
+      { k: 'A', lo: 0, hi: 1, v: -2 },
+      { k: 'A', lo: 1, hi: 2, v: 4 },
+    ],
+    encoding: {
+      x: { field: 'lo', type: 'quantitative' },
+      x2: { field: 'hi', type: 'quantitative' },
+      color: x,
+      y: { ...y, stack: 'normalize' },
+    },
+  };
+  expect(() => compileChart(spec, options)).toThrow(/\/encoding\/y\/stack:.*nonnegative.*-2/);
+  const layout = compileChart(
+    { ...spec, encoding: { ...spec.encoding, y: { ...y, stack: null } } },
+    options,
+  );
+  expect(layout.marks.flatMap((m) => (m.type === 'rect' ? [m.data?.v] : []))).toEqual([-2, 4]);
+});

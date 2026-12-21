@@ -1436,6 +1436,7 @@ export function createChart<TData extends DataRow = DataRow>(
     sequenceMode: () => sequenceMode,
     isEditing: () => selectable || edits.isTextEditing,
     getSpec: () => inspectionSpec(currentSpec),
+    acceptedCopy: <T extends object>(value: T) => input.copies.get(value) as T | undefined,
     suspendNavigation() {
       readerOwnsNavigation = true;
       disposeNavigation?.();

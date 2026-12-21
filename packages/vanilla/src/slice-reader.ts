@@ -367,7 +367,10 @@ export function createSliceReader(
       }
       const previousState = state;
       const dataReplaced =
-        'layer' in spec || 'layer' in next || chartRows(next.data) !== chartRows(spec.data);
+        'layer' in spec ||
+        'layer' in next ||
+        (chartRows(next.data) !== chartRows(spec.data) &&
+          chartRows(next.data) !== lease?.acceptedCopy(chartRows(spec.data)));
       spec = next;
       if (dataReplaced) revision++;
       const nextIndex = buildIndex(visibleKeys);

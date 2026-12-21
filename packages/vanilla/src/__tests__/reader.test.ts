@@ -414,3 +414,20 @@ it('uses the actual inline measure for the pin label after a width override', ()
   expect(panel.textContent).toContain('$13');
   expect(panel.textContent).not.toMatch(/__sum/);
 });
+
+it('retains a duplicate-key pin on the accepted row after a rejected edit and resize', () => {
+  const initial: ChartSpec = { ...spec, data: spec.data.map((row) => ({ ...row, id: 'same' })) };
+  const { reader, chart } = mount(initial);
+  reader.pin(initial.data[1]);
+  initial.data[1].value = 10;
+  expect(() =>
+    chart.update({
+      ...initial,
+      encoding: { ...initial.encoding, y: { field: 'missing', type: 'quantitative' } },
+    }),
+  ).toThrow('/encoding/y/field');
+  chart.resize();
+  expect(reader.selection.pinned).toMatchObject([
+    { datum: { id: 'same', name: 'Beta', value: 80 }, persistent: false, state: 'visible' },
+  ]);
+});

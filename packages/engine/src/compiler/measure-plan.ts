@@ -191,11 +191,12 @@ export function validatePreparedMeasures(
 ): ValidationError[] {
   if (chart.markType !== 'bar') return [];
   const step = finalAggregate(expanded);
-  if (!step) return [];
+  if (!step && !isBinnedBarEncoding(chart.markType, chart.encoding)) return [];
   const { dimensions, band, hasSeries } = barDimensions(chart);
   const axis = band === 'x' ? 'y' : 'x';
   const value = chart.encoding[axis];
   const checkSign = hasSeries && (value?.stack === 'normalize' || value?.stack === 'center');
+  if (!step && !checkSign) return [];
   const seen = new Map<string, DataRow>();
   for (const row of chart.data) {
     if (checkSign) {
@@ -209,6 +210,7 @@ export function validatePreparedMeasures(
           ),
         ];
     }
+    if (!step) continue;
     const key = JSON.stringify(dimensions.map(({ field, coordinate }) => coordinate(row[field])));
     const prior = seen.get(key);
     if (!prior) {

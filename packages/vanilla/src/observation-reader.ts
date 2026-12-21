@@ -496,8 +496,18 @@ export function createObservationReader(
             'Aggregate selection cleared because its grouping or transformation changed.',
         };
       }
+      const detached =
+        spec && next.data !== spec.data && next.data === lease?.acceptedCopy(spec.data);
+      if (detached) {
+        state.pinned = state.pinned.map((item) => ({
+          ...item,
+          datum: lease?.acceptedCopy(item.datum) ?? item.datum,
+        }));
+      }
       const replaced =
-        !spec || next.data !== spec.data || next.encoding.key?.field !== spec.encoding.key?.field;
+        !spec ||
+        (!detached && next.data !== spec.data) ||
+        next.encoding.key?.field !== spec.encoding.key?.field;
       const resuming = !spec || !lease;
       if (resuming) {
         lease = acquireReaderHost(instance, owner);

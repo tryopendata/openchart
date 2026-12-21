@@ -10,6 +10,8 @@ export interface ReaderInteractionHost {
   isEditing(): boolean;
   /** Sequence views allow inspection only while settled. */
   sequenceMode?(): 'moving' | 'settled' | undefined;
+  /** The mount may detach edited caller rows without accepting a new data revision. */
+  acceptedCopy?<T extends object>(value: T): T | undefined;
   getSpec?(): ChartInput | LayerInput | GeoMapSpec;
   subscribe(listener: (event: ReaderHostEvent) => void): () => void;
 }
@@ -54,6 +56,7 @@ export function acquireReaderHost(instance: object, owner: object) {
       );
     },
     getSpec: () => registration.host.getSpec?.(),
+    acceptedCopy: <T extends object>(value: T) => registration.host.acceptedCopy?.(value),
     subscribe: registration.host.subscribe,
     release() {
       if (released) return;

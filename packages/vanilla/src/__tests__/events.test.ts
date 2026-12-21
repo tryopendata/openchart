@@ -186,6 +186,42 @@ describe('chart event handlers', () => {
       }
     });
 
+    it('can hide the only listed waffle series when another category remains drawn', () => {
+      const toggles: [string, boolean][] = [];
+      const chart = createChart(
+        container,
+        {
+          mark: 'waffle',
+          data: [
+            { k: 'A', v: 5 },
+            { k: 'B', v: 5 },
+          ],
+          encoding: {
+            theta: { field: 'v', type: 'quantitative' },
+            color: { field: 'k', type: 'nominal' },
+          },
+          legend: { show: true, exclude: ['B'] },
+          animation: false,
+        },
+        { onLegendToggle: (label, visible) => toggles.push([label, visible]) },
+      );
+      try {
+        container
+          .querySelector('[data-legend-label="A"]')!
+          .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+        expect(toggles).toEqual([['A', false]]);
+        expect(
+          new Set(
+            Array.from(container.querySelectorAll('.oc-mark-rect'), (el) =>
+              el.getAttribute('data-series'),
+            ),
+          ),
+        ).toEqual(new Set(['B']));
+      } finally {
+        chart.destroy();
+      }
+    });
+
     it('refuses to hide the last visible series of a strokeDash-only legend', () => {
       const { color: _color, ...encoding } = lineSpec.encoding;
       const onLegendToggle = vi.fn();
