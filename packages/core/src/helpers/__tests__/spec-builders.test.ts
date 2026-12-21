@@ -261,6 +261,21 @@ describe('scatterChart', () => {
     expect(spec.encoding.y).toEqual({ field: 'y', type: 'quantitative' });
   });
 
+  it.each([
+    true,
+    false,
+    { layer: 'above', stroke: '#123456', strokeWidth: 3 },
+  ] as const)('keeps the requested trendline %j on the point mark', (trendline) => {
+    expect(scatterChart(numericData, 'x', 'y', { trendline })).toEqual({
+      mark: { type: 'point', trendline },
+      data: numericData,
+      encoding: {
+        x: { field: 'x', type: 'quantitative' },
+        y: { field: 'y', type: 'quantitative' },
+      },
+    });
+  });
+
   it('supports color and size encoding', () => {
     const spec = scatterChart(numericData, 'x', 'y', {
       color: 'group',

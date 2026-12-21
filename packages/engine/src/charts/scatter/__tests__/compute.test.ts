@@ -652,19 +652,15 @@ describe('default trend line on category axes (#180)', () => {
   it('still draws an explicit trendline: true on a dot plot', () => {
     expect(hasLine(dotPlot({ type: 'point', trendline: true }))).toBe(true);
   });
-
-  it('still draws by default on quantitative x and y', () => {
-    expect(hasLine(makeBasicScatterSpec())).toBe(true);
-  });
 });
 
-describe('trendline opt-out', () => {
-  it('renders a trend line by default', () => {
+describe('explicit trendline', () => {
+  it('renders only points by default', () => {
     const spec = makeBasicScatterSpec();
     const scales = computeScales(spec, chartArea, spec.data);
     const marks = scatterRenderer(spec, scales, chartArea, fullStrategy, undefined as never);
 
-    expect(marks.some((m) => m.type === 'line')).toBe(true);
+    expect(marks.map((m) => m.type)).toEqual(Array(spec.data.length).fill('point'));
   });
 
   it('suppresses the trend line when mark.trendline is false', () => {
@@ -679,13 +675,14 @@ describe('trendline opt-out', () => {
     expect(marks.map((m) => m.type)).toEqual(Array(spec.data.length).fill('point'));
   });
 
-  it('draws the trend line behind the points by default', () => {
+  it.each([true, {}] as const)('draws a fit behind the points for trendline %j', (trendline) => {
     const spec = makeBasicScatterSpec();
+    spec.markDef.trendline = trendline;
     const scales = computeScales(spec, chartArea, spec.data);
     const marks = scatterRenderer(spec, scales, chartArea, fullStrategy, undefined as never);
 
     // First mark renders first, i.e. underneath everything drawn after it.
-    expect(marks[0].type).toBe('line');
+    expect(marks.map((m) => m.type)).toEqual(['line', ...Array(spec.data.length).fill('point')]);
   });
 
   it('draws the trend line on top when trendline.layer is "above"', () => {

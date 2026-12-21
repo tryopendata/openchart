@@ -27,6 +27,7 @@ import type {
   TileMapEncoding,
   TileMapPalette,
   TileMapSpec,
+  TrendlineConfig,
 } from '../types/spec';
 import type { ColumnConfig } from '../types/table';
 
@@ -370,7 +371,8 @@ export function dotChart(
 }
 
 /**
- * Create a scatter chart spec.
+ * Create a scatter chart without a fit by default.
+ * Set `trendline` to true or a style object to fit the rendered points in screen coordinates.
  *
  * @param data - Array of data rows.
  * @param x - X-axis field (quantitative).
@@ -381,12 +383,14 @@ export function scatterChart(
   data: DataRow[],
   x: FieldRef,
   y: FieldRef,
-  options?: ChartBuilderOptions,
+  options?: ChartBuilderOptions & { trendline?: boolean | TrendlineConfig },
 ): ChartSpec {
   const xChannel = resolveField(x, data);
   const yChannel = resolveField(y, data);
   const encoding = buildEncoding({ x: xChannel, y: yChannel }, options, data);
-  return buildChartSpec('point', data, encoding, options);
+  const trendline = options?.trendline;
+  const mark: MarkDef | 'point' = trendline === undefined ? 'point' : { type: 'point', trendline };
+  return buildChartSpec(mark, data, encoding, options);
 }
 
 /**
