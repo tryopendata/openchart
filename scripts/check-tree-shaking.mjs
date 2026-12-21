@@ -113,7 +113,9 @@ const HOST_ONLY = ['readHostTheme', 'readPaint', 'watchAppearance'];
  * needs the increase. The forbid lists exclude unrelated declarations.
  *
  * Charts need every chart renderer and only the chart validator. Shaped map size
- * keys belong only to geographic maps.
+ * keys belong only to geographic maps. The chart and static entry limits
+ * include ordered column checks, shared scales, aggregate planning and scoped
+ * warnings. See the v10 release report for the before/after measurements.
  */
 const IMPORT_BUDGETS = [
   {
@@ -134,7 +136,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderStaticSVG',
-    maxBytes: kB(1017),
+    maxBytes: kB(1038),
     forbid: [
       ...HOST_ONLY,
       'loadStaticFonts',
@@ -149,7 +151,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static-png`,
     name: 'renderStaticPNG',
-    maxBytes: kB(1027),
+    maxBytes: kB(1048),
     forbid: HOST_ONLY,
   },
   {
@@ -165,13 +167,13 @@ const IMPORT_BUDGETS = [
   vanilla('createGraph', kB(279), [...CHART_ONLY, ...allBut('graph')]),
   vanilla('createTileMap', kB(307), [...CHART_ONLY, ...allBut('tilemap')]),
   vanilla('createGeoMap', kB(590), [...CHART_ONLY, ...allBut('map')]),
-  vanilla('createChart', kB(885), NON_CHART_VALIDATORS),
+  vanilla('createChart', kB(896), NON_CHART_VALIDATORS),
   wrapper('react', 'Sankey', kB(260), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(241), [...CHART_ONLY, ...allBut('table')]),
-  wrapper('react', 'Chart', kB(928), NON_CHART_VALIDATORS),
+  wrapper('react', 'Chart', kB(949), NON_CHART_VALIDATORS),
   wrapper('vue', 'Sankey', kB(260), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('vue', 'Chart', kB(928), NON_CHART_VALIDATORS),
-  wrapper('svelte', 'Chart', kB(926), NON_CHART_VALIDATORS),
+  wrapper('vue', 'Chart', kB(950), NON_CHART_VALIDATORS),
+  wrapper('svelte', 'Chart', kB(948), NON_CHART_VALIDATORS),
 ];
 
 function packageOf(inputPath) {
