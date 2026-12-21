@@ -9,8 +9,10 @@ import {
   type ChartEventHandlers,
   type DarkMode,
   type GeoMapSpec,
+  type GraphSpec,
   isChartSpec,
   isGeoMapSpec,
+  isGraphSpec,
   isLayerSpec,
   isRaceSpec,
   type RaceSpec,
@@ -64,7 +66,7 @@ export type DemoMountRequest = {
 export type DemoMount = {
   /** Updates a live chart, layer, race or map with a compatible spec. */
   update?(spec: VizSpec): void;
-  /** Redraws a race for the new theme without interrupting playback. */
+  /** Redraws a race or Network tile without resetting playback or the camera. */
   setTheme?(dark: boolean): void;
   /** Destroys the chart and removes its host, leaving the stage as the build wrote it. */
   destroy(): void;
@@ -112,6 +114,42 @@ function mountRaceDemo(host: HTMLElement, spec: RaceSpec, { dark, ownTheme }: De
     },
     setTheme(dark: boolean) {
       race.setTheme(appearance(dark));
+    },
+  };
+}
+
+/**
+ * The wall's inert Network is a 4:3 picture. The graph surface has a 200px
+ * minimum height and keeps its camera after the entrance. Give it one canvas
+ * above that minimum and scale the whole picture as the grid changes size.
+ */
+function mountNetworkTile(
+  host: HTMLElement,
+  stage: HTMLElement,
+  spec: GraphSpec,
+  options: MountOptions,
+) {
+  const width = 320;
+  host.style.width = `${width}px`;
+  host.style.height = `${width * 0.75}px`;
+  host.style.position = "absolute";
+  host.style.transformOrigin = "top left";
+  const graph = createGraph(host, spec, { ...options, initialZoom: 1.27 });
+  const observer = new ResizeObserver((entries) => {
+    for (const entry of entries) host.style.scale = String(entry.contentRect.width / width);
+  });
+  observer.observe(stage);
+  return {
+    // A remount while filtered out would fit the camera to a hidden host's fallback size.
+    setTheme(dark: boolean) {
+      graph.setTheme({
+        theme: options.theme && chartTheme(dark),
+        darkMode: dark ? "force" : "off",
+      });
+    },
+    destroy() {
+      observer.disconnect();
+      graph.destroy();
     },
   };
 }
@@ -175,6 +213,9 @@ function mountVisualization(
     );
   }
   if (isGeoMapSpec(playable)) return mountMapDemo(host, playable, mountOptions);
+  if (isGraphSpec(playable) && host.parentElement?.closest("[data-vocabulary-tile]")) {
+    return mountNetworkTile(host, host.parentElement, playable, mountOptions);
+  }
   const instance = mount(host, playable as never, mountOptions);
   return { destroy: () => instance.destroy() };
 }

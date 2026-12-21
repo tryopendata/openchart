@@ -7,11 +7,14 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { validateSpec } from "@opendata-ai/openchart-engine";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { catalogPageIds } from "../../../../tests/catalog-pages";
 import { getDemo } from "../../../demos/registry";
 import { type VocabularyTile, vocabularyTiles } from "../../../landing/vocabulary";
 import { validateDemo } from "../../../lib/demo/validate";
+import { mountDemo } from "../../../scripts/demo-mount";
+import { readFigureSpec } from "../../../scripts/demo-spec";
+import { tileFileSvg } from "../../shared/tiles/tile-files";
 import { tileChartHtml, vocabularyTileRequests } from "./tile-markup";
 import { tileSpec } from "./tile-spec";
 import { parseWallHash, WALL_INTENTS, wallHash } from "./wall-filter";
@@ -70,6 +73,36 @@ describe("the vocabulary wall's tiles", () => {
 });
 
 describe("the wall's tile wrappers", () => {
+  it.each(["static", "live"])("distinguishes Scatter from Trend line in the %s marks", (mode) => {
+    function fittedLines(label: string) {
+      const tile = vocabularyTiles.find((entry) => entry.label === label);
+      if (!tile) throw new Error(`Missing ${label} tile`);
+      const figure = document.createElement("li");
+      if (mode === "static") {
+        const request = vocabularyTileRequests().find((entry) => entry.demo === tile.demo);
+        if (!request) throw new Error(`Missing ${label} tile request`);
+        figure.innerHTML = tileFileSvg(request, "light") ?? "";
+      } else {
+        figure.innerHTML = tileChartHtml(tile, new Set());
+        const stage = figure.querySelector<HTMLElement>("[data-demo-stage]");
+        if (!stage) throw new Error(`Missing ${label} stage`);
+        const live = mountDemo(stage, readFigureSpec(figure), { dark: false, entrance: false });
+        onTestFinished(() => live.destroy());
+      }
+      const point = figure.querySelector(".oc-marks circle");
+      expect(Number(point?.getAttribute("r")), label).toBeGreaterThan(0);
+      return [...figure.querySelectorAll(".oc-mark-line path")].map((line) => ({
+        path: line.getAttribute("d"),
+        width: Number(line.getAttribute("stroke-width")),
+      }));
+    }
+
+    expect(fittedLines("Scatter")).toEqual([]);
+    expect(fittedLines("Trend line")).toEqual([
+      { path: expect.stringMatching(/^M.+L/), width: 2.5 },
+    ]);
+  });
+
   it("lay each chart out at the six-column wall's cell, 208 by 156", () => {
     const tile = vocabularyTiles[0] as VocabularyTile;
     const html = tileChartHtml(tile, new Set());

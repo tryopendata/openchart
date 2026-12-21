@@ -99,13 +99,13 @@ export const vocabularyTiles: VocabularyTile[] = [
     href: "/docs/distribution/density/",
   },
   {
-    demo: "correlation/scatter-color",
+    demo: "correlation/trendlines-off",
     intent: "correlation",
     label: "Scatter",
     href: "/docs/correlation/scatter/",
   },
   {
-    demo: "correlation/trendlines-grouped",
+    demo: "correlation/trendlines-above",
     intent: "correlation",
     label: "Trend line",
     href: "/docs/correlation/trendlines/",
