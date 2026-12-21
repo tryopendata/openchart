@@ -135,7 +135,7 @@ describe('faceted trendline', () => {
     ];
     const layout = compileChart(
       {
-        mark: 'point' as const,
+        mark: { type: 'point', trendline: true } as const,
         data: rows,
         encoding: {
           x: { field: 'x', type: 'quantitative' as const },

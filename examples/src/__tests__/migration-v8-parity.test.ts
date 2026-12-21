@@ -127,10 +127,27 @@ const hydrate = (value: unknown): unknown =>
       : child,
   );
 
+// These continuous scatter fixtures compare the fitted line and every point
+// against v8. Request that fit only on the comparison copy, never in migration.
+const fittedScatters = new Set([
+  '../gallery/charts-scatter-distribution.stories.tsx.basicScatterSpec',
+  '../gallery/charts-scatter-distribution.stories.tsx.bubbleSpec',
+  '../gallery/charts-scatter-distribution.stories.tsx.colorScatterSpec',
+  '../gallery/charts-scatter-distribution.stories.tsx.trendScatterSpec',
+  '../gallery/charts-scatter-distribution.stories.tsx.interactiveSpec',
+  '../gallery/charts-scatter-distribution.stories.tsx.svgParitySpec',
+  '../gallery/charts-scatter-distribution.stories.tsx.canvasParitySpec',
+  '../gallery/showcase.stories.tsx.scatterSpec',
+]);
+
 // biome-ignore lint/suspicious/noExplicitAny: fixtures are untyped v8 JSON.
-function compile(spec: any, width: number) {
+function compile(spec: any, { width, name }: Entry) {
   const options = { width, height: 400, onWarn: () => {} };
   if ('layer' in spec) return compileLayer(spec, options);
+  if (fittedScatters.has(name)) {
+    const mark = typeof spec.mark === 'string' ? { type: spec.mark } : spec.mark;
+    return compileChart({ ...spec, mark: { trendline: true, ...mark } }, options);
+  }
   if ('mark' in spec) return compileChart(spec, options);
   switch (spec.type) {
     case 'table':
@@ -306,7 +323,7 @@ const results = capture.entries.map((entry) => {
   let v9: Signature | undefined;
   let error: string | undefined;
   try {
-    v9 = signature(compile(migrated, entry.width));
+    v9 = signature(compile(migrated, entry));
   } catch (caught) {
     error = (caught as Error).message;
   }
@@ -651,7 +668,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
     );
     let lines = 0;
     const broken = arcs.flatMap((result) => {
-      const checked = arcLabelBreaks(compile(result.migrated, result.width) as ChartLayout);
+      const checked = arcLabelBreaks(compile(result.migrated, result) as ChartLayout);
       lines += checked.lines;
       return checked.broken.map((rule) => `${keyOf(result)} ${rule}`);
     });

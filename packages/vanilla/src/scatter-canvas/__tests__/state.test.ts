@@ -69,9 +69,12 @@ describe('normalizeStroke', () => {
 
 describe('buildScatterCanvasState markIds', () => {
   it('keys markIds off the ORIGINAL layout.marks index (trendline at marks[0])', () => {
-    const layout = compileChart(scatterSpec(), { width: 600, height: 400 });
+    const layout = compileChart(scatterSpec({ mark: { type: 'point', trendline: true } }), {
+      width: 600,
+      height: 400,
+    });
 
-    // Sanity: the scatter renderer unshifts the trendline, so marks[0] is a line.
+    // The requested fit draws under the points.
     expect(layout.marks[0].type).toBe('line');
 
     const state = buildScatterCanvasState(layout);

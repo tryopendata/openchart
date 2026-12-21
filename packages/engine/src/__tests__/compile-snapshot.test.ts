@@ -170,7 +170,7 @@ describe('compileChart snapshot (Step 7 oracle)', () => {
 
   it('annotated scatter with auto, pinned, reference and range annotations', () => {
     const spec = {
-      mark: 'point' as const,
+      mark: { type: 'point', trendline: true } as const,
       data: Array.from({ length: 12 }, (_, i) => ({ x: i * 10, y: (i * 37) % 100 })),
       encoding: {
         x: { field: 'x', type: 'quantitative' as const },

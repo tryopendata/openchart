@@ -32,26 +32,12 @@ import {
   getColor,
   getSequentialColor,
   groupByField,
-  stackSeamStroke,
   valueEndCorners,
 } from '../utils';
 import { barIdentityKey } from './identity-key';
 import type { BarLabelPlan } from './label-plan';
 import { LABEL_FONT_SIZE } from './labels';
-
-/**
- * Draw a 1px seam in the canvas color between adjacent stacked segments so
- * neighbouring fills are separated by a line rather than relying on hue
- * contrast alone (WCAG 1.4.11 non-text contrast, met by separator).
- */
-function applyStackSeams(marks: RectMark[], theme?: ResolvedTheme): void {
-  const seam = stackSeamStroke(theme);
-  for (const mark of marks) {
-    if (mark.stackGroup === undefined) continue;
-    mark.stroke = seam;
-    mark.strokeWidth = 1;
-  }
-}
+import { applyBarPaint } from './paint';
 
 /**
  * Auto-orient a gradient for horizontal bars.
@@ -251,7 +237,7 @@ export function computeBarMarks(
   const categoryField = yChannel.field;
   stampBarKeys(marks, categoryField, colorField);
 
-  applyStackSeams(marks, theme);
+  applyBarPaint(marks, spec.markDef, theme);
 
   // The renderer reveals each bar from this edge and rides its label on the tip.
   for (const mark of marks) mark.baseline = baseline;

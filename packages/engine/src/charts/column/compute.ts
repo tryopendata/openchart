@@ -32,28 +32,14 @@ import type { ResolvedScales } from '../../layout/scales';
 import { isConditionalValueDef, resolveConditionalValue } from '../../transforms/conditional';
 import { formatLabelValue } from '../_shared/format-label-value';
 import { type TemporalGrouping, temporalBands, temporalGrouping } from '../_shared/temporal-bands';
+import { applyBarPaint } from '../bar/paint';
 import {
   BAR_CORNER_RADIUS,
   getColor,
   getSequentialColor,
   groupByField,
-  stackSeamStroke,
   valueEndCorners,
 } from '../utils';
-
-/**
- * Draw a 1px seam in the canvas color between adjacent stacked segments so
- * neighbouring fills are separated by a line rather than relying on hue
- * contrast alone (WCAG 1.4.11 non-text contrast, met by separator).
- */
-function applyStackSeams(marks: RectMark[], theme?: ResolvedTheme): void {
-  const seam = stackSeamStroke(theme);
-  for (const mark of marks) {
-    if (mark.stackGroup === undefined) continue;
-    mark.stroke = seam;
-    mark.strokeWidth = 1;
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -217,7 +203,7 @@ export function computeColumnMarks(
   const categoryField = xChannel.field;
   stampColumnKeys(marks, categoryField, colorField);
 
-  applyStackSeams(marks, theme);
+  applyBarPaint(marks, spec.markDef, theme);
 
   // The renderer reveals each bar from this edge and rides its label on the tip.
   for (const mark of marks) mark.baseline = baseline;

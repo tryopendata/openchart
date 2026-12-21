@@ -44,7 +44,7 @@ export interface ScatterPointsSoA {
   /**
    * `data-mark-id` per point, built from the point's index in the ORIGINAL
    * `layout.marks` array (`point-${originalIndex}`). Tooltip descriptors are
-   * keyed by that index, and a trendline mark is `unshift`ed onto `layout.marks`,
+   * keyed by that index, and an explicit trendline can precede the points,
    * so the index among points alone would misattribute every tooltip.
    */
   markIds: string[];
