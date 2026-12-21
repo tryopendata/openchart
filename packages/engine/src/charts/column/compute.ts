@@ -27,6 +27,7 @@ import { isGradientDef } from '@opendata-ai/openchart-core';
 import type { ScaleBand, ScaleLinear } from 'd3-scale';
 import { dedupeKeys, serializeKeyValue } from '../../compiler/keys';
 import type { NormalizedChartSpec } from '../../compiler/types';
+import { createBarStack } from '../../data/bar-stack';
 import { finiteNumber } from '../../data/finite-number';
 import type { ResolvedScales } from '../../layout/scales';
 import { isConditionalValueDef, resolveConditionalValue } from '../../transforms/conditional';
@@ -433,32 +434,18 @@ function computeStackedColumns(
     const bandX = xScale(category);
     if (bandX === undefined) continue;
 
-    // Compute category total for normalize/center modes
-    let categoryTotal = 0;
-    for (const row of rows) {
-      const v = Number(row[valueField] ?? 0);
-      if (Number.isFinite(v) && v > 0) categoryTotal += v;
-    }
-
-    // For center mode, offset so the stack is centered around zero
-    let cumulativeValue = stackMode === 'center' ? -categoryTotal / 2 : 0;
-
+    const next = createBarStack(rows, valueField, stackMode);
     for (const row of rows) {
       const groupKey = String(row[colorField] ?? '');
-      const rawValue = Number(row[valueField] ?? 0);
-      // Stacking only applies to positive values; negative/zero rows are skipped
-      // since cumulative stacking doesn't make visual sense for mixed signs.
-      if (!Number.isFinite(rawValue) || rawValue <= 0) continue;
-
-      // For normalize mode, scale the value to a fraction of the total
-      const value =
-        stackMode === 'normalize' && categoryTotal > 0 ? rawValue / categoryTotal : rawValue;
-
+      const rawValue = Number(row[valueField]);
+      const segment = next(rawValue);
+      if (!segment) continue;
+      const [start, end] = segment;
       const color = getColor(scales, groupKey);
 
-      const yTop = yScale(cumulativeValue + value);
-      const yBottom = yScale(cumulativeValue);
-      const columnHeight = Math.max(Math.abs(yBottom - yTop), MIN_COLUMN_HEIGHT);
+      const yTop = yScale(end);
+      const yBottom = yScale(start);
+      const columnHeight = Math.abs(yBottom - yTop);
 
       const aria: MarkAria = {
         label: `${typeof row[categoryField] === 'number' ? formatRawNumber(String(row[categoryField]), scales.y?.formatContext?.locale) : category}, ${typeof row[colorField] === 'number' ? formatRawNumber(String(row[colorField]), scales.y?.formatContext?.locale) : groupKey}: ${formatLabelValue(rawValue, { locale: scales.y?.formatContext?.locale })}`,
@@ -478,8 +465,6 @@ function computeStackedColumns(
         orient: 'vertical',
         stackGroup: category,
       });
-
-      cumulativeValue += value;
     }
   }
 

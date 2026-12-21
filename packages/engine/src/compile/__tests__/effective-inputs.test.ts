@@ -97,3 +97,16 @@ it('attributes a conflict caused by a legend-only override to the override', () 
     '/overrides/compact/legend/position',
   );
 });
+
+it('keeps the authored stack path when the active measure field changes', () => {
+  const spec = {
+    data: [
+      { k: 'A', v: 2, loss: -2, t: 'a' },
+      { k: 'A', v: 8, loss: 8, t: 'b' },
+    ],
+    encoding: { x, y: { ...y, aggregate: 'sum', stack: 'normalize' }, color: { field: 't' } },
+    layer: [{ mark: 'bar', overrides: { compact: { encoding: { y: { field: 'loss' } } } } }],
+  };
+  expect(validateSpec(spec).errors).toEqual([]);
+  expect(() => compileChart(spec, { ...options, width: 340 })).toThrow('\n/encoding/y/stack:');
+});

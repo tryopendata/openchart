@@ -103,7 +103,7 @@ The `mark` field on ChartSpec accepts either a string (`'line'`) or an object wi
 | `colorByDirection` | `boolean`           | `false`     | range          | Color range marks by direction of change: increases use the theme `positive` color, decreases `negative`. A field-based `color` encoding takes precedence. |
 | `units`        | `number`                | `100`       | waffle         | Total cells in the grid. Categories normalize to this via largest-remainder rounding. |
 | `columns`      | `number`                | `10`        | waffle         | Columns per grid. Rows derive from `units / columns`. |
-| `other`        | `number \| { threshold, label? }` | `undefined` | waffle | Opt-in "Other" bucketing: categories whose share of the total falls below `threshold` (a fraction, so `0.05` is 5%) merge into one trailing category. Off by default -- bucketing is an editorial decision. Same shape as `SankeySpec.other`. |
+| `other`        | `number \| { threshold, label? }` | `undefined` | waffle | Opt-in "Other" bucketing: after transforms, categories whose share of the remaining total falls below `threshold` (a fraction, so `0.05` is 5%) merge into one trailing category. Off by default -- bucketing is an editorial decision. Same shape as `SankeySpec.other`. |
 | `weekStart`    | `'monday' \| 'sunday'`  | `'monday'`  | calendar       | Weekday on the top row of each year band. |
 | `cellRadius`   | `number`                | `2`         | calendar       | Corner radius in pixels for day cells. |
 | `shape`        | `'hemicycle'`           | `'hemicycle'` | parliament   | Seat layout shape (currently the only shape). |

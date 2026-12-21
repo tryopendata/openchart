@@ -22,6 +22,7 @@ import { formatRawNumber, isGradientDef, NARROW_VIEWPORT_MAX } from '@opendata-a
 import type { ScaleBand, ScaleLinear } from 'd3-scale';
 import { dedupeKeys } from '../../compiler/keys';
 import type { NormalizedChartSpec } from '../../compiler/types';
+import { createBarStack } from '../../data/bar-stack';
 import { finiteNumber } from '../../data/finite-number';
 import type { ResolvedScales } from '../../layout/scales';
 import { isConditionalValueDef, resolveConditionalValue } from '../../transforms/conditional';
@@ -273,31 +274,18 @@ function computeStackedBars(
     const bandY = yScale(category);
     if (bandY === undefined) continue;
 
-    // Compute category total for normalize/center modes
-    let categoryTotal = 0;
-    for (const row of rows) {
-      const v = Number(row[valueField] ?? 0);
-      if (Number.isFinite(v) && v > 0) categoryTotal += v;
-    }
-
-    // For center mode, offset so the stack is centered around zero
-    let cumulativeValue = stackMode === 'center' ? -categoryTotal / 2 : 0;
-
+    const next = createBarStack(rows, valueField, stackMode);
     for (const row of rows) {
       const groupKey = String(row[colorField] ?? '');
-      const rawValue = Number(row[valueField] ?? 0);
-      // Only stack positive values (same approach as stacked columns)
-      if (!Number.isFinite(rawValue) || rawValue <= 0) continue;
-
-      // For normalize mode, scale the value to a fraction of the total
-      const value =
-        stackMode === 'normalize' && categoryTotal > 0 ? rawValue / categoryTotal : rawValue;
-
+      const rawValue = Number(row[valueField]);
+      const segment = next(rawValue);
+      if (!segment) continue;
+      const [start, end] = segment;
       const color = getColor(scales, groupKey);
 
-      const xLeft = xScale(cumulativeValue);
-      const xRight = xScale(cumulativeValue + value);
-      const barWidth = Math.max(Math.abs(xRight - xLeft), MIN_BAR_WIDTH);
+      const xLeft = xScale(start);
+      const xRight = xScale(end);
+      const barWidth = Math.abs(xRight - xLeft);
 
       const aria: MarkAria = {
         label: `${typeof row[categoryField] === 'number' ? formatRawNumber(String(row[categoryField]), scales.x?.formatContext?.locale) : category}, ${typeof row[colorField] === 'number' ? formatRawNumber(String(row[colorField]), scales.x?.formatContext?.locale) : groupKey}: ${formatLabelValue(rawValue, { locale: scales.x?.formatContext?.locale })}`,
@@ -317,8 +305,6 @@ function computeStackedBars(
         orient: 'horizontal',
         stackGroup: category,
       });
-
-      cumulativeValue += value;
     }
   }
 

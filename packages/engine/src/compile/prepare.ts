@@ -153,10 +153,10 @@ export function prepareCheckedChart(
   if (measureErrors.length) {
     throw invalidSpecError(
       measureErrors.map((error) => {
-        const channel = error.path.split('/')[2];
-        const patch = (bp?.encoding as Record<string, { field?: string }> | undefined)?.[channel];
+        const [, section, channel, property] = error.path.split('/');
+        const patch = (bp?.encoding as Record<string, object> | undefined)?.[channel];
         const path =
-          error.path.startsWith('/encoding/') && patch?.field !== undefined
+          section === 'encoding' && patch && Object.hasOwn(patch, property)
             ? `${origin?.path ?? ''}/overrides/${breakpoint}${error.path}`
             : origin
               ? authoredPath(origin.scope, origin.path, error.path)

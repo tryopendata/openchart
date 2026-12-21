@@ -50,6 +50,7 @@ import { groupByField } from '../charts/utils';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { computeAreaStack } from '../data/area-stack';
 import { resolveAreaStackOrder } from '../data/area-stack-order';
+import { barStackExtent, isExplicitStack } from '../data/bar-stack';
 import { isDateOnlyField } from '../data/date-only';
 import { finiteNumber } from '../data/finite-number';
 import { DEFAULT_BIN_COUNT, sampleRampColors } from '../legend/continuous';
@@ -962,17 +963,7 @@ function stacksByDefault(
   return stackGroups(data, band.field, partition).some((rows) => rows.length > 1);
 }
 
-function largestStack(data: DataRow[], category: string, value: string, partition?: string) {
-  let largest = 0;
-  for (const rows of stackGroups(data, category, partition)) {
-    let total = 0;
-    for (const row of rows) total += Math.max(0, finiteNumber(row[value]) ?? 0);
-    largest = Math.max(largest, total);
-  }
-  return largest;
-}
-
-/** Horizontal and vertical bars use the same positive stack totals and domain rules. */
+/** Measure a stack within each band or bin and each facet or playback frame. */
 function stackedBarScale(
   value: EncodingChannel,
   category: string | undefined,
@@ -995,14 +986,19 @@ function stackedBarScale(
     ];
   }
   if (!category) return [value, domainData];
-  const total = largestStack(data, category, value.field, partition);
+  let min = 0;
+  let max = 0;
+  for (const rows of stackGroups(data, category, partition)) {
+    const [low, high] = barStackExtent(rows, value.field);
+    min = Math.min(min, low);
+    max = Math.max(max, high);
+  }
   if (stack === 'center') {
-    const half = total / 2;
+    const half = max / 2;
     const domain = scale?.domain ?? applyDomainEnds([-half, half], scale);
     return [{ ...value, scale: { ...scale, domain, zero: true } }, domainData];
   }
-  // Keep the original rows for the negative extent and include the tallest stack.
-  return [value, [...data, { [value.field]: total }]];
+  return [value, [...domainData, { [value.field]: min }, { [value.field]: max }]];
 }
 
 export function computeScales(
@@ -1035,10 +1031,7 @@ export function computeScales(
     }
     const xStackEnabled =
       (encoding.y?.type === 'temporal' && encoding.x.stack === undefined) ||
-      encoding.x.stack === true ||
-      encoding.x.stack === 'zero' ||
-      encoding.x.stack === 'normalize' ||
-      encoding.x.stack === 'center' ||
+      isExplicitStack(encoding.x.stack) ||
       (spec.markType === 'bar' &&
         stacksByDefault(encoding.y, encoding.x, encoding.color, data, partition));
     if (
@@ -1093,22 +1086,27 @@ export function computeScales(
     // Multi-series areas stack by default, and so do bars splitting a band by color.
     // Match the area renderer so omission cannot clip accumulated bands.
     const stackProp = encoding.y.stack;
-    const isExplicitlyStacked =
-      stackProp === true ||
-      stackProp === 'zero' ||
-      stackProp === 'normalize' ||
-      stackProp === 'center';
+    const isExplicitlyStacked = isExplicitStack(stackProp);
     const isAreaStacked =
       spec.markType === 'area' &&
       !!encoding.color &&
       'field' in encoding.color &&
       stackProp !== null &&
       stackProp !== false;
+    // Histograms overlap by default. Only a requested stack of categorical
+    // distributions uses the cumulative y extent of each quantitative bin.
+    const isBinnedStack =
+      isExplicitlyStacked &&
+      isBinnedBarEncoding(spec.markType, encoding) &&
+      encoding.color &&
+      'field' in encoding.color &&
+      encoding.color.type !== 'quantitative';
     const isBarStacked =
-      isVerticalBar &&
-      (isExplicitlyStacked ||
-        (encoding.x?.type === 'temporal' && stackProp === undefined && !!encoding.color) ||
-        stacksByDefault(encoding.x, encoding.y, encoding.color, data, partition));
+      isBinnedStack ||
+      (isVerticalBar &&
+        (isExplicitlyStacked ||
+          (encoding.x?.type === 'temporal' && stackProp === undefined && !!encoding.color) ||
+          stacksByDefault(encoding.x, encoding.y, encoding.color, data, partition)));
 
     // Sparkline tightening: drop the default `zero: true` baseline so the
     // y-domain hugs the actual data range. Without this, a series with
