@@ -1,7 +1,8 @@
+/** Check the rendered bends, callout gaps and exported geometry across themes and viewports. */
 import type { ChartLayout } from '@opendata-ai/openchart-core';
 import { expect, test } from '@playwright/test';
 import { settleEntrances } from '../settle';
-import { CONNECTOR_STANDOFF } from '../../packages/engine/src/annotations/constants';
+import { leaderExit as calloutOrigin } from '../../packages/engine/src/annotations/leader';
 
 for (const width of [320, 390, 768, 1280])
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -24,21 +25,11 @@ for (const width of [320, 390, 768, 1280])
         const annotation = layout.annotations[0];
         const bounds = annotation.bounds!;
         const connector = annotation.label!.connector!;
-        // Existing geometry uses a 2px inflated box, then advances along the ray.
-        // Standoff is not the shortest Euclidean distance to the unpadded box.
-        const cx = bounds.x + bounds.width / 2;
-        const cy = bounds.y + bounds.height / 2;
-        const dx = connector.endpoint!.x - cx;
-        const dy = connector.endpoint!.y - cy;
-        const rayExit = Math.min(
-          (bounds.width / 2 + 2) / Math.abs(dx),
-          (bounds.height / 2 + 2) / Math.abs(dy),
-        );
-        const standoff = Math.hypot(
-          connector.from.x - (cx + dx * rayExit),
-          connector.from.y - (cy + dy * rayExit),
-        );
-        expect(Math.abs(standoff - CONNECTOR_STANDOFF)).toBeLessThanOrEqual(1);
+        const exit = calloutOrigin(bounds, connector.textAttach!, connector.endpoint!);
+        expect(exit).not.toBeNull();
+        expect(connector.exit).toBe(exit!.exit);
+        expect(connector.from.x).toBeCloseTo(exit!.x, 7);
+        expect(connector.from.y).toBeCloseTo(exit!.y, 7);
         const gapToPoint = Math.hypot(
           connector.to.x - connector.endpoint!.x,
           connector.to.y - connector.endpoint!.y,

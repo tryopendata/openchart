@@ -74,7 +74,7 @@ describe('text annotation: connector suppression', () => {
         x: '2020-01-01',
         y: 20,
         text: 'The point sits inside this label',
-        offset: { dx: -110, dy: 4 },
+        offset: { dx: -110, dy: 28 },
       },
     ]);
     const scales = computeScales(spec, chartArea, spec.data);
@@ -169,7 +169,7 @@ describe('text annotation: connector config', () => {
     expect(c.arrow).toBe(false);
   });
 
-  it('boolean true defaults to straight with no arrow', () => {
+  it('boolean true routes a diagonal with a curve and no arrow', () => {
     const spec = makeSpec([
       {
         type: 'text',
@@ -192,7 +192,8 @@ describe('text annotation: connector config', () => {
     });
 
     const c = annotations[0].label!.connector!;
-    expect(c.style).toBe('straight');
+    expect(c.style).toBe('curve');
+    expect(c.control).toEqual({ x: c.endpoint!.x, y: c.from.y });
     expect(c.arrow).toBe(false);
   });
 
@@ -278,7 +279,7 @@ describe('text annotation: connector config', () => {
   });
 
   it('connector: false disables connector entirely', () => {
-    // Far enough from the point that the default straight leader is drawn.
+    // Far enough from the point that the default leader is drawn.
     const note = {
       type: 'text',
       x: '2020-01-01',
@@ -289,7 +290,7 @@ describe('text annotation: connector config', () => {
     const [drawn] = layoutAnnotations([note]);
     const [bare] = layoutAnnotations([{ ...note, connector: false }]);
 
-    expect(drawn.label!.connector).toMatchObject({ style: 'straight', arrow: false });
+    expect(drawn.label!.connector).toMatchObject({ style: 'curve', arrow: false });
     expect(drawn.dot).toBeDefined();
     expect(bare.label!.connector).toBeUndefined();
     expect(bare.dot).toBeUndefined();
@@ -345,4 +346,52 @@ describe('text annotation: connector config', () => {
     expect(c.style).toBe('drop-line');
     expect(c.arrow).toBe(false);
   });
+});
+
+it('attaches to the last wrapped subtitle line at its own x-height', () => {
+  const [note] = layoutAnnotations([
+    {
+      type: 'text',
+      x: '2020-01-01',
+      y: 20,
+      text: 'Title',
+      subtitle: 'A long supporting subtitle wraps',
+      subtitleFontSize: 11,
+      maxWidth: 84,
+      anchor: 'left',
+      offset: { dx: -35, dy: -80 },
+    },
+  ]);
+  const sub = note.subtitle!;
+  expect(sub.lines).toEqual(['A long', 'supporting', 'subtitle wraps']);
+  const y = sub.y + 2 * 11 * 1.3 - 0.35 * 11;
+  expect(note.label!.connector).toMatchObject({
+    textAttach: {
+      edge: 'end',
+      first: expect.closeTo(8.45),
+      last: expect.closeTo(y - note.bounds!.y),
+    },
+    from: { x: expect.closeTo(note.bounds!.x + note.bounds!.width + 6), y: expect.closeTo(y) },
+    control: { x: expect.closeTo(note.dot!.x), y: expect.closeTo(y) },
+  });
+});
+
+it('switches a callout from straight to curved just past ten degrees on either axis', () => {
+  const style = (dx: number, dy: number) =>
+    layoutAnnotations([
+      {
+        type: 'text',
+        x: '2020-01-01',
+        y: 20,
+        text: 'Axis',
+        anchor: 'right',
+        offset: { dx: dx - 22, dy: 4.55 - dy },
+      },
+    ])[0].label!.connector!.style;
+  expect([style(100, 17.6), style(100, 17.7), style(17.6, 100), style(17.7, 100)]).toEqual([
+    'straight',
+    'curve',
+    'straight',
+    'curve',
+  ]);
 });

@@ -1,3 +1,4 @@
+/** Sample resolved annotation positions during data updates. */
 import type { Point, ResolvedAnnotation } from '@opendata-ai/openchart-core';
 import { refreshConnector } from './geometry';
 import { markerClearance } from './resolve-text';
@@ -24,7 +25,8 @@ export function interpolateAnnotationGeometry(
       result.label.bounds.x += dx;
       result.label.bounds.y += dy;
     }
-    if (result.bounds) {
+    // Without a subtitle the block and the label can share a single rectangle.
+    if (result.bounds && result.bounds !== result.label.bounds) {
       result.bounds.x += dx;
       result.bounds.y += dy;
     }

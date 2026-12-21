@@ -1,7 +1,10 @@
+/** Connector attachment during data transitions and bound SVG motion. */
+
 import type { ResolvedAnnotation } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { refreshConnector } from '../geometry';
 import { interpolateAnnotationGeometry } from '../interpolate';
+import { layoutAnnotations } from './annotations.test-support';
 
 const next: ResolvedAnnotation = {
   type: 'text',
@@ -65,5 +68,88 @@ describe('independent annotation animation geometry', () => {
     crossing.label!.connector!.endpoint = { x: 0, y: 0 };
     for (const t of [0, 0.25, 0.5, 0.75, 1])
       expect(interpolateAnnotationGeometry(crossing, next, t).label!.connector).toBeDefined();
+  });
+});
+
+describe('automatic callout motion', () => {
+  const note = structuredClone(next);
+  note.label!.connector = {
+    from: { x: 186, y: 48.45 },
+    to: { x: 297.5, y: 48.45 },
+    endpoint: { x: 305, y: 48.45 },
+    style: 'straight',
+    arrow: false,
+    autoStyle: true,
+    stroke: 'black',
+    textAttach: { first: 8.45, last: 28.8, edge: 'start' },
+  };
+  note.dot!.y = 48.45;
+  const diagonal = structuredClone(note);
+  diagonal.label!.connector!.endpoint!.y = 205;
+  diagonal.dot!.y = 205;
+  diagonal.label!.connector = refreshConnector(diagonal.label!.connector!, diagonal.bounds!, 4.5);
+
+  it('reselects the leader shape on each tween frame and drops a stale control', () => {
+    const curved = interpolateAnnotationGeometry(diagonal, note, 0.5).label!.connector!;
+    expect(curved).toMatchObject({
+      style: 'curve',
+      from: { x: 186, y: expect.closeTo(68.8) },
+      control: { x: 305, y: expect.closeTo(68.8) },
+      to: { x: 305, y: expect.closeTo(119.225) },
+    });
+    const straight = interpolateAnnotationGeometry(note, diagonal, 0.05).label!.connector!;
+    expect(straight.style).toBe('straight');
+    expect(straight.control).toBeUndefined();
+  });
+
+  it('locks both bound SVG shapes when the endpoint moves across the angle threshold', () => {
+    const line = refreshConnector(
+      { ...note.label!.connector!, endpoint: diagonal.label!.connector!.endpoint },
+      note.bounds!,
+      4.5,
+      true,
+      true,
+    )!;
+    expect(line).toMatchObject({
+      style: 'straight',
+      from: { x: 186, y: expect.closeTo(68.8) },
+      endpoint: { x: 305, y: 205 },
+    });
+    expect(line.control).toBeUndefined();
+    const path = refreshConnector(
+      { ...diagonal.label!.connector!, endpoint: { x: 305, y: 55 } },
+      note.bounds!,
+      4.5,
+      true,
+      true,
+    )!;
+    expect(path).toMatchObject({
+      style: 'curve',
+      from: { x: 186, y: expect.closeTo(48.45) },
+      control: { x: 305, y: expect.closeTo(48.45) },
+      to: { x: 305, y: expect.closeTo(47.5) },
+    });
+  });
+});
+
+it('keeps a single-line callout attached throughout a vertical tween', () => {
+  const callout = (dy: number) =>
+    layoutAnnotations([
+      {
+        type: 'text',
+        x: '2020-01-01',
+        y: 20,
+        text: 'A heading',
+        anchor: 'right',
+        offset: { dx: 52, dy },
+      },
+    ])[0];
+  const sample = interpolateAnnotationGeometry(callout(-75.45), callout(4.55), 0.1);
+  const label = sample.label!;
+  expect(sample.bounds!.y).toBeCloseTo(label.y - 13);
+  expect(label.bounds!.y).toBeCloseTo(label.y - 13);
+  expect(label.connector).toMatchObject({
+    style: 'curve',
+    from: { x: expect.closeTo(label.x - 6), y: expect.closeTo(label.y - 0.35 * 13) },
   });
 });
