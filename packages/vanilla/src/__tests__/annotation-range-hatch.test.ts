@@ -207,6 +207,7 @@ it('fades the band with its hatch intact in the GIF frame clones', async () => {
   const frames = await Promise.all(sources.map(async (blob) => parse(await blob.text())));
   for (const frame of frames) checkHatches(frame, [['#09090b', 0.13]]);
   const opacity = (frame: Document) =>
-    frame.querySelector<SVGElement>('g.oc-annotation-range')!.style.opacity;
+    frame.querySelector<SVGElement>('.oc-annotations-under > rect.oc-annotation-range')!.style
+      .opacity;
   expect([opacity(frames[1]), opacity(frames.at(-1)!)]).toEqual(['0', '']);
 });
