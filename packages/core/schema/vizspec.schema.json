@@ -2666,7 +2666,7 @@
               "type": "null"
             }
           ],
-          "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+          "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
         },
         "title": {
           "type": "string",
@@ -8607,7 +8607,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+              "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
             },
             "title": {
               "type": "string",
@@ -10231,7 +10231,7 @@
               "type": "null"
             }
           ],
-          "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+          "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
         },
         "title": {
           "type": "string",
@@ -12015,7 +12015,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+              "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
             },
             "title": {
               "type": "string",
@@ -12196,7 +12196,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+              "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
             },
             "title": {
               "type": "string",
@@ -12378,7 +12378,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+              "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
             },
             "title": {
               "type": "string",
@@ -12561,7 +12561,7 @@
                       "type": "null"
                     }
                   ],
-                  "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+                  "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
                 },
                 "title": {
                   "type": "string",
@@ -12757,7 +12757,7 @@
                   "type": "null"
                 }
               ],
-              "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+              "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
             },
             "title": {
               "type": "string",
@@ -13372,7 +13372,7 @@
               "type": "null"
             }
           ],
-          "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+          "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
         },
         "title": {
           "type": "string",
@@ -17699,7 +17699,7 @@
                               "type": "null"
                             }
                           ],
-                          "description": "Legend configuration for this channel (Vega-Lite aligned). Only meaningful on the `color` channel. `null` hides the legend (the VL idiom for `legend.show = false`); a config object merges into the top-level `legend` (top-level keys win on conflict)."
+                          "description": "Legend configuration for this channel (Vega-Lite aligned). On color and size, null hides only that key. Figure legend.show = false hides both. A color position must agree with the figure. Size uses right."
                         },
                         "title": {
                           "type": "string",

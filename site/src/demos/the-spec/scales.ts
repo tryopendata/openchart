@@ -68,7 +68,6 @@ export const scalesDomain = defineDemo({
   height: 480,
   spec: {
     // A point draws no stem from zero, so an axis that starts at 65 stays honest.
-    // `trendline: false` stops a point mark fitting a line through the dots.
     mark: { type: "point", trendline: false, fill: ACCENT, size: 6 },
     data: lifeRows,
     encoding: {
@@ -104,10 +103,15 @@ export const scalesLog = defineDemo({
   source: sourceOf(countryIndicators),
   height: 480,
   spec: {
-    mark: { type: "circle", fill: ACCENT, size: 6 },
+    mark: { type: "point", fill: ACCENT, size: 6 },
     data: populationRows,
     encoding: {
-      y: { field: "country", type: "nominal", sort: "-x" },
+      y: {
+        field: "country",
+        type: "nominal",
+        sort: "-x",
+        axis: { values: populationRows.map((row) => row.country) },
+      },
       x: {
         field: "population",
         type: "quantitative",

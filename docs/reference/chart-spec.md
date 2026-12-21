@@ -13,12 +13,14 @@ See it: [Anatomy of a spec](https://openchart.steamfield.io/docs/the-spec/anatom
 
 ## ChartSpec
 
-The primary input for standard chart types. Source: `core/src/types/spec.ts`.
+Use `ChartInput` for authored charts. It accepts a nonempty array or a closed `{ values: rows }` wrapper, and lets the engine infer field types. A canonical `ChartSpec` uses an array. After `validateSpec` succeeds, narrow `validation.spec` with `isChartSpec` before unwrapping the rows. Pass the original chart or [layer](layer-spec.md) to `compileChart` for layout.
+
+The fields below describe a standalone chart. The types are in `core/src/types/spec.ts` and `core/src/types/input.ts`.
 
 | Field         | Type           | Default     | Description                                                                                   |
 | ------------- | -------------- | ----------- | --------------------------------------------------------------------------------------------- |
 | `mark`        | `MarkType \| MarkDef` | (required) | The mark: `'bar'`, `'line'`, `'area'`, `'point'`, `'circle'`, `'arc'`, `'text'`, `'rule'`, `'tick'`, `'rect'`, `'lollipop'`, `'beeswarm'`, `'histogram'`, `'density'`, `'range'`, `'errorbar'`, `'waffle'`, `'calendar'`, `'parliament'`. See [Mark properties](#mark-properties) for the object form. |
-| `data`        | `DataRow[]`    | (required)  | Array of data rows. Each row is a `Record<string, unknown>`. Must be non-empty.               |
+| `data`        | `DataRow[]` or `{ values: DataRow[] }` | (required) | Source rows. Each row is a `Record<string, unknown>`. Must be non-empty.               |
 | `encoding`    | `Encoding`     | (required)  | Maps data fields to visual channels. See [Encoding](./encoding.md#encoding-1).                               |
 | `chrome`      | `Chrome`       | `undefined` | Editorial text: title, subtitle, source, byline, footer. See [Chrome](./chrome.md#chrome).               |
 | `chromeLayout`| `'subtract' \| 'grow'` | note-band growth | How chrome text interacts with the container height budget. See [Chrome layout](./chrome.md#chrome-layout). |
@@ -27,6 +29,7 @@ The primary input for standard chart types. Source: `core/src/types/spec.ts`.
 | `responsive`  | `boolean \| ResponsiveConfig` | `true` | Layout adaptations at compact sizes; mount `autoResize` controls ResizeObserver.                               |
 | `theme`       | `ThemeConfig`  | `undefined` | Theme overrides. Deep-merged onto the default theme. See [ThemeConfig](./theme.md#themeconfig).         |
 | `watermark`   | `boolean`      | `true`      | Whether to show the OpenChart watermark. Mount/compile options take precedence over spec and active breakpoint values. Defaults to `true`; auto-hides when the container is under 200px tall unless explicitly set. |
+| `playback` | `PlaybackConfig` | `undefined` | Timing and controls for a chart with `encoding.time`. See [Playback](../agent-patterns.md#13-playback). |
 | `animation`   | `AnimationSpec`| on | Animation configuration. On by default; `false` disables it. See [Animation](./animation.md#animation-1). |
 | `description` | `string`       | `undefined` | Alt text for the chart (Vega-Lite aligned). Sugar for `a11y.description`. Auto-generated when absent. See the [accessibility guide](../accessibility.md). |
 | `a11y` | `A11yConfig` | `undefined` | Figure name, generated live table and visibility. See [A11yConfig](#a11yconfig). |
@@ -41,7 +44,7 @@ The primary input for standard chart types. Source: `core/src/types/spec.ts`.
 | `legend` | `LegendConfig` | automatic | Legend position, visibility and truncation. See [Legend](./chrome.md#legend). |
 | `hiddenSeries` | `string[]` | `undefined` | Series hidden by default. Reader legend toggles layer on top and never change it. |
 | `seriesStyles` | `Record<string, SeriesStyle>` | `undefined` | Per-series `lineStyle`, `showPoints`, `strokeWidth` and `opacity`, keyed by the color field value. |
-| `overrides` | `Partial<Record<'compact' \| 'medium' \| 'full', ChartSpecOverride>>` | `undefined` | Fields shallow-merged into the spec when the container matches that breakpoint. |
+| `overrides` | `Partial<Record<'compact' \| 'medium' \| 'full', ChartSpecOverride>>` | `undefined` | The active breakpoint patches channels, including nested axis and scale settings, before deriving fields and groups. Validation checks every override. |
 | `crosshair` | `boolean` | `false` | Vertical line that follows the nearest point on line and area charts. |
 | `seriesSearch` | `boolean \| { placeholder? }` | `undefined` | A search input over the color field's values; picking one adds it to the highlight set. Needs a categorical color encoding. |
 | `youDrawIt` | `YouDrawItConfig` | `undefined` | The reader draws the line from `from` onward before the data is revealed. Line marks with one series only. See [YouDrawItConfig](#youdrawitconfig). |
@@ -61,7 +64,7 @@ A plain object with string keys. Values can be numbers, strings, dates, nulls, a
 
 `MarkDef` is a discriminated union: each object accepts only options for its mark type. TypeScript, JSON Schema, and runtime validation enforce the same contract before sugar expansion. Extend it with an intersection type rather than an interface.
 
-The `mark` field on ChartSpec accepts either a string (`'line'`) or an object with additional mark configuration. LayerSpec children are ChartSpecs, so they use `mark` too.
+The `mark` field on ChartSpec accepts either a string (`'line'`) or an object with additional mark configuration. A layer may contain nested layers. Each leaf supplies its own `mark`.
 
 ```ts
 // String shorthand
@@ -80,14 +83,15 @@ The `mark` field on ChartSpec accepts either a string (`'line'`) or an object wi
 | `type`         | `MarkType`              | (required)  | all            | Mark type: `'bar'`, `'line'`, `'area'`, `'point'`, `'arc'`, `'text'`, etc. |
 | `point`        | `boolean \| 'transparent'` | `false`  | line, area     | Show point markers at data positions. `true` = filled circles. |
 | `interpolate`  | `string`                | `'linear'`  | line, area     | Curve: `'linear'`, `'monotone'`, `'step'`, `'step-before'`, `'step-after'`, `'basis'`, `'cardinal'`, `'natural'`. |
-| `orient`       | `'horizontal' \| 'vertical'` | auto   | bar            | Explicit orientation override. |
+| `trendline` | `boolean` or `TrendlineConfig` | `false` | point | Use `true` or a styling object for a linear fit over rendered points in screen coordinates. Omit for playback. |
+| `orient`       | `'horizontal' \| 'vertical'` | auto   | bar            | Must agree with the category and value channels. Swap x and y to turn the chart. |
 | `innerRadius`  | `number`                | `0`         | arc            | Inner radius. >0 produces a donut. |
 | `outerRadius`  | `number`                | auto        | arc            | Outer radius. |
 | `cornerRadius` | `number \| 'pill'`      | `0`         | bar, arc       | Corner rounding in pixels. `'pill'` sets `rx` to half the bar thickness. |
 | `centerLabel`  | `string \| { text, subtitle? }` | `undefined` | arc    | Donut center stat. A string renders one line; the object form adds a caption under it. Decorative (the number is already in the slices), and only meaningful with an inner radius. |
 | `filled`       | `boolean`               | `true`      | all            | Whether the mark is filled vs stroked only. |
 | `opacity` | `number` | `0.35` on errorbar; otherwise `1` | applicable marks | Overall mark opacity (0–1). Errorbar field opacity overrides mark opacity. |
-| `fillOpacity`  | `number`                | varies      | histogram, density, area, bar | Fill opacity independent of stroke. Defaults to 0.55 on overlapping histogram groups and 0.4 on grouped density curves. On an area it replaces the auto gradient with a flat translucent fill. |
+| `fillOpacity`  | `number`                | varies      | histogram, density, area, bar | Fill opacity independent of stroke. On bars, the fill alpha multiplies the color alpha by `fillOpacity` and `opacity` once each. Defaults to 0.55 on overlapping histogram groups and 0.4 on grouped density curves. On an area it replaces the auto gradient with a flat translucent fill. |
 | `fill`         | `string \| GradientDef` | theme color | all            | Fill color or gradient. See [Gradients](#gradients). |
 | `stroke`       | `string`                | `undefined` | all            | Stroke color. |
 | `strokeWidth` | `number` | `2` on errorbar; otherwise mark-specific | applicable stroked marks | Stroke width in pixels. |

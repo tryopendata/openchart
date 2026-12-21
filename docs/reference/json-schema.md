@@ -13,13 +13,14 @@ See it: [Generating specs](../generating-specs.md) uses the schema as a tool def
 
 ## JSON Schema
 
-`@opendata-ai/openchart-core` ships three draft-07 schemas under its `schema` subpath:
+`@opendata-ai/openchart-core` ships four draft-07 schemas. Choose the import that matches the document you accept.
 
 | Import | Covers |
 | --- | --- |
-| `@opendata-ai/openchart-core/schema` | The full `VizSpec` union, every spec kind (the file is `vizspec.schema.json`). |
-| `@opendata-ai/openchart-core/schema/chart.schema.json` | `ChartSpec` only. |
+| `@opendata-ai/openchart-core/schema` | All visualization families, including charts and layers with inherited fields (`VizInput`). |
+| `@opendata-ai/openchart-core/schema/chart.schema.json` | A standalone chart (`ChartInput`). |
 | `@opendata-ai/openchart-core/schema/table.schema.json` | `TableSpec` only. |
+| `@opendata-ai/openchart-core/schema/sequence.schema.json` | A sequence companion. Prepare it with its base chart to check data-dependent rules. |
 
 ```ts
 import vizSchema from "@opendata-ai/openchart-core/schema" with { type: "json" };

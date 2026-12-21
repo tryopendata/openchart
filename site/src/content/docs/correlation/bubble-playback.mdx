@@ -43,7 +43,7 @@ The axes, the size scale and the region colors are computed once over every peri
 
 GDP per capita grows by orders of magnitude, so x uses `scale: { type: "log" }` and equal steps right mean equal multiples of income. Between two periods a bubble moves along a geometric path on a log axis, so its motion matches the axis. A log axis can't show zero or negative values, so playback treats them as missing and warns with the count.
 
-A bubble chart without `time` draws a trend line by default. A time spec draws none, and an authored `trendline` is an error.
+Omit `mark.trendline` when using `encoding.time`. Playback cannot draw a fitted line.
 
 ## Name a few countries
 

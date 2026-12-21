@@ -455,6 +455,6 @@ The playback is `mark: "point"` with `encoding.time` on the year and `encoding.k
 
 The connected scatter's spec is printed above. It is the bubble encoding without `size`, colored by country, with `playback: { labels, trails: true }`. `animation: false`, the same switch that turns off a chart's [entrance animation](/docs/behavior/motion/), opens it on the last year without autoplay.
 
-The small multiples drop `time` and `key` and add `encoding.facet: { field: "year", columns: 1 }` over the rows for the four years. Facet panels don't share a size or color scale unless the spec sets one, so `size.scale.domain` and `color.scale.domain` are explicit: a country's bubble is then the same color in every panel, and its size means the same population. The scatter's default trend line is off with `mark: { type: "point", trendline: false }`.
+The small multiples drop `time` and `key` and add `encoding.facet: { field: "year", columns: 1 }` over the rows for the four years. Facet panels don't share a size or color scale unless the spec sets one, so `size.scale.domain` and `color.scale.domain` are explicit: a country's bubble is then the same color in every panel, and its size means the same population. The scatter sets `trendline: false` explicitly. Omitting it gives the same result.
 
 To build the playback from your own data, follow [How to make an animated bubble chart in JavaScript](/blog/how-to-make-an-animated-bubble-chart-in-javascript/).

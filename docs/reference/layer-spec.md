@@ -7,18 +7,20 @@ order: 3
 
 # LayerSpec
 
-A `LayerSpec` draws several chart specs on one set of axes: a line over an area, points over a line, a rule at a target value. Children inherit the parent's data, encoding and transforms unless they set their own. A spec with a `layer` array is a `LayerSpec`.
+A `LayerSpec` draws several chart specs on one set of axes: a line over an area, points over a line, a rule at a target value. Children read the nearest data source, replace inherited channels by name and run all ancestor transforms before their own. A spec with a `layer` array is a `LayerSpec`.
 
 See it: [Layers](https://openchart.steamfield.io/docs/composition/layers/) and [Trendlines](https://openchart.steamfield.io/docs/correlation/trendlines/).
 
 ## LayerSpec
 
-Overlay multiple chart types on shared scales. Source: `core/src/types/spec.ts`.
+Use `LayerInput` for authored documents. A child can consist of just `{ mark: "point" }` if it inherits the needed rows and channels. Each leaf must have everything its mark requires after inheritance.
+
+Use `compileChart(input, options)` or `compileLayer(input, options)` to draw every layer. For inspection, `compile(input)` validates every leaf and returns only the first normalized leaf with a warning. The low-level `normalizeSpec` helper expects canonical input and a warnings array. It makes the same projection.
 
 | Field          | Type                         | Default     | Description                                                                                   |
 | -------------- | ---------------------------- | ----------- | --------------------------------------------------------------------------------------------- |
-| `layer`        | `(ChartSpec \| LayerSpec)[]` | (required)  | Array of child chart specs. Nesting is supported.                                             |
-| `data`         | `DataRow[]`                  | `undefined` | Shared data inherited by children that don't define their own.                                |
+| `layer`        | Array of charts or layers | (required)  | Array of child chart specs. Nesting is supported.                                             |
+| `data`         | `DataRow[]` or `{ values: DataRow[] }` | `undefined` | Shared data inherited by children that don't define their own.                                |
 | `encoding`     | `Encoding`                   | `undefined` | Shared encoding inherited by children. Child channels override parent channels.               |
 | `transform`    | `Transform[]`                | `undefined` | Shared transforms. Parent transforms run before child transforms.                             |
 | `chrome`       | `Chrome`                     | `undefined` | Editorial text (title, subtitle, source, etc.) for the layered view.                          |
@@ -32,7 +34,7 @@ Overlay multiple chart types on shared scales. Source: `core/src/types/spec.ts`.
 | `responsive`   | `boolean \| ResponsiveConfig` | `undefined` | Same as `ChartSpec.responsive`. When omitted, the first leaf's value applies.                 |
 | `theme`        | `ThemeConfig`                | `undefined` | Theme overrides.                                                                              |
 | `watermark`    | `boolean`                    | `true`      | Whether to show the watermark. Defaults to `true`; auto-hides when the container is under 200px tall unless explicitly set. |
-| `resolve`      | `ResolveConfig`              | `undefined` | Resolution strategy for shared vs. independent scales/axes/legends.                           |
+| `resolve`      | `ResolveConfig`              | `undefined` | Shared by default. Only y can be independent. See [Resolution](#resolution).                           |
 | `hiddenSeries` | `string[]`                   | `undefined` | Series names to hide from rendering.                                                          |
 | `animation`    | `AnimationSpec`              | on | Animation configuration. On by default; `false` disables it. See [Animation](./animation.md#animation-1). |
 
@@ -40,7 +42,13 @@ Overlay multiple chart types on shared scales. Source: `core/src/types/spec.ts`.
 
 Root `labels` likewise controls the composed figure. A parent labels object with explicit `content` is inherited only by bar and range leaves without their own `labels`; interval peers such as ticks do not inherit inapplicable composed-label options. Other parent labels configurations are not copied to every leaf. Child `labels` wins as a whole.
 
-**Scale behavior:** All layers share scales by default. The engine unions data from all layers to compute a single scale domain, so marks from different layers are positioned on the same coordinate system.
+### Resolution
+
+Shared positions use one pixel mapping across the transformed layers. Categories follow the first layer's order, then unseen categories in layer order. An overlay on a bar uses the band center. A shared temporal domain spans the layers. An explicit domain controls the shared scale. Conflicting domains, transforms on the scale or explicit orders fail validation.
+
+OpenChart supports a subset of [Vega-Lite resolution](https://vega.github.io/vega-lite/docs/resolve.html). With exactly two leaf charts sharing compatible x channels, set `resolve: { scale: { y: "independent" } }` at the root for two y axes. An explicit `resolve.axis.y` must agree. Independent x, color, size and legend policies are unsupported.
+
+Use a single faceted mark or separate figures for small multiples. A layer with multiple leaves rejects `facet`, `row` and `column`.
 
 **Encoding inheritance:** Parent `encoding` channels are merged into child layers. A child channel overrides the parent on the same key, so you can share `x` across layers while varying `y` and `mark`.
 
