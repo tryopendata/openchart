@@ -50,6 +50,26 @@ export const annotationGestureSpec: ChartSpec = {
     },
   ],
 };
+export const labelGestureSpec: ChartSpec = {
+  ...annotationGestureSpec,
+  data: [
+    { x: 0, y: 0 },
+    { x: 5, y: 5 },
+    { x: 10, y: 10 },
+  ],
+  chrome: {
+    title: 'Move an annotation',
+    subtitle: 'Drag a label to pin it. Reset to restore automatic placement.',
+  },
+  annotations: [
+    { type: 'refline', x: 3, label: 'Launch' },
+    { type: 'refline', y: 3, label: 'Target' },
+    { type: 'range', x1: 4, x2: 7, label: 'Pilot' },
+    { type: 'range', x1: 8, x2: 8.1, label: 'Review' },
+    { type: 'text', x: 5, y: 5, text: 'Halfway', responsive: false },
+  ],
+};
+
 export const annotationCurveSpecs: ChartSpec[] = [-1, -0.5, 0, 0.5, 1].flatMap((bend) =>
   [false, true].map((arrow) => ({
     ...annotationGestureSpec,

@@ -23,6 +23,7 @@ import {
   annotationNotesSpecs,
   annotationReferenceDualAxisSpec,
   annotationReferenceSpecs,
+  labelGestureSpec,
 } from './features-annotations.demos';
 
 const ACCENT = '#0e7490';
@@ -699,11 +700,27 @@ export const Annotations = () => (
 
 /** Interactive geometry fixture, deliberately outside the visual baseline registry. */
 export function AnnotationGestures() {
+  return <EditableAnnotations initial={annotationGestureSpec} />;
+}
+
+export function AnnotationLabelGestures() {
+  const [revision, reset] = useState(0);
+  return (
+    <>
+      <EditableAnnotations key={revision} initial={labelGestureSpec} />
+      <button type="button" onClick={() => reset((value) => value + 1)}>
+        Reset
+      </button>
+    </>
+  );
+}
+
+function EditableAnnotations({ initial }: { initial: ChartSpec }) {
   const host = useRef<HTMLDivElement>(null);
   const [count, setCount] = useState(0);
   useEffect(() => {
     if (!host.current) return;
-    let spec = structuredClone(annotationGestureSpec);
+    let spec = structuredClone(initial);
     let revision = 0;
     const chart = createChart(host.current, spec, {
       interaction: 'edit',
@@ -737,7 +754,7 @@ export function AnnotationGestures() {
       host.current?.removeEventListener('fixture-layout', expose);
       chart.destroy();
     };
-  }, []);
+  }, [initial]);
   return (
     <div style={{ paddingTop: 56 }}>
       <div

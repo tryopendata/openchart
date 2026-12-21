@@ -126,3 +126,37 @@ for (const cancellation of ['Escape', 'pointercancel', 'touchcancel', 'replaceme
     await expect(page.getByTestId('edit-count')).toHaveText('0');
   });
 }
+
+for (const name of ['Launch', 'Target', 'Pilot', 'Review', 'Halfway']) {
+  test(`pin and reset ${name} without moving the dropped label`, async ({ page }) => {
+    await page.setViewportSize({ width: 860, height: 800 });
+    await page.goto('/?story=features--annotation-label-gestures&mode=preview');
+    const host = page.getByTestId('annotation-gesture-host');
+    const label = host.locator('.oc-annotation-label').filter({ hasText: name });
+    await expect(label).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    await expect.poll(() => label.evaluate((el) => el.getBoundingClientRect().right)).toBeGreaterThan(100);
+    const box = async () => label.evaluate((el) => {
+      const { x, y, width, height } = el.getBoundingClientRect();
+      return { x, y, width, height };
+    });
+    const before = await box();
+    const x = Math.round(before.x + before.width / 2);
+    const y = Math.round(before.y + before.height / 2);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x - 18, y + 35, { steps: 4 });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    const preview = await box();
+    expect(preview.x).toBeCloseTo(before.x - 18, 0);
+    expect(preview.y).toBeCloseTo(before.y + 35, 0);
+    await page.mouse.up();
+    await expect(page.getByTestId('edit-count')).toHaveText('1');
+    const after = await box();
+    expect(Math.abs(after.x - preview.x)).toBeLessThanOrEqual(1);
+    expect(Math.abs(after.y - preview.y)).toBeLessThanOrEqual(1);
+    await page.getByRole('button', { name: 'Reset', exact: true }).click();
+    await expect(page.getByTestId('edit-count')).toHaveText('0');
+    await expect.poll(box).toEqual(before);
+  });
+}
