@@ -1,4 +1,4 @@
-import type { LayerSpec } from '@opendata-ai/openchart-core';
+import type { LayerInput } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
 import {
   compile,
@@ -112,7 +112,7 @@ it.each([
   };
   const spec = { data: [...data, data[0]], layer: [{ layer: [leaf] }] };
   for (const compile of compilers) {
-    expect(() => compile(spec as LayerSpec, view)).toThrow(
+    expect(() => compile(spec as LayerInput, view)).toThrow(
       expect.objectContaining({
         errors: [expect.objectContaining({ path: `/layer/0/layer/0${path}` })],
       }),
@@ -129,9 +129,11 @@ it.each([
   const invalid = { ...spec, layer: [...spec.layer, { mark: 'line' }] };
   for (const compile of compilers) {
     expect(
-      compile(spec as LayerSpec, view).facet?.panels.map((panel) => panel.marks.map((m) => m.data)),
+      compile(spec as LayerInput, view).facet?.panels.map((panel) =>
+        panel.marks.map((m) => m.data),
+      ),
     ).toEqual(data.map((row) => [row]));
-    expect(() => compile(invalid as LayerSpec, view)).toThrow(
+    expect(() => compile(invalid as LayerInput, view)).toThrow(
       `/layer/0/layer/0/encoding/${channel}`,
     );
   }
@@ -156,10 +158,10 @@ it.each([
     expect(validateSpec(spec).errors.map((e) => e.path)).toEqual(valid ? [] : [path]);
     for (const compile of compilers) {
       if (valid)
-        expect(compile(spec as LayerSpec, view).annotations.map((a) => a.type)).toEqual([
+        expect(compile(spec as LayerInput, view).annotations.map((a) => a.type)).toEqual([
           'refline',
         ]);
-      else expect(() => compile(spec as LayerSpec, view)).toThrow(path);
+      else expect(() => compile(spec as LayerInput, view)).toThrow(path);
     }
   }
 });

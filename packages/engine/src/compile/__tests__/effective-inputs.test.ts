@@ -30,8 +30,8 @@ it.each([
   const marks = compileChart(spec, options).marks;
   const expected = explicit ? dates.slice(1) : dates;
   expect(marks.flatMap((m) => (m.type === 'point' ? [m.data?.k] : []))).toEqual(expected);
-  expect(marks.flatMap((m) => (m.type === 'line' ? m.points.map((p) => p.row?.k) : []))).toEqual(
-    expected,
+  expect(marks.find((m) => m.type === 'line')?.points).toMatchObject(
+    expected.map((k) => ({ row: { k } })),
   );
 });
 
@@ -43,12 +43,12 @@ it('buckets waffle shares after filtering and keeps source categories inspectabl
     transform: [{ filter: { field: 'k', equal: 'B' } }],
   };
   const result = compile(spec);
-  expect(result.spec.data).toEqual(data);
+  expect(result.spec).toMatchObject({ data });
   const layout = compileChart(spec, options);
   expect([...new Set(layout.marks.flatMap((m) => (m.type === 'rect' ? [m.data?.k] : [])))]).toEqual(
     ['B'],
   );
-  expect(layout.legends.flatMap((l) => l.entries.map((e) => e.label))).toEqual(['B']);
+  expect(layout.legends).toMatchObject([{ entries: [{ label: 'B' }] }]);
 });
 
 function rejection(input: unknown, path: string) {
