@@ -411,3 +411,15 @@ it('fits numbered discs inside an explicitly fixed, small-type note band', () =>
   expect(chart.layout.chrome.noteBandHeight).toBe(30);
   expect(chart.layout.dimensions.height).toBe(400);
 });
+
+it('keeps the numeral and disc drawable at the smallest supported fixed font size', () => {
+  const { note } = mount({
+    ...spec,
+    chromeLayout: 'subtract',
+    theme: { fonts: { sizes: { small: 1 } } },
+  });
+  const disc = note(0).querySelector('.oc-footnote-disc')!;
+  const number = note(0).querySelector('.oc-footnote-number')!;
+  expect(Number(disc.getAttribute('r'))).toBeGreaterThan(0);
+  expect(Number(number.getAttribute('font-size'))).toBeGreaterThan(0);
+});

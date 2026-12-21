@@ -88,3 +88,27 @@ it('settles the entering tint and label together during an animated data update'
     chart.destroy();
   }
 });
+
+it('keeps a stacked range editable after changing its bounds in a data update', () => {
+  const container = createContainer(600, 400);
+  const stacked = { ...band, id: 'estimate', zIndex: 0 };
+  const animated: ChartSpec = {
+    ...spec,
+    annotations: [stacked],
+    animation: { enter: false, update: true },
+  };
+  const chart = createChart(container, animated, {
+    autoResize: false,
+    interaction: 'edit',
+    onEdit: () => {},
+  });
+  try {
+    const handle = chart.beginManualUpdate({ ...animated, annotations: [{ ...stacked, y1: 12 }] })!;
+    handle.step(handle.totalMs);
+    const rect = container.querySelector<SVGElement>('.oc-annotations rect.oc-annotation-range')!;
+    expect(rect.style.pointerEvents).toBe('auto');
+    expect(rect.style.cursor).toBe('grab');
+  } finally {
+    chart.destroy();
+  }
+});

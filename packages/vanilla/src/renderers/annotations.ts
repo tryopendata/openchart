@@ -460,8 +460,11 @@ export function updateAnnotationGeometry(
       );
       if (target) {
         used.add(target);
-        for (const attr of [...target.attributes])
+        for (const attr of [...target.attributes]) {
+          // The edit session owns the cursor and hit testing across animation frames.
+          if (attr.name === 'style' && target.matches('rect.oc-annotation-range')) continue;
           if (!child.hasAttribute(attr.name)) target.removeAttribute(attr.name);
+        }
         for (const attr of [...child.attributes]) target.setAttribute(attr.name, attr.value);
         if (target.classList.contains('oc-annotation-opacity')) reconcile(target, child);
         else target.replaceChildren(...child.childNodes);

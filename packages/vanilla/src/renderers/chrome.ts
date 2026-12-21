@@ -313,7 +313,7 @@ export function renderChrome(
         style.fontFamily,
         ctx,
         false,
-        Math.min(8, (lineHeight - 2) / 2),
+        Math.min(8, (lineHeight - Math.min(2, lineHeight / 2)) / 2),
       );
       const body = createSVGElement('text', ctx.factory);
       const x = pad + 22;
