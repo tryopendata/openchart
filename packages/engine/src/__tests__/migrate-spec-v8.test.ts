@@ -675,6 +675,12 @@ it('uses v9 area endpoint defaults and preserves authored visibility and boundar
     };
     const result = migrateSpecV8(source);
     expect(result.spec.endpointLabels).toEqual({ ends: 'both', anchor: 'boundary' });
+    if (independent) {
+      // Migration preserves a publisher's axis policy. One leaf cannot provide a second axis.
+      expect(() => compileLayer(result.spec as never, options)).toThrow('/resolve/scale/y');
+      expect(migrateSpecV8(result.spec).repairs).toEqual([]);
+      continue;
+    }
     const layout = compileLayer(result.spec as never, options);
     expect(layout.endpointLabels?.entries).toHaveLength(2);
     for (const entry of layout.endpointLabels!.entries) {
