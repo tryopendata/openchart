@@ -5,6 +5,7 @@
  * must agree.
  */
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { test } from 'node:test';
 import { compileChart, compileLayer, validateSpec } from '@opendata-ai/openchart-engine';
 import Ajv from 'ajv';
@@ -12,7 +13,7 @@ import chartSchema from '../../packages/core/schema/chart.schema.json' with { ty
 import sequenceSchema from '../../packages/core/schema/sequence.schema.json' with { type: 'json' };
 import tableSchema from '../../packages/core/schema/table.schema.json' with { type: 'json' };
 import vizSchema from '../../packages/core/schema/vizspec.schema.json' with { type: 'json' };
-import { charts as authoredCharts, layers, malformed, semantic } from '../verification/consumers/fixtures/authored-inputs.mts';
+import { typeScriptFlags } from '../verification/consumers/consumer-run.mjs';
 import inputs from '../verification/inputs.json' with { type: 'json' };
 
 const options = { width: 680, height: 400 };
@@ -474,6 +475,14 @@ test('playback belongs to a standalone bar chart, including when time is inherit
 });
 
 test('authored inputs match published declarations, grammar, validation and drawn observations', () => {
+  // Run the same typed literals on Node releases where .mts needs a flag.
+  const fixture = new URL('../verification/consumers/fixtures/authored-inputs.mts', import.meta.url);
+  const { charts: authoredCharts, layers, malformed, semantic } = JSON.parse(execFileSync(
+    process.execPath,
+    [...typeScriptFlags, '--input-type=module', '-e',
+      'process.stdout.write(JSON.stringify(await import(process.argv[1])))', fixture.href],
+    { encoding: 'utf8' },
+  ));
   const observations = [...authoredCharts, ...layers].map(spec => {
     assert.equal(viz(spec), true, JSON.stringify(viz.errors));
     if ('mark' in spec) assert.equal(charts(spec), true, JSON.stringify(charts.errors));

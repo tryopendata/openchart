@@ -96,6 +96,7 @@ describe('packed release consumers', () => {
 
   test('React reference examples typecheck against installed declarations', () => {
     checkReactGuide(complete, join(repoRoot, 'docs/reference/react.md'));
+    checkReactGuide(complete, join(repoRoot, 'llms.txt'));
   });
 
   test('every export entry resolves to its file inside the installed tarball', () => {

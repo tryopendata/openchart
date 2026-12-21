@@ -41,6 +41,26 @@ function observations(type, fields) {
   };
 }
 
+function stacked(fields, category, horizontal) {
+  return (layout, spec) => {
+    observations('rect', fields)(layout, spec);
+    const groups = Map.groupBy(layout.marks, mark => mark.data[category]);
+    for (const segments of groups.values()) {
+      const ordered = segments.toSorted((a, b) => horizontal ? a.x - b.x : a.y - b.y);
+      for (let i = 1; i < ordered.length; i++) {
+        const previous = ordered[i - 1];
+        const current = ordered[i];
+        const [band, thickness, start, length] = horizontal
+          ? ['y', 'height', 'x', 'width']
+          : ['x', 'width', 'y', 'height'];
+        assert.equal(current[band], previous[band]);
+        assert.equal(current[thickness], previous[thickness]);
+        assert.ok(Math.abs(current[start] - previous[start] - previous[length]) < 1e-6);
+      }
+    }
+  };
+}
+
 function annotatedLine(expectedNotes) {
   return ({ marks, annotations }, { data }) => {
     const paths = marks.map((mark) => mark.points.map((point) => point.row));
@@ -197,9 +217,9 @@ const checks = [
   ['1 inflation', inflation],
   ['1 energy by fuel', lineSeries('fuel', ['Coal', 'Solar', 'Wind'])],
   ['2 state ranking', observations('rect', ['change', 'state'])],
-  ['2 capacity by source', observations('rect', ['gw', 'country', 'source'])],
+  ['2 capacity by source', stacked(['gw', 'country', 'source'], 'country', true)],
   ['3 browser shares', donut],
-  ['3 work arrangements', observations('rect', ['year', 'pct', 'type'])],
+  ['3 work arrangements', stacked(['year', 'pct', 'type'], 'year', false)],
   ['4 life expectancy', bubbles],
   ['5 monthly highs', observations('rect', ['month', 'high'])],
   ['5 quarterly comparisons', quarters],

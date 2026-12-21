@@ -475,10 +475,17 @@ For model output, offer known fields and attach rows in the host. Preserve meani
 
 ## React example
 
+Load the stylesheet once in your application's CSS.
+
+\`\`\`css
+@import "@opendata-ai/openchart-core/styles.css";
+\`\`\`
+
 \`\`\`tsx
 import type { ChartInput } from '@opendata-ai/openchart-core';
 import { Chart } from '@opendata-ai/openchart-react';
-import '@opendata-ai/openchart-core/styles.css';
+
+type Language = { language: string; popularity: number };
 
 const spec = {
   mark: 'bar',
@@ -495,7 +502,7 @@ const spec = {
     title: 'Python leads this sample',
     source: 'Illustrative data',
   },
-} satisfies ChartInput;
+} satisfies ChartInput<Language>;
 
 export default function App() {
   return <div style={{ width: 600, height: 400 }}><Chart spec={spec} /></div>;
