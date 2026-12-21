@@ -1,12 +1,10 @@
-import { createRenderContext, type RenderContext } from './render-context';
 /**
- * SVG pattern utilities: creates <pattern> elements from ResolvedFillPattern
- * specs (engine output for `mark.fillPattern: 'auto'`) and resolves mark
- * fills to url(#id) refs. Mirrors the gradient defs lifecycle in
- * gradient-utils.ts, including nextSvgId-based deterministic IDs.
+ * Build SVG pattern definitions for series fills and hatched range annotations.
  */
 
-import type { ResolvedFillPattern } from '@opendata-ai/openchart-core';
+import type { ResolvedAnnotation, ResolvedFillPattern } from '@opendata-ai/openchart-core';
+import { createRenderContext, type RenderContext } from './render-context';
+import { setAttrs } from './renderers/svg-dom';
 
 /** Pattern tile size in px (userSpaceOnUse, so zoom-stable within the SVG). */
 const TILE = 6;
@@ -23,18 +21,50 @@ function patternKey(p: ResolvedFillPattern): string {
   return `${p.type}|${p.base}|${p.line}`;
 }
 
+function patternTile(id: string, ctx: RenderContext): SVGElement {
+  const el = ctx.factory.svg('pattern');
+  el.setAttribute('id', id);
+  el.setAttribute('patternUnits', 'userSpaceOnUse');
+  el.setAttribute('width', String(TILE));
+  el.setAttribute('height', String(TILE));
+  return el;
+}
+
+/** Add a transparent hatch for one range and return its SVG paint reference. */
+export function createRangeHatch(
+  parent: SVGElement,
+  band: ResolvedAnnotation,
+  ctx: RenderContext,
+): string {
+  // Facet panels are drawn before they join the SVG, so they own local defs.
+  const defs =
+    Array.from(parent.children).find((child) => child.tagName.toLowerCase() === 'defs') ??
+    parent.appendChild(ctx.factory.svg('defs'));
+  const id = ctx.ids.next('oc-range-hatch');
+  const pattern = patternTile(id, ctx);
+  pattern.setAttribute('patternTransform', 'rotate(45)');
+  const line = ctx.factory.svg('line');
+  setAttrs(line, {
+    x1: TILE / 2,
+    y1: 0,
+    x2: TILE / 2,
+    y2: TILE,
+    stroke: band.fill ?? 'currentColor',
+    'stroke-width': 1.2,
+    'stroke-opacity': Math.min(1, 2 * (band.opacity ?? 1)),
+  });
+  pattern.appendChild(line);
+  defs.appendChild(pattern);
+  return `url(#${id})`;
+}
+
 /** Create one <pattern> tile: base-color rect + line-colored geometry. */
 function createPatternElement(
   p: ResolvedFillPattern,
   id: string,
   ctx: RenderContext = createRenderContext(),
 ): SVGElement {
-  const el = ctx.factory.svg('pattern');
-  el.setAttribute('id', id);
-  el.setAttribute('patternUnits', 'userSpaceOnUse');
-  el.setAttribute('width', String(TILE));
-  el.setAttribute('height', String(TILE));
-
+  const el = patternTile(id, ctx);
   const bg = ctx.factory.svg('rect');
   bg.setAttribute('width', String(TILE));
   bg.setAttribute('height', String(TILE));

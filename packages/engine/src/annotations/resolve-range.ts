@@ -126,6 +126,7 @@ export function resolveRangeAnnotation(
     rect,
     label: rangeLabel(annotation, rect, fill, authored, isDark, fontFamily, colors),
     fill,
+    ...(annotation.fillPattern === 'hatch' && { fillPattern: annotation.fillPattern }),
     opacity: annotation.opacity ?? defaultRangeOpacity(fill, authored),
     stroke: annotation.stroke,
     zIndex: annotation.zIndex,
