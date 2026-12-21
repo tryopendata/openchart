@@ -102,9 +102,9 @@ export function registerChartRenderer(key: ChartRendererKey, renderer: ChartRend
 }
 
 /** Look up the active renderer, returning undefined for unsupported keys. */
-export function getChartRenderer(key: string): ChartRenderer | undefined {
-  if (!isRendererKey(key)) return undefined;
-  return overrides.get(key)?.at(-1)?.renderer ?? builtinRenderers[key];
+export function getChartRenderer(type: string): ChartRenderer | undefined {
+  if (!isRendererKey(type)) return undefined;
+  return overrides.get(type)?.at(-1)?.renderer ?? builtinRenderers[type];
 }
 
 /**

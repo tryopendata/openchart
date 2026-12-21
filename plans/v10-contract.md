@@ -54,10 +54,28 @@ Demo: compile recipe 10 and compare with a grouped transform, then overlay point
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/engine/src/compiler/validation/, packages/engine/src/compiler/__tests__/, packages/engine/src/transforms/columns.ts | C E | | astra | pending | | field provenance and mark compatibility |
-| b | M | packages/engine/src/compile/layer.ts, packages/engine/src/compile/layer-scales.ts, packages/engine/src/layout/scales.ts, packages/engine/src/compile/__tests__/shared-coordinates.test.ts | C E | | astra | pending | | aligned positions |
-| c | M | packages/engine/src/compile/inline-measures.ts, packages/engine/src/compiler/measure-plan.ts, packages/engine/src/compile/__tests__/inline-measures.test.ts | D | | astra | pending | | one grouped operation |
-| d | M | packages/engine/src/legend/, packages/engine/src/compile/legend.ts | E | | astra | pending | | independent guide visibility |
+| a | M | packages/engine/src/compiler/validation/chart.ts, packages/engine/src/compiler/validation/effective-encoding.ts, packages/engine/src/compiler/validation/mark-rules.ts, packages/engine/src/compiler/validation/position-types.ts, packages/engine/src/compiler/validation/transform-fields.ts, packages/engine/src/compiler/validation/__tests__/, packages/engine/src/compiler/__tests__/, packages/engine/src/transforms/columns.ts, packages/engine/src/transforms/__tests__/columns.test.ts, packages/core/src/types/encoding.ts, packages/core/src/helpers/spec-builders.ts, packages/core/src/helpers/__tests__/ | C E | packages/engine/src/compile/__tests__/chart-columns.test.ts | astra | pending | | ordered column effects and compatible marks |
+| b | M | packages/engine/src/compile/layer.ts, packages/engine/src/compile/layer-scales.ts, packages/engine/src/compile/layer-domain.ts, packages/engine/src/compile/internal-options.ts, packages/engine/src/layout/scales.ts, packages/engine/src/compile/layer-diagnostics.ts, packages/engine/src/compiler/validation/layer.ts, packages/engine/src/compiler/validation/layer-resolution.ts, packages/engine/src/compile/__tests__/shared-coordinates.test.ts, packages/engine/src/__tests__/compile-layer-dual-axis.test.ts, packages/engine/src/__tests__/compile-layer-flatten.test.ts, packages/engine/src/__tests__/compile-layer.test.ts, packages/engine/src/__tests__/compile-layer.test-support.ts | C E | packages/engine/src/compile/__tests__/layer-centers.test.ts | astra | pending | | aligned positions |
+| c | M | packages/engine/src/compile/inline-measures.ts, packages/engine/src/compiler/measure-plan.ts, packages/engine/src/compiler/measure-fields.ts, packages/engine/src/compile/__tests__/inline-measures.test.ts, packages/engine/src/compile/__tests__/inline-grouping.test.ts | D | packages/engine/src/compile/__tests__/regional-totals.test.ts | astra | pending | | one grouped operation |
+| d | M | packages/engine/src/legend/, packages/engine/src/layout/plan.ts, packages/engine/src/layout/budget.ts, packages/engine/src/compile/channel-legend.ts, packages/engine/src/compiler/validation/legend.ts, packages/engine/src/compile/__tests__/channel-legend.test.ts | E | packages/engine/src/compile/__tests__/guide-visibility.test.ts | astra | pending | | independent guide visibility |
+
+#### Lane a brief
+
+Implement C ordered input and output fields with transform type evidence, sparse inference, mark compatibility and E bar orientation. Use the explicit rejection fallback in E for ordinary category intervals and preserve binned bars. Keep validation hooks for measurements and legends. Check all overrides including field, scale and type changes. Mutations include reading row zero alone, accepting a dropped pre-aggregate column or a mismatched inferred theta. Check positional columns, earlier aliases, nested predicates and both orientations.
+
+#### Lane b brief
+
+Implement C shared coordinates and E layer resolution. Use prepared leaf observations, merge primary order plus unseen categories, share real band centers or primary padding and temporal extents. Preserve independent y for exactly two leaves. Enforce compatible ordering, transforms, explicit domains and resolve policies including nested and active override combinations. Never concatenate raw rows under the first leaf transform. Mutate with a domain-only alignment and an ignored third independent leaf. Check actual geometry and diagnostics.
+
+#### Lane c brief
+
+Implement D inline measure planning and validation including grouping restrictions, collision-safe outputs, visible bar identity, tooltip rewrites, histogram counts and supported fieldless counts. Preserve original fields and title/format. Call existing reducers through one transform. Parent handles sorting before this operation, histogram normalization and wiring. Mutate by grouping on detail and letting two measures overwrite each other.
+
+#### Lane d brief
+
+Implement E per-channel legends including visibility, unsupported placements and both size/color. Preserve scales. Keep global show false authoritative and never promote a channel's null into global suppression. Exercise narrow and wide charts. Mutations: suppress both keys, let show true resurrect a null guide.
+
+Integration handles ordered preparation, breakpoints, post-transform sorting in each panel, bin and time unit names, normalized inspection, derived rows, reader and static tests. Test list is C–E and the RFC release acceptance matrix.
 
 ### Phase 3: Public inputs and release verification
 
@@ -75,6 +93,8 @@ Demo: packed consumers validate, narrow and mount the cookbook.
 Baseline 22747d6f. Technical critique completed on the RFC. The RFC records decisions. T3 assigns lane branch names. The release owner runs the full CI checks after integration.
 
 Applied both renderer review findings. The detached export test disposes its own registration and the key map distinguishes ordinal bins. The scatter parity comparison explicitly requests historical fits on copies.
+
+The guards require each observation to own each recommended role. Null gaps in otherwise numeric measures remain supported. Validation across charts considers the union of columns. Adapted older geometry fixtures to request their original fits. A check for chart reference lines duplicated a specialized bar-list error, so that family retains its own rule.
 
 ## Follow-ups
 

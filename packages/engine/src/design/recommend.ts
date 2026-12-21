@@ -77,7 +77,7 @@ function missingFields(
 export function recommendCompositions(
   data: DataRow[],
   question: DesignQuestion,
-  input: RecommendationRoles,
+  roles: RecommendationRoles,
 ): RecommendationResult {
   if (typeof question !== 'string' || !Object.hasOwn(required, question))
     return {
@@ -91,10 +91,10 @@ export function recommendCompositions(
       missingRoles: ['data'],
       explanation: 'Add observations before choosing a composition.',
     };
-  const roles = isRecord(input) ? { ...input } : {};
-  const missingRoles = missingFields(data, question, roles);
+  const fields = isRecord(roles) ? { ...roles } : {};
+  const missingRoles = missingFields(data, question, fields);
   if (missingRoles.length) return { recommendations: [], missingRoles };
-  const invalid = invalidValues(data, roles);
+  const invalid = invalidValues(data, fields);
   if (invalid) return invalid;
   if (question === 'geography')
     return {
@@ -102,7 +102,7 @@ export function recommendCompositions(
       missingRoles: ['geographic features and join key'],
       explanation: 'Choose a geography and explicit join before creating a map.',
     };
-  return suggestFigures(data, question, roles);
+  return suggestFigures(data, question, fields);
 }
 
 function invalidValues(
