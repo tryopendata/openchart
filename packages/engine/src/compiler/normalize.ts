@@ -99,17 +99,21 @@ function inferEncodingTypes(spec: ChartSpec, warnings: WarningTarget): Encoding 
     columns,
     resolveMarkType(spec.mark),
   );
-  for (const [channel, resolved] of Object.entries(result)) {
-    if (!resolved || typeof resolved.field !== 'string') continue;
-    // Arc, waffle and parliament sugar mirrors theta into y for layout.
-    if (channel === 'y' && result.theta) continue;
-    const authored = (spec.encoding as Record<string, EncodingChannel>)[channel];
+  function reportType(
+    channel: string,
+    authored: EncodingChannel,
+    resolved: Record<string, unknown>,
+    index?: number,
+  ) {
+    if (typeof resolved.field !== 'string') return;
+    const path = index === undefined ? channel : `${channel}/${index}`;
     if (!authored.type && resolved.type) {
+      const name = index === undefined ? channel : `${channel}[${index}]`;
       advise(
         warnings,
         'inferred-type',
-        `/encoding/${channel}/field`,
-        `Inferred encoding.${channel}.type as "${resolved.type}" from data values for field "${resolved.field}"`,
+        `/encoding/${path}/field`,
+        `Inferred encoding.${name}.type as "${resolved.type}" from data values for field "${resolved.field}"`,
       );
     } else if (authored.type === 'nominal') {
       const actual = columns.get(resolved.field)?.type;
@@ -117,9 +121,20 @@ function inferEncodingTypes(spec: ChartSpec, warnings: WarningTarget): Encoding 
         advise(
           warnings,
           'nominal-type',
-          `/encoding/${channel}/type`,
+          `/encoding/${path}/type`,
           `Field "${resolved.field}" looks ${actual} but was declared as nominal`,
         );
+    }
+  }
+  const channels = spec.encoding as Record<string, EncodingChannel | EncodingChannel[]>;
+  for (const [channel, resolved] of Object.entries(result)) {
+    // Arc, waffle and parliament sugar mirrors theta into y for layout.
+    if (!resolved || (channel === 'y' && result.theta)) continue;
+    const authored = channels[channel];
+    if (!Array.isArray(authored)) reportType(channel, authored, resolved);
+    else if (channel === 'tooltip' && Array.isArray(resolved)) {
+      for (const [index, entry] of resolved.entries())
+        reportType(channel, authored[index], entry, index);
     }
   }
   return result as Encoding;

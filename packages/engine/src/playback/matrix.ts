@@ -124,18 +124,22 @@ function countFinite(series: Float64Array[]): number {
   return count;
 }
 
+interface PivotOptions extends PlaybackMatrixOptions {
+  /** A single matrix column can serve multiple authored chart channels. */
+  channels: (PlaybackChannel & { sources?: string[] })[];
+}
+
 function warnAboutValues(
   table: ObservationTable,
-  options: PlaybackMatrixOptions,
+  options: PivotOptions,
   keyCount: number,
   warn: WarningTarget,
   path: string,
 ): void {
   options.channels.forEach((channel, index) => {
     const count = table.nonFiniteCounts[index];
-    if (count > 0) {
-      const name =
-        'source' in channel && typeof channel.source === 'string' ? channel.source : channel.name;
+    if (!count) return;
+    for (const name of channel.sources ?? [channel.name]) {
       advise(
         warn,
         'non-finite',
@@ -193,7 +197,7 @@ export function buildPlaybackMatrix(
  */
 export function pivotPlaybackMatrix(
   rows: DataRow[],
-  options: PlaybackMatrixOptions,
+  options: PivotOptions,
   gaps: PlaybackGaps,
   warn: WarningTarget,
   path = '/encoding',

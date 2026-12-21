@@ -96,6 +96,60 @@ describe('playback trails', () => {
     expect(container.querySelector('[data-trail-key], .oc-playback-trails')).toBeNull();
   });
 
+  it('uses the compact color field for legend toggles, trails and SVG export', () => {
+    const container = createContainer(360, 480);
+    const toggles: [string, boolean][] = [];
+    const chart = createChart(
+      container,
+      {
+        ...spec({ trails: ['Avalon'] }),
+        data: data.map<DataRow>((row) => ({
+          ...row,
+          team: row.country === 'Avalon' ? 'Red' : 'Blue',
+        })),
+        legend: { show: true },
+        overrides: { compact: { encoding: { color: { field: 'team' } } } },
+      },
+      { autoResize: false, onLegendToggle: (series, visible) => toggles.push([series, visible]) },
+    );
+    cleanup.push(() => chart.destroy());
+    const click = (label: string) =>
+      container
+        .querySelector(`[data-legend-label="${label}"]`)!
+        .dispatchEvent(createMouseEvent('click'));
+    const visiblePoints = (root: ParentNode) =>
+      Array.from(
+        root.querySelectorAll<SVGElement>(
+          'circle[data-key]:not([data-key^="oc-playback-trail-dot|"])',
+        ),
+      )
+        .filter((node) => node.style.display !== 'none')
+        .map((node) => node.getAttribute('data-key'))
+        .sort();
+    const exported = () => new DOMParser().parseFromString(chart.export('svg'), 'image/svg+xml');
+    expect(visiblePoints(container)).toEqual(['Avalon', 'Borea', 'Cydonia']);
+    expect(visiblePoints(exported())).toEqual(['Avalon', 'Borea', 'Cydonia']);
+    click('Red');
+    chart.playback!.seek(1);
+    click('Blue');
+    const svg = exported();
+    expect({ toggles, live: visiblePoints(container), exported: visiblePoints(svg) }).toEqual({
+      toggles: [
+        ['Red', false],
+        ['Blue', true],
+      ],
+      live: ['Borea', 'Cydonia'],
+      exported: ['Borea', 'Cydonia'],
+    });
+    expect(container.querySelector<SVGElement>('[data-trail-key="Avalon"]')?.style.display).toBe(
+      'none',
+    );
+    expect(svg.querySelector('[data-key="oc-playback-trail|Avalon"]')).toBeNull();
+    click('Red');
+    expect(visiblePoints(container)).toEqual(['Avalon', 'Borea', 'Cydonia']);
+    expect(exported().querySelector('[data-key="oc-playback-trail|Avalon"]')).not.toBeNull();
+  });
+
   it('hides the trail with its series', () => {
     const { container } = mount({ trails: ['Avalon'] });
     container
