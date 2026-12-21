@@ -1,7 +1,8 @@
 # Plan: OpenChart v10 authored spec contract
 
-Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
-plan_graph: /Users/riley/.codex/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
+Status: done. See the [release report](v10-release-report.md) for checks, measurements and rollout requirements.
+
+Skill: deliver. Profile: deliver.
 Started: 2026-12-21. Timebox: none. Landing branch: deliver/v10-contract.
 Gate: `bun run build && bun run typecheck && bun run lint && bun run test`. Filtered tests: `bun run test -- <path>`. Typecheck: `bun run typecheck`.
 Runner: plain commands. Worktree setup: `bun install --frozen-lockfile`. T3 provisions isolated branches. Use gpt-6.3-astra throughout.
@@ -121,6 +122,16 @@ Phase 2 preserves the binned renderer's supported y stacks and rejects ordinary 
 
 Confirmed the six phase 2 findings with nine failing cases. Distribution groups now retain panel keys, shared mapping reads the same inferred types as mark validation, and incompatible bar scales are rejected at the authored option. Shared categorical color slots follow a stable domain. Axis labels must survive grouping. Independent-axis diagnostics check only each bound's own observations. The nine fixes passed, along with the full suite. Lane 3/a includes reader slices and 3/c includes chart playback and the chart and tilemap warning sources.
 
+Phase 3 carries the input types through readers, static rendering, playback and the framework mounts. The generated React example and the published validation helper run against packed packages. Recipe tests check stacked segment endpoints as well as rows. The schema suite uses the existing Node 22 compatibility path. The migration guide covers the removed inspection sort domain.
+
+The final reviews confirmed defects in time clipping, quantitative guide domains, independent facet keys, later-layer accessibility, signed stacks and cumulative bin extents. Applied all six repairs. Moved waffle bucketing after transforms, checked bar identity inputs, excluded invisible secondary positions, checked fieldless counts, inferred tooltip array types and kept the correct legend override path. Preserved playback ordering, period values, rendered series identities and distinct warning paths.
+
+A refused update now retains the accepted chart and sequence through renderer and family changes. The fix review exposed unkeyed reader pins lost during a later resize. Both reader modes now recognize private copies of the same revision. The fix review also led to tests for unusable time keys, empty size ranges, negative normalized intervals and excluded waffle categories. All six cases failed before repair. No blocking finding was waived. See the [release report](v10-release-report.md) for the two independent bundle reviews and downstream test results.
+
 ## Follow-ups
 
 Deferred work is tracked in GitHub issues #224–240.
+
+- Coordinate the OpenStudio changes before adopting the next RC. Repeat installed-package checks on the published versions before stable promotion.
+- Track the cost of discovering sparse fields on dense and wide inputs. Preserve the union of columns when optimizing.
+- Large sparkline bubbles can clip at the top even with the legend off. A very narrow overflow key can truncate the count when all labels are one character. Both reproduce separately from this change.
