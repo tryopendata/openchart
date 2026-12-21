@@ -4,13 +4,14 @@
  */
 
 import { overlapArea, type Rect } from '@opendata-ai/openchart-core';
-import { ANCHOR_OFFSET, subtitleBaselineY } from './constants';
+import { ANCHOR_OFFSET, LEADER_XHEIGHT_RATIO, subtitleBaselineY } from './constants';
 import {
   type AnnotationMeasureTextFn,
   computeTextBlockBounds,
   heuristicMeasure,
   unionRects,
 } from './geometry';
+import { mirrorCallout } from './leader';
 
 export type ObstacleKind =
   | 'mark'
@@ -255,6 +256,8 @@ const OBSTACLE_WEIGHTS: Record<ObstacleKind, number> = {
 const W_SVG = 50;
 const W_CHART = 6;
 const W_DIST = 2;
+// A clear axis-aligned leader on the second ring can beat a nearby diagonal.
+const W_LEADER = 0.125;
 const EPSILON = 0.001;
 const CLEAN_THRESHOLD = EPSILON * 16;
 
@@ -263,11 +266,9 @@ interface DirectionDef {
   uy: number;
   textAnchor: 'start' | 'end';
   attach:
-    | 'bottom-center'
     | 'bottom-left'
     | 'left-middle'
     | 'top-left'
-    | 'top-center'
     | 'top-right'
     | 'right-middle'
     | 'bottom-right';
@@ -276,11 +277,11 @@ interface DirectionDef {
 const DIRECTIONS: DirectionDef[] = /* @__PURE__ */ (() => {
   const D = Math.SQRT1_2;
   return [
-    { ux: 0, uy: -1, textAnchor: 'start', attach: 'bottom-center' }, // N
+    { ux: 0, uy: -1, textAnchor: 'start', attach: 'bottom-left' }, // N
     { ux: D, uy: -D, textAnchor: 'start', attach: 'bottom-left' }, // NE
     { ux: 1, uy: 0, textAnchor: 'start', attach: 'left-middle' }, // E
     { ux: D, uy: D, textAnchor: 'start', attach: 'top-left' }, // SE
-    { ux: 0, uy: 1, textAnchor: 'start', attach: 'top-center' }, // S
+    { ux: 0, uy: 1, textAnchor: 'start', attach: 'top-left' }, // S
     { ux: -D, uy: D, textAnchor: 'end', attach: 'top-right' }, // SW
     { ux: -1, uy: 0, textAnchor: 'end', attach: 'right-middle' }, // W
     { ux: -D, uy: -D, textAnchor: 'end', attach: 'bottom-right' }, // NW
@@ -288,8 +289,8 @@ const DIRECTIONS: DirectionDef[] = /* @__PURE__ */ (() => {
 })();
 
 // Preferred direction orderings: away from data vertically, right over left
-const LOWER_HALF_ORDER = [1, 0, 7, 2, 3, 4, 5, 6]; // NE, N, NW, E, SE, S, SW, W
-const UPPER_HALF_ORDER = [3, 4, 5, 2, 1, 0, 7, 6]; // SE, S, SW, E, NE, N, NW, W
+const LOWER_HALF_ORDER = [0, 2, 6, 1, 7, 4, 3, 5]; // N, E, W, NE, NW, S, SE, SW
+const UPPER_HALF_ORDER = [4, 2, 6, 3, 5, 0, 1, 7]; // S, E, W, SE, SW, N, NE, NW
 
 export interface PlacementCandidate {
   labelX: number;
@@ -311,6 +312,7 @@ export interface CandidateScoreBreakdown {
   outsideChart: number;
   distance: number;
   tiebreak: number;
+  leader: number;
   total: number;
 }
 
@@ -331,23 +333,13 @@ function labelPositionFromAttachment(
   dir: DirectionDef,
   boxHeight: number,
   fontSize: number,
-  boxWidth: number,
 ): { labelX: number; labelY: number } {
   const attach = dir.attach;
-
-  // A `*-center` attach means the block straddles the point, so `labelX` (the
-  // text's start edge, since these directions render textAnchor 'start') has to
-  // back off by half the block width. Centering the BLOCK is not the same as
-  // center-aligning the TEXT: the lines inside stay left-aligned and ragged
-  // right, per the reference voice. Without this the point sits at the block's
-  // left edge and a "top" anchor reads as "up and to the right".
-  const centered = attach === 'top-center' || attach === 'bottom-center';
-  const labelX = centered ? attachPt.x - boxWidth / 2 : attachPt.x;
-
+  const labelX = attachPt.x;
   let labelY: number;
   if (attach === 'left-middle' || attach === 'right-middle') {
-    labelY = attachPt.y - boxHeight / 2 + fontSize;
-  } else if (attach === 'top-left' || attach === 'top-center' || attach === 'top-right') {
+    labelY = attachPt.y + LEADER_XHEIGHT_RATIO * fontSize;
+  } else if (attach === 'top-left' || attach === 'top-right') {
     labelY = attachPt.y + fontSize;
   } else {
     labelY = attachPt.y - boxHeight + fontSize;
@@ -388,6 +380,7 @@ function scoreCandidate(
   anchorY: number,
   chartDiagonal: number,
   candidateIndex: number,
+  directionIndex: number,
   debug?: boolean,
 ): { score: number; breakdown?: CandidateScoreBreakdown } {
   const boxArea = box.width * box.height || 1;
@@ -420,7 +413,8 @@ function scoreCandidate(
   const distance = (W_DIST * dist) / (chartDiagonal || 1);
 
   const tiebreak = candidateIndex * EPSILON;
-  const score = obstacleScore + outsideSvg + outsideChart + distance + tiebreak;
+  const leader = directionIndex % 2 === 1 ? W_LEADER : 0;
+  const score = obstacleScore + outsideSvg + outsideChart + distance + tiebreak + leader;
 
   if (debug) {
     return {
@@ -434,6 +428,7 @@ function scoreCandidate(
         outsideChart,
         distance,
         tiebreak,
+        leader,
         total: score,
       },
     };
@@ -504,28 +499,9 @@ export function findBestPlacement(
     ? unionRects(sampleBounds, subtitleSample).height
     : sampleBounds.height;
 
-  // Centering a `*-center` attach needs the width of the WHOLE block, not just
-  // the primary line: a subtitle is often the wider of the two, and centering on
-  // the primary width alone would leave a lede+subtitle stack visibly off-center
-  // over its point.
-  const subtitleSampleWidth =
-    subtitleText && subtitleStyle
-      ? computeTextBlockBounds(
-          0,
-          subtitleStyle.fontSize,
-          subtitleText,
-          { ...subtitleStyle, textAnchor: 'start' },
-          measure,
-        ).width
-      : 0;
-  const boxWidth = Math.max(sampleBounds.width, subtitleSampleWidth);
+  const boxWidth = Math.max(sampleBounds.width, subtitleSample?.width ?? 0);
 
-  // The innermost ring is the default setback for an auto-placed label, so it's
-  // the same quantity ANCHOR_OFFSET expresses for the explicit path — keep them
-  // as one constant. A 12px ring sat inside the standoff + marker-pullback
-  // overhead, so an auto-placed label's connector was always shorter than
-  // MIN_CONNECTOR_LENGTH and got suppressed: six bare callouts rendered as
-  // floating text with no leader back to the data.
+  const mirror = mirrorCallout(anchorX, boxWidth, chartArea);
   const r1 = ANCHOR_OFFSET;
   const r2 = r1 + boxHeight + 8;
   const r3 = 2 * r2;
@@ -539,13 +515,13 @@ export function findBestPlacement(
       const ring = radius === r1 ? 1 : radius === r2 ? 2 : 3;
       for (const di of dirOrder) {
         const dir = DIRECTIONS[di];
+        const textAnchor = dir.ux === 0 && mirror ? 'end' : dir.textAnchor;
         const attachPt = computeAttachmentPoint(anchorX, anchorY, dir, radius);
         const { labelX, labelY } = labelPositionFromAttachment(
           attachPt,
           dir,
           boxHeight,
           style.fontSize,
-          boxWidth,
         );
 
         let box = computeTextBlockBounds(
@@ -554,7 +530,7 @@ export function findBestPlacement(
           text,
           {
             ...style,
-            textAnchor: dir.textAnchor,
+            textAnchor,
           },
           measure,
         );
@@ -576,7 +552,7 @@ export function findBestPlacement(
             subtitleText,
             {
               ...subtitleStyle,
-              textAnchor: dir.textAnchor,
+              textAnchor,
             },
             measure,
           );
@@ -593,16 +569,17 @@ export function findBestPlacement(
           anchorY,
           chartDiagonal,
           idx,
+          di,
         );
 
         candidates.push({
           labelX,
           labelY,
-          textAnchor: dir.textAnchor,
+          textAnchor,
           box,
           directionIndex: di,
           ring: ring as 1 | 2 | 3,
-          score: score + (connectorScore?.(labelX, labelY, dir.textAnchor) ?? 0),
+          score: score + (connectorScore?.(labelX, labelY, textAnchor) ?? 0),
           candidateIdx: idx,
         });
       }
@@ -635,6 +612,7 @@ export function findBestPlacement(
         anchorY,
         chartDiagonal,
         c.candidateIdx,
+        c.directionIndex,
         true,
       );
       return {

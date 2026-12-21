@@ -11,7 +11,13 @@ import { clampAnnotationsToBounds } from './collisions';
 import type { AnnotationContext } from './compute';
 import { refreshConnector } from './geometry';
 import { moveAnnotationBy } from './move';
-import { markerClearance, resolveTextAnnotation, textConnectorSeed } from './resolve-text';
+import {
+  markerClearance,
+  resolveDot,
+  resolveTextAnnotation,
+  textConnectorSeed,
+} from './resolve-text';
+import { adoptPointMarker } from './series-marker';
 
 // Keep measurement functions and scales out of serializable public layout objects.
 // Each compiled annotation owns the exact inputs which produced its geometry.
@@ -31,6 +37,7 @@ interface Entry {
   ref: Extract<ElementRef, { type: 'annotation' }>;
   resolved: ResolvedAnnotation;
   base: ResolvedAnnotation;
+  defaultDot: boolean;
   connectorSeed?: NonNullable<ResolvedAnnotation['label']>['connector'];
   anchor: 'left' | 'right';
   context: AnnotationContext;
@@ -71,6 +78,7 @@ export function createAnnotationEditContext(
         context.measure,
         context.fontFamily,
         context.colors,
+        context.seriesPaths,
       );
       if (!base) continue;
       entries.push({
@@ -84,7 +92,9 @@ export function createAnnotationEditContext(
         resolved: structuredClone(resolved),
         base,
         anchor,
+        defaultDot: metadata.authored.dot === undefined,
         connectorSeed: textConnectorSeed(
+          resolved,
           metadata.authored,
           context.scales,
           context.isDark,
@@ -170,12 +180,15 @@ export function previewConnectorBend(
     throw new RangeError('Connector bend must be between -1 and 1');
   const annotation = structuredClone(entryFor(ctx, ref).resolved);
   const connector = annotation.label?.connector;
-  if (connector?.style === 'curve')
+  if (connector?.style === 'curve') {
+    // Dragging a bend authors a curve, even when the original style was automatic.
+    delete connector.autoStyle;
     annotation.label!.connector = refreshConnector(
       { ...connector, bend },
       annotation.bounds!,
       markerClearance(annotation.dot),
     );
+  }
   return annotation;
 }
 
@@ -198,7 +211,21 @@ export function previewConnectorOffset(
   else {
     connector.endpoint.x += delta.dx;
     connector.endpoint.y += delta.dy;
-    if (annotation.dot) {
+    if (annotation.dot && entry.defaultDot) {
+      const { isDark, colors, seriesPaths, pointMarkers } = entry.context;
+      annotation.dot = resolveDot(
+        undefined,
+        true,
+        connector.arrow,
+        connector.endpoint.x,
+        connector.endpoint.y,
+        isDark,
+        connector.stroke,
+        colors,
+        seriesPaths,
+      );
+      if (annotation.dot) adoptPointMarker(annotation.dot, pointMarkers);
+    } else if (annotation.dot) {
       annotation.dot.x += delta.dx;
       annotation.dot.y += delta.dy;
     }

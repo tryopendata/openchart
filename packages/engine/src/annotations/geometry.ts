@@ -5,6 +5,7 @@
 import type {
   AnnotationAnchor,
   AnnotationOffset,
+  Point,
   Rect,
   ResolvedLabel,
 } from '@opendata-ai/openchart-core';
@@ -22,6 +23,7 @@ import {
   TARGET_LABEL_REACH,
   TARGET_LABEL_STANDOFF,
 } from './constants';
+import { leaderControl, leaderExit, leaderStyle } from './leader';
 import { BOLD_SPAN_FONT_WEIGHT, parseAnnotationSpans } from './rich-text';
 
 /**
@@ -304,17 +306,7 @@ export function connectorPullbackGap(markerRadius: number, arrow: boolean): numb
   return arrow ? Math.max(markerRadius + 2, 2) : Math.max(markerRadius + 3, 4);
 }
 
-/**
- * Rebuild a connector's geometry against a (possibly moved) annotation bounds.
- *
- * `from` comes from the ray-box exit; `to` is recomputed by pulling back from
- * `connector.endpoint` — never from the already-pulled-back `to`, which would
- * shrink the line a little more on every pass.
- *
- * Returns `undefined` when the connector should be suppressed: the target sits
- * inside the text block, or the resulting line is shorter than
- * `MIN_CONNECTOR_LENGTH`.
- */
+/** Shape an authored curve, including any displacement along the chord normal. */
 export function automaticControlPoint(
   from: { x: number; y: number },
   to: { x: number; y: number },
@@ -341,9 +333,11 @@ export function pullBackConnector(
   from: { x: number; y: number },
   endpoint: { x: number; y: number },
   gap: number,
-  curve?: { exit?: 'horizontal' | 'vertical'; bend?: number },
+  curve?: { exit?: 'horizontal' | 'vertical'; bend?: number; control?: Point },
 ): { to: { x: number; y: number }; control?: { x: number; y: number } } {
-  const control = curve ? automaticControlPoint(from, endpoint, curve.exit, curve.bend) : undefined;
+  const control = curve
+    ? (curve.control ?? automaticControlPoint(from, endpoint, curve.exit, curve.bend))
+    : undefined;
   const pullback = (origin: { x: number; y: number }) => {
     const dx = endpoint.x - origin.x;
     const dy = endpoint.y - origin.y;
@@ -467,13 +461,15 @@ export function stopAtTargetLabel(
   };
 }
 
+/** Rebuild from the original endpoint. Fixed SVG elements need their original style during motion. */
 export function refreshConnector(
   connector: Connector,
   bounds: Rect,
   markerRadius: number,
   keepVisible = false,
+  lockStyle = false,
 ): ResolvedLabel['connector'] {
-  const rebuilt = rebuildConnector(connector, bounds, markerRadius, keepVisible);
+  const rebuilt = rebuildConnector(connector, bounds, markerRadius, keepVisible, lockStyle);
   if (!rebuilt?.targetLabel) return rebuilt;
   const stopped = stopAtTargetLabel(rebuilt, [rebuilt.targetLabel]);
   if (stopped === null) return keepVisible ? rebuilt : undefined;
@@ -485,6 +481,7 @@ function rebuildConnector(
   bounds: Rect,
   markerRadius: number,
   keepVisible: boolean,
+  lockStyle: boolean,
 ): ResolvedLabel['connector'] {
   // `endpoint` is the un-pulled-back data point, and the only valid basis for a
   // rebuild: pulling back from `to` (already pulled back) shrinks the line a
@@ -524,7 +521,9 @@ function rebuildConnector(
           y: bounds.y + bounds.height / 2,
           exit: 'horizontal' as const,
         }
-      : connectorExit(bounds, endpoint.x, endpoint.y)) ??
+      : connector.textAttach
+        ? leaderExit(bounds, connector.textAttach, endpoint)
+        : connectorExit(bounds, endpoint.x, endpoint.y)) ??
     (keepVisible
       ? {
           x: bounds.x + bounds.width / 2,
@@ -542,11 +541,16 @@ function rebuildConnector(
     y: exit.y + (connector.fromOffset?.dy ?? 0),
   };
 
+  const style = connector.autoStyle && !lockStyle ? leaderStyle(from, endpoint) : connector.style;
   const { to, control } = pullBackConnector(
     from,
     endpoint,
     connectorPullbackGap(markerRadius, connector.arrow),
-    connector.style === 'curve' ? { exit: exit.exit, bend: connector.bend } : undefined,
+    style === 'curve'
+      ? connector.autoStyle
+        ? { control: leaderControl(from, endpoint, exit.exit) }
+        : { exit: exit.exit, bend: connector.bend }
+      : undefined,
   );
 
   // Min-length check runs AFTER the pullback: a near-degenerate line can flip
@@ -556,11 +560,8 @@ function rebuildConnector(
   if (!keepVisible && !connectorIsDrawable(Math.sqrt(lx * lx + ly * ly), connector.arrow))
     return undefined;
 
-  return {
-    ...connector,
-    from,
-    to,
-    exit: exit.exit,
-    ...(control ? { control } : {}),
-  };
+  const rebuilt = { ...connector, from, to, style, exit: exit.exit };
+  if (control) rebuilt.control = control;
+  else delete rebuilt.control;
+  return rebuilt;
 }

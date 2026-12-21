@@ -164,7 +164,7 @@ describe('findBestPlacement scorer', () => {
   const svgRect: Rect = { x: 0, y: 0, width: 800, height: 600 };
   const style = { fontSize: 12, fontWeight: 400, lineHeight: 1.3 };
 
-  it('picks NE (direction index 1) first for a lower-half anchor on an empty chart', () => {
+  it('picks N first for a lower-half anchor on an empty chart', () => {
     // Anchor in the lower half of the chart
     const result = findBestPlacement(
       400,
@@ -180,16 +180,13 @@ describe('findBestPlacement scorer', () => {
       true,
     );
 
-    // LOWER_HALF_ORDER = [1, 0, 7, 2, 3, 4, 5, 6] => first tried is NE (index 1)
-    // On empty chart, the first direction tried gets the lowest tiebreak and wins
-    // (all candidates score close to 0 for obstacles/clipping, tiebreak resolves it)
-    expect(result.debug).toBeDefined();
-    // The best candidate should be direction index 1 (NE)
     const best = result.debug!.reduce((a, b) => (a.total <= b.total ? a : b));
-    expect(best.direction).toBe('NE');
+    expect(best.direction).toBe('N');
+    expect(result.bounds.x).toBeCloseTo(400);
+    expect(result.bounds.y + result.bounds.height).toBeCloseTo(372);
   });
 
-  it('picks SE (direction index 3) first for an upper-half anchor on an empty chart', () => {
+  it('picks S first for an upper-half anchor on an empty chart', () => {
     // Anchor in the upper half of the chart
     const result = findBestPlacement(
       400,
@@ -205,9 +202,10 @@ describe('findBestPlacement scorer', () => {
       true,
     );
 
-    // UPPER_HALF_ORDER = [3, 4, 5, 2, 1, 0, 7, 6] => first tried is SE (index 3)
     const best = result.debug!.reduce((a, b) => (a.total <= b.total ? a : b));
-    expect(best.direction).toBe('SE');
+    expect(best.direction).toBe('S');
+    expect(result.bounds.x).toBeCloseTo(400);
+    expect(result.bounds.y).toBeCloseTo(128);
   });
 
   it('avoids the N direction when blocked by a hard obstacle', () => {

@@ -15,7 +15,6 @@ import type {
 } from '@opendata-ai/openchart-core';
 import type { ResolvedScales } from '../layout/scales';
 import {
-  connectorIsDrawable,
   DARK_CONNECTOR_STROKE,
   DARK_DOT_FILL,
   DARK_LABEL_BACKGROUND,
@@ -43,14 +42,16 @@ import {
   applyOffset,
   computeAnchorOffset,
   computeTextBlockBounds,
-  connectorExit,
   connectorPullbackGap,
   heuristicMeasure,
   measureRichLine,
-  pullBackConnector,
+  refreshConnector,
   unionRects,
 } from './geometry';
+import { mirrorCallout, stampTextAttach } from './leader';
+import type { SeriesPath } from './mark-context';
 import { resolvePosition } from './position';
+import { seriesColorAt } from './series-marker';
 import { wrapAnnotationText } from './wrap-text';
 
 /** The resolved endpoint marker on a text annotation. */
@@ -61,7 +62,7 @@ type ResolvedDot = NonNullable<ResolvedAnnotation['dot']>;
  * the label's text ink and reads as one stroke with the words. Everything else
  * (plain leaders, drop-lines) is quiet infrastructure: a gray hairline.
  *
- * The marker inherits the same color, so leader and dot read as one system.
+ * Open rings inherit the same stroke as the leader.
  */
 function defaultConnectorStroke(
   hasArrow: boolean,
@@ -76,12 +77,12 @@ function defaultConnectorStroke(
 /**
  * Resolve the endpoint marker at the data point.
  *
- * A default marker (equivalent to `dot: true`) appears whenever a connector is
+ * A default marker appears whenever a connector is
  * enabled with no arrowhead: the leader stops short and the marker terminates
  * it. An arrowhead is already a terminator, so it gets no marker unless the
  * author asks for one. `dot: false` always means bare.
  */
-function resolveDot(
+export function resolveDot(
   dotSpec: TextAnnotation['dot'],
   hasConnector: boolean,
   hasArrow: boolean,
@@ -90,17 +91,21 @@ function resolveDot(
   isDark: boolean,
   connectorStroke: string,
   colors?: ThemeColors,
+  seriesPaths?: readonly SeriesPath[],
 ): ResolvedDot | undefined {
   const useDefault = dotSpec === undefined && hasConnector && !hasArrow;
   if (!dotSpec && !useDefault) return undefined;
+
+  const surface = colors?.annotationMarkerFill ?? (isDark ? DARK_DOT_FILL : LIGHT_DOT_FILL);
+  const ink = useDefault && seriesPaths ? seriesColorAt({ x, y }, seriesPaths) : undefined;
+  if (ink) return { x, y, radius: DEFAULT_DOT_RADIUS, fill: ink, stroke: surface, strokeWidth: 2 };
 
   const dotConfig = typeof dotSpec === 'object' ? dotSpec : {};
   return {
     x,
     y,
     radius: dotConfig.radius ?? DEFAULT_DOT_RADIUS,
-    fill:
-      dotConfig.fill ?? colors?.annotationMarkerFill ?? (isDark ? DARK_DOT_FILL : LIGHT_DOT_FILL),
+    fill: dotConfig.fill ?? surface,
     stroke: dotConfig.stroke ?? connectorStroke,
     strokeWidth: dotConfig.strokeWidth ?? DEFAULT_DOT_STROKE_WIDTH,
   };
@@ -133,12 +138,13 @@ function resolveConnectorConfig(
   if (connector === 'curve') return { type: 'curve', arrow: false };
   if (connector === 'drop-line') return { type: 'drop-line', arrow: false };
 
-  // true, 'straight', or undefined all map to straight with no arrow
+  // A default seed gets its final style once the exit is known.
   return { type: 'straight', arrow: false };
 }
 
 /** Retain a rebuildable connector even when its current leader is too short to draw. */
 export function textConnectorSeed(
+  resolved: ResolvedAnnotation,
   annotation: TextAnnotation,
   scales: ResolvedScales,
   isDark: boolean,
@@ -152,30 +158,34 @@ export function textConnectorSeed(
     x: x + (annotation.connectorOffset?.to?.dx ?? 0),
     y: y + (annotation.connectorOffset?.to?.dy ?? 0),
   };
-  return {
-    from: { ...endpoint },
-    to: { ...endpoint },
-    endpoint,
-    style: config.type,
-    arrow: config.arrow,
-    stroke:
-      annotation.stroke ??
-      defaultConnectorStroke(
-        config.arrow,
-        isDark,
-        annotation.fill ?? colors?.annotationLabel ?? (isDark ? DARK_TEXT_FILL : LIGHT_TEXT_FILL),
-        colors,
-      ),
-    ...(config.bend !== undefined ? { bend: config.bend } : {}),
-    ...(annotation.connectorOffset?.from
-      ? {
-          fromOffset: {
-            dx: annotation.connectorOffset.from.dx ?? 0,
-            dy: annotation.connectorOffset.from.dy ?? 0,
-          },
-        }
-      : {}),
-  };
+  return stampTextAttach(
+    resolved,
+    {
+      from: { ...endpoint },
+      to: { ...endpoint },
+      endpoint,
+      style: config.type,
+      arrow: config.arrow,
+      stroke:
+        annotation.stroke ??
+        defaultConnectorStroke(
+          config.arrow,
+          isDark,
+          annotation.fill ?? colors?.annotationLabel ?? (isDark ? DARK_TEXT_FILL : LIGHT_TEXT_FILL),
+          colors,
+        ),
+      ...(config.bend !== undefined ? { bend: config.bend } : {}),
+      ...(annotation.connectorOffset?.from
+        ? {
+            fromOffset: {
+              dx: annotation.connectorOffset.from.dx ?? 0,
+              dy: annotation.connectorOffset.from.dy ?? 0,
+            },
+          }
+        : {}),
+    },
+    annotation.connector === undefined || annotation.connector === true,
+  );
 }
 
 /**
@@ -228,6 +238,7 @@ export function resolveTextAnnotation(
   measure: AnnotationMeasureTextFn = heuristicMeasure,
   fontFamily?: string,
   colors?: ThemeColors,
+  seriesPaths?: readonly SeriesPath[],
 ): ResolvedAnnotation | null {
   if (annotation.maxWidth == null)
     return resolveTextAnnotationDisplay(
@@ -238,6 +249,7 @@ export function resolveTextAnnotation(
       measure,
       fontFamily,
       colors,
+      seriesPaths,
     );
   const fontSize = annotation.fontSize ?? DEFAULT_ANNOTATION_FONT_SIZE;
   const subSize = annotation.subtitleFontSize ?? subtitleFontSize(fontSize);
@@ -279,6 +291,7 @@ export function resolveTextAnnotation(
     measure,
     fontFamily,
     colors,
+    seriesPaths,
     sideShift,
   );
   if (resolved?.label) {
@@ -300,6 +313,7 @@ function resolveTextAnnotationDisplay(
   measure: AnnotationMeasureTextFn = heuristicMeasure,
   fontFamily?: string,
   colors?: ThemeColors,
+  seriesPaths?: readonly SeriesPath[],
   sideShift = 0,
 ): ResolvedAnnotation | null {
   const px = resolvePosition(annotation.x, scales.x);
@@ -335,6 +349,7 @@ function resolveTextAnnotationDisplay(
       isDark,
       measure,
       colors,
+      seriesPaths,
     );
   }
 
@@ -350,47 +365,8 @@ function resolveTextAnnotationDisplay(
 
   const fontSize = annotation.fontSize ?? DEFAULT_ANNOTATION_FONT_SIZE;
 
-  // A top/bottom anchor means the block sits ABOVE/BELOW the point, so it has to
-  // straddle it horizontally. The text renders with textAnchor 'start', which
-  // would otherwise hang the whole block off to the right and make `anchor: 'top'`
-  // read as "up and to the right" — forcing every author to hand-compute a
-  // negative dx of roughly half the block width. Centering the block is separate
-  // from aligning the text: the lines inside stay left-aligned and ragged right.
-  //
-  // Measured against the widest line of the block (primary vs subtitle), since a
-  // subtitle is often wider and centering on the primary alone reads as off-center.
-  let centeringShift = 0;
-  if (annotation.anchor === 'top' || annotation.anchor === 'bottom') {
-    const primaryWidth = computeTextBlockBounds(
-      0,
-      fontSize,
-      annotation.text,
-      { ...labelStyle, textAnchor: 'start' },
-      measure,
-    ).width;
-    const subtitleWidth = annotation.subtitle
-      ? computeTextBlockBounds(
-          0,
-          fontSize,
-          annotation.subtitle,
-          {
-            ...labelStyle,
-            fontSize: annotation.subtitleFontSize ?? subtitleFontSize(fontSize),
-            fontWeight: SUBTITLE_FONT_WEIGHT,
-            textAnchor: 'start',
-          },
-          measure,
-        ).width
-      : 0;
-    centeringShift = -Math.max(primaryWidth, subtitleWidth) / 2;
-  }
-
-  const labelX = px + finalDelta.dx + centeringShift;
+  const labelX = px + finalDelta.dx;
   const labelY = py - sideShift + finalDelta.dy;
-
-  const showConnector = connectorConfig !== null;
-  const connectorStyle: 'straight' | 'curve' =
-    connectorConfig?.type === 'curve' ? 'curve' : 'straight';
   const connectorArrow = connectorConfig?.arrow ?? false;
 
   const labelBounds = computeTextBlockBounds(labelX, labelY, annotation.text, labelStyle, measure);
@@ -433,71 +409,30 @@ function resolveTextAnnotationDisplay(
     y: py + (annotation.connectorOffset?.to?.dy ?? 0),
   };
   // Emphasis (arrowed) connectors take the label ink; quiet leaders take gray.
-  // The marker shares the color so it reads as part of the same gesture.
   const connectorStroke =
     annotation.stroke ??
     defaultConnectorStroke(connectorArrow, isDark, labelStyle.fill ?? defaultTextFill, colors);
   const dot = resolveDot(
     annotation.dot,
-    showConnector,
+    connectorConfig !== null,
     connectorArrow,
     endpoint.x,
     endpoint.y,
     isDark,
     connectorStroke,
     colors,
+    seriesPaths,
   );
 
-  // Connector origin: ray from the block center (label ∪ subtitle) to the data
-  // point, exiting the box with a standoff gap.
-  let connector: ResolvedLabel['connector'];
-  if (showConnector) {
-    const exit = connectorExit(annotationBounds, endpoint.x, endpoint.y);
-    if (exit) {
-      const from = {
-        x: exit.x + (annotation.connectorOffset?.from?.dx ?? 0),
-        y: exit.y + (annotation.connectorOffset?.from?.dy ?? 0),
-      };
-
-      // Pull the data-point end back so the line stops short of the marker.
-      const { to, control } = pullBackConnector(
-        from,
-        endpoint,
-        connectorPullbackGap(markerClearance(dot), connectorArrow),
-        connectorStyle === 'curve' ? { exit: exit.exit, bend: connectorConfig?.bend } : undefined,
-      );
-
-      // Min-length check runs after the pullback: it can flip a near-degenerate
-      // line's direction, and a stub shorter than MIN_CONNECTOR_LENGTH reads as
-      // noise — the marker alone says it better. An arrowed connector spends
-      // ARROWHEAD_LENGTH of its length on the head, so the gate measures what's
-      // actually left to stroke.
-      const lx = to.x - from.x;
-      const ly = to.y - from.y;
-      if (connectorIsDrawable(Math.sqrt(lx * lx + ly * ly), connectorArrow)) {
-        connector = {
-          from,
-          to,
-          endpoint,
-          fromOffset: annotation.connectorOffset?.from
-            ? {
-                dx: annotation.connectorOffset.from.dx ?? 0,
-                dy: annotation.connectorOffset.from.dy ?? 0,
-              }
-            : undefined,
-          stroke: connectorStroke,
-          style: connectorStyle,
-          arrow: connectorArrow,
-          exit: exit.exit,
-          ...(connectorStyle === 'curve'
-            ? {
-                control,
-                ...(connectorConfig?.bend !== undefined ? { bend: connectorConfig.bend } : {}),
-              }
-            : {}),
-        };
-      }
-    }
+  if (
+    (annotation.anchor === 'top' || annotation.anchor === 'bottom') &&
+    !annotation.offset &&
+    mirrorCallout(px, annotationBounds.width, chartArea)
+  ) {
+    labelStyle.textAnchor = 'end';
+    if (subtitle) subtitle.style.textAnchor = 'end';
+    annotationBounds.x = px - annotationBounds.width;
+    labelBounds.x = px - labelBounds.width;
   }
 
   const label: ResolvedLabel = {
@@ -506,13 +441,12 @@ function resolveTextAnnotationDisplay(
     y: labelY,
     style: labelStyle,
     visible: true,
-    connector,
     background: labelBackground,
     halo: annotation.halo,
     bounds: labelBounds,
   };
 
-  return {
+  const resolved: ResolvedAnnotation = {
     type: 'text',
     id: annotation.id,
     label,
@@ -524,6 +458,9 @@ function resolveTextAnnotationDisplay(
     subtitle,
     bounds: annotationBounds,
   };
+  const seed = textConnectorSeed(resolved, annotation, scales, isDark, colors);
+  if (seed) label.connector = refreshConnector(seed, annotationBounds, markerClearance(dot));
+  return resolved;
 }
 
 /**
@@ -541,6 +478,7 @@ function resolveDropLineAnnotation(
   isDark: boolean,
   measure: AnnotationMeasureTextFn = heuristicMeasure,
   colors?: ThemeColors,
+  seriesPaths?: readonly SeriesPath[],
 ): ResolvedAnnotation {
   const fontSize = annotation.fontSize ?? DEFAULT_ANNOTATION_FONT_SIZE;
   const fontWeight = Number(labelStyle.fontWeight) || DEFAULT_ANNOTATION_FONT_WEIGHT;
@@ -599,9 +537,7 @@ function resolveDropLineAnnotation(
 
   const resolvedStyle: TextStyle = { ...labelStyle, textAnchor };
 
-  // The drop-line is a connector with no arrow, so it gets the default endpoint
-  // marker too — and the line stops short of it by the same rule as the other
-  // connector styles. Quiet voice: gray hairline, marker in the same gray.
+  // A drop-line clears the same endpoint marker as a regular leader.
   const connectorStroke =
     annotation.stroke ??
     colors?.annotationLeader ??
@@ -619,6 +555,7 @@ function resolveDropLineAnnotation(
     isDark,
     connectorStroke,
     colors,
+    seriesPaths,
   );
   const bottomGap = connectorPullbackGap(markerClearance(dot), false);
 

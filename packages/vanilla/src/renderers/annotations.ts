@@ -573,7 +573,7 @@ export function bindAnnotationGeometry(group: SVGElement, note: ResolvedAnnotati
     if (!line || !c?.endpoint || !bounds) return;
     const endpoint = { x: c.endpoint.x + anchor.x, y: c.endpoint.y + anchor.y };
     const box = { ...bounds, x: bounds.x + label.x, y: bounds.y + label.y + settle };
-    const rebuilt = refreshConnector({ ...c, endpoint }, box, clearance, true);
+    const rebuilt = refreshConnector({ ...c, endpoint }, box, clearance, true, true);
     if (rebuilt) traceConnector(line, arrow, rebuilt, reveal);
   };
 }
