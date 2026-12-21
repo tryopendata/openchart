@@ -389,7 +389,7 @@ The vanilla adapter (`mount.ts`) takes the resulting `ChartLayout` and calls `re
 
 ## Chart-type registry (`engine/src/charts/registry.ts`)
 
-- `engine/src/charts/builtin.ts` exports the `builtinRenderers` map and nothing else. `registry.ts` installs it lazily on the first `getChartRenderer()` call (keeping any key registered earlier); nothing registers on import, so the chart renderers tree-shake out of non-chart bundles. `registerBuiltinRenderers()` lives in `registry.ts` and restores built-ins after `clearRenderers()` in tests. Chart-type `index.ts` files only export their renderer.
+- `engine/src/charts/builtin.ts` lists immutable defaults. `registry.ts` resolves the latest active override or the built-in. `clearRenderers()` removes only overrides. See the engine README for dispatch keys.
 - The compile pipeline resolves the renderer key via `resolveRendererKey(markType, encoding, markDef)` (`charts/post-process.ts`; e.g. `'bar'` -> `'bar:vertical'`, `'arc'` -> `'arc:donut'`) and dispatches with `getChartRenderer(key)`.
 - Per-chart-type renderers live under `engine/src/charts/{bar,column,line,pie,scatter,dot,range,calendar,rule,tick,text}/`. Each owns its `compute.ts` (mark generation), often with `__tests__/` alongside.
 - Adding a new chart type: create the directory, implement and export the renderer from its `index.ts`, and add it to the `builtinRenderers` map in `builtin.ts`. The pipeline doesn't change.

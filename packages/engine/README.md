@@ -94,13 +94,40 @@ const normalized = normalizeSpec(spec);
 
 ## Chart renderer registry
 
-Chart types are registered via a plugin pattern. The engine ships with all 8 types pre-registered (line, area, bar, column, pie, donut, dot, scatter). For advanced use, you can register custom renderers:
+Use `registerChartRenderer(key, renderer)` to override how an existing mark draws. The compiler selects a `ChartRendererKey` after expanding shorthand and resolving the encoding. Registration cannot add a new mark to the spec grammar. Unknown keys and nonfunction renderers throw a `TypeError` at registration. `getChartRenderer(key)` accepts any string and returns the active `ChartRenderer` or `undefined`.
+
+| Authored mark or configuration | Renderer key |
+| --- | --- |
+| Horizontal `bar` | `bar` |
+| Vertical `bar` with nominal, ordinal or temporal x and quantitative y | `bar:vertical` |
+| `histogram` or binned `bar` with quantitative x and y and an x2 channel | `bar:binned` |
+| `bar` with `mirror: true` | `bar-mirror` |
+| `arc` with a positive `innerRadius` | `arc:donut` |
+| Other `arc` | `arc` |
+| `area` or `density` | `area` |
+| `beeswarm`, `calendar`, `circle`, `errorbar`, `line`, `lollipop`, `parliament`, `point`, `range`, `rect`, `rule`, `text`, `tick`, `waffle` | Same as the mark name |
+
+The registry rejects `histogram` and `density` as keys. Overriding `bar:binned` also affects bars with quantitative x, x2 and quantitative y. Ordinal bins use `bar:vertical`. Overriding `area` also affects ordinary areas.
+
+The latest active registration for each key wins. Each call returns its own disposer, even when you register the same function twice. Calling the disposer again is safe. Removing the current override reveals the previous active renderer or the built-in. For example, to recolor vertical bars during a local export, capture the current renderer before registering the override.
 
 ```typescript
-import { registerChartRenderer, getChartRenderer, clearRenderers } from '@opendata-ai/openchart-engine';
+import { compileChart, getChartRenderer, registerChartRenderer } from '@opendata-ai/openchart-engine';
 
-registerChartRenderer('custom', myCustomRenderer);
+const draw = getChartRenderer('bar:vertical');
+if (!draw) throw new Error('Missing vertical bar renderer');
+const dispose = registerChartRenderer('bar:vertical', (...args) =>
+  draw(...args).map(mark => mark.type === 'rect' ? { ...mark, fill: '#005588' } : mark),
+);
+try {
+  const layout = compileChart(chartSpec, { width: 600, height: 400 });
+  // Use layout.marks here.
+} finally {
+  dispose();
+}
 ```
+
+Registrations live until disposed or cleared. The deprecated `clearRenderers()` removes every override in the current engine module instance and leaves built-ins intact. Prefer disposing only your own registration. All callers sharing that instance see the same overrides, so never register per-request renderers during server-side rendering. Concurrent requests could use each other's renderers.
 
 ## Re-exports
 

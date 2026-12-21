@@ -36,7 +36,7 @@ import {
   isBinnedBarEncoding,
   resolveRendererKey,
 } from '../charts/post-process';
-import { getChartRenderer } from '../charts/registry';
+import { requireChartRenderer } from '../charts/registry';
 import { collectContrastWarnings, seriesIdentificationWarnings } from '../compiler/a11y-warnings';
 import { resolveMarkRenderMode } from '../compiler/mark-render-mode';
 import type { NormalizedChartSpec } from '../compiler/types';
@@ -83,7 +83,10 @@ import { applyThemeScheme } from './theme-scheme';
 import { resolveCompileTheme } from './theme-sources';
 import { resolveYouDrawIt } from './you-draw-it';
 
-/** Internal passes use options validated at the public authored boundary. */
+/**
+ * Compile an internal spec with options validated at the public authored boundary.
+ * @throws Error if the engine has no renderer for the selected key.
+ */
 export function compileChartInternal(
   spec: unknown,
   optionsInput: InternalCompileOptions,
@@ -97,7 +100,10 @@ export function compileChartInternal(
   );
 }
 
-/** Lay out an already transformed, breakpoint-specific chart without replaying its transforms. */
+/**
+ * Lay out an already transformed, breakpoint-specific chart without replaying its transforms.
+ * @throws Error if the engine has no renderer for the selected key.
+ */
 export function compilePreparedChart(
   spec: unknown,
   optionsInput: InternalCompileOptions,
@@ -768,26 +774,23 @@ function computeChartMarks(
   options: InternalCompileOptions,
   valueLabelPlan?: BarLabelPlan,
 ): { marks: Mark[]; markRenderMode: ReturnType<typeof resolveMarkRenderMode> } {
-  // Get chart renderer and compute marks (using filtered data).
   const rendererKey = resolveRendererKey(
     renderSpec.markType,
     renderSpec.encoding,
     renderSpec.markDef,
   );
-  const renderer = getChartRenderer(rendererKey);
+  const renderer = requireChartRenderer(rendererKey);
   const markWarnings: string[] = [];
-  const marks: Mark[] = renderer
-    ? renderer(
-        { ...renderSpec, markWarnings },
-        scales,
-        chartArea,
-        strategy,
-        theme,
-        options.width,
-        valueLabelPlan,
-        options.measureText,
-      )
-    : [];
+  const marks = renderer(
+    { ...renderSpec, markWarnings },
+    scales,
+    chartArea,
+    strategy,
+    theme,
+    options.width,
+    valueLabelPlan,
+    options.measureText,
+  );
 
   const metadataWarnings: string[] = [];
   attachMarkMetadata(

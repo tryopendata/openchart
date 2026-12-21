@@ -51,6 +51,7 @@ export {
 
 export type {
   ChartRenderer,
+  ChartRendererKey,
   CompiledGraphEdge,
   CompiledGraphNode,
   CompileResult,

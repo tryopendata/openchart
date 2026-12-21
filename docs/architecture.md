@@ -177,14 +177,14 @@ React, Vue, and Svelte all wrap the same vanilla adapter. The framework packages
 
 ## Chart registry pattern
 
-Chart modules export their renderers; `engine/src/charts/builtin.ts` collects them in the `builtinRenderers` map and does nothing else. `engine/src/charts/registry.ts` installs that map the first time `getChartRenderer()` is called, so importing the engine runs no registration code and a consumer who never compiles a chart can tree-shake the chart renderers away. A renderer registered before the first lookup is kept. Tests call `registerBuiltinRenderers()` to restore built-ins after `clearRenderers()`.
+The compiler selects a renderer key after expanding shorthand. `engine/src/charts/builtin.ts` lists the immutable defaults. `registry.ts` looks up the newest live override first. Each registration returns a disposer for that call alone. Clearing overrides leaves every built-in available. An unknown key from the compiler is an invariant failure. The registry belongs to the engine module instance, so avoid per-request overrides in a shared server process. See the [dispatch table](../packages/engine/README.md).
 
 ```mermaid
 graph TB
   C["bar, line, scatter and other chart modules"] -->|"export renderers"| B["charts/builtin.ts"]
   B -->|"builtinRenderers"| E[Registry Map]
 
-  F["compileChart()"] -->|"getChartRenderer(type), installs built-ins on first call"| E
+  F["compileChart()"] -->|"requireChartRenderer(key)"| E
 
   style E fill:#4a6fa5,color:#fff
 ```

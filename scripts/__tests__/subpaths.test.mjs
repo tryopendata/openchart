@@ -28,10 +28,10 @@ test('shared placement and camera geometry stay on internal entries', async () =
 
 test('a registered mark renderer also paints detached exports', t => {
   const builtin = engine.getChartRenderer('bar');
-  t.after(() => engine.registerChartRenderer('bar', builtin));
   assert.doesNotMatch(renderStaticSVG(spec, size), /#ee3300/);
-  engine.registerChartRenderer('bar', (...args) =>
+  const dispose = engine.registerChartRenderer('bar', (...args) =>
     builtin(...args).map(mark => ({ ...mark, fill: '#ee3300' })),
   );
+  t.after(dispose);
   assert.match(renderStaticSVG(spec, size), /fill="#ee3300"/);
 });
