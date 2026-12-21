@@ -136,7 +136,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderStaticSVG',
-    maxBytes: kB(1051),
+    maxBytes: kB(1052),
     forbid: [
       ...HOST_ONLY,
       'loadStaticFonts',
@@ -170,7 +170,7 @@ const IMPORT_BUDGETS = [
   vanilla('createChart', kB(915), NON_CHART_VALIDATORS),
   wrapper('react', 'Sankey', kB(260), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(241), [...CHART_ONLY, ...allBut('table')]),
-  wrapper('react', 'Chart', kB(967), NON_CHART_VALIDATORS),
+  wrapper('react', 'Chart', kB(968), NON_CHART_VALIDATORS),
   wrapper('vue', 'Sankey', kB(260), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('vue', 'Chart', kB(968), NON_CHART_VALIDATORS),
   wrapper('svelte', 'Chart', kB(966), NON_CHART_VALIDATORS),

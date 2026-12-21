@@ -129,8 +129,8 @@ describe('automatic callout motion', () => {
     expect(path).toMatchObject({
       style: 'curve',
       from: { x: 186, y: expect.closeTo(48.45) },
-      control: { x: expect.closeTo(276.213621, 6), y: expect.closeTo(48.45) },
-      to: { x: expect.closeTo(298.036507, 6), y: expect.closeTo(52.214364, 6) },
+      control: { x: expect.closeTo(281.897664, 6), y: expect.closeTo(48.45) },
+      to: { x: expect.closeTo(300.514975, 6), y: expect.closeTo(48.988798, 6) },
     });
   });
 });

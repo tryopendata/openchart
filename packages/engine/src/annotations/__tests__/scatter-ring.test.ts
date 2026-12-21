@@ -181,3 +181,25 @@ it('keeps the whole automatic arc clear of a bubble and omits a too-short remain
   expect(short.dot).toEqual(note.dot);
   expect(short.label!.connector).toBeUndefined();
 });
+
+it('keeps the bubble leader continuous when a drag crosses the marker clearance', () => {
+  const spec = {
+    ...scatter,
+    mark: { type: 'point' as const, size: 12 },
+    annotations: [{ ...callout, offset: { dx: 38, dy: -14.7 } }],
+  };
+  const layout = compileChart(spec, size);
+  const context = createAnnotationEditContext(layout, spec);
+  const ref = elementRef.annotation(0);
+  const start = layout.annotations[0].label!.connector!;
+  const at = (distance: number) =>
+    previewConnectorOffset(context, ref, 'to', {
+      dx: 0,
+      dy: start.from.y + distance - start.endpoint!.y,
+    }).label!.connector!;
+  const before = at(19.249);
+  const after = at(19.251);
+  expect(before.style).toBe('curve');
+  expect(after.style).toBe('curve');
+  expect(Math.hypot(before.to.x - after.to.x, before.to.y - after.to.y)).toBeLessThan(0.4);
+});

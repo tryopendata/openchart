@@ -340,11 +340,10 @@ export function pullBackConnector(
     : undefined;
   // The automatic right-angle control can be inside the marker clearance.
   // Pulling past it would reverse the tangent and send the arc through the ring.
-  if (
-    curve?.control &&
-    Math.hypot(endpoint.x - curve.control.x, endpoint.y - curve.control.y) < gap
-  )
-    return trimLeaderArc(from, curve.control, endpoint, gap);
+  if (curve?.control) {
+    const tail = Math.hypot(endpoint.x - curve.control.x, endpoint.y - curve.control.y);
+    if (tail < gap) return trimLeaderArc(from, curve.control, endpoint, gap, tail);
+  }
   const pullback = (origin: { x: number; y: number }) => {
     const dx = endpoint.x - origin.x;
     const dy = endpoint.y - origin.y;
@@ -375,8 +374,15 @@ function connectorPointAt(
 }
 
 /** Both coordinates of an automatic arc approach the marker monotonically. */
-function trimLeaderArc(from: Point, control: Point, endpoint: Point, gap: number) {
-  const arc = { from, control, to: endpoint, style: 'curve' as const };
+function trimLeaderArc(from: Point, control: Point, endpoint: Point, gap: number, tail: number) {
+  // At tail === gap the ordinary pullback ends at the control. Taper the
+  // remaining bend to that same point so dragging through the boundary is continuous.
+  const fraction = 1 - tail / gap;
+  const to = {
+    x: control.x + fraction * (endpoint.x - control.x),
+    y: control.y + fraction * (endpoint.y - control.y),
+  };
+  const arc = { from, control, to, style: 'curve' as const };
   let lo = 0;
   let hi = 1;
   for (let step = 0; step < 40; step++) {
