@@ -33,7 +33,7 @@ import {
   computeMarkObstacles,
   resolveRendererKey,
 } from '../charts/post-process';
-import { getChartRenderer } from '../charts/registry';
+import { requireChartRenderer } from '../charts/registry';
 import { groupByField } from '../charts/utils';
 import { collectContrastWarnings } from '../compiler/a11y-warnings';
 import { resolveMarkRenderMode } from '../compiler/mark-render-mode';
@@ -67,6 +67,10 @@ import { emitSpecWarnings } from './spec-sugar';
 /** Re-solves allowed while growing a short grid to its panel minimum. */
 const MAX_GROWTH_PASSES = 3;
 
+/**
+ * Lay out the facet grid and draw each panel using its resolved scales.
+ * @throws Error if the engine has no renderer for the selected panel key.
+ */
 export function compileFaceted(
   chartSpec: NormalizedChartSpec,
   renderSpec: NormalizedChartSpec,
@@ -308,7 +312,7 @@ export function compileFaceted(
     panelEncoding as Encoding,
     renderSpec.markDef,
   );
-  const renderer = getChartRenderer(rendererKey);
+  const renderer = requireChartRenderer(rendererKey);
 
   const allMarks: Mark[] = [];
   const panelLayouts: FacetPanelLayout[] = [];
@@ -434,18 +438,16 @@ export function compileFaceted(
     }
 
     // Compute marks for this panel
-    const panelMarks: Mark[] = renderer
-      ? renderer(
-          panelSpecWithDomains,
-          panelScales,
-          gridPanel.area,
-          strategy,
-          theme,
-          gridPanel.area.width,
-          grid.valueLabelPlan,
-          options.measureText,
-        )
-      : [];
+    const panelMarks = renderer(
+      panelSpecWithDomains,
+      panelScales,
+      gridPanel.area,
+      strategy,
+      theme,
+      gridPanel.area.width,
+      grid.valueLabelPlan,
+      options.measureText,
+    );
 
     attachMarkMetadata(
       panelMarks,
