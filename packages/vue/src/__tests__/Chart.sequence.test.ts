@@ -3,7 +3,7 @@
  * useChart composable, restyles that keep the active step, and diagnostics routed through
  * Visualization.
  */
-import type { ChartSpec, SequenceDiagnostic } from '@opendata-ai/openchart-core';
+import type { ChartSpec, SequenceDiagnostic, TableSpec } from '@opendata-ai/openchart-core';
 import type { ChartInstance } from '@opendata-ai/openchart-vanilla';
 import { chartSequence } from '@opendata-ai/openchart-vanilla/sequence';
 import { flushPromises, mount } from '@vue/test-utils';
@@ -128,7 +128,20 @@ it.each([
     attached.goTo('zoom');
     expect(host.textContent).toContain('April low');
 
-    await change(hook ? { renderer: 'svg' } : { selectionColor: '#336699' });
+    // A renderer change must check the companion before disposing the player.
+    problems.length = 0;
+    const proposal = { ...rates(), chrome: { title: 'New base' } };
+    const invalid = () => chartSequence({ ...sequence(), version: 2 });
+    await change({ renderer: 'svg', spec: proposal, sequence: invalid() });
+    await change({ sequence: invalid() });
+    expect(problems).toEqual([
+      expect.objectContaining({ code: 'invalid-sequence', path: 'version' }),
+    ]);
+    expect(host.querySelector('.oc-title')?.textContent).toBe('Revised rates');
+    expect(host.textContent).toContain('April low');
+    expect(attached.goTo('return').ok).toBe(true);
+    await change({ sequence: binding });
+    expect(host.querySelector('.oc-title')?.textContent).toBe('New base');
     expect(attached.play()).toMatchObject({ ok: false, diagnostics: [{ code: 'disposed' }] });
     current = chart().sequence!;
     current.goTo('zoom');
@@ -310,4 +323,25 @@ it('reports the original path of a rejected sequence and mounts the base chart',
   } finally {
     view.unmount();
   }
+});
+
+it('keeps the pending sequence when Visualization refuses a switch without a companion', async () => {
+  const spec = rates();
+  const binding = chartSequence(sequence());
+  const invalid = { type: 'table', data: null } as unknown as TableSpec;
+  const reports: unknown[] = [];
+  const view = mount(Visualization, {
+    props: { spec, sequence: binding },
+    attachTo: document.body,
+    global: { config: { errorHandler: (error) => reports.push(error) } },
+  });
+  onTestFinished(() => view.unmount());
+  const clip = () => view.element.querySelector('[data-oc-plot-clip]')?.getAttribute('width');
+  expect(clip()).toBe('0');
+  await view.setProps({ spec: invalid, sequence: undefined });
+  await view.setProps({ darkMode: 'force' });
+  expect(reports).toEqual([expect.objectContaining({ message: expect.stringContaining('/data') })]);
+  expect(clip()).toBe('0');
+  await view.setProps({ spec });
+  expect(clip()).toBeUndefined();
 });

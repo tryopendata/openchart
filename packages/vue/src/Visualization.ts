@@ -143,6 +143,7 @@ export const Visualization = /* @__PURE__ */ defineComponent({
     const shown = shallowRef({
       family: familyOf(props.spec),
       spec: props.spec,
+      sequence: props.sequence,
       theme: props.theme,
       darkMode: props.darkMode,
     });
@@ -151,8 +152,8 @@ export const Visualization = /* @__PURE__ */ defineComponent({
 
     // Deep, so an edit made in place to a refused draft or its theme is checked again.
     watch(
-      [() => props.spec, () => props.theme, () => props.darkMode],
-      ([spec, theme, darkMode]) => {
+      [() => props.spec, () => props.theme, () => props.darkMode, () => props.sequence],
+      ([spec, theme, darkMode, sequence]) => {
         const family = familyOf(spec);
         const look = { theme, darkMode };
         if (family !== shown.value.family) {
@@ -172,7 +173,7 @@ export const Visualization = /* @__PURE__ */ defineComponent({
           }
         }
         held = undefined;
-        shown.value = { family, spec, ...look };
+        shown.value = { family, spec, sequence, ...look };
       },
       { deep: true },
     );
@@ -192,7 +193,7 @@ export const Visualization = /* @__PURE__ */ defineComponent({
       return h(Chart, {
         ...shared,
         spec: spec as ChartProps['spec'],
-        sequence: props.sequence,
+        sequence: shown.value.sequence,
         onSequenceDiagnostic: props.onSequenceDiagnostic,
       });
     };

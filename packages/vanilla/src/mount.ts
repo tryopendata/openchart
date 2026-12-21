@@ -29,6 +29,8 @@ import type { SequenceTarget } from '@opendata-ai/openchart-engine';
 import { resolveLayerTheme } from '@opendata-ai/openchart-engine';
 import { assertChartInput } from '@opendata-ai/openchart-engine/internal';
 import { cancelAnimations, computeAnimationDuration } from './animation';
+import { samePlainData, snapshotPlainData } from './binding/plain-data';
+import { checkReplacement, type ReplacementCheck } from './binding/types';
 import { type SequenceBinding, sequenceKey } from './sequence/bridge';
 import {
   type Appearance,
@@ -173,6 +175,28 @@ export function createChart<TData extends DataRow = DataRow>(
 ): ChartInstance {
   if (!spec || typeof spec !== 'object') assertChartInput(spec);
   let currentSpec: ChartInput | LayerInput = spec;
+  function capture(look: AppearanceCandidate) {
+    const copies = new WeakMap<object, unknown>();
+    const saved = snapshotPlainData({ source: look.source, spec: look.spec }, copies);
+    return { copies, data: look.source.data, look: { ...look, ...saved } };
+  }
+
+  function inspectionSpec(source: ChartInput | LayerInput) {
+    // Readers use the array to identify a revision and individual rows to
+    // distinguish identical observations. Reuse them only while unchanged.
+    return input.data && source.data !== input.data && samePlainData(input.data, source.data)
+      ? { ...source, data: input.data }
+      : source;
+  }
+
+  function detachEditedRows() {
+    if (!input.data || samePlainData(input.data, currentSpec.data)) return;
+    // Reuse the row copies from acceptance even for marks that still reference
+    // the caller's rows. Do not render or cancel interactions on a refusal.
+    currentLayout = snapshotPlainData(currentLayout, input.copies);
+    input.data = undefined;
+  }
+
   let interaction = resolveInteractionMode(options);
   let selectable = interaction !== 'read';
   let editing = interaction === 'edit';
@@ -307,6 +331,7 @@ export function createChart<TData extends DataRow = DataRow>(
     ),
     options?.sequence,
   );
+  let input = capture(accepted);
   let reportedSample: HostSample | undefined;
   /** The explicit options the next action applies: a queued restyle wins over the committed one. */
   const effectiveStyle = () => (pendingAppearance ?? accepted).options;
@@ -364,19 +389,22 @@ export function createChart<TData extends DataRow = DataRow>(
     runtime = true,
     stableNoteBand = reservesNoteBand(candidate),
     sizingOnly = false,
+    renderer = options?.renderer,
   ): ChartLayout {
+    const compiler = playback.compilerFor(look.spec);
+    const source = runtime && !compiler && !sizingOnly ? inspectionSpec(look.spec) : look.spec;
     return sizer.compile(
-      runtime ? visibility.apply(look.spec) : look.spec,
+      runtime ? visibility.apply(source) : source,
       {
         ...look.compile,
-        renderer: options?.renderer,
+        renderer,
         watermark: options?.watermark,
         // The accepted plan reports chart warnings once, after sizing has converged.
         onWarn: sizingOnly ? () => {} : options?.onWarn,
         onDiagnostic: sizingOnly ? () => {} : options?.onDiagnostic,
         stableNoteBand,
       },
-      playback.compilerFor(look.spec),
+      compiler,
     );
   }
 
@@ -980,18 +1008,26 @@ export function createChart<TData extends DataRow = DataRow>(
     }
     const binding = updateOpts?.sequence;
     const bound = binding !== null && (!!sequenceMode || binding !== undefined);
+    const draft = layoutOnly ? undefined : capture(look);
+    // Ordinary marks expose the authored rows for inspection. A sequence or
+    // playback also retains its compiled plan, so build it on private rows.
+    const candidate = draft && (bound || isPlaybackSpec(newSpec)) ? draft.look : look;
     let nextLayout: ChartLayout;
     try {
-      nextLayout = compile(newSpec, look, layoutOnly, reservesNoteBand(newSpec), bound);
+      nextLayout = compile(newSpec, candidate, layoutOnly, reservesNoteBand(newSpec), bound);
     } catch (cause) {
+      if (!layoutOnly) detachEditedRows();
       if (!bound || !layoutOnly) throw cause;
       sequence.suspend(cause);
       return null;
     }
     const commit = bound
-      ? sequence.stage(look.spec, sizer.options, binding, layoutOnly, look.notes)
+      ? sequence.stage(candidate.spec, sizer.options, binding, layoutOnly, candidate.notes)
       : undefined;
-    if (commit === null) return false;
+    if (commit === null) {
+      detachEditedRows();
+      return false;
+    }
     pendingAppearance = undefined;
     pendingHighlight = undefined;
     cancelDrag();
@@ -1000,7 +1036,8 @@ export function createChart<TData extends DataRow = DataRow>(
     const prevLayout = currentLayout;
     const entranceWasRunning = entrance.playing;
     const settledAnnotations = edits.takeSettled(prevLayout, layoutOnly);
-    accepted = look;
+    if (draft) input = draft;
+    accepted = draft?.look ?? look;
     if (!layoutOnly) hostSubscription?.rebind();
     // Capture only after compilation succeeds, before render() cancels the
     // current motion. A rejected edit must not leave geometry for a later update.
@@ -1009,7 +1046,7 @@ export function createChart<TData extends DataRow = DataRow>(
       editRevision = updateOpts.revision;
       edits.setRevision(editRevision);
     }
-    currentSpec = newSpec;
+    currentSpec = accepted.source;
     if (!layoutOnly) {
       visibility.clear();
     }
@@ -1289,6 +1326,7 @@ export function createChart<TData extends DataRow = DataRow>(
     container.classList.remove('oc-root');
   }
 
+  if (options?.sequence !== undefined || isPlaybackSpec(currentSpec)) accepted = input.look;
   // Validate the base first. A refused companion leaves an ordinary chart.
   if (options?.sequence !== undefined) {
     compile(currentSpec, accepted, false, undefined, true);
@@ -1302,6 +1340,8 @@ export function createChart<TData extends DataRow = DataRow>(
     if (attach) attach();
     else render(false, undefined, true);
   } else render();
+  accepted = input.look;
+  currentSpec = accepted.source;
   mounted = true;
 
   // Subscribe only once the chart exists. Deliveries arrive after the document batches its
@@ -1319,7 +1359,16 @@ export function createChart<TData extends DataRow = DataRow>(
     });
   }
 
-  const instance: ChartInstance = {
+  const instance: ChartInstance &
+    ReplacementCheck<ChartInput | LayerInput, UpdateOptions, MountOptions> = {
+    [checkReplacement]({ spec, appearance, structure, cues }) {
+      if (cues.sequence == null) return true;
+      // Stage at the proposed renderer and measured size, without committing
+      // the candidate or interrupting the current playhead.
+      const look = sample(appearance, spec, cues.sequence);
+      compile(spec, look, false, undefined, true, structure?.renderer ?? 'auto');
+      return sequence.stage(look.spec, sizer.options, cues.sequence, false, look.notes) !== null;
+    },
     get sequence() {
       return sequence.session?.controller ?? null;
     },
@@ -1386,7 +1435,7 @@ export function createChart<TData extends DataRow = DataRow>(
   unregisterReaderHost = registerReaderHost(instance, {
     sequenceMode: () => sequenceMode,
     isEditing: () => selectable || edits.isTextEditing,
-    getSpec: () => currentSpec,
+    getSpec: () => inspectionSpec(currentSpec),
     suspendNavigation() {
       readerOwnsNavigation = true;
       disposeNavigation?.();
