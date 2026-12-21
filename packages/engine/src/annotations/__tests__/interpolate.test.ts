@@ -153,3 +153,31 @@ it('keeps a single-line callout attached throughout a vertical tween', () => {
     from: { x: expect.closeTo(label.x - 6), y: expect.closeTo(label.y - 0.35 * 13) },
   });
 });
+
+it('moves the ink without jumping when an event flips sides', () => {
+  const event = (x: number, anchor: 'start' | 'end'): ResolvedAnnotation => {
+    const bounds = { x, y: 20, width: 100, height: 15.6 };
+    return {
+      type: 'refline',
+      bounds,
+      label: {
+        text: 'Policy change',
+        x: anchor === 'end' ? x + 100 : x,
+        y: 32,
+        bounds,
+        visible: true,
+        style: { fontSize: 12, textAnchor: anchor },
+      },
+    };
+  };
+  const before = event(506, 'start');
+  const after = event(600, 'end');
+  for (const [t, left] of [
+    [0, 506],
+    [0.5, 553],
+    [1, 600],
+  ]) {
+    const sample = interpolateAnnotationGeometry(before, after, t);
+    expect(sample).toEqual(event(left, 'end'));
+  }
+});

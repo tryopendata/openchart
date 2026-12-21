@@ -204,3 +204,45 @@ it('reattaches an automatically mirrored callout at its new right edge', () => {
     },
   });
 });
+
+it.each(['line', 'area'] as const)('leaves an open ring across a gap in a %s series', (mark) => {
+  const spec: ChartSpec = {
+    mark,
+    data: [1, 1, null, 1, 1].map((value, i) => ({ date: `202${i}-01-01`, value })),
+    encoding: {
+      x: { field: 'date', type: 'temporal' },
+      y: { field: 'value', type: 'quantitative' },
+    },
+    annotations: [{ type: 'text', x: '2022-01-01', y: 1, text: 'Missing observation' }],
+  };
+  const { annotations } = compileChart(spec, { width: 700, height: 440 });
+  expect(annotations[0].dot).toMatchObject({
+    fill: '#ffffff',
+    stroke: '#85858a',
+    strokeWidth: 1.5,
+    radius: 4,
+  });
+});
+
+it('matches the painted step rather than a diagonal between its observations', () => {
+  const spec: ChartSpec = {
+    mark: { type: 'line', interpolate: 'step' },
+    data: [
+      { date: '2020-01-01', value: 2 },
+      { date: '2020-01-11', value: 8 },
+    ],
+    encoding: {
+      x: { field: 'date', type: 'temporal' },
+      y: { field: 'value', type: 'quantitative' },
+    },
+    annotations: [{ type: 'text', x: '2020-01-03', y: 2, text: 'Before the increase' }],
+  };
+  const { annotations, marks } = compileChart(spec, { width: 700, height: 440 });
+  const line = marks.find((m) => m.type === 'line')!;
+  expect(annotations[0].dot).toMatchObject({
+    fill: line.stroke,
+    stroke: '#ffffff',
+    strokeWidth: 2,
+    radius: 4,
+  });
+});
