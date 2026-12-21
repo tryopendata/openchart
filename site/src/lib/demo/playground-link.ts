@@ -11,6 +11,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import type { VizSpec } from "@opendata-ai/openchart-core";
+import { encodeSpecPayload } from "../../scripts/playground/link-codec";
+import { shareState } from "../../scripts/playground/share-url";
 import { repoDocsDir, repoPages } from "../repo-docs";
 import { fenceDemoId } from "./dom-id";
 
@@ -57,6 +59,14 @@ export function playgroundHref(input: {
   const theme = input.pageTheme ? "&theme=site" : "";
   const renderer = input.renderer === "canvas" ? "&renderer=canvas" : "";
   return `${PLAYGROUND_PATH}?src=${src}${theme}${renderer}`;
+}
+
+/** Standalone code examples have no registry entry. Use the playground's own share format. */
+export async function exampleHref(spec: VizSpec): Promise<string | undefined> {
+  const text = playgroundSpecText(spec);
+  if (!fitsPlaygroundFile(text)) return undefined;
+  const share = shareState(await encodeSpecPayload(text));
+  return share.kind === "link" ? PLAYGROUND_PATH + share.hash : undefined;
 }
 
 /**

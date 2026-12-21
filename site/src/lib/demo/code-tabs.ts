@@ -16,6 +16,7 @@
  * Copy is pressed. The block carries its own token color stylesheet.
  */
 import type { VizSpec } from "@opendata-ai/openchart-core";
+import { playgroundLinkHtml } from "../../components/demo/Link";
 import type { DemoMountOptions } from "../../demos/types";
 import { escapeElementText, escapeHtml } from "./escape-html";
 import {
@@ -115,13 +116,8 @@ function toolbarRow(codeId: string, playgroundHref: string | undefined): string 
   const toggle = `<button type="button" class="demo-toggle" ${DEMO_ATTR.toggle} aria-expanded="false" aria-controls="${codeId}" hidden>Code</button>`;
   const copy = `<button type="button" class="copy-button" ${DEMO_ATTR.copy} hidden>Copy</button>`;
   const status = `<span class="sr-only" role="status" aria-live="polite" ${DEMO_ATTR.copyStatus}></span>`;
-  return `<div class="demo-toolbar-row">${toggle}${playgroundLink(playgroundHref)}${copy}${status}</div>`;
-}
-
-/** The "Open in playground" link, or nothing without an href; demo.css sets it beside Copy. */
-function playgroundLink(href: string | undefined): string {
-  if (href === undefined) return "";
-  return `<a class="demo-playground-link" href="${escapeHtml(href)}" ${DEMO_ATTR.playgroundLink} ${NO_INDEX}>Open in playground</a>`;
+  const link = playgroundHref ? playgroundLinkHtml(playgroundHref) : "";
+  return `<div class="demo-toolbar-row">${toggle}${link}${copy}${status}</div>`;
 }
 
 /**

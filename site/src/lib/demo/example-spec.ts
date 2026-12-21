@@ -1,3 +1,4 @@
+/** Reads a single complete chart literal from a documentation example without executing it. */
 import type { VizSpec } from "@opendata-ai/openchart-core";
 import ts from "typescript";
 import { collectSpecProblems } from "./validate";

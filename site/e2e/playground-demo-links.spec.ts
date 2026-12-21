@@ -20,6 +20,29 @@ async function firstLiveDemo(page: Page) {
   return demo;
 }
 
+async function openExample(page: Page, link: Locator) {
+  const popup = page.waitForEvent("popup");
+  await link.click();
+  const playground = await popup;
+  await playground.waitForLoadState("domcontentloaded");
+  expect(await playground.evaluate(() => window.opener === null)).toBe(true);
+  return playground;
+}
+
+test("a standalone example opens its chart without leaving Getting started", async ({ page }) => {
+  const path = "/docs/get-started/getting-started/";
+  await page.goto(path);
+  const frame = page.locator(".code-frame").filter({ hasText: "Language popularity" });
+  const link = frame.getByRole("link", { name: "Open in playground" });
+  await expect(link).toHaveAttribute("target", "_blank");
+  const playground = await openExample(page, link);
+  await expect(playground.locator("[data-playground-stage]")).toContainText("Language popularity");
+  await expect(playground.locator("[data-playground-stage]")).toContainText("Python");
+  await expect(page).toHaveURL(path);
+  await expect(frame.locator("code")).toContainText("const spec");
+  await playground.close();
+});
+
 test("Open in playground on a catalog demo opens the same chart with the site theme", async ({
   page,
 }) => {
@@ -38,16 +61,18 @@ test("Open in playground on a catalog demo opens the same chart with the site th
     "href",
     `/playground/?src=/playground/specs/${id}.json&theme=site`,
   );
-  await link.click();
-
-  await expect(page).toHaveURL(/\/playground\//);
-  const stage = page.locator("[data-playground-stage]");
+  await expect(link).toHaveAttribute("target", "_blank");
+  const playground = await openExample(page, link);
+  await expect(page).toHaveURL(CATALOG_PAGE);
+  await expect(playground).toHaveURL(/\/playground\//);
+  const stage = playground.locator("[data-playground-stage]");
   await expect(marks(stage)).toHaveCount(markCount);
   const host = new URL(page.url()).host;
-  await expect(page.locator("[data-playground-source]")).toHaveText(`Loaded from ${host}`);
-  const theme = page.locator('button[data-action="theme"]');
+  await expect(playground.locator("[data-playground-source]")).toHaveText(`Loaded from ${host}`);
+  const theme = playground.locator('button[data-action="theme"]');
   await expect(theme).toHaveAttribute("aria-pressed", "true");
   await expect(theme).toContainText("Site");
+  await playground.close();
 });
 
 test("every figure's spec file is served as JSON", async ({ page, request }) => {

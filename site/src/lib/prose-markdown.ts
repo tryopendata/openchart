@@ -6,6 +6,11 @@
  */
 import type { SatteriProcessorOptions } from "@astrojs/markdown-satteri";
 import type { ShikiConfig } from "astro";
+import { playgroundLinkHtml } from "../components/demo/Link";
+import { isBlogPostFile } from "./demo/blog-figure";
+import { exampleSpec } from "./demo/example-spec";
+import { exampleHref } from "./demo/playground-link";
+import { htmlNode } from "./html-node";
 
 type HastPlugin = Extract<
   NonNullable<SatteriProcessorOptions["hastPlugins"]>[number],
@@ -94,11 +99,18 @@ export const codeFrames = {
   name: "code-frames",
   element: {
     filter: ["pre"],
-    visit(node) {
+    async visit(node, ctx) {
       // Set by codeTitle below; Shiki's hast keeps the attribute name as written.
       const title = node.properties["data-title"];
       const caption = typeof title === "string" ? [element("figcaption", {}, [text(title)])] : [];
-      return element("figure", { className: ["code-frame"] }, [...caption, node]);
+      const language = node.properties.dataLanguage;
+      const spec =
+        typeof language === "string" && !isBlogPostFile(ctx.fileURL)
+          ? exampleSpec(language, ctx.textContent(node))
+          : undefined;
+      const href = spec && (await exampleHref(spec));
+      const link = href ? [htmlNode(playgroundLinkHtml(href), ctx.sourceFormat)] : [];
+      return element("figure", { className: ["code-frame"] }, [...caption, ...link, node]);
     },
   },
 } satisfies HastPlugin;

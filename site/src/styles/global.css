@@ -337,6 +337,11 @@ h1 {
   @apply border-line bg-panel text-ink-2 m-0 border-b px-4 py-2 font-mono text-xs;
 }
 
+/* Give a runnable example its own action row so Copy never obscures the source. */
+.code-frame > .demo-playground-link {
+  @apply border-line bg-panel m-0 flex h-9 items-center border-b px-4 pr-20 font-sans text-sm;
+}
+
 .code-frame pre {
   @apply m-0 rounded-none px-4 py-3.5 text-[13.5px] leading-relaxed;
 }
@@ -352,6 +357,10 @@ h1 {
 /* On a prose code block it sits in the top right corner, in the title bar when there is one. */
 .code-frame > .copy-button {
   @apply bg-canvas absolute top-0 right-0 px-4;
+}
+
+.code-frame:has(> :where(.demo-playground-link)) > .copy-button {
+  @apply bg-panel h-[35px];
 }
 
 .code-frame:has(figcaption) > .copy-button {

@@ -170,6 +170,16 @@ describe("docs pages", () => {
     );
   });
 
+  it("opens the docs home spec in its own playground tab", () => {
+    const home = page("dist", "docs/index.html");
+    const link = home.querySelector("[data-docs-home-spec] a[data-playground-link]");
+    expect(link?.getAttribute("href")).toBe(
+      "/playground/?src=/playground/specs/docs-home/lead.json&theme=site",
+    );
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(link?.getAttribute("rel")?.split(" ")).toContain("noopener");
+  });
+
   it("lists every page on the docs home", () => {
     const home = page("dist", "docs/index.html");
     for (const { id } of docs) {

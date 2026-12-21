@@ -6,6 +6,7 @@
 import { createSatteriMarkdownProcessor, satteriHeadingIdsPlugin } from "@astrojs/markdown-satteri";
 import { Window } from "happy-dom";
 import { describe, expect, it } from "vitest";
+import { decodeSpecPayload } from "../../scripts/playground/link-codec";
 import { docsHastPlugins, docsShikiTransformers } from "../markdown";
 import { DemoFenceError, fenceSharedFiles } from "./fence";
 
@@ -107,6 +108,30 @@ describe("the json demo fence", () => {
     expect(doc.querySelector(".demo[data-demo]")).toBeNull();
     expect(doc.querySelector("figure.code-frame pre")?.textContent).toContain('"mark"');
   });
+
+  it.each([
+    ["json", JSON.stringify(BAR_SPEC)],
+    ["tsx", `const spec = ${JSON.stringify(BAR_SPEC)} as const;`],
+  ])(
+    "links a complete %s example to its editable spec and leaves the code intact",
+    async (lang, body) => {
+      const { doc } = await render(
+        [fence(`${lang} title="Orders"`, body), fence("json", '{"mark":"bar"}')].join("\n"),
+      );
+      const frame = doc.querySelector("figure.code-frame");
+      const link = frame?.querySelector("a[data-playground-link]");
+      expect(link?.getAttribute("target")).toBe("_blank");
+      expect(link?.getAttribute("rel")?.split(" ")).toContain("noopener");
+      const href = link?.getAttribute("href") ?? "";
+      expect(href).toMatch(/^\/playground\/#spec=/);
+      expect(JSON.parse(await decodeSpecPayload(href.split("#spec=")[1] ?? ""))).toEqual(BAR_SPEC);
+      expect(frame?.querySelector("figcaption")?.textContent).toBe("Orders");
+      expect(frame?.querySelector("code")?.textContent?.trim()).toBe(body);
+      const partial = frame?.nextElementSibling;
+      expect(partial?.querySelector("code")?.textContent?.trim()).toBe('{"mark":"bar"}');
+      expect(partial?.querySelector("a")).toBeNull();
+    },
+  );
 
   it("ignores the word demo and height= inside quoted values of a plain json fence", async () => {
     const { doc } = await render(fence('json title="A demo config height=9"', '{"not":"a spec"}'));

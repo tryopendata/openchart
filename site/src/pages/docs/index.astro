@@ -10,6 +10,7 @@
  * wires the spec panel's Copy button, so the page takes no island or script of its own.
  */
 import Demo from "../../components/demo/Demo.astro";
+import { Link } from "../../components/demo/Link";
 import {
   areaSummaries,
   blockGlosses,
@@ -24,6 +25,7 @@ import { DOCS_HOME, site, type VisualizationSectionId } from "../../config";
 import { getDemo } from "../../demos/registry";
 import BaseLayout from "../../layouts/BaseLayout.astro";
 import { allPages } from "../../lib/collection";
+import { playgroundHref } from "../../lib/demo/playground-link";
 import { pageSharedHashes } from "../../lib/demo/shared-values";
 import { docsAreasNav } from "../../lib/docs";
 import type { AreaId, NavArea, NavSection } from "../../lib/docs-types";
@@ -87,6 +89,7 @@ const cellChart = (section: string) => {
         <div class="docs-home-spec" data-docs-home-spec={LEAD_DEMO} data-pagefind-ignore>
           <div class="docs-home-spec-bar">
             <h2 class="docs-home-spec-name">The spec</h2>
+            <Link href={playgroundHref({ id: LEAD_DEMO, pageTheme: true })} />
             <button type="button" class="copy-button" hidden data-docs-home-copy>
               Copy
             </button>

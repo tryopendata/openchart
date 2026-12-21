@@ -20,6 +20,7 @@ import { docsHastPlugins, docsShikiTransformers } from "../markdown";
 import { repoDocsDir } from "../repo-docs";
 import { type DemoFigure, demoFigureHtml } from "./figure";
 import {
+  exampleHref,
   fenceSpecs,
   fenceSpecsIn,
   hasPlaygroundSpec,
@@ -154,6 +155,8 @@ describe("the figure's Open in playground link", () => {
     const figure = await renderFigure();
     const link = figure?.querySelector(".demo-toolbar-row a[data-playground-link]");
     expect(link?.textContent).toBe("Open in playground");
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(link?.getAttribute("rel")?.split(" ")).toContain("noopener");
     expect(link?.getAttribute("href")).toBe(
       "/playground/?src=/playground/specs/fixtures/bar.json&theme=site",
     );
@@ -199,13 +202,22 @@ describe("the figure's Open in playground link", () => {
   });
 });
 
+it("leaves a valid example as plain code when the payload exceeds the share limit", async () => {
+  const rows = Array.from({ length: 10000 }, (_, index) => ({
+    region: String(index),
+    orders: index,
+  }));
+  expect(await exampleHref({ ...fixtureBar.spec, data: rows })).toBeUndefined();
+});
+
 describe("a spec past the 5 MB limit", () => {
   const huge = {
     ...fixtureBar.spec,
     data: [{ label: "x".repeat(MAX_PLAYGROUND_SPEC_BYTES) }],
   } as VizSpec;
 
-  it("gets no file and no link", () => {
+  it("gets no file and no link", async () => {
+    expect(await exampleHref(huge)).toBeUndefined();
     const ids = playgroundSpecFiles([
       ["fixtures/huge", huge],
       ["fixtures/bar", fixtureBar.spec],

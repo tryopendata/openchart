@@ -67,6 +67,8 @@ Both maps are in `src/lib/repo-link-targets.ts`.
 
 Astro's default processor is Sätteri, which doesn't run remark or rehype plugins. The plugins in `src/lib/markdown.ts` use Sätteri's own API (`@astrojs/markdown-satteri`): objects with a tag `filter` and a `visit(node, ctx)` function. Shiki highlights code before hast plugins run and drops the fence's info string, so `codeTitle` (a Shiki transformer) copies `title="..."` onto the `<pre>` as `data-title`, and `codeFrames` turns it into a caption. `markdown.test.ts` renders through the same processor.
 
+The docs home and demo toolbars open their published specs in a new playground tab. For a standalone code block, `src/lib/demo/example-spec.ts` reads a complete JSON spec or a literal `const spec` without running the example. `codeFrames` links it with the playground's compressed share format and leaves fragments and oversized examples alone. All three use `src/components/demo/Link.tsx` at build time.
+
 Astro's content cache (`.astro-cache/`) keeps each entry's rendered HTML until the entry's own text changes, and a change to a plugin or to the demo figure markup doesn't invalidate it. After changing either, run `make clean` before `make build`, or pages you didn't touch keep the old markup. Pages and CI build from a clean checkout, so this affects local builds only. The build test that every demo toolbar carries an "Open in playground" link catches it for that link.
 
 ## Islands and scripts

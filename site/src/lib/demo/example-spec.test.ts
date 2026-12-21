@@ -1,4 +1,5 @@
 // @vitest-environment node
+/** Real guide examples and the incomplete or dynamic snippets that must stay plain code. */
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { exampleSpec } from "./example-spec";

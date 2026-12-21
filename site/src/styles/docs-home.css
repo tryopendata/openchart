@@ -59,7 +59,11 @@
   }
 
   .docs-home-spec-bar {
-    @apply border-line bg-panel flex h-9 items-center justify-between border-b px-4;
+    @apply border-line bg-panel flex min-h-9 flex-wrap items-center gap-x-2 border-b px-3 sm:gap-x-4 sm:px-4;
+  }
+
+  .docs-home-spec-bar .demo-playground-link {
+    @apply ml-auto min-h-9;
   }
 
   .docs-home-spec-name {
@@ -297,6 +301,11 @@
       @apply col-span-3 col-start-10;
     }
   }
+}
+
+/* Match the unlayered Copy rule. Reserve room for “Copied” even at 320px. */
+.docs-home-spec-bar .copy-button {
+  @apply ml-0 min-w-12;
 }
 
 @media (prefers-reduced-motion: no-preference) {
