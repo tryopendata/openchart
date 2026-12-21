@@ -33,7 +33,7 @@ function expectRing(note: ResolvedAnnotation, x: number, y: number, radius: numb
     y: expect.closeTo(y, 6),
     radius,
     stroke: '#85858a',
-    fill: '#ffffff',
+    fill: radius === 4 ? '#ffffff' : 'none',
     strokeWidth: 1.5,
   });
 }

@@ -245,10 +245,18 @@ it('keeps the compact number and its footnote in sync on entry and departure', (
     const number = view.svg.querySelector('.oc-annotation-footnote-number')!;
     const footer = view.svg.querySelector('.oc-footnotes')!;
     const april = north(pair, 4, 0.61);
-    expect(attr(circle, 'cx')).toBeCloseTo(april.x);
-    expect(attr(number, 'x')).toBeCloseTo(april.x);
-    expect(attr(number, 'y')).toBeCloseTo(april.y);
-    expect([number.textContent, footer.textContent]).toEqual(['1', '1. April low']);
+    const dot = circle.closest('.oc-annotation')!.querySelector('.oc-annotation-dot')!;
+    expect(attr(dot, 'cx')).toBeCloseTo(april.x);
+    expect(attr(dot, 'cy')).toBeCloseTo(april.y);
+    expect(attr(circle, 'cx')).toBeCloseTo(april.x + 15);
+    expect(attr(circle, 'cy')).toBeCloseTo(april.y - 9);
+    expect(attr(number, 'x')).toBeCloseTo(april.x + 15);
+    expect(attr(number, 'y')).toBeCloseTo(april.y - 9);
+    expect([
+      number.textContent,
+      footer.querySelector('.oc-footnote-number')!.textContent,
+      footer.querySelector('.oc-footnote-body')!.textContent,
+    ]).toEqual(['1', '1', 'April low']);
     expect(attr(footer, 'opacity')).toBeCloseTo(0.5);
     frames.dispose();
     if (exit)

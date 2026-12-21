@@ -167,6 +167,7 @@ test('the editor follows an explicit dark gallery theme on a light system', asyn
   const host = page.getByTestId('annotation-gesture-host');
   await expect(host.locator('svg')).toBeVisible();
   await expect(host).toHaveClass(/oc-dark/);
+  await expect(host.locator('.oc-annotation-dot')).toHaveAttribute('fill', 'none');
   await host.dispatchEvent('fixture-layout');
   const layout = JSON.parse((await host.getAttribute('data-layout'))!);
   expect(layout.annotations.find((a: {type: string}) => a.type === 'range')).toMatchObject({

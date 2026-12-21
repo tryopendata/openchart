@@ -192,6 +192,12 @@ export function previewAnnotationMove(
     context.measure,
     context.topBound,
   );
+  // With no endpoint the disc follows the clamped label during a preview.
+  const original = entry.resolved.label!;
+  if (annotation.footnote && !annotation.dot && !original.connector?.endpoint) {
+    annotation.footnote.x += annotation.label!.x - original.x;
+    annotation.footnote.y += annotation.label!.y - original.y;
+  }
   return annotation;
 }
 

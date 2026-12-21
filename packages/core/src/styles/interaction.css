@@ -171,7 +171,7 @@
   [data-note-marker-index] {
     cursor: pointer;
   }
-  .oc-footnotes.oc-note-active {
+  .oc-footnotes.oc-note-active .oc-footnote-body {
     text-decoration: underline;
   }
   [data-note-marker-index].oc-note-active .oc-annotation-footnote-marker {

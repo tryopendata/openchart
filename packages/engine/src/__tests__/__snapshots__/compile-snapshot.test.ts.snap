@@ -92,8 +92,8 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
         "y": 299.905,
       },
       "dot": {
-        "fill": "#ffffff",
-        "radius": 4,
+        "fill": "none",
+        "radius": 8.5,
         "stroke": "#85858a",
         "strokeWidth": 1.5,
         "x": 185.133818,
@@ -130,7 +130,7 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
           },
           "to": {
             "x": 185.133818,
-            "y": 337.055,
+            "y": 332.555,
           },
         },
         "halo": undefined,
@@ -165,8 +165,8 @@ exports[`compileChart snapshot (Step 7 oracle) > annotated scatter with auto, pi
         "y": 178.045,
       },
       "dot": {
-        "fill": "#ffffff",
-        "radius": 4,
+        "fill": "none",
+        "radius": 8.5,
         "stroke": "#85858a",
         "strokeWidth": 1.5,
         "x": 367.066909,

@@ -269,9 +269,10 @@ function footnotes({ source, svg }: MotionScene, ghosts: SVGElement[]) {
     const before = notes.get(id);
     if (before && before.textContent === el.textContent) {
       notes.delete(id);
-      const y = Number(before.getAttribute('y')),
-        end = Number(el.getAttribute('y'));
-      paints.push((p) => el.setAttribute('y', String(mix(y, end, p))));
+      const y = (row: SVGElement) =>
+        Number(row.querySelector('.oc-footnote-body')?.getAttribute('y'));
+      const dy = y(before) - y(el);
+      paints.push((p) => el.setAttribute('transform', `translate(0 ${dy * (1 - p)})`));
     } else {
       enters.push(el);
       paints.push((p) => el.setAttribute('opacity', String(between(p, 0.22, 1))));
@@ -288,6 +289,7 @@ function footnotes({ source, svg }: MotionScene, ghosts: SVGElement[]) {
     },
     dispose() {
       for (const el of enters) el.removeAttribute('opacity');
+      for (const el of svg.querySelectorAll('.oc-footnotes')) el.removeAttribute('transform');
     },
   };
 }

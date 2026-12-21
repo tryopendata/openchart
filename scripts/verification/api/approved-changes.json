@@ -5609,12 +5609,16 @@
       "reason": "Pin dragged or nudged labels against the plot geometry after releasing their lane."
     },
     {
-      "change": "~ declaration engine:AnnotationContext c32e8f48b556 -> 200edd6a6fea",
-      "reason": "Share plot-local mark geometry and color provenance with annotation resolution."
-    },
-    {
       "change": "~ declaration engine:refreshConnector 2d9644aa2a4c -> aabd66d66428",
       "reason": "Preserve a bound SVG leader shape while recomputing its attachment during sequence motion."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/internal value activeAnnotationSource",
+      "reason": "Resolve the same breakpoint annotation overrides for editing, selection and rendering."
+    },
+    {
+      "change": "~ declaration engine:AnnotationContext c32e8f48b556 -> 981528957bda",
+      "reason": "Share plot-local mark geometry and color provenance with annotation resolution."
     }
   ]
 }

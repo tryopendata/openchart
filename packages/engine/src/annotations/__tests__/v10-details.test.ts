@@ -33,7 +33,7 @@ it.each([
     const { dot, label } = plot.annotations[0];
     const point = plot.marks.find((mark) => mark.type === 'point' && mark.data.x === 5);
     if (point?.type !== 'point') throw new Error('Expected the middle point');
-    expect(dot).toMatchObject({ x: point.cx, y: point.cy, fill: '#ffffff', radius: 5.5 });
+    expect(dot).toMatchObject({ x: point.cx, y: point.cy, fill: 'none', radius: 5.5 });
     const { to } = label!.connector!;
     expect(Math.hypot(point.cx - to.x, point.cy - to.y)).toBeCloseTo(
       5.5 + dot!.strokeWidth / 2 + 3,

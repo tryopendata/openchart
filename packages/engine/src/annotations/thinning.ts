@@ -172,6 +172,10 @@ export function thinAnnotations(
         text: entry.resolved.label!.text,
         ...(entry.spec?.subtitle ? { subtitle: entry.spec.subtitle } : {}),
       });
+      const { label, dot } = entry.resolved;
+      const anchor = dot ?? label!.connector?.endpoint ?? label!;
+      const flip = plotArea && plotArea.x + plotArea.width - anchor.x < 24;
+      entry.resolved.footnote = { x: anchor.x + (flip ? -15 : 15), y: anchor.y - 9 };
       entry.resolved.footnoteIndex = footnoteIndex;
     } else {
       placedBounds.push(bounds);

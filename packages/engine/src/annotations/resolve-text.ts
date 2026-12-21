@@ -107,7 +107,7 @@ export function resolveDot(
     x,
     y,
     radius: dotConfig.radius ?? ringRadius ?? DEFAULT_DOT_RADIUS,
-    fill: dotConfig.fill ?? surface,
+    fill: dotConfig.fill ?? (ringRadius === undefined ? surface : 'none'),
     stroke: dotConfig.stroke ?? connectorStroke,
     strokeWidth: dotConfig.strokeWidth ?? DEFAULT_DOT_STROKE_WIDTH,
   };

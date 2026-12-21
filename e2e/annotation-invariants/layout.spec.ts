@@ -161,8 +161,10 @@ async function assertExportNotes(page: Page, source: string, layout: ChartLayout
       ).length,
       notes: [...doc.querySelectorAll('[data-note-spec-index]')].map((note) => ({
         label: note.getAttribute('aria-label'),
-        lines: [...note.children].map((line) => line.textContent),
-        bold: [...note.querySelectorAll('[font-weight="700"]')].map((span) => span.textContent),
+        lines: [...note.querySelector('.oc-footnote-body')!.children].map((line, index) =>
+          index === 0 ? `${note.querySelector('.oc-footnote-number')!.textContent}. ${line.textContent}` : line.textContent,
+        ),
+        bold: [...note.querySelectorAll('.oc-footnote-body [font-weight="700"]')].map((span) => span.textContent),
       })),
     };
   }, source);
