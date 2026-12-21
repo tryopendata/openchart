@@ -47,7 +47,13 @@ export const axesLongLabels = defineDemo({
     mark: { type: "bar", fill: ACCENT },
     data: countryIndicators.data.map(({ country, gdpPerCapita }) => ({ country, gdpPerCapita })),
     encoding: {
-      x: { field: "country", type: "nominal", sort: "-y" },
+      x: {
+        field: "country",
+        type: "nominal",
+        sort: "-y",
+        // Each bar needs its name even when a gallery tile limits scale ticks.
+        axis: { values: countryIndicators.data.map(({ country }) => country) },
+      },
       y: {
         field: "gdpPerCapita",
         type: "quantitative",
