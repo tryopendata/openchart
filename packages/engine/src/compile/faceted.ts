@@ -101,9 +101,19 @@ export function compileFaceted(
     encoding: panelEncoding,
     endpointLabels: false,
   };
+  // Only a shared mapping can have a figure key. Suppress it before the
+  // layout plan reserves space, keeping the panels' own encodings intact.
+  const resolveConfig = chartSpec.resolve;
+  const sharedColor = resolveConfig?.scale?.color !== 'independent';
+  const sharedSize = resolveConfig?.scale?.size !== 'independent';
+  const guideEncoding = { ...panelEncoding };
+  if (!sharedColor && guideEncoding.color && 'field' in guideEncoding.color)
+    guideEncoding.color = { ...guideEncoding.color, legend: null };
+  if (!sharedSize && guideEncoding.size && 'field' in guideEncoding.size)
+    guideEncoding.size = { ...guideEncoding.size, legend: null };
   const panelChartSpec: NormalizedChartSpec = {
     ...chartSpec,
-    encoding: panelEncoding,
+    encoding: guideEncoding,
     endpointLabels: false,
   };
   // Value lanes belong to each panel, never also to the outer figure frame.
@@ -144,7 +154,6 @@ export function compileFaceted(
   // row: x shared (comparable values), y independent (different categories)
   // column: y shared (comparable values), x independent (different categories)
   // wrap: both shared (original facet behavior)
-  const resolveConfig = chartSpec.resolve;
   const xDefault: ResolveMode = facetDirection === 'column' ? 'independent' : 'shared';
   const yDefault: ResolveMode = facetDirection === 'row' ? 'independent' : 'shared';
   const yResolve = resolveConfig?.scale?.y ?? yDefault;
@@ -294,15 +303,14 @@ export function compileFaceted(
   // figure's one legend describes them all. Color shares the themed full-data
   // scale itself, which covers ordinal, sequential and binned scales alike;
   // size injects the full-data domain, which every size consumer honors.
-  const sharedColorScale =
-    (resolveConfig?.scale?.color ?? 'shared') === 'shared'
-      ? computeChartScales({ ...panelSpec, data: renderSpec.data }, chartArea, theme, chartSpec)
-          .scales.color
-      : undefined;
+  const sharedColorScale = sharedColor
+    ? computeChartScales({ ...panelSpec, data: renderSpec.data }, chartArea, theme, chartSpec)
+        .scales.color
+    : undefined;
   const sizeDefaults = sizeScaleDefaultsFor(chartSpec.markType);
   const sizeChannel = panelEncoding.size as EncodingChannel | undefined;
   const sharedSizeDomain =
-    (resolveConfig?.scale?.size ?? 'shared') === 'shared' &&
+    sharedSize &&
     sizeDefaults &&
     sizeChannel &&
     'field' in sizeChannel &&

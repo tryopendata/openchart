@@ -100,6 +100,8 @@ OpenChart supports a subset of [Vega-Lite aggregation](https://vega.github.io/ve
 
 The engine groups by remaining positions, bin edges, panels and visible series. For [regional totals](../agent-patterns.md#10-aggregation), use nominal or ordinal color to subdivide each bar. A detail field cannot create a hidden subdivision. Normalize categories upstream. A number and a string that share the same band label can make a grouped bar ambiguous.
 
+When facets use independent color or size scales, OpenChart omits the corresponding figure key. The same symbol can represent a different value in each panel. Use shared scales for comparisons across panels.
+
 A stacked bar starts each sign at zero. For example, totals of −2 and 8 draw on opposite sides of zero. Centered and normalized stacks require nonnegative aggregate totals. Use `stack: null` to compare signed groups side by side. Histogram series overlap by default. Set `encoding.y.stack: true` to stack counts within each bin and include the cumulative counts in the y domain.
 
 A tooltip can show a grouping field or repeat the same field and aggregate operation. A raw row ID or description that disappears during grouping fails validation. Use an [explicit transform](transforms.md) to name additional outputs, to summarize other marks or to keep playback identity and period in the grouping. Keep `bin` and `timeUnit` off a position that already has an aggregate.

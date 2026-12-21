@@ -48,6 +48,8 @@ Shared positions use one pixel mapping across the transformed layers. Categories
 
 OpenChart supports a subset of [Vega-Lite resolution](https://vega.github.io/vega-lite/docs/resolve.html). With exactly two leaf charts sharing compatible x channels, set `resolve: { scale: { y: "independent" } }` at the root for two y axes. An explicit `resolve.axis.y` must agree. Independent x, color, size and legend policies are unsupported.
 
+A quantitative color key covers the visible observations across layers. Size uses a shared scale for marks with the same size mapping. For example, two point layers compare areas on the same scale, even with independent y axes. For each shared color or size setting, the first explicit value in layer order wins. Use the same units across layers.
+
 Use a single faceted mark or separate figures for small multiples. A layer with multiple leaves rejects `facet`, `row` and `column`.
 
 **Encoding inheritance:** Parent `encoding` channels are merged into child layers. A child channel overrides the parent on the same key, so you can share `x` across layers while varying `y` and `mark`.

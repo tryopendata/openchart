@@ -53,7 +53,7 @@ import { resolveAreaStackOrder } from '../data/area-stack-order';
 import { barStackExtent, isExplicitStack } from '../data/bar-stack';
 import { isDateOnlyField } from '../data/date-only';
 import { finiteNumber } from '../data/finite-number';
-import { DEFAULT_BIN_COUNT, sampleRampColors } from '../legend/continuous';
+import { DEFAULT_BIN_COUNT, numericDomain, sampleRampColors } from '../legend/continuous';
 import { completeColorDomain } from './color-domain';
 import { applyDomainEnds } from './domain-ends';
 import { fieldIterable } from './shared';
@@ -674,9 +674,8 @@ function buildSequentialColorScale(
   data: DataRow[],
   palette: string[],
 ): ResolvedScale {
-  const values = numericFieldValues(data, channel.field);
-  const domainMin = min(values) ?? 0;
-  const domainMax = max(values) ?? 1;
+  const [domainMin = 0, domainMax = 1] =
+    numericDomain(channel.scale?.domain) ?? extent(numericFieldValues(data, channel.field));
 
   // Use explicit range if provided, otherwise fall back to theme palette endpoints
   const explicitRange = channel.scale?.range as string[] | undefined;

@@ -323,6 +323,7 @@ ChartInput or LayerInput
   → assertChartInput   (compiler/chart-kind.ts) — structural and semantic checks
   → prepareCheckedChart (compile/prepare.ts) — effective channels, normalization and transforms
   → sharePositions     (compile/layer-scales.ts) — only for multiple leaves
+  → shareMagnitudes    (compile/layer-magnitudes.ts) — pooled color and size mappings
   → resolveTheme       (core/theme/resolve.ts)
   → adaptTheme         (core/theme/dark-mode.ts) — only when darkMode active
   → computeLegend      (engine/legend/)
@@ -422,7 +423,7 @@ The `size` channel maps a field onto a font-size range with a **linear** scale (
 
 Independent y-scale assemblies choose endpoint names before measurement when a leaf requests interior identification; overlapping independent bands cannot guarantee a shared interior label background. The endpoint merge retains mandatory band leaders in both columns. `__tests__/layer-endpoint-identification.test.ts` covers names, authored formats, source observations and the diagnostic fallback. `__tests__/layer-legend-assembly.test.ts` covers complete legend measurement before the shared frame freezes, transformed/hidden leaves and authored limits.
 
-The scale policy lives in `compiler/validation/layer-resolution.ts`. `compile/layer-domain.ts` measures each prepared leaf with its own transforms. `compile/layer-scales.ts` shares the ordered category domain and band centers or primary point padding, unions continuous extents and keeps categorical palette slots consistent. `compile/layer.ts` freezes the measured plot before drawing the overlay. `compile/layer-diagnostics.ts` reports the authored bound that clipped a value. Only the two-leaf independent y path draws a second axis.
+The scale policy lives in `compiler/validation/layer-resolution.ts`. `compile/layer-domain.ts` measures each prepared leaf with its own transforms. `compile/layer-scales.ts` shares the ordered category domain and band centers or primary point padding, unions continuous extents and keeps categorical palette slots consistent. `compile/layer-magnitudes.ts` pools quantitative color and size observations. `data/bar-stack.ts` supplies signed segment extents for marks and scales. `compile/layer.ts` freezes the measured plot before drawing the overlay. `compile/layer-diagnostics.ts` reports the authored bound that clipped a value. Only the two-leaf independent y path draws a second axis.
 
 ## Animation system
 
