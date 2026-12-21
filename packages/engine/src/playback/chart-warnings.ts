@@ -3,7 +3,7 @@
  * few periods, too many marks, irregular period spacing, too little time per period, an
  * oversized matrix, autoplay without controls, and bars ranked by value.
  */
-import type { ChartSpec, EncodingChannel } from '@opendata-ai/openchart-core';
+import type { ChartInput, EncodingChannel } from '@opendata-ai/openchart-core';
 import { presentCountsByPeriod } from './freeze';
 import type { PlaybackChannel, PlaybackMatrix } from './matrix';
 import type { ResolvedPlayback } from './options';
@@ -23,7 +23,7 @@ export interface WarningInput {
   timing: ResolvedPlayback;
   time: PlaybackTimeEncoding;
   /** The authored spec, before sugar resolves a value sort into a fixed domain. */
-  spec?: ChartSpec;
+  spec?: ChartInput;
 }
 
 /** Sort forms that rank categories by a value rather than by the category itself. */
@@ -37,7 +37,7 @@ function isValueSort(sort: EncodingChannel['sort']): boolean {
  * ranks the categories once over every period's rows, so the order holds still while the
  * values move, and bars never overtake one another.
  */
-export function warnFrozenValueSort(spec: ChartSpec, warn: (message: string) => void): void {
+export function warnFrozenValueSort(spec: ChartInput, warn: (message: string) => void): void {
   const markType = typeof spec.mark === 'string' ? spec.mark : spec.mark.type;
   if (markType !== 'bar') return;
   for (const name of ['x', 'y'] as const) {
