@@ -28,7 +28,7 @@ describe('locale warnings', () => {
     const authored = path === '/locale' ? { ...spec, locale } : { ...spec, theme: { locale } };
     expect(validateSpec(authored)).toEqual({
       valid: false,
-      normalized: null,
+      spec: null,
       errors: [
         {
           path,
@@ -117,7 +117,7 @@ describe('locale warnings', () => {
     expect(validateSpec({ ...spec, locale })).toEqual({
       valid: true,
       errors: [],
-      normalized: { ...spec, locale },
+      spec: { ...spec, locale },
     });
   });
   it('matches mixed case and aliases without warnings', () => {

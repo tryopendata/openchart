@@ -26,7 +26,8 @@ for (const [kind, compile] of Object.entries(compilers)) {
     const copy = structuredClone(invalid);
     const verdict = engine.validateSpec(invalid);
     assert.equal(verdict.valid, false);
-    assert.equal(verdict.normalized, null);
+    assert.equal(verdict.spec, null);
+    assert.equal("normalized" in verdict, false);
     assert.deepEqual(verdict.errors.map(({ path, code }) => ({ path, code })), [
       { path: '/chrome/subtitel', code: 'INVALID_VALUE' },
     ]);
@@ -64,7 +65,7 @@ test('generic validation and chart layout preserve valid wrapped data and arbitr
   const rows = bar.data.map(row => ({ ...row, chrome: 'news', 'typo~/': 0 }));
   const wrapped = { ...bar, data: { values: rows } };
   const plain = { ...bar, data: rows };
-  assert.deepEqual(engine.validateSpec(wrapped).errors, []);
+  assert.deepEqual(engine.validateSpec(wrapped),{valid:true,errors:[],spec:wrapped});
   assert.deepEqual(engine.compile(wrapped).spec.data, rows);
   // The default SVG ID depends on the original input, including the wrapper.
   const options = { ...viewport, idPrefix: 'equivalent' };

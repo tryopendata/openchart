@@ -19,6 +19,7 @@ import type {
   CompileTableOptions,
   DesignDiagnostic,
   GeoMapLayout,
+  LayerInput,
   LayerSpec,
   SankeyLayout,
   TableLayout,
@@ -123,7 +124,7 @@ function chartViewport(layout: Pick<ChartLayout, 'dimensions'>) {
  * @throws {Error} "Invalid spec:" with one line per error; the wrong-compiler error when the
  *   spec belongs to another typed family.
  */
-export function compileLayer(spec: LayerSpec, options: CompileOptions): ChartLayout {
+export function compileLayer(spec: LayerInput, options: CompileOptions): ChartLayout {
   return compileLayerDocument(spec, options);
 }
 

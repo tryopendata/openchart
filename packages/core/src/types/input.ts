@@ -99,8 +99,13 @@ type NestedLayer<Row extends DataRow, Fields extends string> = Omit<
 /** A figure whose children can inherit rows, transforms and individual channels. */
 export type LayerInput<TData extends DataRow = DataRow> = NestedLayer<TData, keyof TData & string>;
 
+// Prevent open data records on typed families from widening a chart wrapper.
+type TypedFamily<T> = T extends { type: 'race' }
+  ? T & { layer?: never }
+  : T & { mark?: never; layer?: never };
+
 /** Authored charts and layers, plus each specialized family's existing spec. */
 export type VizInput<TData extends DataRow = DataRow> =
   | ChartInput<TData>
   | LayerInput<TData>
-  | Extract<VizSpec, { type: string }>;
+  | TypedFamily<Extract<VizSpec, { type: string }>>;

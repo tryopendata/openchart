@@ -43,12 +43,14 @@ export function compile(spec: unknown): CompileResult {
   }
   const validation = validateSpec(spec);
 
-  if (!validation.valid || !validation.normalized) {
+  if (!validation.valid) {
     throw invalidSpecError(validation.errors);
   }
 
   const warnings: string[] = [];
-  const normalized = normalizeSpec(validation.normalized, warnings);
+  if (!validation.spec.type)
+    throw new Error('Expected a specialized visualization after chart dispatch.');
+  const normalized = normalizeSpec(validation.spec, warnings);
 
   return { spec: normalized, warnings };
 }

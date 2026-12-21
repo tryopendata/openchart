@@ -35,9 +35,12 @@ The engine validates specs at runtime. Source: `engine/src/compiler/validate.ts`
 import { validateSpec } from "@opendata-ai/openchart-engine";
 
 const result = validateSpec(spec);
-// result.valid: boolean
-// result.errors: ValidationError[]
-// result.normalized: VizSpec | null
+if (result.valid) {
+  // The authored input can still wrap rows or inherit channels.
+  console.log(result.spec);
+} else {
+  for (const error of result.errors) console.error(error.path, error.suggestion);
+}
 ```
 
 ### ValidationError

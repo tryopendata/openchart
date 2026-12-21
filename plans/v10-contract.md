@@ -50,6 +50,7 @@ Integration owns routing, inspection warnings, facet rejection, actionable sugge
 
 ### Phase 2: Ordered observations and shared coordinates
 Scaffold: f69eb10db5c3c2c170034c99b5229b8a7e62a99c
+Tag: v10-contract-phase-2
 
 Depends on: phase 1
 Demo: compile recipe 10 and compare with a grouped transform, then overlay points on a categorical line.
@@ -87,8 +88,20 @@ Demo: packed consumers validate, narrow and mount the cookbook.
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | a | M | packages/vanilla/src/, packages/react/src/, packages/vue/src/, packages/svelte/src/ | F | | astra | pending | | adapter inputs |
-| b | M | scripts/generate-llms.mjs, docs/agent-patterns.md, docs/generating-specs.md, site/src/content/ | H | | astra | pending | | runnable agent docs |
-| c | M | packages/engine/src/playback/, packages/engine/src/race/, packages/engine/src/compiler/index.ts, packages/engine/src/compile/warnings.ts | G2 | | astra | pending | | scoped diagnostics |
+| b | M | scripts/generate-llms.mjs, docs/agent-patterns.md, docs/generating-specs.md, docs/reference/marks.md, docs/reference/encoding.md, docs/reference/chart-spec.md, docs/reference/layer-spec.md, docs/reference/transforms.md, site/src/, site/tests/, scripts/__tests__/agent-recipes.test.mjs, scripts/__tests__/generation-guide.test.mjs | H | | astra | pending | | runnable agent docs |
+| c | M | packages/engine/src/playback/, packages/engine/src/race/, packages/engine/src/compiler/index.ts, packages/engine/src/compiler/normalize.ts, packages/engine/src/compile/, packages/engine/src/compile.ts, packages/engine/src/geo/compile-geo-map.ts, packages/engine/src/__tests__/, packages/engine/src/compiler/__tests__/ | G2 | | astra | pending | | scoped diagnostics |
+
+#### Lane a brief
+
+Implement F across vanilla, React, Vue and Svelte. Include create, update, framework dispatch and preflight, static output, chartSequence bases, readonly controlled props and callbacks. Keep specialized families narrow. Reuse prepared data or unwrap at actual read sites. Cover wrapped inputs, mark-only nested inheritance, valid layered preflight and failed update preserving interaction, exports, resize and recovery across affected paths. Include negative type tests. No blanket casts. Mutations include treating wrapped data as an array, narrowing one update to ChartSpec and losing the second layer in preflight. Report needs outside lane, including new public names. Integration owns core and packed tests.
+
+#### Lane b brief
+
+Update the agent-facing docs, generation, reference, demos and website called out in H. Use the actual validation.spec contract. Test the fourteen complete recipes and new examples as executable fixtures through real public calls, assert intended values especially recipe 10, and ensure the guide covers host-owned rows, nulls, graph, strip, stem, sequence, layer, errorbar, playback, and the Vega-Lite subset links. Migrate implicit regression only where intended, including demos. Check site independently. Mutate recipe 10 to lose aggregation and a generated example to reference a missing field. Integration owns generated files and their final checks, release docs, migrations and React snippet test. Keep outputs from local generators out of commits.
+
+#### Lane c brief
+
+Implement G2 in full, testing scope across all compiler, layer, playback, Race and map paths. Explicit identity, no regex on the English text for deduplication. No public changes to callback shapes. Mutate by reusing a warning set across invocations and losing an occurrence at a second authored field. Preserve true deprecations. Report paths outside ownership. Do not alter behavior unrelated to G2.
 
 ## Log
 

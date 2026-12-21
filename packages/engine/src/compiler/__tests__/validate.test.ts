@@ -83,7 +83,7 @@ describe('validateSpec', () => {
       const result = validateSpec(validLineSpec);
       expect(result.valid).toBe(true);
       expect(result.errors).toHaveLength(0);
-      expect(result.normalized).not.toBeNull();
+      expect(result.spec).toEqual(validLineSpec);
     });
 
     it('accepts a valid bar spec', () => {

@@ -47,7 +47,7 @@ it.each([
 ])('reads comparison rows at offset $offset', ({ offset, rows }) => {
   const transform = [comparisons(offset)];
   const chart = { data, mark: 'point', encoding, transform };
-  expect(validateSpec(chart)).toEqual({ valid: true, normalized: chart, errors: [] });
+  expect(validateSpec(chart)).toEqual({ valid: true, spec: chart, errors: [] });
   expect(runTransforms(data, transform)).toEqual(rows);
 });
 
@@ -60,7 +60,7 @@ it('keeps signed frame bounds independent of comparison offsets', () => {
     },
   ];
   const chart = { data, mark: 'point', encoding, transform };
-  expect(validateSpec(chart)).toEqual({ valid: true, normalized: chart, errors: [] });
+  expect(validateSpec(chart)).toEqual({ valid: true, spec: chart, errors: [] });
   expect(runTransforms(data, transform)).toEqual([
     { ...adjacent[0], total: 2 },
     { ...adjacent[1], total: 8 },
@@ -96,7 +96,7 @@ it.for([
   const transform = [comparisons(), invalid];
   const chart = { data, mark: 'point', encoding, transform };
   const errors = offsetErrors('/transform/1');
-  expect(validateSpec(chart)).toEqual({ valid: false, errors, normalized: null });
+  expect(validateSpec(chart)).toEqual({ valid: false, errors, spec: null });
   expect(() => compileChart(chart, { width: 480, height: 300 })).toThrow(
     expect.objectContaining({ code: 'INVALID_SPEC', errors }),
   );
@@ -120,7 +120,7 @@ it('reports a shared nested transform once at its author', () => {
     layer: [{ transform: [comparisons(-1)], layer: [{ mark: 'point' }, { mark: 'point' }] }],
   };
   const errors = offsetErrors('/layer/0/transform/0');
-  expect(validateSpec(spec)).toEqual({ valid: false, errors, normalized: null });
+  expect(validateSpec(spec)).toEqual({ valid: false, errors, spec: null });
   expect(() => compileLayer(spec as LayerSpec, { width: 480, height: 300 })).toThrow(
     expect.objectContaining({ code: 'INVALID_SPEC', errors }),
   );

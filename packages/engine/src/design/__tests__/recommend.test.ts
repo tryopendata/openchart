@@ -116,7 +116,7 @@ it('accepts explicit gaps when the remaining observations have a measure', () =>
   expect(missingRoles).toEqual([]);
   expect(
     recommendations.map(({ id, spec }) => {
-      expect(validateSpec(spec)).toEqual({ valid: true, normalized: spec, errors: [] });
+      expect(validateSpec(spec)).toEqual({ valid: true, spec: spec, errors: [] });
       const layout = compileChart(spec, { width: 640, height: 400 });
       return [id, layout.marks.map((mark) => mark.data)];
     }),
@@ -213,7 +213,7 @@ it.each([
   const { recommendations, missingRoles } = recommendCompositions(data, question, roles);
   expect(missingRoles).toEqual([]);
   const figures = recommendations.map(({ id, spec }) => {
-    expect(validateSpec(spec)).toEqual({ valid: true, normalized: spec, errors: [] });
+    expect(validateSpec(spec)).toEqual({ valid: true, spec: spec, errors: [] });
     const layout = compileChart(spec, { width: 640, height: 400 });
     const marks = layout.marks.filter((m) => id !== 'relationship' || m.type === 'point');
     return {

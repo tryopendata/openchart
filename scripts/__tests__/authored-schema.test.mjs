@@ -12,6 +12,7 @@ import chartSchema from '../../packages/core/schema/chart.schema.json' with { ty
 import sequenceSchema from '../../packages/core/schema/sequence.schema.json' with { type: 'json' };
 import tableSchema from '../../packages/core/schema/table.schema.json' with { type: 'json' };
 import vizSchema from '../../packages/core/schema/vizspec.schema.json' with { type: 'json' };
+import {charts as authoredCharts,layers,malformed,semantic} from '../verification/consumers/fixtures/authored-inputs.mts';
 import inputs from '../verification/inputs.json' with { type: 'json' };
 
 const options = { width: 680, height: 400 };
@@ -469,5 +470,27 @@ test('playback belongs to a standalone bar chart, including when time is inherit
     };
     assert.deepEqual(validateSpec(spec).errors, [error]);
     assert.throws(() => compile(spec), { message: `Invalid spec:\n${path}: ${error.message}` });
+  }
+});
+
+
+test('authored inputs match published declarations, grammar, validation and drawn observations',()=>{
+  for (const spec of [...authoredCharts,...layers]){
+    assert.equal(viz(spec),true,JSON.stringify(viz.errors));
+    if ('mark' in spec)assert.equal(charts(spec),true,JSON.stringify(charts.errors));
+    const result=validateSpec(spec);
+    assert.deepEqual(result,{valid:true,spec,errors:[]});
+    const layout=compileChart(result.spec,quiet);
+    assert.ok(layout.marks.some(mark=>mark.type==='point'||mark.type==='rect'||mark.type==='area'),JSON.stringify(spec));
+  }
+  for(const spec of malformed){
+    assert.equal(viz(spec),false,JSON.stringify(spec));
+    assert.equal(validateSpec(spec).valid,false,JSON.stringify(spec));
+    assert.throws(()=>compileChart(spec,quiet),/Invalid spec/);
+  }
+  for(const spec of semantic){
+    assert.equal(viz(spec),true);
+    assert.deepEqual(validateSpec(spec).errors.map(e=>e.path),['/encoding/y/field']);
+    assert.throws(()=>compileChart(spec,quiet),/\/encoding\/y\/field/);
   }
 });

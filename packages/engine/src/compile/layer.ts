@@ -7,6 +7,7 @@ import type {
   Encoding,
   EndpointLabelEntry,
   EndpointLabelsLayout,
+  LayerInput,
   LayerSpec,
   LegendLayout,
   Mark,
@@ -863,7 +864,7 @@ function mergeEndpointColumns(
  * whole and the first leaf's is the fallback. Leaf marks are themed separately:
  * each leaf's theme deep-merges over the layer theme for its own marks.
  */
-export function resolveLayerTheme(layerSpec: LayerSpec, primary?: ChartSpec) {
+export function resolveLayerTheme(layerSpec: LayerInput, primary?: ChartSpec) {
   if (layerSpec.theme || primary) return layerSpec.theme ?? primary?.theme;
   return draftLayerTheme(layerSpec) as LayerSpec['theme'];
 }

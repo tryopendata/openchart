@@ -179,6 +179,14 @@ describe('packed release consumers', () => {
     assert.deepEqual(unpackagedFiles(loadedFiles, bare), []);
   });
 
+  test('adapter registrations compose, clear and dispose in the installed engine', () => {
+    const { result, loadedFiles } = runConsumer(complete, 'renderer-contract.mjs', { svelte:true });
+    const original = ['A: 1','B: 3','C: 4'];
+    const newer = ['newer','newer','newer'];
+    assert.deepEqual(result,[newer,newer,original,['current','current','current'],original]);
+    assert.deepEqual(unpackagedFiles(loadedFiles, complete), []);
+  });
+
   test('each framework adapter server-renders its Chart from the packed tarballs', () => {
     const { result, loadedFiles } = runConsumer(bare, 'framework-render.mjs', { svelte: true });
     assert.deepEqual(result, {
@@ -189,6 +197,12 @@ describe('packed release consumers', () => {
     });
     assert.deepEqual(loadedOpenChartPackages(loadedFiles, bare), ALL_PACKAGES);
     assert.deepEqual(unpackagedFiles(loadedFiles, bare), []);
+  });
+
+  test('authored inputs and guard narrowing survive declaration bundling',()=>{
+    const types=typecheckConsumer(complete,'authored-inputs.mts',{resolution:'nodenext',dom:true});
+    assert.deepEqual(types.diagnostics,[]);
+    assert.deepEqual(types.unpackagedFiles,[]);
   });
 
   test('framework and optional-subpath type imports check against the packed declarations', () => {
