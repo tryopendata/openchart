@@ -1,3 +1,4 @@
+/** Assemble prepared layer observations in one plot, with an optional second y axis. */
 import type {
   ChartLayout,
   ChartSpec,
@@ -22,28 +23,24 @@ import {
   resolveNumberFormatter,
 } from '@opendata-ai/openchart-core';
 import { AXIS_TITLE_TRAILING_PAD, TICK_LABEL_OFFSET } from '@opendata-ai/openchart-core/internal';
-import { scaleLinear } from 'd3-scale';
-import { curveMonotoneX, area as d3area, line as d3line } from 'd3-shape';
 import { annotationNoteLineCount } from '../annotations/notes';
 import { draftLayerTheme, LEAF_ORIGIN, type LeafOrigin } from '../compiler/layer-scope';
 import { flattenForLayout } from '../compiler/normalize';
+import type { NormalizedChartSpec } from '../compiler/types';
 import { isLocaleWarning } from '../compiler/validation/locale';
-import { finiteNumber } from '../data/finite-number';
 import { ENDPOINT_LEADER_THRESHOLD } from '../endpoint-labels/constants';
 import { placeEndpointEntries } from '../endpoint-labels/placement';
 import { authoredTitleFootprint, isYAxisHeader } from '../layout/axis-title-plan';
 import { getSparklinePad, NO_REFERENCE_RESERVE, outsideBudget } from '../layout/budget';
-import { applyDomainEnds } from '../layout/domain-ends';
 import type { MeasureFn } from '../layout/plan';
 import { createMeasureFn } from '../layout/plan';
-import { computeScales, resolveTemporalScaleType } from '../layout/scales';
 import { resolveChromeLayout } from '../layout/shared';
-import { resolveTemporalInterval } from '../layout/temporal-interval';
 import { scopeTooltipContent } from '../tooltips/metadata';
+import { compilePreparedChart } from './chart';
 import type { InternalCompileOptions, LeafContext } from './internal-options';
 import { type DomainSources, type LayerDocument, layerDiagnosticRouter } from './layer-diagnostics';
-import { prepareCheckedChart } from './prepare';
-import { buildRenderSpec } from './render-spec';
+import { sharePositions } from './layer-scales';
+import { type PreparedChart, prepareCheckedChart } from './prepare';
 import { emitSpecWarnings } from './spec-sugar';
 import { resolveCompileTheme } from './theme-sources';
 
@@ -107,12 +104,18 @@ function appendLayerMarks(
   }
 }
 
+function drawLeaf(
+  leaf: PreparedChart,
+  options: InternalCompileOptions,
+  chartSpec = leaf.chartSpec,
+) {
+  const current = { ...options, width: leaf.options.width, height: leaf.options.height };
+  return compilePreparedChart(leaf.expandedSpec, current, { ...leaf, options: current, chartSpec });
+}
+
 /**
- * Compile a LayerSpec into a single ChartLayout.
- *
- * Flattens nested layers, merges inherited data/encoding/transforms,
- * compiles each leaf layer independently, unions scale domains (shared
- * by default), and concatenates marks in layer order.
+ * Compile every leaf against the same resolved positions and figure budget.
+ * @throws Error if a prepared leaf cannot be rendered.
  */
 export function compileLayer(
   spec: LayerSpec,
@@ -183,20 +186,42 @@ export function compileLayer(
     ...(sparklinePad ? { sparklinePad } : {}),
   };
 
-  if (spec.resolve?.scale?.y === 'independent') {
-    return compileLayerIndependent(leaves, spec, layerOptions, compileChart, diagnostics);
+  const independent = spec.resolve?.scale?.y === 'independent';
+  const prepared = leaves.map((leaf, index) => {
+    const input =
+      index === 0 || independent
+        ? buildPrimarySpec([leaf], spec)
+        : {
+            ...leaf,
+            hiddenSeries: spec.hiddenSeries ?? leaf.hiddenSeries,
+            locale: spec.locale ?? leaf.locale,
+            legend: spec.legend ?? leaf.legend,
+          };
+    return prepareCheckedChart(input, layerOptions);
+  });
+  const shared = sharePositions(prepared, independent);
+  if (independent) {
+    const layout = compileLayerIndependent(
+      leaves,
+      spec,
+      layerOptions,
+      shared.leaves,
+      diagnostics,
+      shared.sources,
+    );
+    diagnostics?.shared(layout, shared.sources);
+    return layout;
   }
 
-  const sharedDomains = computeSharedDomains(leaves, layerOptions);
-  const primarySpec = withSharedDomains(buildPrimarySpec(leaves, spec), sharedDomains);
   const primaryContext: LeafContext = {};
-  const primaryLayout = compileChart(primarySpec, {
+  const primaryLayout = drawLeaf(shared.leaves[0], {
     ...layerOptions,
     leafContext: primaryContext,
-    onDiagnostic: diagnostics?.(0, 'figure'),
+    onDiagnostic: diagnostics?.(0, 'both', shared.sources, prepared[0].breakpoint),
   });
 
   const allMarks: Mark[] = [];
+  const columns: EndpointLabelsLayout[] = [];
   const tooltipDescriptors: ChartLayout['tooltipDescriptors'] = new Map();
   const seenLabels = new Set<string>();
   const pLegend = primaryLayout.legend;
@@ -224,24 +249,31 @@ export function compileLayer(
     },
   };
 
-  // Shared scales means shared *domains*, not just a shared plot rect. Each leaf
-  // otherwise re-fits its own domain from its own rows, so a layer holding fewer
-  // or narrower rows than its siblings (a label layer naming only the notable
-  // points, say) lands on a different scale and its marks slide off the ones
-  // they annotate. Union the quantitative domains across every leaf and pin them.
-
   for (const { leaf, leafIndex } of indexedLeaves) {
-    const themedLeaf = {
-      ...withSharedDomains(leaf as ChartSpec, sharedDomains),
-      theme: mergeThemeConfig(spec.theme, (leaf as ChartSpec).theme),
-      locale: spec.locale ?? leaf.locale,
-    };
-    const leafLayout = compileChart(themedLeaf, {
-      ...leafOptions,
-      onDiagnostic: diagnostics?.(leafIndex, 'leaf', sharedDomains.sources),
-    });
+    const current = shared.leaves[leafIndex];
+    const reuse = leafIndex === 0 && !(spec.theme && leaf.theme);
+    const leafLayout = reuse
+      ? primaryLayout
+      : drawLeaf(
+          current,
+          {
+            ...leafOptions,
+            ...(leafIndex === 0
+              ? holdReports(options).sinks
+              : {
+                  onDiagnostic: diagnostics?.(
+                    leafIndex,
+                    'leaf',
+                    shared.sources,
+                    prepared[leafIndex].breakpoint,
+                  ),
+                }),
+          },
+          { ...current.chartSpec, theme: mergeThemeConfig(spec.theme, leaf.theme) ?? {} },
+        );
 
     appendLayerMarks(leafLayout, leafIndex, allMarks, tooltipDescriptors);
+    if (leafLayout.endpointLabels) columns[leafIndex] = leafLayout.endpointLabels;
 
     const leafLeg = leafLayout.legend;
     if ('entries' in leafLeg) {
@@ -254,6 +286,7 @@ export function compileLayer(
     }
   }
 
+  diagnostics?.shared(primaryLayout, shared.sources);
   const mergedLegend = {
     ...primaryLayout.legend,
     ...('entries' in pLegend ? { entries: mergedLegendEntries } : {}),
@@ -261,6 +294,12 @@ export function compileLayer(
 
   return {
     ...primaryLayout,
+    endpointLabels: sharedEndpointLabels(
+      columns,
+      primaryLayout,
+      shared.leaves,
+      primaryContext.plan?.endpointNamesOnlyWidth !== undefined,
+    ),
     marks: allMarks,
     tooltipDescriptors,
     legend: mergedLegend,
@@ -270,6 +309,48 @@ export function compileLayer(
     // rendered key while `layout.legend` claimed otherwise.
     legends: [mergedLegend, ...primaryLayout.legends.slice(1)],
   };
+}
+
+/** Place each visible series once using its leaf's formatted endpoint and marker. */
+function sharedEndpointLabels(
+  columns: EndpointLabelsLayout[],
+  layout: ChartLayout,
+  leaves: PreparedChart[],
+  namesOnly: boolean,
+) {
+  if (!columns[0] || columns.length === 1 || columns[0].interior?.length)
+    return layout.endpointLabels;
+  const seen = new Set<string>();
+  const unique = columns.flatMap((column, index) => {
+    const config = leaves[index].chartSpec.endpointLabels;
+    const keep = (entries: EndpointLabelEntry[]) =>
+      entries
+        .filter((entry) => !seen.has(entry.seriesKey))
+        .map((entry) => (namesOnly ? { ...entry, date: undefined, value: '' } : entry));
+    const entries = keep(column.entries);
+    if (!entries.length) return [];
+    const leading = column.leading && keep(column.leading);
+    for (const entry of entries) seen.add(entry.seriesKey);
+    return [
+      {
+        ...column,
+        entries,
+        leading,
+        leadersEnabled: typeof config === 'object' && config.showLeader === true,
+        bandSeries: new Set<string>(),
+      },
+    ];
+  });
+  if (unique.length < 2) return layout.endpointLabels;
+  const { spacing } = layout.theme;
+  return mergeEndpointColumns(
+    unique,
+    layout.area,
+    0,
+    columns[0].leadingBounds?.x,
+    spacing.endpointColumnGap,
+    spacing.endpointEntryGap,
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -338,20 +419,17 @@ function compileLayerIndependent(
   leaves: ChartSpec[],
   layerSpec: LayerSpec,
   options: InternalCompileOptions,
-  compileChart: ChartCompiler,
+  prepared: PreparedChart[],
   diagnostics: ReturnType<typeof layerDiagnosticRouter>,
+  domainSources: DomainSources,
 ): ChartLayout {
-  if (leaves.length > 2) {
-    throw new Error(
-      'Independent y-scales support at most 2 layers (left and right y-axis). ' +
-        `Got ${leaves.length} layers.`,
-    );
-  }
-
   // Independently scaled bands can cover each other's accepted interior boxes.
   // Choose endpoint identification before measuring either leaf, so no name is
   // lost and the shared column reserves the complete fallback text up front.
-  const endpointIdentification = (leaf: ChartSpec, index: number): ChartSpec => {
+  const endpointIdentification = (
+    leaf: NormalizedChartSpec,
+    index: number,
+  ): NormalizedChartSpec => {
     if (typeof leaf.endpointLabels !== 'object' || leaf.endpointLabels?.placement !== 'interior')
       return leaf;
     options.onDiagnostic?.({
@@ -365,22 +443,14 @@ function compileLayerIndependent(
     });
     return { ...leaf, endpointLabels: { ...leaf.endpointLabels, placement: 'end' } };
   };
-  const leaf0 = leaves[0];
-  const leaf1 = leaves[1];
-
-  const xType0 = leaf0.encoding?.x?.type;
-  const xType1 = leaf1.encoding?.x?.type;
-  if (xType0 && xType1 && xType0 !== xType1) {
-    throw new Error(
-      `Dual-axis charts require matching x-field types across layers. ` +
-        `Layer 0 has '${xType0}', layer 1 has '${xType1}'.`,
-    );
-  }
+  const [leaf0, leaf1] = prepared.map((leaf, index) =>
+    endpointIdentification(leaf.chartSpec, index),
+  );
 
   // Each side's axis and marks belong to its leaf, so they use the leaf theme
   // deep-merged over the layer's (as shared-axis leaf marks do). Root chrome
   // and the shared legend come from leaf 0's compile with the root theme.
-  const leafTheme1 = mergeThemeConfig(layerSpec.theme, leaf1.theme);
+  const leafTheme1 = mergeThemeConfig(layerSpec.theme, leaves[1].theme) ?? {};
   const theme = resolveCompileTheme(
     leafTheme1,
     { ...options, darkMode: false },
@@ -421,46 +491,44 @@ function compileLayerIndependent(
     rightAxisReserve: rightReserve,
     ...(rightHeader && isYAxisHeader(leaf0.encoding?.y) ? { axisHeaderWidthFraction: 0.45 } : {}),
   };
-  const xField0 = leaf0.encoding?.x?.field;
-  const xField1 = leaf1.encoding?.x?.field;
-
-  const union = withUnionXDomain(leaf0, leaf1);
-  const domainSources = { x: union.source };
-  const options0 = { ...optionsWithReserve, onDiagnostic: diagnostics?.(0, 'both', domainSources) };
-  const options1 = { ...optionsWithReserve, onDiagnostic: diagnostics?.(1, 'leaf', domainSources) };
-  let leaf0WithUnionX = union.leaf0;
-  let leaf1WithUnionX = union.leaf1;
-
-  const aligned = alignYDomains(leaf0WithUnionX, leaf1WithUnionX);
-  if (aligned) {
-    leaf0WithUnionX = withYDomain(leaf0WithUnionX, aligned.domain0);
-    leaf1WithUnionX = withYDomain(leaf1WithUnionX, aligned.domain1);
-  }
-
-  // Measure pass: each leaf compiled on its own resolves the plot, legend,
-  // endpoint column and reserves the assembly sizes against. The primary
-  // leaf's budget carries the figure's authored reserves.
-  const primary0 = endpointIdentification(buildPrimarySpec([leaf0WithUnionX], layerSpec), 0);
-  const measure0 = holdReports(options0);
-  const leaf0Budget: LeafContext = {};
-  let layout0 = compileChart(primary0, {
-    ...options0,
-    ...measure0.sinks,
-    leafContext: leaf0Budget,
-  });
-
-  const primary1 = endpointIdentification(buildPrimarySpec([leaf1WithUnionX], layerSpec), 1);
-  primary1.theme = leafTheme1;
-  primary1.annotations = [];
+  const options0 = {
+    ...optionsWithReserve,
+    onDiagnostic: diagnostics?.(0, 'both', domainSources, prepared[0].breakpoint),
+  };
+  const options1 = {
+    ...optionsWithReserve,
+    onDiagnostic: diagnostics?.(1, 'leaf', domainSources, prepared[1].breakpoint),
+  };
+  const primary0 = leaf0;
+  const primary1 = {
+    ...leaf1,
+    theme: leafTheme1,
+    annotations: [],
+  };
   if (hasHeader && primary1.encoding?.y) {
     primary1.encoding = {
       ...primary1.encoding,
       y: { ...primary1.encoding.y, axis: { ...(primary1.encoding.y.axis || {}), orient: 'right' } },
     };
   }
+  const drawPrimary = (chartSpec: NormalizedChartSpec, opts: InternalCompileOptions) =>
+    drawLeaf(prepared[0], opts, chartSpec);
+  const drawSecondary = (opts: InternalCompileOptions) => drawLeaf(prepared[1], opts, primary1);
+
+  // Measure pass: each leaf compiled on its own resolves the plot, legend,
+  // endpoint column and reserves the assembly sizes against. The primary
+  // leaf's budget carries the figure's authored reserves.
+  const measure0 = holdReports(options0);
+  const leaf0Budget: LeafContext = {};
+  let layout0 = drawPrimary(primary0, {
+    ...options0,
+    ...measure0.sinks,
+    leafContext: leaf0Budget,
+  });
+
   const measure1 = holdReports(options1);
   const leaf1Legend: LeafContext = {};
-  let layout1 = compileChart(primary1, {
+  let layout1 = drawSecondary({
     ...options1,
     ...measure1.sinks,
     leafContext: leaf1Legend,
@@ -492,7 +560,7 @@ function compileLayerIndependent(
   if (eligible.length) {
     // Still the measure phase: the complete legend now participates in the
     // primary frame's rows, right gutter and chrome before shared geometry freezes.
-    layout0 = compileChart(primary0, {
+    layout0 = drawPrimary(primary0, {
       ...primaryOptions,
       ...measure0.sinks,
       leafContext: leaf0Budget,
@@ -557,8 +625,8 @@ function compileLayerIndependent(
       chartArea: { x, y, width: Math.max(1, right - x), height: Math.max(1, bottom - y) },
       noteReserve: noteReserve(layout0),
     };
-    layout0 = compileChart(primary0, { ...primaryOptions, frozenBudget });
-    layout1 = compileChart(primary1, {
+    layout0 = drawPrimary(primary0, { ...primaryOptions, frozenBudget });
+    layout1 = drawSecondary({
       ...options1,
       frozenBudget: { ...frozenBudget, inlineYLabelInset: primaryInlineInset },
     });
@@ -588,8 +656,8 @@ function compileLayerIndependent(
       chartArea: { ...layout0.area, y, height: Math.max(1, bottom - y) },
       noteReserve: noteReserve(layout0),
     };
-    layout0 = compileChart(primary0, { ...primaryOptions, frozenBudget });
-    layout1 = compileChart(primary1, {
+    layout0 = drawPrimary(primary0, { ...primaryOptions, frozenBudget });
+    layout1 = drawSecondary({
       ...options1,
       frozenBudget: { ...frozenBudget, inlineYLabelInset: primaryInlineInset },
     });
@@ -599,7 +667,7 @@ function compileLayerIndependent(
     measure0.release();
     // The secondary leaf's own y-axis ticks size its plot differently; draw
     // it into the primary's plot so both leaves place x identically.
-    layout1 = compileChart(primary1, {
+    layout1 = drawSecondary({
       ...options1,
       frozenBudget: {
         chartArea: layout0.area,
@@ -611,14 +679,18 @@ function compileLayerIndependent(
 
   // Leaf 0's marks and axes take its merged theme. Its compile above used the
   // root theme for chrome, so redraw them in the same plot when the two differ.
-  if (layerSpec.theme && leaf0.theme) {
-    const leafView = compileChart(
-      { ...primary0, theme: mergeThemeConfig(layerSpec.theme, leaf0.theme) },
+  if (layerSpec.theme && leaves[0].theme) {
+    const leafView = drawPrimary(
+      { ...primary0, theme: mergeThemeConfig(layerSpec.theme, leaves[0].theme) ?? {} },
       {
         ...primaryOptions,
         // The root-theme compile already reported this leaf's warnings.
         ...holdReports(options).sinks,
-        frozenBudget: { chartArea: layout0.area, noteReserve: noteReserve(layout0) },
+        frozenBudget: {
+          chartArea: layout0.area,
+          noteReserve: noteReserve(layout0),
+          inlineYLabelInset: primaryInlineInset,
+        },
       },
     );
     layout0 = {
@@ -664,119 +736,12 @@ function compileLayerIndependent(
       }
     : undefined;
 
-  const layer0HasBars = layout0.marks.some((m) => m.type === 'rect');
-  const layer1HasBars = layout1.marks.some((m) => m.type === 'rect');
-
-  const bandCenterByCategory = new Map<string, number>();
-  if (layer0HasBars && layout0.axes.x?.ticks) {
-    for (const tick of layout0.axes.x.ticks) {
-      bandCenterByCategory.set(String(tick.label), tick.position);
-    }
-  } else if (layer1HasBars && layout1.axes.x?.ticks) {
-    for (const tick of layout1.axes.x.ticks) {
-      bandCenterByCategory.set(String(tick.label), tick.position);
-    }
-  }
-
-  const remapMarkX = (xField: string | undefined, mark: Mark): Mark => {
-    if (!xField || bandCenterByCategory.size === 0) return mark;
-    if (mark.type === 'line') {
-      const newPoints = mark.points.map((p, i) => {
-        const bx = bandCenterByCategory.get(String(mark.data[i]?.[xField] ?? ''));
-        return bx !== undefined ? { ...p, x: bx } : p;
-      });
-      const newDataPoints = mark.dataPoints?.map((dp, i) => {
-        const bx = bandCenterByCategory.get(String(mark.data[i]?.[xField] ?? ''));
-        return bx !== undefined ? { ...dp, x: bx } : dp;
-      });
-      const newPath =
-        d3line<{ x: number; y: number }>()
-          .x((p) => p.x)
-          .y((p) => p.y)
-          .curve(curveMonotoneX)(newPoints) ?? undefined;
-      return { ...mark, points: newPoints, dataPoints: newDataPoints, path: newPath };
-    }
-    if (mark.type === 'area') {
-      const newTopPoints = mark.topPoints.map((p, i) => {
-        const bx = bandCenterByCategory.get(String(mark.data[i]?.[xField] ?? ''));
-        return bx !== undefined ? { ...p, x: bx } : p;
-      });
-      const newBottomPoints = mark.bottomPoints.map((p, i) => {
-        const bx = bandCenterByCategory.get(String(mark.data[i]?.[xField] ?? ''));
-        return bx !== undefined ? { ...p, x: bx } : p;
-      });
-      const newDataPoints = mark.dataPoints?.map((dp, i) => {
-        const bx = bandCenterByCategory.get(String(mark.data[i]?.[xField] ?? ''));
-        return bx !== undefined ? { ...dp, x: bx } : dp;
-      });
-      const areaGen = d3area<{ x: number; yTop: number; yBottom: number }>()
-        .x((p) => p.x)
-        .y0((p) => p.yBottom)
-        .y1((p) => p.yTop)
-        .curve(curveMonotoneX);
-      const topLineGen = d3line<{ x: number; yTop: number }>()
-        .x((p) => p.x)
-        .y((p) => p.yTop)
-        .curve(curveMonotoneX);
-      const combined = newTopPoints.map((tp, i) => ({
-        x: tp.x,
-        yTop: tp.y,
-        yBottom: newBottomPoints[i]?.y ?? tp.y,
-      }));
-      const newPath = areaGen(combined) ?? '';
-      const newTopPath = topLineGen(combined) ?? '';
-      return {
-        ...mark,
-        topPoints: newTopPoints,
-        bottomPoints: newBottomPoints,
-        dataPoints: newDataPoints,
-        path: newPath,
-        topPath: newTopPath,
-      };
-    }
-    if (mark.type === 'point') {
-      const bx = bandCenterByCategory.get(String(mark.data[xField] ?? ''));
-      return bx !== undefined ? { ...mark, cx: bx } : mark;
-    }
-    return mark;
-  };
-
-  const adjustedMarks0 =
-    bandCenterByCategory.size > 0 && !layer0HasBars
-      ? layout0.marks.map((m) => remapMarkX(xField0, m))
-      : layout0.marks;
-
-  const taggedMarks1 = layout1.marks.map((mark) => {
-    const tagged = { ...mark, yScale: 'y2' as const };
-    if (bandCenterByCategory.size > 0 && !layer1HasBars) {
-      return remapMarkX(xField1, tagged) as typeof tagged;
-    }
-    return tagged;
-  });
+  const taggedMarks1 = layout1.marks.map((mark) => ({ ...mark, yScale: 'y2' as const }));
 
   const endpointColumns = [layout0, layout1].flatMap((layout, index) => {
     const column = layout.endpointLabels;
     if (!column) return [];
-    const sourceMarks = index === 0 ? adjustedMarks0 : taggedMarks1;
-    // Band-centering changes the data-point x after compilation. Move endpoint
-    // markers with the remapped line instead of leaving them between categories.
-    const remap = (entry: EndpointLabelEntry, leading = false) => {
-      const line = sourceMarks.find(
-        (mark) => mark.type === 'line' && mark.seriesKey === entry.seriesKey,
-      );
-      if (!entry.marker || line?.type !== 'line') return entry;
-      const points = line.dataPoints?.length ? line.dataPoints : line.points;
-      const point = leading ? points[0] : points.at(-1);
-      if (!point) return entry;
-      return {
-        ...entry,
-        marker: {
-          ...entry.marker,
-          dataX: point.x,
-          x: point.x,
-        },
-      };
-    };
+    const sourceMarks = index === 0 ? layout0.marks : taggedMarks1;
     const endpointConfig = (index === 0 ? primary0 : primary1).endpointLabels;
     const bandSeries = new Set(
       typeof endpointConfig === 'object' && endpointConfig.anchor === 'band'
@@ -790,8 +755,6 @@ function compileLayerIndependent(
         ...column,
         leadersEnabled: typeof endpointConfig === 'object' && endpointConfig.showLeader === true,
         bandSeries,
-        entries: column.entries.map((entry) => remap(entry)),
-        leading: column.leading?.map((entry) => remap(entry, true)),
       },
     ];
   });
@@ -804,12 +767,12 @@ function compileLayerIndependent(
     layout0.theme.spacing.endpointEntryGap,
   );
 
-  const z0 = leaf0.zIndex ?? 0;
-  const z1 = leaf1.zIndex ?? 1;
+  const z0 = leaves[0].zIndex ?? 0;
+  const z1 = leaves[1].zIndex ?? 1;
   const marks: Mark[] = [];
   const mergedTooltips: ChartLayout['tooltipDescriptors'] = new Map();
   const layers = [
-    { layout: layout0, leafIndex: 0, sourceMarks: adjustedMarks0, zIndex: z0 },
+    { layout: layout0, leafIndex: 0, sourceMarks: layout0.marks, zIndex: z0 },
     { layout: layout1, leafIndex: 1, sourceMarks: taggedMarks1, zIndex: z1 },
   ].sort((a, b) => a.zIndex - b.zIndex);
   for (const layer of layers) {
@@ -964,356 +927,6 @@ function mergeEndpointColumns(
   };
 }
 
-/** Merge an x-scale `domain` onto a leaf's x-encoding, preserving other scale config. */
-function withXDomain(leaf: ChartSpec, domain: number[] | string[]): ChartSpec {
-  if (!leaf.encoding?.x) return leaf;
-  const scale = leaf.encoding.x.scale;
-  const resolvedDomain =
-    leaf.encoding.x.type === 'quantitative'
-      ? applyDomainEnds([Number(domain[0]), Number(domain[1])], scale)
-      : domain;
-  return {
-    ...leaf,
-    encoding: {
-      ...leaf.encoding,
-      x: {
-        ...leaf.encoding.x,
-        scale: {
-          ...leaf.encoding.x.scale,
-          domainMin: undefined,
-          domainMax: undefined,
-          domain: resolvedDomain,
-        },
-      },
-    },
-  } as ChartSpec;
-}
-
-/**
- * Make both dual-axis layers render against ONE shared x-scale by pinning an
- * explicit union x-domain on each, rather than injecting placeholder data rows.
- *
- * Injecting rows (the old approach) put x-only rows with no y-field into each
- * leaf's data. In line/area compute those become null-y points, which are
- * treated as line breaks -- so two series with interleaved x-values drew as
- * disconnected segments. Pinning the domain achieves the shared axis without
- * ever touching the mark data.
- *
- * Kept separate from computeSharedDomains, which only unions *quantitative*
- * channels and folds zero in (correct for a magnitude y-axis, wrong for an x
- * position axis that must also cover temporal/ordinal and must not fold zero).
- *
- * An author-pinned `scale.domain` on a leaf's x wins for that leaf; the union
- * is still applied to the other leaf. Note that pinning a domain suppresses
- * d3's `.nice()`, so x-axis endpoints become the exact union min/max -- the
- * same behaviour the shared-scale path already has.
- */
-function withUnionXDomain(
-  leaf0: ChartSpec,
-  leaf1: ChartSpec,
-): { leaf0: ChartSpec; leaf1: ChartSpec; source?: number } {
-  const xEnc0 = leaf0.encoding?.x;
-  const xEnc1 = leaf1.encoding?.x;
-  const xField0 = xEnc0?.field;
-  const xField1 = xEnc1?.field;
-  if (!xField0 || !xField1) return { leaf0, leaf1 };
-
-  // The x-type guard upstream already ensures both encodings agree; take either.
-  const xType = xEnc0?.type ?? xEnc1?.type;
-
-  const pinned0 = xEnc0?.scale?.domain !== undefined;
-  const pinned1 = xEnc1?.scale?.domain !== undefined;
-  if (pinned0 && pinned1) return { leaf0, leaf1 };
-
-  const values0 = leaf0.data.map((row) => row[xField0]);
-  const values1 = leaf1.data.map((row) => row[xField1]);
-  const allValues = [...values0, ...values1].filter((v) => v != null);
-  if (allValues.length === 0) return { leaf0, leaf1 };
-
-  let domain: number[] | string[] | undefined;
-  let source: number | undefined;
-
-  if (xType === 'temporal') {
-    let minMs = Number.POSITIVE_INFINITY;
-    let maxMs = Number.NEGATIVE_INFINITY;
-    for (const v of allValues) {
-      const ms = (v instanceof Date ? v : new Date(String(v))).getTime();
-      if (Number.isNaN(ms)) continue;
-      if (ms < minMs) minMs = ms;
-      if (ms > maxMs) maxMs = ms;
-    }
-    if (minMs <= maxMs) {
-      // A temporal bar leaf would pad its own domain by half an interval so
-      // edge columns stay inside the plot; the pinned union must carry that pad.
-      // Every candidate pads the raw union, not an earlier leaf's padded extent.
-      const start = new Date(minMs);
-      const end = new Date(maxMs);
-      for (const leaf of [leaf0, leaf1]) {
-        const mark = typeof leaf.mark === 'string' ? leaf.mark : leaf.mark.type;
-        const channel = leaf.encoding?.x;
-        if (mark !== 'bar' || channel?.type !== 'temporal' || channel.scale?.domain) continue;
-        const interval = resolveTemporalInterval(
-          channel,
-          leaf.data,
-          resolveTemporalScaleType(channel, leaf.data),
-        );
-        minMs = Math.min(minMs, +start - (+interval.offset(start) - +start) / 2);
-        maxMs = Math.max(maxMs, +end + (+interval.offset(end) - +end) / 2);
-      }
-      domain = [new Date(minMs).toISOString(), new Date(maxMs).toISOString()];
-    }
-  } else if (xType === 'quantitative') {
-    let min = Number.POSITIVE_INFINITY;
-    let max = Number.NEGATIVE_INFINITY;
-    for (const v of allValues) {
-      const n = finiteNumber(v);
-      if (n === undefined) continue;
-      if (n < min) min = n;
-      if (n > max) max = n;
-    }
-    if (min <= max) {
-      const scales = [xEnc0?.scale, xEnc1?.scale];
-      const index = scales.findIndex(
-        (scale) => scale?.domainMin !== undefined || scale?.domainMax !== undefined,
-      );
-      if (index >= 0) source = index;
-      domain = applyDomainEnds([min, max], scales[index]);
-    }
-  } else {
-    // Discrete x (nominal/ordinal): ordered union of category labels. leaf0's
-    // categories in data order, then leaf1's not-yet-seen values appended. Pinned
-    // to BOTH leaves so each band/point scale enumerates the full set -- the bar
-    // remap in the caller reads band centres for every category from the axis ticks.
-    const seen = new Set<string>();
-    const categories: string[] = [];
-    for (const v of allValues) {
-      const s = String(v);
-      if (!seen.has(s)) {
-        seen.add(s);
-        categories.push(s);
-      }
-    }
-    if (categories.length > 0) domain = categories;
-  }
-
-  if (domain === undefined) return { leaf0, leaf1 };
-
-  return {
-    leaf0: pinned0 ? leaf0 : withXDomain(leaf0, domain),
-    leaf1: pinned1 ? leaf1 : withXDomain(leaf1, domain),
-    source,
-  };
-}
-
-function alignYDomains(
-  leaf0: ChartSpec,
-  leaf1: ChartSpec,
-): { domain0: [number, number]; domain1: [number, number] } | undefined {
-  const yEnc0 = leaf0.encoding?.y;
-  const yEnc1 = leaf1.encoding?.y;
-  if (!yEnc0 || !yEnc1) return undefined;
-  if (yEnc0.type !== 'quantitative' || yEnc1.type !== 'quantitative') return undefined;
-
-  // Authored endpoints, like authored domains, take precedence over zero alignment.
-  if (
-    [yEnc0.scale, yEnc1.scale].some(
-      (scale) => scale?.domain || scale?.domainMin !== undefined || scale?.domainMax !== undefined,
-    )
-  )
-    return undefined;
-
-  // Raw row extrema cannot represent a stack's accumulated/normalized domain.
-  // Leave those domains to the existing per-leaf stack scale resolver instead
-  // of pinning a smaller domain before the stack has been computed.
-  const hasStackedY = (leaf: ChartSpec) => {
-    if (!leaf.encoding?.color) return false;
-    const mark = typeof leaf.mark === 'string' ? leaf.mark : leaf.mark.type;
-    const stack = leaf.encoding.y?.stack;
-    return (
-      (mark === 'area' && stack !== null && stack !== false) ||
-      (mark === 'bar' &&
-        (stack === true || stack === 'zero' || stack === 'normalize' || stack === 'center'))
-    );
-  };
-  if (hasStackedY(leaf0) || hasStackedY(leaf1)) return undefined;
-
-  const includeZero0 = yEnc0.scale?.zero !== false;
-  const includeZero1 = yEnc1.scale?.zero !== false;
-
-  const vals0 = leaf0.data
-    .map((row) => finiteNumber(row[yEnc0.field]))
-    .filter((value): value is number => value !== undefined);
-  const vals1 = leaf1.data
-    .map((row) => finiteNumber(row[yEnc1.field]))
-    .filter((value): value is number => value !== undefined);
-  if (vals0.length === 0 || vals1.length === 0) return undefined;
-
-  const niced = (vals: number[], includeZero: boolean): [number, number] => {
-    let lo = Math.min(...vals);
-    let hi = Math.max(...vals);
-    if (includeZero) {
-      lo = Math.min(0, lo);
-      hi = Math.max(0, hi);
-    }
-    const s = scaleLinear().domain([lo, hi]);
-    s.nice();
-    const [dLo, dHi] = s.domain();
-    return [dLo, dHi];
-  };
-
-  const [min0, max0] = niced(vals0, includeZero0);
-  const [min1, max1] = niced(vals1, includeZero1);
-
-  const span0 = max0 - min0;
-  const span1 = max1 - min1;
-  if (span0 === 0 || span1 === 0) return undefined;
-
-  const zf0 = (0 - min0) / span0;
-  const zf1 = (0 - min1) / span1;
-
-  const zeroInDomain0 = zf0 >= -0.001 && zf0 <= 1.001;
-  const zeroInDomain1 = zf1 >= -0.001 && zf1 <= 1.001;
-  if (!zeroInDomain0 || !zeroInDomain1) return undefined;
-
-  if (Math.abs(zf0 - zf1) < 0.001) {
-    return { domain0: [min0, max0], domain1: [min1, max1] };
-  }
-
-  const targetZf = Math.max(zf0, zf1);
-
-  const align = (dMin: number, dMax: number, currentZf: number): [number, number] => {
-    if (Math.abs(currentZf - targetZf) < 0.001) return [dMin, dMax];
-
-    if (targetZf > currentZf) {
-      const newMin = -(targetZf / (1 - targetZf)) * dMax;
-      return [newMin, dMax];
-    }
-    const newMax = (-dMin * (1 - targetZf)) / targetZf;
-    return [dMin, newMax];
-  };
-
-  const domain0 = align(min0, max0, zf0);
-  const domain1 = align(min1, max1, zf1);
-
-  return { domain0, domain1 };
-}
-
-function withYDomain(leaf: ChartSpec, domain: [number, number]): ChartSpec {
-  if (!leaf.encoding?.y) return leaf;
-  return {
-    ...leaf,
-    encoding: {
-      ...leaf.encoding,
-      y: {
-        ...leaf.encoding.y,
-        scale: {
-          ...leaf.encoding.y.scale,
-          domain,
-        },
-      },
-    },
-  } as ChartSpec;
-}
-
-type SharedDomains = { x?: number[] | string[]; y?: number[] | string[]; sources: DomainSources };
-
-/**
- * Union the quantitative x/y extents across every leaf.
- *
- * Only channels that every leaf encodes *quantitatively* are unioned — a leaf
- * mixing a nominal x with a quantitative one has no common numeric domain, and
- * an author-pinned domain is inherited by unpinned leaves of the same type.
- * Each explicitly authored domain remains exact, even if leaves disagree.
- */
-function computeSharedDomains(leaves: ChartSpec[], options: InternalCompileOptions): SharedDomains {
-  const shared: SharedDomains = { sources: {} };
-  // Use the same transformed observations and domain rules as the leaf
-  // compiles. Raw extents cannot represent stacked or normalized marks.
-  const prepared = leaves.map((leaf) =>
-    buildRenderSpec(prepareCheckedChart(leaf, { ...options, onWarn: () => {} }).chartSpec),
-  );
-  const domains = prepared.map((spec) =>
-    computeScales(spec, { x: 0, y: 0, width: 1, height: 1 }, spec.data),
-  );
-
-  for (const channel of ['x', 'y'] as const) {
-    const explicitIndex = leaves.findIndex((leaf) => leaf.encoding?.[channel]?.scale?.domain);
-    const explicit = leaves[explicitIndex]?.encoding?.[channel];
-    if (
-      explicit?.scale?.domain &&
-      prepared.every(
-        (spec) => spec.encoding[channel]?.type === prepared[explicitIndex].encoding[channel]?.type,
-      )
-    ) {
-      shared[channel] = explicit.scale.domain;
-      shared.sources[channel] = explicitIndex;
-      continue;
-    }
-    // A temporal bar leaf pads its domain by half an interval so edge columns
-    // are whole; other leaves fit their raw extent. Share the union so every
-    // leaf places the same date at the same x.
-    if (
-      domains.some((scales) => scales[channel]?.temporalInterval) &&
-      prepared.every((spec) => spec.encoding[channel]?.type === 'temporal')
-    ) {
-      const times = domains
-        .flatMap((scales) => (scales[channel]?.scale.domain() ?? []).map(Number))
-        .filter(Number.isFinite);
-      if (times.length)
-        shared[channel] = [
-          new Date(Math.min(...times)).toISOString(),
-          new Date(Math.max(...times)).toISOString(),
-        ];
-      continue;
-    }
-    if (!prepared.every((spec) => spec.encoding[channel]?.type === 'quantitative')) continue;
-    const values = domains
-      .flatMap((scales) => (scales[channel]?.scale.domain() ?? []).map(Number))
-      .filter(Number.isFinite);
-    if (values.length) {
-      const index = leaves.findIndex((leaf) => {
-        const scale = leaf.encoding[channel]?.scale;
-        return scale?.domainMin !== undefined || scale?.domainMax !== undefined;
-      });
-      const authored = leaves[index]?.encoding[channel]?.scale;
-      shared[channel] = applyDomainEnds([Math.min(...values), Math.max(...values)], authored);
-      if (index >= 0) shared.sources[channel] = index;
-    }
-  }
-  return shared;
-}
-
-/** Share inferred numeric extents and authored domains without replacing authored values. */
-function withSharedDomains(leaf: ChartSpec, shared: SharedDomains): ChartSpec {
-  if (!shared.x && !shared.y) return leaf;
-
-  const encoding = { ...(leaf.encoding as Record<string, unknown>) };
-
-  for (const channel of ['x', 'y'] as const) {
-    const domain = shared[channel];
-    const ch = encoding[channel] as Record<string, unknown> | undefined;
-    if (!domain || !ch || (ch.scale as { domain?: unknown } | undefined)?.domain) continue;
-    const authored = leaf.encoding[channel];
-    const resolvedDomain =
-      authored?.type === 'quantitative'
-        ? applyDomainEnds([Number(domain[0]), Number(domain[1])], authored.scale)
-        : domain;
-    encoding[channel] = {
-      ...ch,
-      scale: {
-        ...((ch.scale as object) ?? {}),
-        domainMin: undefined,
-        domainMax: undefined,
-        domain: resolvedDomain,
-      },
-    };
-  }
-
-  // ChartSpec is a union discriminated on `mark`, and spreading widens the
-  // encoding past whichever member `leaf` is, so re-assert the original type.
-  return { ...leaf, encoding } as unknown as ChartSpec;
-}
-
 /**
  * Root (chrome, axes, legend) theme of a layer, shared by layer compilation and
  * host text measurement. Like every other root property, the layer's value wins
@@ -1325,12 +938,10 @@ export function resolveLayerTheme(layerSpec: LayerSpec, primary?: ChartSpec) {
   return draftLayerTheme(layerSpec) as LayerSpec['theme'];
 }
 
+/** Apply figure properties without running any sibling rows through this leaf. */
 export function buildPrimarySpec(leaves: ChartSpec[], layerSpec: LayerSpec): ChartSpec {
-  const allData = leaves.flatMap((leaf) => leaf.data);
-
   const primary = {
     ...leaves[0],
-    data: allData,
     chrome: layerSpec.chrome ?? leaves[0].chrome,
     chromeLayout: layerSpec.chromeLayout ?? leaves[0].chromeLayout,
     display: layerSpec.display ?? leaves[0].display,
