@@ -13,11 +13,13 @@ function mounted() {
   const binding = createMountBinding<
     ChartInstance,
     ChartSpec,
-    { sequence?: SequenceBinding | null }
+    { sequence?: SequenceBinding | null },
+    { renderer?: 'svg' | 'canvas' }
   >({
     create: (m) =>
       createChart(host, m.spec, {
         ...m.appearance,
+        ...m.structure,
         autoResize: false,
         sequence: m.cues.sequence ?? undefined,
         onSequenceDiagnostic: (d) => diagnostics.push(d),
@@ -59,4 +61,35 @@ it('keeps accepted inputs when a sequence reports rejection without throwing', (
     'Correction',
     33,
   ]);
+});
+
+it('refuses a renderer that cannot host the accepted companion and allows a later restyle', () => {
+  const { binding, diagnostics, base, title } = mounted();
+  const player = binding.instance!.sequence!;
+  player.goTo('zoom');
+  const draft = {
+    spec: base,
+    structure: { renderer: 'canvas' as const },
+    cues: { sequence: companion() },
+  };
+  expect(binding.sync(draft)).toBe('keep');
+  expect(
+    binding.sync({ ...draft, cues: { sequence: companion() }, appearance: { darkMode: 'force' } }),
+  ).toBe('restyle');
+  expect(diagnostics).toEqual([
+    {
+      code: 'unsupported-renderer',
+      path: 'options.renderer',
+      message: 'Sequences require SVG.',
+      suggestion: 'Choose svg or auto.',
+    },
+  ]);
+  expect([title(), binding.instance!.layout.theme.isDark, player.goTo('return').ok]).toEqual([
+    'Base',
+    true,
+    true,
+  ]);
+  expect(binding.sync({ ...draft, structure: { renderer: 'svg' } })).toBe('recreate');
+  expect(player.play()).toMatchObject({ ok: false, diagnostics: [{ code: 'disposed' }] });
+  expect(binding.instance!.sequence!.goTo('zoom').ok).toBe(true);
 });

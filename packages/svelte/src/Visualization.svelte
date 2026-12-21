@@ -51,12 +51,12 @@ let {
 // The family on screen and the inputs its component receives. A switch commits the spec and
 // appearance together, only after the new family's compiler accepts the draft.
 let shownFamily = $state(untrack(() => familyOf(spec)));
-let shown = $state.raw(untrack(() => ({ spec, theme, darkMode })));
+let shown = $state.raw(untrack(() => ({ spec, sequence, theme, darkMode })));
 // The refused switch, compared by content so an equal draft is not checked again.
 let held: ReturnType<typeof captureMountDraft> | undefined;
 
 $effect.pre(() => {
-  const next = { spec, theme, darkMode };
+  const next = { spec, sequence, theme, darkMode };
   const family = familyOf(next.spec);
   const switching = family !== untrack(() => shownFamily);
   // An edit made in place to a pending draft or its theme must check it again. Within the
@@ -104,7 +104,7 @@ $effect.pre(() => {
 {:else}
   <Chart
     spec={shown.spec as ChartProps['spec']}
-    {sequence}
+    sequence={shown.sequence}
     {onSequenceDiagnostic}
     theme={shown.theme}
     darkMode={shown.darkMode}

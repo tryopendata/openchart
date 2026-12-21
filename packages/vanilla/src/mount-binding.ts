@@ -20,6 +20,7 @@ import type {
   MountFamily,
   MountUpdate,
 } from './binding/types';
+import { checkReplacement, type ReplacementCheck } from './binding/types';
 import type { AppearanceOptions } from './theme/appearance';
 
 export type { CallbackRecord, StableCallback } from './binding/callbacks';
@@ -65,7 +66,7 @@ export function createMountBinding<
   T = undefined,
   C extends CallbackRecord = CallbackRecord,
 >(family: MountFamily<I, S, U, T, C>): MountBinding<I, S, U, T, C> {
-  let instance: I | undefined;
+  let instance: (I & ReplacementCheck<S, U, T>) | undefined;
   let accepted: Draft<S, U, T> | undefined;
   let held: Held<S, U> | undefined;
   let failedReplacement: Draft<S, U, T> | undefined;
@@ -77,6 +78,15 @@ export function createMountBinding<
     held = snapshotDraft({ spec, revision, cues, appearance });
   };
 
+  function matchesDraft(draft: Draft<S, U, T>, previous: Held<S, U>) {
+    return (
+      samePlainData(draft.spec, previous.spec) &&
+      draft.revision === previous.revision &&
+      !cuesChanged(draft.cues, previous.cues) &&
+      !cuesChanged(previous.cues, draft.cues)
+    );
+  }
+
   function classify(draft: Draft<S, U, T>): Content {
     if (!accepted) return 'changed';
     const differs =
@@ -84,13 +94,7 @@ export function createMountBinding<
       draft.revision !== accepted.revision ||
       cuesChanged(draft.cues, accepted.cues);
     if (!differs) return 'same';
-    const isHeld =
-      held &&
-      samePlainData(draft.spec, held.spec) &&
-      draft.revision === held.revision &&
-      !cuesChanged(draft.cues, held.cues) &&
-      !cuesChanged(held.cues, draft.cues);
-    return isHeld ? 'held' : 'changed';
+    return held && matchesDraft(draft, held) ? 'held' : 'changed';
   }
 
   /** A validation failure as a value, so recreation can still go ahead on the accepted spec. */
@@ -143,6 +147,13 @@ export function createMountBinding<
             appearance: rejectAppearance ? accepted!.appearance : draft.appearance,
             structure: draft.structure,
           };
+    // A new chart can fall back to an ordinary base on first mount. During
+    // replacement a declined companion must leave the live player untouched.
+    if (instance?.[checkReplacement]?.(base) === false) {
+      failedReplacement = snapshotDraft(draft);
+      if (failed) throw failed.error;
+      return 'keep';
+    }
     const action = instance || accepted ? 'recreate' : 'create';
     teardown();
     try {
@@ -249,7 +260,8 @@ export function createMountBinding<
       if (
         instance &&
         failedReplacement &&
-        samePlainData({ ...draft, appearance: failedReplacement.appearance }, failedReplacement)
+        samePlainData(draft.structure, failedReplacement.structure) &&
+        matchesDraft(draft, failedReplacement)
       ) {
         if (sameMountAppearance(draft.appearance, failedReplacement.appearance)) return 'keep';
         const action = restyle(draft, classify(draft));

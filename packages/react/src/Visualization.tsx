@@ -87,6 +87,7 @@ type Look = Pick<VisualizationProps, 'theme' | 'darkMode'>;
 /** What the mounted child last received; it keeps this while a switch is pending or refused. */
 interface Forwarded {
   spec: VizInput;
+  sequence: VisualizationProps['sequence'];
   look: Look;
 }
 
@@ -116,7 +117,7 @@ export function Visualization({
 }: VisualizationProps): JSX.Element {
   const family = familyOf(spec);
   const [mounted, setMounted] = useState(family);
-  const forwarded = useRef<Forwarded>({ spec, look: { theme, darkMode } });
+  const forwarded = useRef<Forwarded>({ spec, sequence, look: { theme, darkMode } });
   const refused = useRef<Refusal | undefined>(undefined);
   const switching = family !== mounted;
   const held = refused.current;
@@ -125,15 +126,15 @@ export function Visualization({
   // with the refused draft unchanged, reaches the mounted child.
   const restyled = isHeld && !held.matchesAppearance({ theme, darkMode });
   const child: Forwarded = !switching
-    ? { spec, look: { theme, darkMode } }
+    ? { spec, sequence, look: { theme, darkMode } }
     : {
-        spec: forwarded.current.spec,
+        ...forwarded.current,
         look: restyled ? { theme, darkMode } : forwarded.current.look,
       };
 
   useEffect(() => {
     if (!switching) {
-      forwarded.current = { spec, look: { theme, darkMode } };
+      forwarded.current = { spec, sequence, look: { theme, darkMode } };
       refused.current = undefined;
       return;
     }
@@ -150,7 +151,7 @@ export function Visualization({
       return;
     }
     refused.current = undefined;
-    forwarded.current = { spec, look: { theme, darkMode } };
+    forwarded.current = { spec, sequence, look: { theme, darkMode } };
     setMounted(family);
   });
 
@@ -176,7 +177,7 @@ export function Visualization({
         <Chart
           spec={childSpec as ChartDocument}
           {...shared}
-          sequence={sequence}
+          sequence={child.sequence}
           onSequenceDiagnostic={onSequenceDiagnostic}
         />
       );

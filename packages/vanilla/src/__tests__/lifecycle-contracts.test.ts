@@ -486,3 +486,46 @@ it('keeps inherited series selection and source rows after a rejected nested upd
     instance.destroy();
   }
 });
+
+it.each([
+  'create',
+  'update',
+  'manual',
+])('keeps wrapped rows accepted by %s after an in-place edit is rejected', (path) => {
+  const host = container();
+  const values = rows.map((row, id): { name: string; value?: number; id: bigint } => ({
+    ...row,
+    id: BigInt(id),
+  }));
+  const draft = { ...chart, data: { values }, animation: false };
+  const instance = createChart(
+    host.element,
+    path === 'create' ? draft : { ...chart, animation: false },
+    { autoResize: false },
+  );
+  try {
+    if (path === 'update') instance.update(draft);
+    if (path === 'manual') instance.beginManualUpdate(draft);
+    function checkAccepted() {
+      expect(instance.export('csv')).toBe('name,value,id\nAlpha,10,0\nBeta,20,1');
+      expect(instance.layout.marks.filter((m) => m.type === 'rect').map((m) => m.data)).toEqual([
+        { name: 'Alpha', value: 10, id: 0n },
+        { name: 'Beta', value: 20, id: 1n },
+      ]);
+    }
+    for (const row of values) delete row.value;
+    expect(() => instance.update(draft)).toThrow('/encoding/x/field');
+    checkAccepted();
+    host.width(390);
+    instance.resize();
+    instance.setTheme({ darkMode: 'force' });
+    expect(instance.layout.dimensions.width).toBe(390);
+    checkAccepted();
+    values[0].value = 30;
+    values[1].value = 40;
+    instance.update(draft);
+    expect(instance.export('csv')).toBe('name,id,value\nAlpha,0,30\nBeta,1,40');
+  } finally {
+    instance.destroy();
+  }
+});

@@ -130,8 +130,9 @@ describe('reader identity and visibility on compiled charts', () => {
 
   it('keeps distinct identical rows available to keyboard inspection within their revision', () => {
     const duplicate: ChartSpec = { ...spec, data: [{ ...spec.data[1] }, { ...spec.data[1] }] };
-    const { container, reader } = mount(duplicate);
+    const { container, reader, chart } = mount(duplicate);
     for (let i = 0; i < 2; i++) {
+      if (i === 1) chart.resize();
       container.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
       container.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
     }
