@@ -19,6 +19,7 @@ import {
   textConnectorSeed,
 } from './resolve-text';
 import { adoptPointMarker } from './series-marker';
+import { footnotePosition } from './thinning';
 
 // Keep measurement functions and scales out of serializable public layout objects.
 // Each compiled annotation owns the exact inputs which produced its geometry.
@@ -192,12 +193,7 @@ export function previewAnnotationMove(
     context.measure,
     context.topBound,
   );
-  // With no endpoint the disc follows the clamped label during a preview.
-  const original = entry.resolved.label!;
-  if (annotation.footnote && !annotation.dot && !original.connector?.endpoint) {
-    annotation.footnote.x += annotation.label!.x - original.x;
-    annotation.footnote.y += annotation.label!.y - original.y;
-  }
+  if (annotation.footnote) annotation.footnote = footnotePosition(annotation, context.chartArea);
   return annotation;
 }
 
@@ -209,7 +205,8 @@ export function previewConnectorBend(
 ): ResolvedAnnotation {
   if (!Number.isFinite(bend) || bend < -1 || bend > 1)
     throw new RangeError('Connector bend must be between -1 and 1');
-  const annotation = structuredClone(entryFor(ctx, ref).resolved);
+  const entry = entryFor(ctx, ref);
+  const annotation = structuredClone(entry.resolved);
   const connector = annotation.label?.connector;
   if (connector?.style === 'curve') {
     // Dragging a bend authors a curve, even when the original style was automatic.
@@ -220,6 +217,8 @@ export function previewConnectorBend(
       markerClearance(annotation.dot),
     );
   }
+  if (annotation.footnote)
+    annotation.footnote = footnotePosition(annotation, entry.context.chartArea);
   return annotation;
 }
 
@@ -266,5 +265,7 @@ export function previewConnectorOffset(
     annotation.bounds!,
     markerClearance(annotation.dot),
   );
+  if (annotation.footnote)
+    annotation.footnote = footnotePosition(annotation, entry.context.chartArea);
   return annotation;
 }

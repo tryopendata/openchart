@@ -69,20 +69,42 @@ it('orders each detached panel independently, including hatched ranges', () => {
   }
 });
 
-it('settles the entering tint and label together during an animated data update', () => {
+it('fades bands and rules in place while text callouts settle during an animated update', () => {
   const container = createContainer(600, 400);
-  const animated: ChartSpec = { ...spec, animation: { enter: false, update: true } };
+  const animated: ChartSpec = {
+    ...spec,
+    annotations: [
+      { ...band, fillPattern: 'hatch' },
+      { type: 'refline', x: '2020-06-01', label: 'Launch' },
+      { type: 'refline', y: 30, label: 'Target' },
+      { type: 'text', x: '2022-01-01', y: 25, text: 'Latest' },
+    ],
+    animation: { enter: false, update: true },
+  };
   const chart = createChart(container, { ...animated, annotations: [] }, { autoResize: false });
   try {
     const handle = chart.beginManualUpdate(animated)!;
-    for (const at of [0.33, 1]) {
+    for (const at of [0.7, 1]) {
       handle.step(handle.totalMs * at);
       const tint = container.querySelector<SVGElement>('.oc-annotations-under rect')!;
-      const label = container.querySelector<SVGElement>('g.oc-annotation-range')!;
-      expect(tint.getAttribute('transform')).toBe(label.getAttribute('transform'));
-      expect(tint.style.opacity).toBe(label.style.opacity);
-      if (at < 1) expect(Number(tint.style.opacity)).toBeLessThan(1);
-      else expect(tint.getAttribute('transform')).toBeNull();
+      const bandGroup = container.querySelector<SVGElement>('g.oc-annotation-range')!;
+      const rules = [...container.querySelectorAll<SVGElement>('g.oc-annotation-refline')];
+      const callout = container.querySelector<SVGElement>('g.oc-annotation-text')!;
+      expect(rules.map((el) => el.textContent)).toEqual(['Launch', 'Target']);
+      expect(bandGroup.textContent).toBe('Estimate');
+      expect(callout.textContent).toBe('Latest');
+      for (const el of [tint, bandGroup, ...rules]) {
+        expect(el.getAttribute('transform')).toBeNull();
+        expect(el.style.opacity).toBe(callout.style.opacity);
+      }
+      if (at < 1) {
+        expect(Number(callout.style.opacity)).toBeGreaterThan(0);
+        expect(Number(callout.style.opacity)).toBeLessThan(1);
+        expect(callout.getAttribute('transform')).toMatch(/^translate\(0,[\d.]+\)$/);
+      } else {
+        expect(callout.style.opacity).toBe('1');
+        expect(callout.getAttribute('transform')).toBeNull();
+      }
     }
   } finally {
     chart.destroy();

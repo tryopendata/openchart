@@ -123,11 +123,14 @@ describe('automatic callout motion', () => {
       true,
       true,
     )!;
+    // The original vertical tangent is only 6.55px long. Keep the prefix of the
+    // quadratic ending 7.5px from the marker instead of reversing the tangent.
+    expect(Math.hypot(path.to.x - 305, path.to.y - 55)).toBeCloseTo(7.5, 7);
     expect(path).toMatchObject({
       style: 'curve',
       from: { x: 186, y: expect.closeTo(48.45) },
-      control: { x: 305, y: expect.closeTo(48.45) },
-      to: { x: 305, y: expect.closeTo(47.5) },
+      control: { x: expect.closeTo(276.213621, 6), y: expect.closeTo(48.45) },
+      to: { x: expect.closeTo(298.036507, 6), y: expect.closeTo(52.214364, 6) },
     });
   });
 });

@@ -152,3 +152,32 @@ it('leaves a bar callout at the standard radius', () => {
   if (bar.type !== 'rect') throw new Error('Missing middle bar');
   expectRing(layout.annotations[0], bar.x + bar.width / 2, bar.y, 4);
 });
+
+it('keeps the whole automatic arc clear of a bubble and omits a too-short remainder', () => {
+  const bubble = (dx: number, dy: number) =>
+    compileChart(
+      {
+        ...scatter,
+        mark: { type: 'point', size: 12 },
+        annotations: [{ ...callout, offset: { dx, dy } }],
+      },
+      size,
+    ).annotations[0];
+
+  const note = bubble(18, -4);
+  const { x, y } = note.dot!;
+  expectRing(note, x, y, 15.5);
+  const { from, control, to, style } = note.label!.connector!;
+  expect(style).toBe('curve');
+  expect(control!.y).toBeCloseTo(from.y);
+  for (let step = 0; step <= 50; step++) {
+    const t = step / 50;
+    const u = 1 - t;
+    const px = u * u * from.x + 2 * u * t * control!.x + t * t * to.x;
+    const py = u * u * from.y + 2 * u * t * control!.y + t * t * to.y;
+    expect(Math.hypot(px - x, py - y)).toBeGreaterThanOrEqual(19.25 - 1e-6);
+  }
+  const short = bubble(0, 0);
+  expect(short.dot).toEqual(note.dot);
+  expect(short.label!.connector).toBeUndefined();
+});

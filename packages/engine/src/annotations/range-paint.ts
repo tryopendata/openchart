@@ -37,8 +37,13 @@ export function defaultRangeOpacity(fill: string, authored: boolean): number {
   const channels = channelsOf(fill);
   if (channels) return channels.alpha < 1 ? 1 : AUTHORED_RANGE_OPACITY;
   // Other color functions can carry alpha even if only the host knows their hue.
-  const alpha = /^(?:transparent|\w+\([^/]+\/.+\))$/i;
-  return alpha.test(fill.trim()) ? 1 : AUTHORED_RANGE_OPACITY;
+  const css = fill.trim();
+  if (css.toLowerCase() === 'transparent') return 1;
+  const slash = /^\w+\([^/]+\/\s*(.+)\)$/i.exec(css);
+  if (!slash) return AUTHORED_RANGE_OPACITY;
+  const value = slash[1].trim();
+  const opaque = value.endsWith('%') ? Number(value.slice(0, -1)) >= 100 : Number(value) >= 1;
+  return opaque ? AUTHORED_RANGE_OPACITY : 1;
 }
 
 /** Mix the band's RGB into the label ink without making the text translucent. */

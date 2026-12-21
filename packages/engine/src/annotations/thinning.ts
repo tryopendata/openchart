@@ -172,10 +172,7 @@ export function thinAnnotations(
         text: entry.resolved.label!.text,
         ...(entry.spec?.subtitle ? { subtitle: entry.spec.subtitle } : {}),
       });
-      const { label, dot } = entry.resolved;
-      const anchor = dot ?? label!.connector?.endpoint ?? label!;
-      const flip = plotArea && plotArea.x + plotArea.width - anchor.x < 24;
-      entry.resolved.footnote = { x: anchor.x + (flip ? -15 : 15), y: anchor.y - 9 };
+      entry.resolved.footnote = footnotePosition(entry.resolved, plotArea);
       entry.resolved.footnoteIndex = footnoteIndex;
     } else {
       placedBounds.push(bounds);
@@ -198,4 +195,12 @@ function fitsWithin(bounds: Rect, plotArea: Rect | undefined): boolean {
     bounds.x + bounds.width <= plotArea.x + plotArea.width &&
     bounds.y + bounds.height <= plotArea.y + plotArea.height
   );
+}
+
+/** Keep a numbered note beside its marker, flipping inward at the right plot edge. */
+export function footnotePosition(annotation: ResolvedAnnotation, plotArea?: Rect) {
+  const { label, dot } = annotation;
+  const anchor = dot ?? label!.connector?.endpoint ?? label!;
+  const flip = plotArea && plotArea.x + plotArea.width - anchor.x < 24;
+  return { x: anchor.x + (flip ? -15 : 15), y: anchor.y - 9 };
 }

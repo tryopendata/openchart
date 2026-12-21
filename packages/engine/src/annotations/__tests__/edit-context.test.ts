@@ -418,3 +418,35 @@ it('matches the series color and pullback again when a callout endpoint moves of
   );
   expect(preview).toEqual(committed.annotations[0]);
 });
+
+it.each([30, -70])('previews the numbered note beside the moved marker at dx %i', (dx) => {
+  const note: TextAnnotation = {
+    type: 'text',
+    id: 'callout',
+    x: 8.5,
+    y: 5,
+    text: 'Delay',
+    anchor: 'left',
+    offset: { dx: -80, dy: -50 },
+    connector: true,
+  };
+  const spec = { ...editSpec, responsive: { compactAnnotationLimit: 0 }, annotations: [note] };
+  const size = { width: 360, height: 400 };
+  const layout = compileChart(spec, size);
+  const delta = { dx, dy: -7 };
+  const preview = previewConnectorOffset(
+    createAnnotationEditContext(layout, spec),
+    ref,
+    'to',
+    delta,
+  );
+  const committed = compileChart(
+    { ...spec, annotations: [{ ...note, connectorOffset: { to: delta } }] },
+    size,
+  ).annotations[0];
+  expect(committed.footnote).toEqual({
+    x: committed.dot!.x + (dx > 0 ? -15 : 15),
+    y: committed.dot!.y - 9,
+  });
+  expect(preview).toEqual(committed);
+});

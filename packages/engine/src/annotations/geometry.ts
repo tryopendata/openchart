@@ -338,6 +338,13 @@ export function pullBackConnector(
   const control = curve
     ? (curve.control ?? automaticControlPoint(from, endpoint, curve.exit, curve.bend))
     : undefined;
+  // The automatic right-angle control can be inside the marker clearance.
+  // Pulling past it would reverse the tangent and send the arc through the ring.
+  if (
+    curve?.control &&
+    Math.hypot(endpoint.x - curve.control.x, endpoint.y - curve.control.y) < gap
+  )
+    return trimLeaderArc(from, curve.control, endpoint, gap);
   const pullback = (origin: { x: number; y: number }) => {
     const dx = endpoint.x - origin.x;
     const dy = endpoint.y - origin.y;
@@ -353,7 +360,10 @@ export function pullBackConnector(
 type Connector = NonNullable<ResolvedLabel['connector']>;
 
 /** Point at parameter `t` along the drawn connector: its chord, or the rendered quadratic. */
-function connectorPointAt(connector: Connector, t: number): { x: number; y: number } {
+function connectorPointAt(
+  connector: Pick<Connector, 'from' | 'to' | 'control' | 'style'>,
+  t: number,
+): Point {
   const { from, to, control } = connector;
   if (connector.style !== 'curve' || !control)
     return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t };
@@ -361,6 +371,23 @@ function connectorPointAt(connector: Connector, t: number): { x: number; y: numb
   return {
     x: u * u * from.x + 2 * u * t * control.x + t * t * to.x,
     y: u * u * from.y + 2 * u * t * control.y + t * t * to.y,
+  };
+}
+
+/** Both coordinates of an automatic arc approach the marker monotonically. */
+function trimLeaderArc(from: Point, control: Point, endpoint: Point, gap: number) {
+  const arc = { from, control, to: endpoint, style: 'curve' as const };
+  let lo = 0;
+  let hi = 1;
+  for (let step = 0; step < 40; step++) {
+    const t = (lo + hi) / 2;
+    const p = connectorPointAt(arc, t);
+    if (Math.hypot(p.x - endpoint.x, p.y - endpoint.y) < gap) hi = t;
+    else lo = t;
+  }
+  return {
+    to: connectorPointAt(arc, lo),
+    control: { x: from.x + (control.x - from.x) * lo, y: from.y + (control.y - from.y) * lo },
   };
 }
 
