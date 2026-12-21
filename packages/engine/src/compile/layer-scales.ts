@@ -2,7 +2,7 @@
 import type { ScaleConfig } from '@opendata-ai/openchart-core';
 import type { ScaleBand, ScalePoint } from 'd3-scale';
 import type { NormalizedChartSpec } from '../compiler/types';
-import { categoricalAxisIsBand } from '../layout/scales';
+import { applyCategoricalSort, categoricalAxisIsBand } from '../layout/scales';
 import type { DomainSources } from './layer-diagnostics';
 import {
   independentYDomains,
@@ -49,12 +49,43 @@ function positionMapping(
   return {};
 }
 
+// Keep one palette slot for each categorical label, including hidden series.
+// Domains are collected before assigning any of them back to a prepared copy.
+function shareColors(specs: NormalizedChartSpec[]) {
+  const colors = specs.flatMap((spec, index) => {
+    const color = spec.encoding.color;
+    return color && 'field' in color && (color.type === 'nominal' || color.type === 'ordinal')
+      ? [{ index, color }]
+      : [];
+  });
+  if (colors.length < 2) return;
+  const values = new Set<string>();
+  for (const { color } of colors)
+    for (const label of color.scale?.domain ?? []) values.add(String(label));
+  for (const { index, color } of colors) {
+    const labels = specs[index].data.flatMap((row) =>
+      row[color.field] == null ? [] : [String(row[color.field])],
+    );
+    for (const label of applyCategoricalSort([...new Set(labels)], color.sort)) values.add(label);
+  }
+  const domain = [...values];
+  for (const { index, color } of colors) {
+    const spec = specs[index];
+    specs[index] = {
+      ...spec,
+      encoding: { ...spec.encoding, color: { ...color, scale: { ...color.scale, domain } } },
+    };
+  }
+}
+
 /** Pin shared coordinates on normalized copies only, retaining each prepared observation set. */
 export function sharePositions(prepared: PreparedChart[], independent: boolean) {
   const specs = prepared.map((p) => p.chartSpec);
+  shareColors(specs);
   const measured = measurePositions(specs);
   const sources: DomainSources = {};
   if (independent) {
+    sources.independentY = prepared;
     const domains = independentYDomains(measured.y);
     domains?.forEach((domain, index) => {
       const spec = specs[index];

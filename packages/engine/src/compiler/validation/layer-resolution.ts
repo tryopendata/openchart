@@ -1,20 +1,19 @@
 /** Validate the authored scale policies and effective positions of a flattened layer. */
 import {
   type Breakpoint,
-  type DataRow,
   type EncodingChannel,
   type FieldType,
   getBreakpoint,
-  inferFieldType,
   jsonPointer,
-  type Transform,
+  type MarkType,
 } from '@opendata-ai/openchart-core';
 import { mergeEncoding } from '../../compile/merge-encoding';
-import { transformedFieldType } from '../../transforms/columns';
+import type { Columns } from '../../transforms/columns';
 import type { LayerScope } from '../layer-scope';
 import type { ValidationError } from '../types';
 import { isSpecObject } from './collect';
 import { isParseableDate } from './helpers';
+import { resolveChannelTypes } from './position-types';
 
 type Input = Record<string, unknown>;
 type Axis = 'x' | 'y';
@@ -23,6 +22,7 @@ export interface ResolutionLeaf {
   node: Input;
   path: string;
   scope: LayerScope;
+  columns?: Columns;
 }
 
 interface Position {
@@ -39,20 +39,13 @@ function position(leaf: ResolutionLeaf, axis: Axis, breakpoint?: Breakpoint): Po
     breakpoint && isSpecObject(node.overrides) ? node.overrides[breakpoint] : undefined;
   const patch = isSpecObject(override) && isSpecObject(override.encoding) ? override.encoding : {};
   const change = patch[axis];
-  const channel = (change ? mergeEncoding(base, patch as Record<string, Input>) : base)[
-    axis
-  ] as Partial<EncodingChannel>;
-  let type = channel.type;
-  if (channel.aggregate) type = 'quantitative';
-  if (!type && typeof channel.field === 'string' && Array.isArray(scope.data)) {
-    type = scope.transforms.length
-      ? transformedFieldType(
-          scope.data as DataRow[],
-          scope.transforms as Transform[],
-          channel.field,
-        )
-      : inferFieldType(scope.data, channel.field);
-  }
+  if (!leaf.columns) return;
+  const mark = isSpecObject(node.mark) ? node.mark.type : node.mark;
+  const encoding = change ? mergeEncoding(base, patch as Record<string, Input>) : base;
+  const channel = encoding[axis] as Partial<EncodingChannel>;
+  const type = resolveChannelTypes(encoding, leaf.columns, mark as MarkType)[axis]?.type as
+    | FieldType
+    | undefined;
   return {
     channel,
     type,

@@ -10,7 +10,7 @@ export function validateLayerLeaf(
   leaf: Input,
   path: string,
   errors: ValidationError[],
-): void {
+) {
   if (scope.data === undefined) {
     errors.push({
       path: `${path}/data`,
@@ -27,8 +27,9 @@ export function validateLayerLeaf(
     transform: scope.transforms,
   };
   const problems: ValidationError[] = [];
-  validateChartSpec(effective, problems, { inLayer: true });
+  const columns = validateChartSpec(effective, problems, { inLayer: true });
   for (const problem of problems) {
     errors.push({ ...problem, path: authoredPath(scope, path, problem.path) });
   }
+  return columns;
 }

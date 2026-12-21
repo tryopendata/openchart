@@ -116,7 +116,7 @@ export function validateChartSpec(
   spec: Record<string, unknown>,
   errors: ValidationError[],
   context: TimeValidationContext = {},
-): void {
+): Columns | undefined {
   validateSpecDimensions(spec, errors);
   validateFrame(spec, errors);
   // Check data
@@ -157,6 +157,7 @@ export function validateChartSpec(
     validateChartBody(candidate, found, context, columns);
   validate(spec, errors);
   validateEffectiveEncoding(spec, errors, validate);
+  return columns;
 }
 
 function validateChartBody(

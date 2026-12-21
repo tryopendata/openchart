@@ -124,6 +124,17 @@ export function validateMeasures(spec: Input, errors: ValidationError[]): void {
   }
   if (encoding.time && measures.length) return;
   if (!measures.length && bar) checkBarGroups(spec, groups, errors);
+  if (measures.length) {
+    for (const axis of ['x', 'y']) {
+      const channel = encoding[axis];
+      if (!isRecord(channel) || !isRecord(channel.axis)) continue;
+      const field = channel.axis.labelField;
+      if (typeof field === 'string' && !groups.has(field))
+        errors.push(
+          lostField(axis, field, jsonPointer('encoding', axis, 'axis', 'labelField'), false),
+        );
+    }
+  }
   for (const [name, channel] of Object.entries(encoding)) {
     if (name === 'x' || name === 'y') continue;
     const path = jsonPointer('encoding', name);

@@ -81,15 +81,16 @@ Implement E per-channel legends including visibility, unsupported placements and
 Integration handles ordered preparation, breakpoints, post-transform sorting in each panel, bin and time unit names, normalized inspection, derived rows, reader and static tests. Test list is C–E and the RFC release acceptance matrix.
 
 ### Phase 3: Public inputs and release verification
+Scaffold: 8224e1168560aa2d12b1a76b2f1ba67772bb451e
 
 Depends on: phase 2
 Demo: packed consumers validate, narrow and mount the cookbook.
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | packages/vanilla/src/, packages/react/src/, packages/vue/src/, packages/svelte/src/ | F | | astra | pending | | adapter inputs |
-| b | M | scripts/generate-llms.mjs, docs/agent-patterns.md, docs/generating-specs.md, docs/reference/marks.md, docs/reference/encoding.md, docs/reference/chart-spec.md, docs/reference/layer-spec.md, docs/reference/transforms.md, site/src/, site/tests/, scripts/__tests__/agent-recipes.test.mjs, scripts/__tests__/generation-guide.test.mjs | H | | astra | pending | | runnable agent docs |
-| c | M | packages/engine/src/playback/, packages/engine/src/race/, packages/engine/src/compiler/index.ts, packages/engine/src/compiler/normalize.ts, packages/engine/src/compile/, packages/engine/src/compile.ts, packages/engine/src/geo/compile-geo-map.ts, packages/engine/src/__tests__/, packages/engine/src/compiler/__tests__/ | G2 | | astra | pending | | scoped diagnostics |
+| a | M | packages/vanilla/src/, packages/react/src/, packages/vue/src/, packages/svelte/src/, packages/engine/src/design/reader-slices.ts, packages/engine/src/design/__tests__/ | F | | astra | running | t3/typed-chart-inputs | adapter inputs |
+| b | M | scripts/generate-llms.mjs, docs/agent-patterns.md, docs/generating-specs.md, docs/reference/marks.md, docs/reference/encoding.md, docs/reference/chart-spec.md, docs/reference/layer-spec.md, docs/reference/transforms.md, site/src/, site/tests/, scripts/__tests__/agent-recipes.test.mjs, scripts/__tests__/generation-guide.test.mjs | H | | astra | running | t3/cookbook-validation-demos | runnable agent docs |
+| c | M | packages/engine/src/playback/, packages/engine/src/race/, packages/engine/src/compiler/index.ts, packages/engine/src/compiler/normalize.ts, packages/engine/src/compile/, packages/engine/src/compile.ts, packages/engine/src/geo/compile-geo-map.ts, packages/engine/src/tilemap/compile-tilemap.ts, packages/engine/src/compiler/chart-kind.ts, packages/engine/src/__tests__/, packages/engine/src/compiler/__tests__/ | G2 | | astra | running | t3/scoped-occurrence-paths | scoped diagnostics |
 
 #### Lane a brief
 
@@ -116,6 +117,8 @@ Confirmed all five input review findings with tsc. Excluded mixed families, fiel
 Phase 1 review confirmed all six items. Guarded malformed later rows, declined epoch numbers in recommendation time roles, tracked deferred label placement authors, and resolved inherited rule repairs. Added positive and negative coverage for nested panels, SVG output, child reference lines and active overrides. Both rejection mutations failed as intended.
 
 Phase 2 preserves the binned renderer's supported y stacks and rejects ordinary category intervals with the range repair. Area order retains its own string comparison. Explicit type checking keeps the original five-row sample while inference gathers the first 50 non-null observations. Alias collisions use numeric suffixes. The migration comparison restores empty historical legend slots on copies. The average-rule key now reserves space, a bottom-right color key shares the gutter with size above it, and a cell with two marks over one row reports one observation. Exact approvals cover these changes. See the release report for timings.
+
+Confirmed the six phase 2 findings with nine failing cases. Distribution groups now retain panel keys, shared mapping reads the same inferred types as mark validation, and incompatible bar scales are rejected at the authored option. Shared categorical color slots follow a stable domain. Axis labels must survive grouping. Independent-axis diagnostics check only each bound's own observations. The nine fixes passed, along with the full suite. Lane 3/a includes reader slices and 3/c includes chart playback and the chart and tilemap warning sources.
 
 ## Follow-ups
 

@@ -22,7 +22,7 @@ type Origin = { scopes: Scope[]; input: LayerScope };
 type Axis = 'x' | 'y';
 type DomainKey = 'domain' | 'domainMin' | 'domainMax';
 /** Unpinned preparations for each shared axis, indexed in authored order. */
-export type DomainSources = Partial<Record<Axis, PreparedChart[]>>;
+export type DomainSources = Partial<Record<Axis | 'independentY', PreparedChart[]>>;
 
 const FIGURE_FIELDS = new Set([
   'theme',
@@ -137,7 +137,7 @@ export function layerDiagnosticRouter(spec: LayerDocument, emit: CompileOptions[
       if (report.code === 'data.outside-domain') {
         const axis = tokens[1] === 'x' ? 'x' : 'y';
         // Shared bounds are checked separately against the actual authors below.
-        if (sharedDomains[axis]) return;
+        if (sharedDomains[axis] || (axis === 'y' && sharedDomains.independentY)) return;
         const width = valueAt(leaf.node, ['width']);
         const active =
           breakpoint ?? getBreakpoint(typeof width === 'number' ? width : report.viewport.width);
@@ -181,8 +181,12 @@ export function layerDiagnosticRouter(spec: LayerDocument, emit: CompileOptions[
   function shared(layout: ChartLayout, sources: DomainSources) {
     for (const axis of ['x', 'y'] as const) {
       const prepared = sources[axis];
-      if (!prepared) continue;
-      const owners = domainAuthors(leaves, axis, prepared);
+      if (prepared) checkBounds(axis, leaves, prepared);
+    }
+    for (const [index, leaf] of sources.independentY?.entries() ?? [])
+      checkBounds('y', [leaves[index]], [leaf]);
+    function checkBounds(axis: Axis, origins: Origin[], prepared: PreparedChart[]) {
+      const owners = domainAuthors(origins, axis, prepared);
       for (const [prefix, bound] of owners) {
         for (const { chartSpec, expandedSpec } of prepared) {
           const channel = chartSpec.encoding[axis];

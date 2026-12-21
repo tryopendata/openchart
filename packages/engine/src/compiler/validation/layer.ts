@@ -67,8 +67,8 @@ function validateLayer(
       validateLayer(childObj, errors, path, leaves, independent, scope);
     else {
       const leaf = inheritLayer(scope, childObj, path);
-      leaves.push({ node: childObj, scope: leaf, path });
-      validateLayerLeaf(leaf, childObj, path, errors);
+      const columns = validateLayerLeaf(leaf, childObj, path, errors);
+      leaves.push({ node: childObj, scope: leaf, path, columns });
     }
   }
 }

@@ -68,6 +68,30 @@ export function validateBarPositions(
   // The measure validator points at the incompatible authored type.
   if ((x.aggregate && x.type !== 'quantitative') || (y.aggregate && y.type !== 'quantitative'))
     return;
+  for (const [axis, channel] of [
+    ['x', x],
+    ['y', y],
+  ] as const) {
+    const scale = channel.scale as Input | undefined;
+    const kind = scale?.type;
+    if (typeof kind !== 'string') continue;
+    const allowed =
+      channel.type === 'quantitative'
+        ? ['linear', 'log', 'pow', 'sqrt', 'symlog']
+        : channel.type === 'temporal'
+          ? ['time', 'utc']
+          : ['band', 'ordinal'];
+    if (!allowed.includes(kind)) {
+      errors.push(
+        mismatch(
+          jsonPointer('encoding', axis, 'scale', 'type'),
+          `The ${kind} scale cannot draw a ${channel.type} bar position.`,
+          `Use ${allowed.join(' or ')} or omit scale.type.`,
+        ),
+      );
+      return;
+    }
+  }
   const xValue = x.type === 'quantitative';
   const yValue = y.type === 'quantitative';
   if (x.bin && xValue && !yValue) {
