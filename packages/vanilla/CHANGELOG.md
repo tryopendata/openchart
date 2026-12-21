@@ -1,5 +1,32 @@
 # Changelog
 
+## [10.0.0-rc.3](https://github.com/tryopendata/openchart/compare/core-v10.0.0-rc.2...core-v10.0.0-rc.3) (2026-12-21)
+
+### Breaking changes
+
+- `validateSpec` returns the original document in `spec` after `valid` succeeds. The `normalized` property is removed. Use `ChartInput`, `LayerInput` and `VizInput` for wrapped rows, inferred types and inherited layers. Family guards on unknown records only identify the discriminator.
+- Inline measures now group observations. Sorts use the records left by authored transforms. Check totals, bin edges, category order, and any field consumed after grouping. The compiler rejects ambiguous aggregate bars, unsupported intervals, incompatible scales, invalid window offsets and multi-mark faceted layers.
+- Scatter fits require `mark.trendline: true` or a configuration object. Bar fill opacity multiplies the existing paint alpha and mark opacity. Channel legends hide independently.
+- `registerChartRenderer` accepts reachable keys and returns a disposer. `clearRenderers` clears overrides and retains built-ins. Ordinary warnings recur on the next operation, even when the callback is reused.
+
+### Changed
+
+- Callouts wrap at 14 em and align their leaders with a line of text or the edge of the block. Top and bottom anchors now align to an edge. Run `migrateSpecV10` once on original v9 documents with saved callout offsets and review the [migration notices](https://github.com/tryopendata/openchart/blob/core-v10.0.0-rc.3/docs/migrating-v10.md#annotations).
+- Callouts pick up the color of a nearby line or area. Scatter rings leave the point visible. Numbered notes keep the marker and repeat the number beside the note.
+- Reference lines default to round dots on quantitative scales and solid strokes on other scales. Horizontal labels sit at a clear end. Vertical labels share rows above the plot with narrow range labels. Automatic labels no longer cover the rule with a plate or draw a connector.
+- Ranges use a neutral tint and a top-left label. Set `fillPattern: 'hatch'` for diagonal stripes. SVG draws the shading behind gridlines and marks unless the range sets `zIndex`. Canvas charts keep the previous order.
+
+### Fixed
+
+- Annotation edits target the active breakpoint override. Moving a label out of a row preserves its dropped position. Dragging a shaded range moves its label and keeps the interval fixed.
+- `compileChart` renders the complete layer. Shared axes align categories, band centers and temporal positions. Prepared observations are reused during measurement, including independent y layouts.
+- Validation identifies the original field for inherited and overridden errors. Reference lines require one coordinate. Recommendation inputs are checked before composing charts.
+- Chart mounts keep the accepted rows and sequence when an edit fails. Resizing and exporting continue to use those rows. A rejected edit also preserves reader pins.
+- Shared quantitative keys use the same values as their marks. Independent facet scales omit the corresponding figure key. Accessibility tables include observations from later layers.
+- Playback preserves category ranks and resolves tooltip values and legend toggles against the active frame.
+
+See the [v10 migration guide](https://github.com/tryopendata/openchart/blob/core-v10.0.0-rc.3/docs/migrating-v10.md) before upgrading saved figures.
+
 ## [10.0.0-rc.2](https://github.com/tryopendata/openchart/compare/core-v10.0.0-rc.1...core-v10.0.0-rc.2) (2026-12-20)
 
 The second v10 release candidate. Install it with `npm install --save-exact @opendata-ai/openchart-react@10.0.0-rc.2` (or the package you use). The `next` tag tracks prereleases. The `latest` tag stays on v9.
