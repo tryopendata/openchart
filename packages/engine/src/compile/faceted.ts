@@ -20,7 +20,7 @@ import type {
 import { isAxislessMark } from '@opendata-ai/openchart-core';
 import { hasExplicitColor } from '@opendata-ai/openchart-core/internal';
 import { computeAnnotations } from '../annotations/compute';
-import { annotationSeriesPaths } from '../annotations/mark-context';
+import { annotationMarkContext } from '../annotations/mark-context';
 import { annotationNoteLineCount, wrapAnnotationNotes } from '../annotations/notes';
 import { laneCandidate, type ReferenceLanes } from '../annotations/reference-layout';
 import { thinAnnotations } from '../annotations/thinning';
@@ -483,9 +483,7 @@ export function compileFaceted(
       colors: theme.colors,
       authoredColors: theme._authored?.colors,
       rangeFillAuthored: hasExplicitColor(theme, 'annotationRangeFill'),
-      seriesPaths: chartSpec.annotations.some((a) => a.type === 'text' && a.dot === undefined)
-        ? annotationSeriesPaths(panelMarks, chartSpec.markType)
-        : undefined,
+      ...annotationMarkContext(chartSpec, panelMarks),
       padding: theme.spacing.padding,
       smallFontSize: theme.fonts.sizes.small,
       onWarn: (message) => emitSpecWarnings([message], options.onWarn),

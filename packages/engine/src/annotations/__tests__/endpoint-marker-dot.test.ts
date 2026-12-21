@@ -1,3 +1,4 @@
+/** Line endpoint and hover marks keep their own marker treatment. */
 import type { ChartSpec, TextAnnotation } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../../compile';
@@ -40,6 +41,22 @@ describe('annotation dot on an endpoint marker', () => {
     expect(dot.y).toBeCloseTo(marker.y, 6);
     expect(dot.stroke).toBe(marker.stroke);
     expect(dot.fill).toBe(marker.fill);
+  });
+
+  it.each(['last', 'transparent'] as const)('keeps radius 4 over a %s line point', (point) => {
+    const layout = compileChart(
+      { ...spec(callout), mark: { type: 'line', point } },
+      { width: 800, height: 400 },
+    );
+    const marker = layout.endpointLabels!.entries.find((e) => e.seriesKey === 'A')!.marker!;
+    expect(layout.annotations[0].dot).toEqual({
+      x: expect.closeTo(marker.x, 6),
+      y: expect.closeTo(marker.y, 6),
+      radius: 4,
+      stroke: marker.stroke,
+      fill: marker.fill,
+      strokeWidth: 2,
+    });
   });
 
   it('keeps an authored dot style', () => {

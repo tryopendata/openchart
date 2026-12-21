@@ -60,9 +60,12 @@ import {
 } from './resolve-text';
 import { adoptPointMarker } from './series-marker';
 
+/** Layout and mark geometry for one plot or facet. */
 export interface AnnotationContext {
   /** Line and area paths in this plot, for matching callout markers. */
   seriesPaths?: readonly SeriesPath[];
+  /** Scatter and bubble centers and radii in plot pixels. */
+  pointMarks?: ReadonlyArray<{ x: number; y: number; r: number }>;
   /** Publisher or author supplied the range ink, even if it equals the default. */
   rangeFillAuthored?: boolean;
   hiddenNotes?: ReadonlySet<number>;
@@ -221,7 +224,7 @@ export function computeAnnotations(
           ctx.measure,
           ctx.fontFamily,
           ctx.colors,
-          ctx.seriesPaths,
+          ctx,
         );
         if (resolved) fitVerticalCallout(resolved, annotation, ctx, dataLabels);
         if (resolved && ctx.svg.width > 0 && ctx.svg.height > 0 && isAutoPlacement(annotation)) {
