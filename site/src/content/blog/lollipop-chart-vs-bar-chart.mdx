@@ -342,6 +342,6 @@ Bars can also stack and group, and a lollipop can't. Give a lollipop a color fie
 
 A lollipop uses the same encoding as a [bar chart](/docs/comparison/bar/): the value on `x` as a quantitative field and the category on `y` as a nominal one. Setting `mark` to `"lollipop"` instead of `"bar"` is the whole change, and `sort` on `y` puts the categories in value order.
 
-The trimmed chart adds `scale: { zero: false, domain: [600, 2400] }` on `x`, with `axis.values` starting at 600 so the cut shows on the axis. Leave that out of real lollipop charts. The dot plot keeps the same axis and sets `mark: { type: "point", trendline: false }`. Lollipop and circle marks always draw stems, and a point mark left with its default trend line fits a regression line through the dots, which means nothing across categories.
+The trimmed chart adds `scale: { zero: false, domain: [600, 2400] }` on `x`, with `axis.values` starting at 600 so the cut shows on the axis. Leave that out of real lollipop charts. The dot plot keeps the same axis and sets `mark: { type: "point", trendline: false }`. The point mark draws dots without stems. You can omit `trendline: false` because the fit is off by default.
 
 Negative values and the dumbbell form are on the [lollipop page](/docs/comparison/lollipop/).

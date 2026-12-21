@@ -1,6 +1,6 @@
 ---
 title: Trendlines
-description: A scatter fits one least-squares line through its points by default. Turn it off, restyle it, draw it over a dense cloud and see how it treats color groups.
+description: Add a least-squares line to a scatter plot, style it and see how it treats color groups.
 section: correlation
 order: 4
 ---
@@ -9,17 +9,17 @@ import Demo from "../../../components/demo/Demo.astro";
 
 A trend line summarizes a scatter chart with a straight line, a least-squares fit through the points. It shows the direction and steepness of the relationship in one stroke, which helps when the cloud is too loose to judge by eye.
 
-The line is a linear fit only, so it describes a curved relationship poorly. To draw a different line, combine marks with [layers](/docs/composition/layers/). The line works on any point chart, including a [bubble chart](/docs/correlation/bubble/).
+The line is a linear fit only, so it describes a curved relationship poorly. To draw a different line, combine marks with [layers](/docs/composition/layers/). You can fit a line on a [bubble chart](/docs/correlation/bubble/). Omit `trendline` on charts with `encoding.time`.
 
-## The default trend line
+## Add a trend line
 
-A `point` mark draws a dashed trend line without any option, unless an axis is categorical (a dot plot, say), where `trendline: true` is needed. The line spans from the smallest x to the largest x. No line is drawn when there are fewer than two points or every point has the same x.
+Set `mark: { type: "point", trendline: true }` to draw a dashed line. The fit uses the rendered points in screen coordinates, so a log scale changes the fit. The line spans from the smallest x to the largest x. No line is drawn when there are fewer than two points or every point has the same x.
 
 <Demo id="correlation/trendlines-default" />
 
 ## Turning it off
 
-Set `trendline: false` on the mark to remove the line. Do this when the chart carries its own reference line, such as a manual diagonal, which would otherwise compete with the fitted one.
+Omit `trendline` or set it to `false` to show just the points. Do this when the chart carries its own reference line, such as a manual diagonal, which would otherwise compete with the fitted one.
 
 <Demo id="correlation/trendlines-off" />
 
@@ -45,7 +45,7 @@ The fit uses every point on the chart, so a chart with a `color` channel still g
 
 | Field | What it does |
 | --- | --- |
-| `mark.trendline` | `true` by default on a point mark with two continuous axes; off by default when an axis is categorical. `false` removes the line, `true` forces it. |
+| `mark.trendline` | Off by default. Use `true` or a styling object to request a fit. |
 | `mark.trendline.layer` | `"below"` (default) draws the line behind the dots, `"above"` draws it over them. |
 | `mark.trendline.stroke` | The line color, any CSS color. The theme sets the default. |
 | `mark.trendline.strokeWidth` | The line width in pixels. Defaults to 1.5. |

@@ -13,42 +13,38 @@ See it: [Bar](https://openchart.steamfield.io/docs/comparison/bar/), [Line](http
 
 ## Encoding by chart type
 
-The engine validates encoding channels at runtime using `MARK_ENCODING_RULES`. Source: `core/src/types/encoding.ts`.
+Use the values in the first column for `mark`. These are the position and grouping choices for common charts. The [chart schema](json-schema.md) describes the structural rules. The engine also checks combinations against your rows.
 
-**Legend**: (req) = required, (opt) = optional, -- = not applicable
-
-| Chart Type | x                                | y                      | color                  | size               | detail        | description | Notes                                             |
-| ---------- | -------------------------------- | ---------------------- | ---------------------- | ------------------ | ------------- | --- | ------------------------------------------------- |
-| `line`     | temporal, ordinal (req)          | quantitative (req)     | nominal, ordinal (opt) | quantitative (opt) | nominal (opt) | optional | color splits into multi-series with auto legend   |
-| `area`     | temporal, ordinal (req)          | quantitative (req)     | nominal, ordinal (opt) | quantitative (opt) | nominal (opt) | optional | Same encoding as line, filled region              |
-| `bar`      | quantitative (req)               | nominal, ordinal (req) | nominal, ordinal (opt) | quantitative (opt) | nominal (opt) | optional | Horizontal bars. x = values, y = categories       |
-| `column`   | nominal, ordinal, temporal (req) | quantitative (req)     | nominal, ordinal (opt) | quantitative (opt) | nominal (opt) | optional | Vertical bars. x = categories, y = values         |
-| `pie`      | -- (opt, unused)                 | -- (use theta) | nominal, ordinal (req) | quantitative (opt) | nominal (opt) | optional | color = slice categories, theta = slice values        |
-| `donut`    | -- (opt, unused)                 | -- (use theta) | nominal, ordinal (req) | quantitative (opt) | nominal (opt) | optional | theta = slice values; same as pie with inner radius                     |
-| `dot`      | quantitative (req)               | nominal, ordinal (req) | nominal, ordinal (opt) | quantitative (opt) | nominal (opt) | optional | Dot plot. x = values, y = categories              |
-| `scatter`  | quantitative (req)               | quantitative (req)     | nominal, ordinal (opt) | quantitative (opt) | nominal (opt) | optional | Both axes quantitative. size creates bubble chart |
-| `beeswarm` | quantitative or nominal (opt)    | quantitative or nominal (opt) | nominal, ordinal, quantitative (opt) | quantitative (opt) | nominal (opt) | optional | One position is the quantitative value axis; the other (nominal/ordinal) splits into grouped lanes |
-| `range`    | quantitative or nominal (req)    | quantitative or nominal (req) | nominal, ordinal (opt) | -- | nominal (opt) | optional | Dumbbell/arrow/range-bar. x+x2 (horizontal) or y+y2 (vertical); orientation-dependent second endpoint |
-| `errorbar` | quantitative or nominal/ordinal/temporal (req) | quantitative or nominal/ordinal/temporal (req) | optional | optional | optional | optional | Quantitative x+x2 bounds with categorical/temporal y, or quantitative y+y2 bounds with categorical/temporal x; exactly one second endpoint |
-| `waffle`   | -- (opt, unused)                 | -- (use theta) | nominal, ordinal (req) | -- | nominal (opt) | optional | Unit grid. `theta` = share, color = category |
-| `parliament` | -- (opt, unused)               | -- (use theta) | nominal, ordinal (req) | -- | nominal (opt) | optional | Hemicycle seats. `theta` = seat count, color = party |
-| `histogram` | quantitative (req)              | quantitative (opt)     | nominal, ordinal (opt) | quantitative (opt) | nominal (opt) | optional | Raw values on x; y defaults to the per-bin count. Color groups overlap rather than dodge |
-| `density`  | quantitative (req)               | -- (computed)          | nominal, ordinal (opt) | -- | nominal (opt) | optional | KDE over raw x values; y is the estimated density |
-| `calendar` | temporal (req)                   | -- (not allowed)       | quantitative (req)     | -- | nominal (opt) | optional | Calendar heatmap. x = daily date, color = per-day value; owns its own geometry |
+| Mark | x | y | Other channels and options |
+| --- | --- | --- | --- |
+| `line` | temporal, ordinal or quantitative | quantitative | A quantitative x spaces points in proportion to their values. Use categorical color for separate paths. |
+| `area` | temporal, ordinal or quantitative | quantitative | Color splits the series. Set `stack: null` on y for overlapping areas. |
+| `bar` | quantitative | nominal or ordinal | Horizontal bars. Use nominal or ordinal color for series. |
+| `bar` | nominal, ordinal or temporal | quantitative | Vertical columns. A binned quantitative x can also give both bin edges. |
+| `point` | quantitative | quantitative | Scatter plot. Add quantitative size for bubbles. |
+| `point` | quantitative | nominal or ordinal | Strip plot. Swap x and y for a vertical strip. |
+| `lollipop`, `circle` | quantitative | nominal or ordinal | Dots on stems. Categorical color can connect dots in a category. Neither accepts `mark.size` or `encoding.size`. |
+| `beeswarm` | quantitative or categorical | quantitative or categorical | Supply a quantitative axis. The other axis can split the swarm into lanes. |
+| `range` | quantitative or categorical | quantitative or categorical | Add x2 or y2 on the quantitative axis. Choose dumbbells, arrows or floating bars. |
+| `errorbar` | quantitative, categorical or temporal | quantitative, categorical or temporal | Supply quantitative bounds on x and x2 or y and y2. The other axis must be categorical or temporal. |
+| `arc` | omit | omit | Quantitative `theta` and categorical color. Set `innerRadius` for a donut. |
+| `waffle`, `parliament` | omit | omit | Quantitative `theta` for shares or seats and categorical color for groups. |
+| `histogram` | quantitative | count by default | Color groups overlap. |
+| `density` | quantitative | computed | The curve shows an estimated density for each group. |
+| `calendar` | temporal | omit | Quantitative color gives each day's value. |
+| `text` | position | position | Use the text channel for labels. |
+| `rule` | x or omit | y or omit | Give the rule a position from data. For a constant target use a `refline` annotation with exactly one of x or y. |
+| `tick`, `rect` | position | position | Use ticks for individual observations or rectangles for cells. |
 
 ### Channel purpose per chart type
 
-**x channel**: Horizontal position. Temporal/ordinal for time series (line, area), nominal/ordinal for categories (bar, column), quantitative for values (bar, dot, scatter).
+OpenChart supports a subset of [Vega-Lite bars](https://vega.github.io/vega-lite/docs/bar.html). Pair a category and a measure for ordinary bars. Swap x and y to change orientation. Two categories, two unbinned measures or a conflicting `orient` fail validation. For a floating interval by category, use `mark: { type: "range", style: "bar" }` with both endpoints. Binned bars still use x and x2. For grouped bars, use `stack: null` on the measure.
 
-**y channel**: Vertical position. Quantitative values for most types. Nominal/ordinal categories for bar and dot (horizontal layout).
-
-**theta channel**: Quantitative part-to-whole values for arc, waffle, and parliament. Their former authored `y` alias is rejected; use `theta`.
-
-**color channel**: Series differentiation. Assigns colors from the categorical palette. Required for pie/donut (defines slices). Optional for all others (creates multi-series with legend).
+Point charts omit the fitted line by default. Use `mark: { type: "point", trendline: true }` or a `trendline` styling object to request a least-squares fit over the rendered points in screen coordinates. Omit it on playback charts.
 
 **size channel**: Mark size. Creates bubble charts when applied to scatter. Maps a quantitative field to the dot **radius in pixels**, area-proportionally (sqrt curve); the default range is [3, 30] and `scale.range` overrides it in radius px. A constant lives at `mark.size`, also a radius (default 5, typical 2-12). Note this differs from Vega-Lite, where point `size` is an **area** in px²: a VL size of 110 is `mark.size: 6` here (r = √(area/π)); validation rejects radii above 50 with the conversion.
 
-**detail channel**: Grouping without visual encoding. Splits data into groups (like color does) but doesn't assign different colors. Useful when you want separate lines per group but all the same color.
+For [separate lines of the same color](../agent-patterns.md#9-grouped-lines-without-color), map the series to `color` with a one-color range.
 
 ---
 
@@ -228,9 +224,11 @@ const spec: ChartSpec = {
 
 ### Dot plot
 
+This example uses `lollipop` to draw stems from zero. Change the mark to `point` for a strip plot.
+
 ```ts
 const spec: ChartSpec = {
-  mark: "circle",
+  mark: "lollipop",
   data: [
     { team: "Engineering", satisfaction: 8.2 },
     { team: "Design", satisfaction: 7.9 },

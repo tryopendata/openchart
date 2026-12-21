@@ -21,15 +21,15 @@ const pisaSubtitle = "Cumulative per-student spending vs. PISA 2022 math perform
 
 export const defaultTrendline = defineDemo({
   id: "correlation/trendlines-default",
-  title: "The default trend line",
+  title: "A trend line with the default styling",
   source: sourceOf(pisaScores),
   height: 440,
   spec: {
-    mark: "point",
+    mark: { type: "point", trendline: true },
     data: [...pisaScores.data],
     encoding: pisaEncoding,
     chrome: {
-      title: "A scatter draws its trend line without being asked",
+      title: "Math scores tend to rise with spending per student",
       subtitle: pisaSubtitle,
     },
   },
@@ -108,7 +108,7 @@ export const groupedTrendline = defineDemo({
   source: sourceOf(costOfLiving),
   height: 460,
   spec: {
-    mark: "point",
+    mark: { type: "point", trendline: true },
     data: [...costOfLiving.data],
     encoding: {
       x: {

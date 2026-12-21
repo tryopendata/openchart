@@ -19,7 +19,9 @@ Maps data fields to visual channels. Source: `core/src/types/spec.ts`.
 interface Encoding {
   x?: EncodingChannel;
   y?: EncodingChannel;
-  color?: EncodingChannel;
+  x2?: EncodingChannel;
+  y2?: EncodingChannel;
+  color?: EncodingChannel | { value: string };
   size?: EncodingChannel;
   theta?: EncodingChannel; // arc/waffle/parliament quantitative value
   detail?: EncodingChannel;
@@ -37,10 +39,11 @@ Which channels are required depends on the chart type. See [Encoding by chart ty
 
 | Field       | Type          | Default     | Description                                                                                    |
 | ----------- | ------------- | ----------- | ---------------------------------------------------------------------------------------------- |
-| `field`     | `string`      | (required)  | Data field name. Must match a key in the data rows.                                            |
-| `type`      | `FieldType`   | (required)  | How to interpret values: `'quantitative'`, `'temporal'`, `'nominal'`, `'ordinal'`.             |
+| `field`     | `string`      | required except for count | Column available after transforms.                                            |
+| `type`      | `FieldType`   | inferred on chart fields | How to interpret values: `'quantitative'`, `'temporal'`, `'nominal'`, `'ordinal'`.             |
 | `interval` | `'day' \| 'week' \| 'month' \| 'quarter' \| 'year' \| number` | inferred | Temporal position interval; see below. |
-| `aggregate` | `AggregateOp` | `undefined` | Aggregate applied before encoding: `'count'`, `'sum'`, `'mean'`, `'median'`, `'min'`, `'max'`. |
+| `aggregate` | `AggregateOp` | `undefined` | See [Inline measures](#aggregateop) for supported positions and grouping. |
+| `legend` | `LegendConfig` or `null` | automatic | On color or size, `null` hides that key while preserving the scale. Top-level `legend.show: false` hides all keys. Set `legend.position` on the figure for combined keys. |
 | `axis`      | `AxisConfig`  | `undefined` | Axis configuration. Only relevant for `x` and `y` channels.                                    |
 | `scale`     | `ScaleConfig` | `undefined` | Scale configuration (domain, type, nice, zero).                                                |
 | `sort` | `'ascending' \| 'descending' \| null \| 'x' \| '-x' \| 'y' \| '-y' \| string[] \| SortByField` | data order | Order of a categorical scale domain. See [Sort order](#sort-order). |
@@ -55,6 +58,8 @@ Omission first looks for a calendar cadence (year, quarter, month, week, then da
 `encoding.order` takes `{ field, type?, sort? }` on area marks. It sorts series by the field value at each series' last x (for quantitative or temporal x); `sort` is `'ascending'` by default or `'descending'`. Without an order channel, highlighted series stack first in their first-seen order, except with `stack: 'center'`; otherwise first-seen order is retained. An explicit order takes precedence over highlight ordering. Direct use on other marks fails validation; an order inherited from a layer parent is ignored by non-area children. `migrateSpecV8` strips the channel, so add it after migration if needed.
 
 ### Sort order
+
+An explicit `scale.domain` takes precedence. Otherwise sorting uses the rows after transforms. A filtered category disappears even if it appears in a sort list. A channel sort such as `"-y"` applies the target operation (sum by default) once across the whole category before splitting it into series. A tie keeps encounter order. Groups without a numeric result come last. Facets rank together on a shared scale and separately on independent scales.
 
 Omitted `sort` and `sort: null` keep categories in first-seen data order. `'ascending'` and `'descending'` sort category values. A channel name sorts by that channel's values, with `-` for descending: `sort: '-x'` on y puts the largest horizontal bar first; `sort: '-y'` on x puts the largest column first. An explicit array lists categories first in the given order, with unlisted values following in data order. `SortByField` takes `{ field: string; op?: AggregateOp; order?: 'ascending' | 'descending' }` to sort by another field's aggregated values; `op` defaults to `'sum'` and `order` to `'ascending'`.
 
@@ -89,15 +94,19 @@ Static output writes a direct `<title>` on the data shape; live keyboard marks u
 
 ### AggregateOp
 
-`'count'` | `'sum'` | `'mean'` | `'median'` | `'min'` | `'max'`
+Use `count`, `sum`, `mean`, `median`, `min`, `max`, `variance`, `stdev`, `distinct`, `q1` or `q3`. The variance and standard deviation describe the population. Count includes rows with null measurements. You can omit the field for a count. If supplied, it must exist.
 
-Applied to the field values before encoding. Useful when your data has multiple rows per category and you want a single value per mark.
+OpenChart supports a subset of [Vega-Lite aggregation](https://vega.github.io/vega-lite/docs/aggregate.html). Put a measure on quantitative x or y for categorical bars, lines and points. Points can summarize both axes in one step. Histograms count rows per bin. Repeated categories alone do not request aggregation.
+
+The engine groups by remaining positions, bin edges, panels and visible series. For [regional totals](../agent-patterns.md#10-aggregation), use nominal or ordinal color to subdivide each bar. A detail field cannot create a hidden subdivision. Normalize categories upstream. A number and a string that share the same band label can make a grouped bar ambiguous.
+
+A tooltip can show a grouping field or repeat the same field and aggregate operation. A raw row ID or description that disappears during grouping fails validation. Use an [explicit transform](transforms.md) to name additional outputs, to summarize other marks or to keep playback identity and period in the grouping. Keep `bin` and `timeUnit` off a position that already has an aggregate.
 
 ### AxisConfig
 
 | Field       | Type      | Default           | Description                                                                   |
 | ----------- | --------- | ----------------- | ----------------------------------------------------------------------------- |
-| `label`     | `string`  | field name        | Axis label text displayed along the axis.                                     |
+| `title`     | `string`  | automatic         | Axis title, for example `axis: { title: "Revenue ($)" }`.                                     |
 | `format`    | `string`  | auto              | d3-format string for tick labels, e.g. `",.0f"` for comma-separated integers. Also accepts `"ordinal"` for rank ticks (`1st, 2nd, 3rd`). |
 | `tickCount` | `number`  | auto              | Override the number of ticks. Engine picks a sensible default if omitted.     |
 | `grid`      | `boolean` | `true` for y-axis | Whether to show gridlines for this axis.                                      |
@@ -153,7 +162,7 @@ Unlike positional channels, a facet channel carries no scale or axis config -- i
 
 ### resolve
 
-The top-level `resolve` field on the chart spec overrides the per-direction scale defaults. Only meaningful on faceted specs.
+The top-level `resolve` field on the chart spec overrides the per-direction scale defaults. Layers have [separate resolution rules](layer-spec.md#resolution).
 
 ```ts
 interface ResolveConfig {

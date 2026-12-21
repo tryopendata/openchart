@@ -37,11 +37,11 @@ export type SpecFindings = {
  * data rules `prepareRace` enforces, which a state spec otherwise meets only when it mounts.
  */
 export function findSpecProblems(spec: unknown): SpecFindings {
-  const { valid, errors } = validateSpec(spec);
-  if (!valid) return { problems: errors };
-  if (!isRaceSpec(spec)) return { problems: [] };
+  const validation = validateSpec(spec);
+  if (!validation.valid) return { problems: validation.errors };
+  if (!isRaceSpec(validation.spec)) return { problems: [] };
   try {
-    prepareRace(spec, {});
+    prepareRace(validation.spec, {});
     return { problems: [] };
   } catch (raceFailure) {
     const message = raceFailure instanceof Error ? raceFailure.message : String(raceFailure);
