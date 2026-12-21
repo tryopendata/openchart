@@ -10,6 +10,7 @@ import { SOURCE_MARK_TYPE, type SourceMarkSpec } from '../../compile/source-mark
 import { hasTimeEncoding } from '../../playback/time-spec';
 import { downsampleErrors } from '../../transforms/downsample';
 import { isWindowFrame, windowFrameErrorDetail } from '../../transforms/window-frame';
+import { windowOffsetErrors } from '../../transforms/window-offset';
 import {
   densityOrderFieldError,
   isAreaOrderMark,
@@ -297,19 +298,16 @@ function validateChartBody(
     const transforms = spec.transform as Record<string, unknown>[];
     for (let i = 0; i < transforms.length; i++) {
       const t = transforms[i];
-      if (
-        t &&
-        typeof t === 'object' &&
-        'window' in t &&
-        t.frame !== undefined &&
-        !isWindowFrame(t.frame)
-      ) {
-        errors.push({
-          message: `Spec error: transform[${i}].frame ${windowFrameErrorDetail(t.frame)}`,
-          path: jsonPointer('transform', i, 'frame'),
-          code: 'INVALID_TYPE',
-          suggestion: 'Use [start, end] row offsets, with null for an unbounded edge.',
-        });
+      if (t && typeof t === 'object' && 'window' in t) {
+        errors.push(...windowOffsetErrors(t.window, jsonPointer('transform', i)));
+        if (t.frame !== undefined && !isWindowFrame(t.frame)) {
+          errors.push({
+            message: `Spec error: transform[${i}].frame ${windowFrameErrorDetail(t.frame)}`,
+            path: jsonPointer('transform', i, 'frame'),
+            code: 'INVALID_TYPE',
+            suggestion: 'Use [start, end] row offsets, with null for an unbounded edge.',
+          });
+        }
       }
       if (t && typeof t === 'object' && 'timeUnit' in t) {
         if (t.utc !== undefined && typeof t.utc !== 'boolean') {

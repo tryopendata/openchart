@@ -1,10 +1,13 @@
+/** Suggest chart compositions from an explicit question and named data columns. */
 import type {
   ChartSpec,
   CompositionRecommendation,
   DataRow,
   DesignQuestion,
 } from '@opendata-ai/openchart-core';
+import { readUtcDate } from '../transforms/utc-date';
 
+/** The data column to use for each supplied role. */
 export interface RecommendationRoles {
   measure?: string;
   category?: string;
@@ -12,47 +15,103 @@ export interface RecommendationRoles {
   secondMeasure?: string;
   series?: string;
 }
+
+/** Suggested figures, or the inputs needed before a figure can be proposed. */
 export interface RecommendationResult {
   recommendations: CompositionRecommendation[];
   missingRoles: string[];
   explanation?: string;
 }
 
-/** Deterministic suggestions require an explicit question and field roles. No aggregation is inferred. */
-export function recommendCompositions(
+const required: Record<DesignQuestion, Array<keyof RecommendationRoles>> = {
+  comparison: ['measure', 'category'],
+  change: ['measure', 'time'],
+  distribution: ['measure'],
+  composition: ['measure', 'category'],
+  geography: ['measure', 'category'],
+  relationships: ['measure', 'secondMeasure'],
+};
+
+function isRecord(value: unknown): boolean {
+  return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function hasRows(data: DataRow[]): boolean {
+  if (!Array.isArray(data) || !data.length) return false;
+  for (const row of data) if (!isRecord(row)) return false;
+  return true;
+}
+
+function isLabel(value: unknown): boolean {
+  return (
+    typeof value === 'string' ||
+    typeof value === 'boolean' ||
+    Number.isFinite(value) ||
+    (value instanceof Date && Number.isFinite(value.getTime()))
+  );
+}
+
+function isRole(key: string): key is keyof RecommendationRoles {
+  return ['measure', 'category', 'series', 'time', 'secondMeasure'].includes(key);
+}
+
+function missingFields(
   data: DataRow[],
   question: DesignQuestion,
   roles: RecommendationRoles,
+): string[] {
+  const requested = new Set([...required[question], ...Object.keys(roles)]);
+  return [...requested].filter((role) => {
+    if (!isRole(role)) return true;
+    const field = roles[role];
+    if (typeof field !== 'string' || !field.trim()) return true;
+    const label = role === 'category' || role === 'series';
+    return data.some((row) => !Object.hasOwn(row, field) || (label && !isLabel(row[field])));
+  });
+}
+
+/**
+ * Suggest figures only when every row supplies the named fields.
+ * Use null for gaps in a measure with other numeric observations.
+ */
+export function recommendCompositions(
+  data: DataRow[],
+  question: DesignQuestion,
+  input: RecommendationRoles,
 ): RecommendationResult {
-  if (!data.length)
+  if (typeof question !== 'string' || !Object.hasOwn(required, question))
+    return {
+      recommendations: [],
+      missingRoles: ['question'],
+      explanation: `Choose a question from ${Object.keys(required).join(', ')}.`,
+    };
+  if (!hasRows(data))
     return {
       recommendations: [],
       missingRoles: ['data'],
       explanation: 'Add observations before choosing a composition.',
     };
-  const required: Record<DesignQuestion, Array<keyof RecommendationRoles>> = {
-    comparison: ['measure', 'category'],
-    change: ['measure', 'time'],
-    distribution: ['measure'],
-    composition: ['measure', 'category'],
-    geography: ['measure', 'category'],
-    relationships: ['measure', 'secondMeasure'],
-  };
-  const missingRoles = required[question].filter(
-    (role) => !roles[role] || !data.some((row) => Object.hasOwn(row, roles[role]!)),
-  );
+  const roles = isRecord(input) ? { ...input } : {};
+  const missingRoles = missingFields(data, question, roles);
   if (missingRoles.length) return { recommendations: [], missingRoles };
+  const invalid = invalidValues(data, roles);
+  if (invalid) return invalid;
   if (question === 'geography')
     return {
       recommendations: [],
       missingRoles: ['geographic features and join key'],
       explanation: 'Choose a geography and explicit join before creating a map.',
     };
-  for (const field of [
-    roles.measure,
-    ...(question === 'relationships' ? [roles.secondMeasure] : []),
-  ]) {
-    const present = data.map((row) => row[field!]).filter((value) => value != null);
+  return suggestFigures(data, question, roles);
+}
+
+function invalidValues(
+  data: DataRow[],
+  roles: RecommendationRoles,
+): RecommendationResult | undefined {
+  for (const field of [roles.measure, roles.secondMeasure]) {
+    if (!field) continue;
+    const present = data.map((row) => row[field]).filter((value) => value != null);
     if (
       !present.length ||
       present.some((value) => typeof value !== 'number' || !Number.isFinite(value))
@@ -63,17 +122,21 @@ export function recommendCompositions(
         explanation: `Correct the type or values of “${field}” in Data before using it as a measure.`,
       };
   }
+  if (roles.time && data.some((row) => !readUtcDate(row[roles.time!]))) {
+    return {
+      recommendations: [],
+      missingRoles: ['valid date'],
+      explanation: 'Correct missing or invalid dates before connecting observations.',
+    };
+  }
+}
+
+function suggestFigures(
+  data: DataRow[],
+  question: DesignQuestion,
+  roles: RecommendationRoles,
+): RecommendationResult {
   if (question === 'change') {
-    if (
-      data.some(
-        (row) => row[roles.time!] == null || !Number.isFinite(Date.parse(String(row[roles.time!]))),
-      )
-    )
-      return {
-        recommendations: [],
-        missingRoles: ['valid date'],
-        explanation: 'Correct missing or invalid dates before connecting observations.',
-      };
     const keys = data.map((row) =>
       JSON.stringify([roles.series ? row[roles.series] : null, row[roles.time!]]),
     );
