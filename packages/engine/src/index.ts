@@ -252,6 +252,7 @@ export type { SpecRepair } from './migration/v8';
 export { migrateSpecV8 } from './migration/v8';
 export type { MigrationOptions, MigrationResult } from './migration/v9';
 export { migrateSpecV9 } from './migration/v9';
+export { migrateSpecV10 } from './migration/v10';
 export { sequenceCapability } from './sequence/capability';
 export { prepareSequence } from './sequence/prepare';
 export type {
