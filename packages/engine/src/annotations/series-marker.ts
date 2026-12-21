@@ -1,9 +1,25 @@
-/** Match the endpoint of a callout to one visible line or area boundary. */
+/** Match a callout endpoint to the marks in its plot. */
 import type { Point, ResolvedAnnotation } from '@opendata-ai/openchart-core';
 import type { AnnotationContext } from './compute';
 import type { SeriesPath } from './mark-context';
 
 const SERIES_REACH = 6;
+const POINT_REACH = 0.5;
+const RING_GAP = 3.5;
+
+/** Clear the largest bubble when several observations share a center. */
+export function scatterRingRadius(
+  point: Point,
+  marks: AnnotationContext['pointMarks'],
+): number | undefined {
+  if (!marks) return undefined;
+  let radius = 0;
+  for (const mark of marks) {
+    if (Math.hypot(point.x - mark.x, point.y - mark.y) <= POINT_REACH)
+      radius = Math.max(radius, mark.r);
+  }
+  return radius > 0 ? radius + RING_GAP : undefined;
+}
 
 function nearPath(point: Point, points: readonly Point[]): boolean {
   for (let i = 0; i < points.length; i++) {

@@ -49,9 +49,9 @@ import {
   unionRects,
 } from './geometry';
 import { mirrorCallout, stampTextAttach } from './leader';
-import type { SeriesPath } from './mark-context';
+import type { MarkerContext } from './mark-context';
 import { resolvePosition } from './position';
-import { seriesColorAt } from './series-marker';
+import { scatterRingRadius, seriesColorAt } from './series-marker';
 import { wrapAnnotationText } from './wrap-text';
 
 /** The resolved endpoint marker on a text annotation. */
@@ -91,20 +91,22 @@ export function resolveDot(
   isDark: boolean,
   connectorStroke: string,
   colors?: ThemeColors,
-  seriesPaths?: readonly SeriesPath[],
+  marks?: MarkerContext,
 ): ResolvedDot | undefined {
   const useDefault = dotSpec === undefined && hasConnector && !hasArrow;
   if (!dotSpec && !useDefault) return undefined;
 
   const surface = colors?.annotationMarkerFill ?? (isDark ? DARK_DOT_FILL : LIGHT_DOT_FILL);
-  const ink = useDefault && seriesPaths ? seriesColorAt({ x, y }, seriesPaths) : undefined;
+  const ink =
+    useDefault && marks?.seriesPaths ? seriesColorAt({ x, y }, marks.seriesPaths) : undefined;
   if (ink) return { x, y, radius: DEFAULT_DOT_RADIUS, fill: ink, stroke: surface, strokeWidth: 2 };
 
+  const ringRadius = useDefault ? scatterRingRadius({ x, y }, marks?.pointMarks) : undefined;
   const dotConfig = typeof dotSpec === 'object' ? dotSpec : {};
   return {
     x,
     y,
-    radius: dotConfig.radius ?? DEFAULT_DOT_RADIUS,
+    radius: dotConfig.radius ?? ringRadius ?? DEFAULT_DOT_RADIUS,
     fill: dotConfig.fill ?? surface,
     stroke: dotConfig.stroke ?? connectorStroke,
     strokeWidth: dotConfig.strokeWidth ?? DEFAULT_DOT_STROKE_WIDTH,
@@ -238,7 +240,7 @@ export function resolveTextAnnotation(
   measure: AnnotationMeasureTextFn = heuristicMeasure,
   fontFamily?: string,
   colors?: ThemeColors,
-  seriesPaths?: readonly SeriesPath[],
+  marks?: MarkerContext,
 ): ResolvedAnnotation | null {
   if (annotation.maxWidth == null)
     return resolveTextAnnotationDisplay(
@@ -249,7 +251,7 @@ export function resolveTextAnnotation(
       measure,
       fontFamily,
       colors,
-      seriesPaths,
+      marks,
     );
   const fontSize = annotation.fontSize ?? DEFAULT_ANNOTATION_FONT_SIZE;
   const subSize = annotation.subtitleFontSize ?? subtitleFontSize(fontSize);
@@ -291,7 +293,7 @@ export function resolveTextAnnotation(
     measure,
     fontFamily,
     colors,
-    seriesPaths,
+    marks,
     sideShift,
   );
   if (resolved?.label) {
@@ -313,7 +315,7 @@ function resolveTextAnnotationDisplay(
   measure: AnnotationMeasureTextFn = heuristicMeasure,
   fontFamily?: string,
   colors?: ThemeColors,
-  seriesPaths?: readonly SeriesPath[],
+  marks?: MarkerContext,
   sideShift = 0,
 ): ResolvedAnnotation | null {
   const px = resolvePosition(annotation.x, scales.x);
@@ -349,7 +351,7 @@ function resolveTextAnnotationDisplay(
       isDark,
       measure,
       colors,
-      seriesPaths,
+      marks,
     );
   }
 
@@ -421,7 +423,7 @@ function resolveTextAnnotationDisplay(
     isDark,
     connectorStroke,
     colors,
-    seriesPaths,
+    marks,
   );
 
   if (
@@ -478,7 +480,7 @@ function resolveDropLineAnnotation(
   isDark: boolean,
   measure: AnnotationMeasureTextFn = heuristicMeasure,
   colors?: ThemeColors,
-  seriesPaths?: readonly SeriesPath[],
+  marks?: MarkerContext,
 ): ResolvedAnnotation {
   const fontSize = annotation.fontSize ?? DEFAULT_ANNOTATION_FONT_SIZE;
   const fontWeight = Number(labelStyle.fontWeight) || DEFAULT_ANNOTATION_FONT_WEIGHT;
@@ -555,7 +557,7 @@ function resolveDropLineAnnotation(
     isDark,
     connectorStroke,
     colors,
-    seriesPaths,
+    marks,
   );
   const bottomGap = connectorPullbackGap(markerClearance(dot), false);
 

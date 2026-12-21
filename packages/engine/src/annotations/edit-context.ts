@@ -79,7 +79,7 @@ export function createAnnotationEditContext(
         context.measure,
         context.fontFamily,
         context.colors,
-        context.seriesPaths,
+        context,
       );
       if (!base) continue;
       entries.push({
@@ -237,7 +237,7 @@ export function previewConnectorOffset(
     connector.endpoint.x += delta.dx;
     connector.endpoint.y += delta.dy;
     if (annotation.dot && entry.defaultDot) {
-      const { isDark, colors, seriesPaths, pointMarkers } = entry.context;
+      const { isDark, colors, pointMarkers } = entry.context;
       annotation.dot = resolveDot(
         undefined,
         true,
@@ -247,7 +247,7 @@ export function previewConnectorOffset(
         isDark,
         connector.stroke,
         colors,
-        seriesPaths,
+        entry.context,
       );
       if (annotation.dot) adoptPointMarker(annotation.dot, pointMarkers);
     } else if (annotation.dot) {
