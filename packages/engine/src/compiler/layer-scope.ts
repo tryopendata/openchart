@@ -50,3 +50,46 @@ export function authoredPath(scope: LayerScope, leaf: string, path: string): str
   }
   return leaf + path;
 }
+
+function isObject(node: unknown): node is Input {
+  return node !== null && typeof node === 'object' && !Array.isArray(node);
+}
+
+/** Read the root or first leaf theme before a draft has passed validation. */
+export function draftLayerTheme(root: unknown): unknown {
+  if (isObject(root) && root.theme) return root.theme;
+  const seen = new Set<Input>();
+  let node: unknown = root;
+  while (isObject(node)) {
+    if (!Array.isArray(node.layer)) return node.theme;
+    if (seen.has(node)) return undefined;
+    seen.add(node);
+    node = node.layer[0];
+  }
+  return undefined;
+}
+
+/** Compare authored shapes before compiling, without claiming canonical rows or encodings. */
+export function layerShapes(root: Input): Input[] {
+  const leaves: Input[] = [];
+  const ancestors = new Set<Input>();
+  function visit(node: unknown, parent?: LayerScope): boolean {
+    if (!isObject(node) || ancestors.has(node)) return false;
+    const scope = inheritLayer(parent, node, '');
+    if (!Array.isArray(node.layer)) {
+      if (!node.mark) return false;
+      leaves.push({
+        mark: node.mark,
+        fields: node.fields,
+        encoding: scope.encoding,
+        transform: scope.transforms,
+      });
+      return true;
+    }
+    ancestors.add(node);
+    const ok = node.layer.length > 0 && node.layer.every((child) => visit(child, scope));
+    ancestors.delete(node);
+    return ok;
+  }
+  return visit(root) ? leaves : [];
+}

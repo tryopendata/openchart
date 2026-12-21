@@ -1,5 +1,5 @@
 import { type ChartLayout, isLayerSpec } from '@opendata-ai/openchart-core';
-import { flattenLayers } from '@opendata-ai/openchart-engine';
+import { layerShapes } from '@opendata-ai/openchart-engine/internal';
 
 import { keyAnnotations } from './keys';
 
@@ -72,14 +72,14 @@ export const CANVAS_DEFAULT_UPDATE_MAX_MARKS = 20_000;
 export function canTransitionSpecShape(prevSpec: unknown, nextSpec: unknown): boolean {
   const prev = prevSpec as Record<string, unknown>;
   const next = nextSpec as Record<string, unknown>;
-  if (!prev || !next) return false;
+  if (!prev || !next || typeof prev !== 'object' || typeof next !== 'object') return false;
   if (isLayerSpec(prev) || isLayerSpec(next)) {
     if (!isLayerSpec(prev) || !isLayerSpec(next)) return false;
     if (JSON.stringify(prev.resolve) !== JSON.stringify(next.resolve)) return false;
     // Reuse compiler inheritance so parent encodings and transforms participate
     // in the same identity checks as standalone marks. Leaf order defines keys.
-    const prevLeaves = flattenLayers(prev);
-    const nextLeaves = flattenLayers(next);
+    const prevLeaves = layerShapes(prev);
+    const nextLeaves = layerShapes(next);
     return (
       prevLeaves.length > 0 &&
       prevLeaves.length === nextLeaves.length &&

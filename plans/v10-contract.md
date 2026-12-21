@@ -27,7 +27,7 @@ Test cases: full nested line and points through both compilers with diagnostics,
 | a | M | packages/engine/src/charts/registry.ts, packages/engine/src/charts/builtin.ts, packages/engine/src/charts/__tests__/registry.test.ts, packages/engine/src/charts/__tests__/renderer-keys.test.ts, packages/engine/src/compile/chart.ts, packages/engine/src/compile/faceted.ts, packages/engine/src/compile/series-summary.ts, packages/engine/src/charts/scatter/playback-frames.ts, packages/engine/src/playback/__tests__/chart-playback.test.ts, packages/engine/README.md | G1 | packages/engine/src/charts/__tests__/renderer-lifetime.test.ts | astra | merged | t3/renderer-lifetime-contract | overrides survive interleaving |
 | b | M | packages/engine/src/transforms/, packages/engine/src/design/recommend.ts, packages/engine/src/design/__tests__/, packages/engine/src/compiler/validation/chart.ts, packages/engine/src/compiler/validation/raw-chart.ts, packages/engine/src/compiler/validation/__tests__/ | B | packages/engine/src/compiler/__tests__/authored-offsets.test.ts | astra | merged | t3/offset-recommendation-guards | correct guard at both boundaries |
 | c | M | packages/engine/src/charts/bar/, packages/engine/src/charts/column/, packages/engine/src/charts/scatter/index.ts, packages/engine/src/charts/scatter/__tests__/, packages/engine/src/charts/post-process.ts, packages/core/src/helpers/, packages/vanilla/src/, packages/engine/src/__tests__/, examples/src/ | E | packages/engine/src/compile/__tests__/point-fit.test.ts | astra | merged | t3/v10-regression-fill-opacity | paint and explicit fit |
-| d | M | packages/core/src/types/, packages/core/src/index.ts, packages/core/src/__tests__/ | F | | astra | running | t3/core-input-types | authored input prototype |
+| d | M | packages/core/src/types/, packages/core/src/index.ts, packages/core/src/__tests__/ | F | | astra | merged | t3/core-input-types | authored input prototype |
 
 #### Lane d brief
 
@@ -95,6 +95,8 @@ Baseline 22747d6f. Technical critique completed on the RFC. The RFC records deci
 Applied both renderer review findings. The detached export test disposes its own registration and the key map distinguishes ordinal bins. The scatter parity comparison explicitly requests historical fits on copies.
 
 The guards require each observation to own each recommended role. Null gaps in otherwise numeric measures remain supported. Validation across charts considers the union of columns. Adapted older geometry fixtures to request their original fits. A check for chart reference lines duplicated a specialized bar-list error, so that family retains its own rule.
+
+Confirmed all five input review findings with tsc. Excluded mixed families, field-bearing constants and time/order on unsupported branches. Retained partial discriminator unions and made recursive layer field keys covariant so generic forwarding works. Transition checks now compare draft shapes safely through the shared scope merge. No consumer needs to assume a canonical layer to inspect an unvalidated theme.
 
 ## Follow-ups
 

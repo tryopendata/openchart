@@ -132,8 +132,8 @@ function drawStaticParts(
 ) {
   const precision = readStaticPrecision(options);
   // Non-object inputs still reach compileChart for the normal root diagnostic.
-  const candidate = spec && typeof spec === 'object' ? spec : {};
-  const type = (candidate as { type?: unknown }).type;
+  const candidate = spec;
+  const type = (spec as { type?: unknown })?.type;
   if (type === 'graph' || type === 'sankey')
     throw new Error(
       `renderStaticSVG does not render "${type}"; supported: chart, layer, barlist, tilemap, geomap, race, table`,

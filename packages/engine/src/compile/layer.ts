@@ -25,6 +25,7 @@ import { AXIS_TITLE_TRAILING_PAD, TICK_LABEL_OFFSET } from '@opendata-ai/opencha
 import { scaleLinear } from 'd3-scale';
 import { curveMonotoneX, area as d3area, line as d3line } from 'd3-shape';
 import { annotationNoteLineCount } from '../annotations/notes';
+import { draftLayerTheme } from '../compiler/layer-scope';
 import { flattenLayers } from '../compiler/normalize';
 import { isLocaleWarning } from '../compiler/validation/locale';
 import { finiteNumber } from '../data/finite-number';
@@ -1321,16 +1322,7 @@ function withSharedDomains(leaf: ChartSpec, shared: SharedDomains): ChartSpec {
  */
 export function resolveLayerTheme(layerSpec: LayerSpec, primary?: ChartSpec) {
   if (layerSpec.theme || primary) return layerSpec.theme ?? primary?.theme;
-  // Mounts measure text before validation. Follow only the first branch, without
-  // expanding transforms or traversing a cycle in a draft the compiler will reject.
-  const seen = new Set<LayerSpec>();
-  let node: ChartSpec | LayerSpec | undefined = layerSpec;
-  while (node && typeof node === 'object' && 'layer' in node) {
-    if (seen.has(node)) return undefined;
-    seen.add(node);
-    node = node.layer?.[0];
-  }
-  return node?.theme;
+  return draftLayerTheme(layerSpec) as LayerSpec['theme'];
 }
 
 export function buildPrimarySpec(leaves: ChartSpec[], layerSpec: LayerSpec): ChartSpec {

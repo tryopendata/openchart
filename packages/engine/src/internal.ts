@@ -3,6 +3,7 @@ export { automaticControlPoint, refreshConnector } from './annotations/geometry'
 export { interpolateAnnotationGeometry } from './annotations/interpolate';
 export { compileSizedBarList } from './barlist/compile-barlist';
 export { assertChartInput } from './compiler/chart-kind';
+export { draftLayerTheme, layerShapes } from './compiler/layer-scope';
 export { cubicPath, flowShapeFromPath } from './geo/line-geometry';
 /** Share the CSS variable grammar with detached exporters. */
 export { substitute as substitutePaintReferences } from './paint/expression';
