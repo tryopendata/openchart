@@ -1,12 +1,14 @@
+/** Draw placement feedback and convert pointer positions into authored annotations. */
 import type { Annotation, AnnotationPlacementTool, ChartLayout } from '@opendata-ai/openchart-core';
+import { hasExplicitColor } from '@opendata-ai/openchart-core/internal';
+import { defaultRangeOpacity } from '@opendata-ai/openchart-engine/internal';
+import { invertScale } from './invert';
 
 /** A location in the chart's SVG viewBox. */
 export interface PlacementPoint {
   x: number;
   y: number;
 }
-
-import { invertScale } from './invert';
 
 const NS = 'http://www.w3.org/2000/svg';
 
@@ -27,8 +29,10 @@ export function drawRangePreview(
     width: axis === 'x' ? Math.abs(to.x - from.x) : area.width,
     height: axis === 'y' ? Math.abs(to.y - from.y) : area.height,
     fill: layout.theme.colors.annotationRangeFill,
-    // Keep in step with engine/src/annotations/resolve-range.ts.
-    'fill-opacity': layout.theme.isDark ? 0.2 : 0.15,
+    'fill-opacity': defaultRangeOpacity(
+      layout.theme.colors.annotationRangeFill,
+      hasExplicitColor(layout.theme, 'annotationRangeFill'),
+    ),
     'pointer-events': 'none',
   };
   for (const [key, value] of Object.entries(attrs)) rect.setAttribute(key, String(value));

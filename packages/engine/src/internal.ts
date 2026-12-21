@@ -1,6 +1,8 @@
 /** Geometry shared with version-matched renderers during camera and annotation updates. */
 export { automaticControlPoint, refreshConnector } from './annotations/geometry';
 export { interpolateAnnotationGeometry } from './annotations/interpolate';
+/** Keep the range placement preview at the same opacity as the committed band. */
+export { defaultRangeOpacity } from './annotations/range-paint';
 export { compileSizedBarList } from './barlist/compile-barlist';
 export { assertChartInput } from './compiler/chart-kind';
 export { cubicPath, flowShapeFromPath } from './geo/line-geometry';
