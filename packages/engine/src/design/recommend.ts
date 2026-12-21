@@ -122,7 +122,9 @@ function invalidValues(
         explanation: `Correct the type or values of “${field}” in Data before using it as a measure.`,
       };
   }
-  if (roles.time && data.some((row) => !readUtcDate(row[roles.time!]))) {
+  // The temporal scale accepts Date objects and date strings, not epoch milliseconds.
+  const time = roles.time;
+  if (time && data.some((row) => typeof row[time] === 'number' || !readUtcDate(row[time]))) {
     return {
       recommendations: [],
       missingRoles: ['valid date'],

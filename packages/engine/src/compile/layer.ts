@@ -25,8 +25,8 @@ import { AXIS_TITLE_TRAILING_PAD, TICK_LABEL_OFFSET } from '@opendata-ai/opencha
 import { scaleLinear } from 'd3-scale';
 import { curveMonotoneX, area as d3area, line as d3line } from 'd3-shape';
 import { annotationNoteLineCount } from '../annotations/notes';
-import { draftLayerTheme } from '../compiler/layer-scope';
-import { flattenLayers } from '../compiler/normalize';
+import { draftLayerTheme, LEAF_ORIGIN, type LeafOrigin } from '../compiler/layer-scope';
+import { flattenForLayout } from '../compiler/normalize';
 import { isLocaleWarning } from '../compiler/validation/locale';
 import { finiteNumber } from '../data/finite-number';
 import { ENDPOINT_LEADER_THRESHOLD } from '../endpoint-labels/constants';
@@ -137,7 +137,7 @@ export function compileLayer(
       emitSpecWarnings([message], onWarn);
     },
   };
-  const leaves = flattenLayers(spec);
+  const leaves = flattenForLayout(spec);
   const diagnostics = layerDiagnosticRouter(authored, options.onDiagnostic);
 
   if (leaves.length === 0) {
@@ -1343,6 +1343,14 @@ export function buildPrimarySpec(leaves: ChartSpec[], layerSpec: LayerSpec): Cha
     // clears the secondary axis spec's annotations.
     annotations: layerSpec.annotations ?? leaves[0].annotations,
     labels: layerSpec.labels ?? leaves[0].labels,
+    ...(layerSpec.labels !== undefined
+      ? {
+          [LEAF_ORIGIN]: {
+            ...(leaves[0] as { [LEAF_ORIGIN]?: LeafOrigin })[LEAF_ORIGIN],
+            labels: '',
+          },
+        }
+      : {}),
     legend: layerSpec.legend ?? leaves[0].legend,
     responsive: layerSpec.responsive ?? leaves[0].responsive,
     theme: resolveLayerTheme(layerSpec, leaves[0]),

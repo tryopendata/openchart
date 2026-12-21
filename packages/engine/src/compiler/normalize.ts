@@ -48,7 +48,7 @@ import { normalizeRaceSpec } from '../race/normalize';
 import type { NormalizedSankeySpec } from '../sankey/types';
 import { STATE_CODE_SET } from '../tilemap/layout';
 import type { NormalizedTileMapSpec } from '../tilemap/types';
-import { inheritLayer, type LayerScope } from './layer-scope';
+import { inheritLayer, type LayerScope, LEAF_ORIGIN } from './layer-scope';
 import { isAreaOrderMark } from './removed-spec-fields';
 import type {
   NormalizedChartSpec,
@@ -857,6 +857,19 @@ export function flattenLayers(
   return flattenBranch(spec, parent, '', parentWatermark, parentEndpointLabels, parentFigure);
 }
 
+/** Keep authored paths for value-dependent diagnostics during layout. */
+export function flattenForLayout(spec: LayerSpec): ChartSpec[] {
+  return flattenBranch(
+    spec,
+    inheritLayer(undefined, {}, ''),
+    '',
+    undefined,
+    undefined,
+    undefined,
+    true,
+  );
+}
+
 function flattenBranch(
   spec: LayerSpec,
   parent: LayerScope,
@@ -864,6 +877,7 @@ function flattenBranch(
   parentWatermark?: boolean,
   parentEndpointLabels?: LayerSpec['endpointLabels'],
   parentFigure?: Pick<LayerSpec, 'display' | 'a11y' | 'frame' | 'labels'>,
+  trackOrigins = false,
 ): ChartSpec[] {
   const scope = inheritLayer(parent, spec, path);
   // Layer-level watermark propagates to children (child can still override)
@@ -893,6 +907,7 @@ function flattenBranch(
           resolvedWatermark,
           resolvedEndpointLabels,
           figure,
+          trackOrigins,
         ),
       );
     } else {
@@ -914,6 +929,9 @@ function flattenBranch(
 
       leaves.push({
         ...child,
+        ...(trackOrigins
+          ? { [LEAF_ORIGIN]: { path: childPath, labels: effective.labelsPath ?? childPath } }
+          : {}),
         display: child.display ?? figure.display,
         a11y: child.a11y ?? figure.a11y,
         frame: child.frame ?? figure.frame,

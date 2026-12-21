@@ -98,6 +98,8 @@ The guards require each observation to own each recommended role. Null gaps in o
 
 Confirmed all five input review findings with tsc. Excluded mixed families, field-bearing constants and time/order on unsupported branches. Retained partial discriminator unions and made recursive layer field keys covariant so generic forwarding works. Transition checks now compare draft shapes safely through the shared scope merge. No consumer needs to assume a canonical layer to inspect an unvalidated theme.
 
+Phase 1 review confirmed all six items. Guarded malformed later rows, declined epoch numbers in recommendation time roles, tracked deferred label placement authors, and resolved inherited rule repairs. Added positive and negative coverage for nested panels, SVG output, child reference lines and active overrides. Both rejection mutations failed as intended.
+
 ## Follow-ups
 
 Deferred work is tracked in GitHub issues #224–240.

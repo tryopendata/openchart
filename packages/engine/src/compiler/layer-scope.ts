@@ -1,9 +1,15 @@
 /** Shared channel, data and transform inheritance for authored and checked layer documents. */
+export const LEAF_ORIGIN = Symbol('leaf-origin');
+export interface LeafOrigin {
+  path: string;
+  labels: string;
+}
 type Input = Record<string, unknown>;
 /** The active fields and their original locations for a single path down a layer tree. */
 export type LayerScope = {
   data?: unknown;
   dataPath?: string;
+  labelsPath?: string;
   encoding?: Input;
   channels: Map<string, string>;
   transforms: unknown[];
@@ -23,6 +29,7 @@ export function inheritLayer(
   const transforms = Array.isArray(input.transform) ? input.transform : [];
   return {
     data: input.data ?? parent?.data,
+    labelsPath: input.labels !== undefined ? path : parent?.labelsPath,
     dataPath: input.data !== undefined ? path : parent?.dataPath,
     encoding:
       encoding && parent?.encoding

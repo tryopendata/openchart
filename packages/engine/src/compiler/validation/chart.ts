@@ -175,10 +175,13 @@ function validateChartBody(
 
   // Validate data entries are objects
   const firstRow = spec.data[0] as unknown;
-  if (typeof firstRow !== 'object' || firstRow === null || Array.isArray(firstRow)) {
+  const invalidRow = spec.data.findIndex(
+    (row) => typeof row !== 'object' || row === null || Array.isArray(row),
+  );
+  if (invalidRow !== -1) {
     errors.push({
       message: 'Spec error: each item in "data" must be a plain object',
-      path: '/data/0',
+      path: jsonPointer('data', invalidRow),
       code: 'INVALID_TYPE',
       suggestion:
         'Each data item should be an object with key-value pairs, e.g. { name: "Alice", value: 10 }',

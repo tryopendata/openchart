@@ -3,6 +3,7 @@
  * The generic validateSpec dispatch and the chart-only compile path share it.
  */
 import { jsonPointer, MARK_TYPES } from '@opendata-ai/openchart-core';
+import { inheritLayer, type LayerScope } from '../layer-scope';
 import type { ValidationError } from '../types';
 import { validateChartSpec } from './chart';
 import { isSpecObject } from './collect';
@@ -34,9 +35,10 @@ function chartRepairs(
   spec: Record<string, unknown>,
   prefix: string,
   found: TargetedDiagnostic[],
+  effective: LayerScope,
 ): void {
-  function repair(path: string, message: string, suggestion: string) {
-    const scope = prefix + path;
+  function repair(path: string, message: string, suggestion: string, owner = prefix) {
+    const scope = owner + path;
     found.push({ scope, error: { path: scope, code: 'INVALID_VALUE', message, suggestion } });
   }
   if (isSpecObject(spec.legend) && 'orient' in spec.legend)
@@ -54,9 +56,9 @@ function chartRepairs(
           'Use a structured predicate such as { field: "amount", gt: 0 }.',
         );
     });
-  if (authoredMarkType(spec.mark) === 'rule' && isSpecObject(spec.encoding)) {
+  if (authoredMarkType(spec.mark) === 'rule' && effective.encoding) {
     for (const axis of ['x', 'y']) {
-      const channel = spec.encoding[axis];
+      const channel = effective.encoding[axis];
       if (
         isSpecObject(channel) &&
         !('field' in channel) &&
@@ -66,6 +68,7 @@ function chartRepairs(
           jsonPointer('encoding', axis),
           'A rule position requires a field.',
           `For a constant target use annotations: [{ type: "refline", ${axis}: 0 }].`,
+          effective.channels.get(axis),
         );
     }
   }
@@ -76,8 +79,10 @@ function layerDispatch(
   prefix: string,
   ancestors: ReadonlySet<object>,
   found: TargetedDiagnostic[],
+  parent?: LayerScope,
 ): void {
-  chartRepairs(spec, prefix, found);
+  const scope = inheritLayer(parent, spec, prefix);
+  chartRepairs(spec, prefix, found, scope);
   if (!Array.isArray(spec.layer)) return;
   const within = new Set(ancestors).add(spec);
   spec.layer.forEach((child: unknown, index: number) => {
@@ -86,7 +91,7 @@ function layerDispatch(
     if (typeof child === 'object' && child !== null && within.has(child)) return;
     const error = layerChildError(child, index, prefix);
     if (error) found.push({ error, scope: path });
-    else layerDispatch(child as Record<string, unknown>, path, within, found);
+    else layerDispatch(child as Record<string, unknown>, path, within, found, scope);
   });
 }
 

@@ -1,5 +1,12 @@
+import type { LayerSpec } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
-import { compile, compileChart, validateSpec } from '../../index';
+import {
+  compile,
+  compileChart,
+  compileLayer,
+  recommendCompositions,
+  validateSpec,
+} from '../../index';
 
 const data = [
   { x: 'A', y: 2 },
@@ -53,4 +60,106 @@ it('leaves an inherited order intact when an earlier sibling does not draw areas
   const before = structuredClone(source);
   compileChart(source, { width: 600, height: 400 });
   expect(source).toEqual(before);
+});
+
+const view = { width: 360, height: 350 };
+it('reports malformed later rows before checking inherited fields', () => {
+  const rows = [{ x: 1, y: 2 }, null];
+  for (const channel of ['quantitative', 'temporal']) {
+    const spec = {
+      data: rows,
+      encoding: { x: { field: 'x', type: channel }, y: { field: 'y', type: 'quantitative' } },
+      layer: [{ mark: 'point' }],
+    };
+    expect(validateSpec(spec).errors.map((e) => e.path)).toEqual(['/data/1']);
+  }
+});
+it('declines epoch numbers that the temporal scale cannot display', () => {
+  const rows = [
+    { t: 1735689600000, v: 1 },
+    { t: 1735776000000, v: 2 },
+  ];
+  expect(recommendCompositions(rows, 'change', { time: 't', measure: 'v' })).toEqual({
+    recommendations: [],
+    missingRoles: ['valid date'],
+    explanation: 'Correct missing or invalid dates before connecting observations.',
+  });
+});
+it('locates the author of a constant position on an inherited rule', () => {
+  const spec = {
+    data: [{ v: 1 }],
+    encoding: { y: { datum: 0 } },
+    layer: [{ layer: [{ mark: 'rule' }] }],
+  };
+  expect(validateSpec(spec).errors).toContainEqual(
+    expect.objectContaining({
+      path: '/encoding/y',
+      suggestion: expect.stringContaining('refline'),
+    }),
+  );
+});
+const compilers = [compileChart, compileLayer];
+const column = { labels: { placement: 'column' } };
+it.each([
+  [column, '/labels/placement'],
+  [{ overrides: { compact: column } }, '/overrides/compact/labels/placement'],
+] as const)('preserves the author after preparing a filtered leaf %j', (patch, path) => {
+  const leaf = {
+    mark: 'bar',
+    encoding: { x: encoding.y, y: encoding.x },
+    transform: [{ filter: { field: 'y', gt: 0 } }],
+    ...patch,
+  };
+  const spec = { data: [...data, data[0]], layer: [{ layer: [leaf] }] };
+  for (const compile of compilers) {
+    expect(() => compile(spec as LayerSpec, view)).toThrow(
+      expect.objectContaining({
+        errors: [expect.objectContaining({ path: `/layer/0/layer/0${path}` })],
+      }),
+    );
+  }
+});
+it.each([
+  'facet',
+  'row',
+  'column',
+])('checks nested %s panels without dropping overlays', (channel) => {
+  const leaf = { mark: 'point', encoding: { [channel]: { field: 'x', type: 'nominal' } } };
+  const spec = { data, encoding, layer: [{ layer: [leaf] }] };
+  const invalid = { ...spec, layer: [...spec.layer, { mark: 'line' }] };
+  for (const compile of compilers) {
+    expect(
+      compile(spec as LayerSpec, view).facet?.panels.map((panel) => panel.marks.map((m) => m.data)),
+    ).toEqual(data.map((row) => [row]));
+    expect(() => compile(invalid as LayerSpec, view)).toThrow(
+      `/layer/0/layer/0/encoding/${channel}`,
+    );
+  }
+});
+it.each([
+  false,
+  true,
+])('validates nested reference lines and zero at the source (override %s)', (override) => {
+  for (const axis of [{ x: 0 }, { y: 0 }, {}, { x: 0, y: 0 }]) {
+    const block = { annotations: [{ type: 'refline', ...axis }] };
+    const leaf = { mark: 'point', ...(override ? { overrides: { compact: block } } : block) };
+    const spec = {
+      data: [
+        { x: -2, y: -3 },
+        { x: 2, y: 3 },
+      ],
+      encoding: { x: { field: 'x', type: 'quantitative' }, y: encoding.y },
+      layer: [{ layer: [leaf] }],
+    };
+    const valid = Object.keys(axis).length === 1;
+    const path = `/layer/0/layer/0${override ? '/overrides/compact' : ''}/annotations/0`;
+    expect(validateSpec(spec).errors.map((e) => e.path)).toEqual(valid ? [] : [path]);
+    for (const compile of compilers) {
+      if (valid)
+        expect(compile(spec as LayerSpec, view).annotations.map((a) => a.type)).toEqual([
+          'refline',
+        ]);
+      else expect(() => compile(spec as LayerSpec, view)).toThrow(path);
+    }
+  }
 });
