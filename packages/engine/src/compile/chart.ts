@@ -63,7 +63,7 @@ import { computeGridlines } from '../layout/gridlines';
 import { createMeasureFn, endpointLabelsDemotedAt, resolveLayoutPlan } from '../layout/plan';
 import { computeScales, type PartitionedSpec, type ResolvedScales } from '../layout/scales';
 import { resolveChromeLayout } from '../layout/shared';
-import { placeLegend } from '../legend/compute';
+import { placeLegend, visibleLegends } from '../legend/compute';
 import { placeSizeLegend } from '../legend/size';
 import { computeTooltipDescriptors } from '../tooltips/compute';
 import { buildChartA11y } from './accessibility';
@@ -588,7 +588,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
   const sizeLegend = plan.sizeLegendContent
     ? placeSizeLegend(plan.sizeLegendContent, chartArea, theme, finalLegend)
     : null;
-  const allLegends: LegendLayout[] = [finalLegend, ...(sizeLegend ? [sizeLegend] : [])];
+  const allLegends: LegendLayout[] = visibleLegends(finalLegend, sizeLegend);
 
   // Compute annotations from spec, passing legend + mark + brand bounds as obstacles
   const obstacles = collectAnnotationObstacles({

@@ -1,7 +1,6 @@
 /** Measures the figure bands and tick sets used by the final layout budget. */
 import type {
   Encoding,
-  EncodingChannel,
   FieldFormatContext,
   LayoutStrategy,
   MeasureTextFn,
@@ -62,6 +61,7 @@ import {
   countColorSeries,
   endpointLabelsExplicitlyOn,
   isStackedArea,
+  legendHidden,
   resolveSuppression,
 } from '../legend/suppression';
 import { legendGap } from '../legend/wrap';
@@ -214,7 +214,7 @@ function endpointLabelsTooWide(
     return true;
   if (
     !chartSpec.autoThin ||
-    chartSpec.legend?.show === false ||
+    legendHidden(chartSpec, 'color') ||
     endpointLabelsExplicitlyOn(chartSpec)
   )
     return false;
@@ -222,6 +222,22 @@ function endpointLabelsTooWide(
     measuredWidth > 0 &&
     (required * (isEndsBoth(chartSpec) ? 2 : 1)) / width > MAX_ENDPOINT_FRACTION
   );
+}
+
+// Measure the fixed-width key once, using the same rows and scale as the marks.
+function planSizeKey(
+  chart: NormalizedChartSpec,
+  render: NormalizedChartSpec,
+  theme: ResolvedTheme,
+  width: number,
+): SizeLegendContent | null {
+  const size = render.encoding.size;
+  if (!size || !('field' in size) || legendHidden(chart, 'size')) return null;
+  const requested =
+    chart.legend?.show === true || size.legend?.show === true || size.legend?.position === 'right';
+  if (!requested && (width < COMPACT_WIDTH || chart.display === 'sparkline')) return null;
+  const defaults = sizeLegendScaleFor(render.markType);
+  return defaults ? computeSizeLegendContent(size, render.data, theme, defaults) : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -324,6 +340,8 @@ export function resolveLayoutPlan(
   const isRadial = isAxislessMark(renderSpec.markType);
   const axisMargin = theme.spacing.axisMargin;
 
+  const sizeLegendContent = planSizeKey(chartSpec, renderSpec, theme, width);
+
   // Resolve chromeMode
   let chromeMode = strategy?.chromeMode ?? 'full';
   if (renderSpec.display === 'sparkline' && !renderSpec.userExplicit?.chrome) {
@@ -371,8 +389,7 @@ export function resolveLayoutPlan(
       leftGutter: hPad,
       xAxisExtent: 0,
       legendContent,
-      // Sparkline / radial: no positional axes and no bubbles, so no size key.
-      sizeLegendContent: null,
+      sizeLegendContent,
       chrome,
       yTickValues: [],
       yTickCount: 0,
@@ -539,26 +556,6 @@ export function resolveLayoutPlan(
   let endpointLabelsDemoted =
     endpointLabelsTooWide(chartSpec, theme, width, endpointSize.width) ||
     (stackedEndpoints && !endpointSize.hasVisibleEntries);
-
-  // Size legend: keys a quantitative `size` channel with graduated circles.
-  // Independent of the color legend -- a bubble chart keys BOTH continent
-  // (color) and population (size), so this is computed alongside, not instead.
-  // Its content is width-independent, so it sits outside the convergence loop.
-  //
-  // Dropped below COMPACT_WIDTH. The block is a fixed ~90px (it can't reflow the
-  // way a categorical legend's entries can), which on a phone-width chart is a
-  // quarter of the SVG spent on the key and a plot too narrow to read the bubbles
-  // it explains. The same threshold the color legend goes compact at.
-  const sizeScaleOpts = sizeLegendScaleFor(renderSpec.markType);
-  const sizeLegendContent =
-    sizeScaleOpts && chartSpec.legend?.show !== false && width >= COMPACT_WIDTH
-      ? computeSizeLegendContent(
-          renderSpec.encoding.size as EncodingChannel | undefined,
-          renderSpec.data,
-          theme,
-          sizeScaleOpts,
-        )
-      : null;
 
   // The figure frame the budget builds from this plan. Built here from the
   // plan's provisional measurements, so every plot the plan measures against
@@ -1007,7 +1004,7 @@ export function resolveLayoutPlan(
       // Select the identification mode before scales or marks exist. Stacked
       // bands need the column to fit even when every name is a primary label.
       const fallbackAvailable =
-        chartSpec.legend?.show !== false || (reserves?.endpointSummaryBand ?? 0) > 0;
+        !legendHidden(chartSpec, 'color') || (reserves?.endpointSummaryBand ?? 0) > 0;
       const endpointsCrowdPlot =
         chartSpec.autoThin &&
         !endpointLabelsExplicitlyOn(chartSpec) &&

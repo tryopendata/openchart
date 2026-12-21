@@ -53,7 +53,8 @@ import { computeGridlines } from '../layout/gridlines';
 import { createMeasureFn, resolveLayoutPlan } from '../layout/plan';
 import { computeScales } from '../layout/scales';
 import { resolveChromeLayout } from '../layout/shared';
-import { placeLegend } from '../legend/compute';
+import { placeLegend, visibleLegends } from '../legend/compute';
+import { placeSizeLegend } from '../legend/size';
 import { computeTooltipDescriptors } from '../tooltips/compute';
 import { scopeTooltipContent } from '../tooltips/metadata';
 import { buildChartA11y } from './accessibility';
@@ -640,9 +641,11 @@ export function compileFaceted(
       unplacedByPanel.every((panel) => panel.has(i)),
     ),
     legend: finalLegend,
-    // Facets share one color legend across the grid; the size channel isn't
-    // supported in facet specs, so there is no second legend to carry.
-    legends: [finalLegend],
+    legends: visibleLegends(
+      finalLegend,
+      plan.sizeLegendContent &&
+        placeSizeLegend(plan.sizeLegendContent, chartArea, theme, finalLegend),
+    ),
     tooltipDescriptors,
     // A11y: an author description is used verbatim (the author already
     // describes the whole figure); generated text mentions the faceting.

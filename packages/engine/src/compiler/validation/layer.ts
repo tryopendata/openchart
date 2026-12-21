@@ -5,11 +5,13 @@ import type { ValidationError } from '../types';
 import { validateSpecDimensions } from './dimensions';
 import { validateFrame } from './frame';
 import { validateLayerLeaf } from './layer-scope';
+import { validateLayerLegends } from './legend';
 
 /** Validate the authored layer hierarchy and inherited inputs before flattening. */
 export function validateLayerSpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
   const leaves: LayerScope[] = [];
   validateLayer(spec, errors, '', leaves);
+  validateLayerLegends(spec, errors);
   if (leaves.length < 2) return;
   for (const leaf of leaves) {
     for (const channel of ['facet', 'row', 'column']) {

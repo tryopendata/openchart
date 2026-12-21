@@ -622,12 +622,7 @@ export function planChart(spec: Record<string, unknown>, warnings: string[]) {
   out = stripIgnoredKeys(out, warnings);
   out = applyFixedSizeDefault(out);
   out = expandChannelSugar(out, warnings);
-  if (
-    Object.values((out.encoding ?? {}) as object).some(
-      (ch) => ch && typeof ch === 'object' && 'legend' in ch,
-    )
-  )
-    out = expandChannelLegends(out);
+  out = expandChannelLegends(out);
   out = expandEncodingSugar(expandDensityMark(expandHistogramMark(out)));
   const channels = (out.encoding as Partial<Record<'x' | 'y' | 'color', EncodingChannel>>) ?? {};
   const transforms = (out.transform ?? []) as Transform[];
