@@ -107,7 +107,7 @@ describe('annotation connectors', () => {
     // Open ring, not a filled bullseye centre: the interior takes the surface fill
     // and the colour lives in the stroke.
     expect(dot.getAttribute('fill')).toBe('#ffffff');
-    expect(dot.getAttribute('stroke')).toBe('#8f8f8f');
+    expect(dot.getAttribute('stroke')).toBe('#85858a');
     expect(Number(dot.getAttribute('stroke-width'))).toBeGreaterThan(0);
   });
 

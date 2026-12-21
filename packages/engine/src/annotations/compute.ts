@@ -37,6 +37,7 @@ import {
 } from './collisions';
 import { DEFAULT_ANNOTATION_FONT_SIZE, SUBTITLE_FONT_WEIGHT, subtitleFontSize } from './constants';
 import { type AnnotationMeasureTextFn, stopAtTargetLabel } from './geometry';
+import type { SeriesPath } from './mark-context';
 import { annotationBlockBounds, moveAnnotationTo } from './move';
 import { findBestPlacement, isAutoPlacement, type PlacementObstacle } from './placement';
 import { resolvePosition } from './position';
@@ -51,6 +52,10 @@ import {
 } from './resolve-text';
 
 export interface AnnotationContext {
+  /** Line and area paths in this plot, for matching callout markers. */
+  seriesPaths?: readonly SeriesPath[];
+  /** Publisher or author supplied the range ink, even if it equals the default. */
+  explicitRangeFill?: boolean;
   hiddenNotes?: ReadonlySet<number>;
   scales: ResolvedScales;
   chartArea: Rect;

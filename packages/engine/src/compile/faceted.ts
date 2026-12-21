@@ -18,7 +18,9 @@ import type {
   ResolveMode,
 } from '@opendata-ai/openchart-core';
 import { isAxislessMark } from '@opendata-ai/openchart-core';
+import { hasExplicitColor } from '@opendata-ai/openchart-core/internal';
 import { computeAnnotations } from '../annotations/compute';
+import { annotationSeriesPaths } from '../annotations/mark-context';
 import { annotationNoteLineCount, wrapAnnotationNotes } from '../annotations/notes';
 import { thinAnnotations } from '../annotations/thinning';
 import { attachMarkMetadata } from '../charts/_shared/mark-metadata';
@@ -473,6 +475,10 @@ export function compileFaceted(
       fontFamily: theme.fonts.family,
       colors: theme.colors,
       authoredColors: theme._authored?.colors,
+      explicitRangeFill: hasExplicitColor(theme, 'annotationRangeFill'),
+      seriesPaths: chartSpec.annotations.some((a) => a.type === 'text' && a.dot === undefined)
+        ? annotationSeriesPaths(panelMarks)
+        : undefined,
       padding: theme.spacing.padding,
       smallFontSize: theme.fonts.sizes.small,
       onWarn: (message) => emitSpecWarnings([message], options.onWarn),

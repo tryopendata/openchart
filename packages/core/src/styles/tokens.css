@@ -239,11 +239,11 @@
     --_oc-map-no-data-hatch: var(--oc-map-no-data-hatch, #c9c9c9);
     --_oc-map-interior-border: var(--oc-map-interior-border, rgba(0, 0, 0, 0.14));
     --_oc-map-outline-border: var(--oc-map-outline-border, rgba(0, 0, 0, 0.4));
-    --_oc-annotation-label: var(--oc-annotation-label, #333333);
-    --_oc-annotation-muted: var(--oc-annotation-muted, #6b7280);
-    --_oc-annotation-leader: var(--oc-annotation-leader, #8f8f8f);
-    --_oc-annotation-rule: var(--oc-annotation-rule, #888888);
-    --_oc-annotation-range-fill: var(--oc-annotation-range-fill, #f0c040);
+    --_oc-annotation-label: var(--oc-annotation-label, #27272a);
+    --_oc-annotation-muted: var(--oc-annotation-muted, #52525b);
+    --_oc-annotation-leader: var(--oc-annotation-leader, #85858a);
+    --_oc-annotation-rule: var(--oc-annotation-rule, #6b6b70);
+    --_oc-annotation-range-fill: var(--oc-annotation-range-fill, #09090b);
     --_oc-annotation-marker-fill: var(--oc-annotation-marker-fill, #ffffff);
     --_oc-annotation-plate: var(--oc-annotation-plate, #ffffff);
     --_oc-eyebrow-size: var(--oc-eyebrow-size, 11px);

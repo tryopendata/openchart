@@ -53,7 +53,7 @@
     --_oc-annotation-muted: var(--oc-annotation-muted, #9ca3af);
     --_oc-annotation-leader: var(--oc-annotation-leader, #9aa0a6);
     --_oc-annotation-rule: var(--oc-annotation-rule, #9ca3af);
-    --_oc-annotation-range-fill: var(--oc-annotation-range-fill, #f0c040);
+    --_oc-annotation-range-fill: var(--oc-annotation-range-fill, #fafafa);
     --_oc-annotation-marker-fill: var(--oc-annotation-marker-fill, #09090b);
     --_oc-annotation-plate: var(--oc-annotation-plate, #09090b);
     --_oc-gray-100: var(--oc-gray-100, #171719);

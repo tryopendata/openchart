@@ -232,7 +232,7 @@ it.each([
 it.each([
   false,
   true,
-])('applies v9 rule/range defaults while honoring tokens (dark=%s)', (darkMode) => {
+])('applies rule/range defaults while honoring tokens (dark=%s)', (darkMode) => {
   const annotations: ChartSpec['annotations'] = [
     { type: 'refline', id: 'rule', y: 3, label: 'Rule' },
     { type: 'range', id: 'range', x1: 1, x2: 2, label: 'Range' },
@@ -243,11 +243,11 @@ it.each([
     { ...annotations[1], fill: '#000000' },
   ];
   const defaults = compileChart({ ...base, annotations }, options);
-  expect(defaults.theme.colors.annotationRule).toBe(darkMode ? '#9ca3af' : '#888888');
-  expect(defaults.theme.colors.annotationRangeFill).toBe('#f0c040');
+  expect(defaults.theme.colors.annotationRule).toBe(darkMode ? '#9ca3af' : '#6b6b70');
+  expect(defaults.theme.colors.annotationRangeFill).toBe(darkMode ? '#fafafa' : '#09090b');
   expect(defaults.annotations[0].stroke).toBe(defaults.theme.colors.annotationRule);
-  expect(defaults.annotations[0].label?.style.fill).toBe(darkMode ? '#d1d5db' : '#333333');
-  expect(defaults.annotations[1].fill).toBe('#f0c040');
+  expect(defaults.annotations[0].label?.style.fill).toBe(darkMode ? '#d1d5db' : '#27272a');
+  expect(defaults.annotations[1].fill).toBe(darkMode ? '#fafafa' : '#09090b');
   const theme = {
     colors: {
       annotationRule: { light: '#445566', dark: '#aabbcc' },
@@ -282,4 +282,24 @@ it.each([
   expect(explicit.annotations[0].stroke).toBe('#666666');
   expect(explicit.annotations[0].label?.style.fill).toBe('#666666');
   expect(explicit.annotations[1].fill).toBe('#000000');
+});
+
+it.each(['hatch', 'none'])('accepts %s as a range fill treatment', (fillPattern) => {
+  const annotations = [{ type: 'range', x1: 1, x2: 2, fillPattern }];
+  expect(validateSpec({ ...base, annotations }).errors).toEqual([]);
+});
+
+it.each(['auto', '', false, 1, null])('rejects invalid range fill treatment %j', (fillPattern) => {
+  const annotations = [{ type: 'range', x1: 1, x2: 2, fillPattern }];
+  expect(validateSpec({ ...base, annotations }).errors).toEqual([
+    expect.objectContaining({
+      code: typeof fillPattern === 'string' ? 'INVALID_VALUE' : 'INVALID_TYPE',
+      path: '/annotations/0/fillPattern',
+      message: expect.stringContaining('fillPattern'),
+      suggestion:
+        typeof fillPattern === 'string'
+          ? expect.stringMatching(/none.*hatch/)
+          : 'Provide string here.',
+    }),
+  ]);
 });

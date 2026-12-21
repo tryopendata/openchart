@@ -1237,11 +1237,11 @@ export interface TextAnnotation extends AnnotationBase {
   subtitle?: string;
   /** Subtitle size in pixels. Default: round(fontSize * 12 / 13). */
   subtitleFontSize?: number;
-  /** Display wrap width in pixels. Omitted uses min(240, plot width minus twice the padding); null disables wrapping. */
+  /** Display wrap width in pixels. Defaults to 14 em within the padded plot. Pass null to disable wrapping. */
   maxWidth?: number | null;
   /**
-   * Open-ring marker drawn on the data point itself (not on the pulled-back
-   * connector tip).
+   * The default marker uses the color of a single nearby line or area.
+   * Otherwise it draws an open ring at the data point.
    *
    * Left unset, a default marker appears whenever a connector is enabled and
    * carries no arrowhead — the leader points, the ring lands. An arrowed
@@ -1262,7 +1262,7 @@ export interface TextAnnotation extends AnnotationBase {
   anchor?: AnnotationAnchor;
   /**
    * Connector from label to anchor point.
-   * - `true` (default): straight line, no arrow
+   * - `true` (default): straight near an axis, curved otherwise, no arrow
    * - `'straight'`: straight line, no arrow
    * - `'curve'`: curved leader; set arrow: true for an arrowhead
    * - `'drop-line'`: vertical line through the data point's x
@@ -1300,7 +1300,9 @@ export interface TextAnnotation extends AnnotationBase {
  */
 export interface RangeAnnotation extends AnnotationBase {
   type: 'range';
-  /** Text drawn with the range band. */
+  /** Draw diagonal lines for a forecast or projection. Defaults to a flat tint. */
+  fillPattern?: 'none' | 'hatch';
+  /** Label inside the top left of the band or above the plot when the band is narrow. */
   label?: string;
   /** Start of the range on the x-axis. */
   x1?: string | number;
@@ -1337,13 +1339,13 @@ export interface RangeAnnotation extends AnnotationBase {
 export interface RefLineAnnotation extends AnnotationBase {
   /** Reference-line annotation discriminant. Older rule aliases require migrateSpecV8. */
   type: 'refline';
-  /** Text drawn with the reference line. */
+  /** Label beside the line. Use **bold** to emphasize a value. */
   label?: string;
   /** X-axis value for a vertical reference line. */
   x?: string | number;
   /** Y-axis value for a horizontal reference line. */
   y?: string | number;
-  /** Line style. */
+  /** Defaults to dotted on quantitative scales and solid on other scales. */
   style?: 'solid' | 'dashed' | 'dotted';
   /** Raw SVG dash pattern override, e.g. [4, 4]. Takes precedence over style. */
   strokeDash?: number[];
@@ -1351,7 +1353,7 @@ export interface RefLineAnnotation extends AnnotationBase {
   strokeWidth?: number;
   /** Pixel offset for the reference line label. */
   labelOffset?: AnnotationOffset;
-  /** Screen-space label placement. Outside reserves a right gutter or top lane; omission uses auto unless labelAnchor is authored. */
+  /** Auto places horizontal labels at a line end and vertical labels above the plot. Outside reserves a right gutter or top lane. An explicit labelAnchor alone preserves its placement. */
   labelPlacement?: 'auto' | 'start' | 'end' | 'outside';
   /** Anchor direction for the reference line label. */
   labelAnchor?: AnnotationAnchor;

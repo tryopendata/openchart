@@ -189,6 +189,12 @@ export function migrateSpecV8<T>(
           };
           if (annotation.type === 'refline' || annotation.type === 'range')
             setDefault('fontSize', 11);
+          if (annotation.type === 'refline') {
+            const colors = node(node(current.theme ?? inherited.theme)?.colors);
+            if (!colors?.annotationRule && !colors?.annotationLabel)
+              setDefault('stroke', '#666666');
+            if (!annotation.strokeDash) setDefault('style', 'dashed');
+          }
           // An explicit top anchor keeps the old centered position over line peaks.
           if (
             annotation.type === 'range' &&
@@ -390,6 +396,9 @@ export function migrateSpecV8<T>(
                 light,
                 dark: V8_DARK_FILL[index],
               })),
+            annotationLabel: { light: legacyDark ? '#d1d5db' : '#333333', dark: '#d1d5db' },
+            annotationLeader: { light: legacyDark ? '#9aa0a6' : '#8f8f8f', dark: '#9aa0a6' },
+            annotationMuted: { light: legacyDark ? '#9ca3af' : '#6b7280', dark: '#9ca3af' },
             annotationRule: { light: '#666666', dark: '#666666' },
             annotationRangeFill: { light: '#000000', dark: '#000000' },
             annotationMarkerFill: { light: legacySurface, dark: '#0a0a0a' },

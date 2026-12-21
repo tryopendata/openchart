@@ -11,7 +11,7 @@ import type {
   ThemeColors,
 } from '@opendata-ai/openchart-core';
 import type { ResolvedScales } from '../layout/scales';
-import { DEFAULT_RANGE_FILL, DEFAULT_RANGE_OPACITY } from './constants';
+import { AUTHORED_RANGE_OPACITY, DARK_RANGE_FILL, DEFAULT_RANGE_FILL } from './constants';
 import { applyOffset } from './geometry';
 import { resolvePosition, resolvePositionEdge } from './position';
 import { makeAnnotationLabelStyle } from './resolve-text';
@@ -107,16 +107,16 @@ export function resolveRangeAnnotation(
     };
   }
 
-  // In dark mode, boost range opacity slightly for better visibility
-  const defaultOpacity = isDark ? 0.2 : DEFAULT_RANGE_OPACITY;
-
   return {
     type: 'range',
     id: annotation.id,
     rect,
     label,
-    fill: annotation.fill ?? colors?.annotationRangeFill ?? DEFAULT_RANGE_FILL,
-    opacity: annotation.opacity ?? defaultOpacity,
+    fill:
+      annotation.fill ??
+      colors?.annotationRangeFill ??
+      (isDark ? DARK_RANGE_FILL : DEFAULT_RANGE_FILL),
+    opacity: annotation.opacity ?? AUTHORED_RANGE_OPACITY,
     stroke: annotation.stroke,
     zIndex: annotation.zIndex,
   };

@@ -51,10 +51,19 @@ describe('v9 authored theme contract', () => {
     expect(theme.colors).toMatchObject({
       background: 'transparent',
       axis: '#71717a',
-      annotationRule: '#888888',
-      annotationRangeFill: '#f0c040',
+      annotationRule: '#6b6b70',
+      annotationRangeFill: '#09090b',
+      annotationLabel: '#27272a',
+      annotationLeader: '#85858a',
+      annotationMuted: '#52525b',
     });
-    expect(adaptTheme(theme).colors.annotationRule).toBe('#9ca3af');
+    expect(adaptTheme(theme).colors).toMatchObject({
+      annotationRule: '#9ca3af',
+      annotationRangeFill: '#fafafa',
+      annotationLabel: '#d1d5db',
+      annotationLeader: '#9aa0a6',
+      annotationMuted: '#9ca3af',
+    });
     expect(clarity.fonts).toBeUndefined();
     expect(clarity.spacing).toBeUndefined();
   });

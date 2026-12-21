@@ -42,7 +42,7 @@ function colorRoles(): Readonly<Record<ScalarColorKey, ColorRole>> {
     muted: { kind: 'ink', dark: ACHROMATIC_RAMP.fgFaint, canvas: ACHROMATIC_RAMP.fgFaint },
     annotationLeader: { kind: 'ink', dark: '#9aa0a6' },
     annotationRule: { kind: 'ink', dark: '#9ca3af' },
-    annotationRangeFill: { kind: 'ink', dark: '#f0c040' },
+    annotationRangeFill: { kind: 'ink', dark: '#fafafa' },
     annotationMarkerFill: { kind: 'surface' },
     annotationPlate: { kind: 'surface' },
     gridlineZero: { kind: 'ink', dark: 'rgba(255,255,255,0.24)' },

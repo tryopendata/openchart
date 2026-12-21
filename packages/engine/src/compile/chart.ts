@@ -21,8 +21,10 @@ import type {
   ResponsiveConfig,
 } from '@opendata-ai/openchart-core';
 import { estimateTextWidth, isAxislessMark } from '@opendata-ai/openchart-core';
+import { hasExplicitColor } from '@opendata-ai/openchart-core/internal';
 import { collectPinnedOverlapWarnings } from '../annotations/collisions';
 import { computeAnnotations } from '../annotations/compute';
+import { annotationSeriesPaths } from '../annotations/mark-context';
 import { annotationNoteLineCount, wrapAnnotationNotes } from '../annotations/notes';
 import { resolvePosition } from '../annotations/position';
 import { admitReferenceRows } from '../annotations/reference-layout';
@@ -614,6 +616,10 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     fontFamily: theme.fonts.family,
     colors: theme.colors,
     authoredColors: theme._authored?.colors,
+    explicitRangeFill: hasExplicitColor(theme, 'annotationRangeFill'),
+    seriesPaths: chartSpec.annotations.some((a) => a.type === 'text' && a.dot === undefined)
+      ? annotationSeriesPaths(marks)
+      : undefined,
     padding: theme.spacing.padding,
     smallFontSize: theme.fonts.sizes.small,
     onWarn: (message) => emitSpecWarnings([message], options.onWarn),

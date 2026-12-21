@@ -355,7 +355,7 @@
                 "number",
                 "null"
               ],
-              "description": "Display wrap width in pixels. Omitted uses min(240, plot width minus twice the padding); null disables wrapping."
+              "description": "Display wrap width in pixels. Defaults to 14 em within the padded plot. Pass null to disable wrapping."
             },
             "dot": {
               "anyOf": [
@@ -366,7 +366,7 @@
                   "$ref": "#/definitions/AnnotationDot"
                 }
               ],
-              "description": "Open-ring marker drawn on the data point itself (not on the pulled-back connector tip).\n\nLeft unset, a default marker appears whenever a connector is enabled and carries no arrowhead — the leader points, the ring lands. An arrowed connector gets no marker unless you ask for one: the head already marks the spot. `dot: false` is always bare; an explicit `dot` always wins.\n\n`true` uses the default style; pass an object to override radius, fill, stroke, or strokeWidth."
+              "description": "The default marker uses the color of a single nearby line or area. Otherwise it draws an open ring at the data point.\n\nLeft unset, a default marker appears whenever a connector is enabled and carries no arrowhead — the leader points, the ring lands. An arrowed connector gets no marker unless you ask for one: the head already marks the spot. `dot: false` is always bare; an explicit `dot` always wins.\n\n`true` uses the default style; pass an object to override radius, fill, stroke, or strokeWidth."
             },
             "fontSize": {
               "type": "number",
@@ -396,7 +396,7 @@
                   "$ref": "#/definitions/ConnectorConfig"
                 }
               ],
-              "description": "Connector from label to anchor point.\n- `true` (default): straight line, no arrow\n- `'straight'`: straight line, no arrow\n- `'curve'`: curved leader; set arrow: true for an arrowhead\n- `'drop-line'`: vertical line through the data point's x\n- `{ type, arrow? }`: object form for explicit arrow control\n- `false`: no connector\n\nThe connector leaves the text block on the side facing the data point, with a small standoff gap. A leader shorter than 8px is dropped as noise (the marker alone reads better), as is a connector whose target sits inside the text block. Widen `offset` if you want the line back."
+              "description": "Connector from label to anchor point.\n- `true` (default): straight near an axis, curved otherwise, no arrow\n- `'straight'`: straight line, no arrow\n- `'curve'`: curved leader; set arrow: true for an arrowhead\n- `'drop-line'`: vertical line through the data point's x\n- `{ type, arrow? }`: object form for explicit arrow control\n- `false`: no connector\n\nThe connector leaves the text block on the side facing the data point, with a small standoff gap. A leader shorter than 8px is dropped as noise (the marker alone reads better), as is a connector whose target sits inside the text block. Widen `offset` if you want the line back."
             },
             "connectorOffset": {
               "type": "object",
@@ -479,9 +479,17 @@
               "type": "string",
               "const": "range"
             },
+            "fillPattern": {
+              "type": "string",
+              "enum": [
+                "none",
+                "hatch"
+              ],
+              "description": "Draw diagonal lines for a forecast or projection. Defaults to a flat tint."
+            },
             "label": {
               "type": "string",
-              "description": "Text drawn with the range band."
+              "description": "Label inside the top left of the band or above the plot when the band is narrow."
             },
             "x1": {
               "type": [
@@ -609,7 +617,7 @@
             },
             "label": {
               "type": "string",
-              "description": "Text drawn with the reference line."
+              "description": "Label beside the line. Use **bold** to emphasize a value."
             },
             "x": {
               "type": [
@@ -632,7 +640,7 @@
                 "dashed",
                 "dotted"
               ],
-              "description": "Line style."
+              "description": "Defaults to dotted on quantitative scales and solid on other scales."
             },
             "strokeDash": {
               "type": "array",
@@ -657,7 +665,7 @@
                 "end",
                 "outside"
               ],
-              "description": "Screen-space label placement. Outside reserves a right gutter or top lane; omission uses auto unless labelAnchor is authored."
+              "description": "Auto places horizontal labels at a line end and vertical labels above the plot. Outside reserves a right gutter or top lane. An explicit labelAnchor alone preserves its placement."
             },
             "labelAnchor": {
               "$ref": "#/definitions/AnnotationAnchor",
@@ -727,7 +735,7 @@
                 "number",
                 "null"
               ],
-              "description": "Display wrap width in pixels. Omitted uses min(240, plot width minus twice the padding); null disables wrapping."
+              "description": "Display wrap width in pixels. Defaults to 14 em within the padded plot. Pass null to disable wrapping."
             },
             "dot": {
               "anyOf": [
@@ -738,7 +746,7 @@
                   "$ref": "#/definitions/AnnotationDot"
                 }
               ],
-              "description": "Open-ring marker drawn on the data point itself (not on the pulled-back connector tip).\n\nLeft unset, a default marker appears whenever a connector is enabled and carries no arrowhead — the leader points, the ring lands. An arrowed connector gets no marker unless you ask for one: the head already marks the spot. `dot: false` is always bare; an explicit `dot` always wins.\n\n`true` uses the default style; pass an object to override radius, fill, stroke, or strokeWidth."
+              "description": "The default marker uses the color of a single nearby line or area. Otherwise it draws an open ring at the data point.\n\nLeft unset, a default marker appears whenever a connector is enabled and carries no arrowhead — the leader points, the ring lands. An arrowed connector gets no marker unless you ask for one: the head already marks the spot. `dot: false` is always bare; an explicit `dot` always wins.\n\n`true` uses the default style; pass an object to override radius, fill, stroke, or strokeWidth."
             },
             "fontSize": {
               "type": "number",
@@ -768,7 +776,7 @@
                   "$ref": "#/definitions/ConnectorConfig"
                 }
               ],
-              "description": "Connector from label to anchor point.\n- `true` (default): straight line, no arrow\n- `'straight'`: straight line, no arrow\n- `'curve'`: curved leader; set arrow: true for an arrowhead\n- `'drop-line'`: vertical line through the data point's x\n- `{ type, arrow? }`: object form for explicit arrow control\n- `false`: no connector\n\nThe connector leaves the text block on the side facing the data point, with a small standoff gap. A leader shorter than 8px is dropped as noise (the marker alone reads better), as is a connector whose target sits inside the text block. Widen `offset` if you want the line back."
+              "description": "Connector from label to anchor point.\n- `true` (default): straight near an axis, curved otherwise, no arrow\n- `'straight'`: straight line, no arrow\n- `'curve'`: curved leader; set arrow: true for an arrowhead\n- `'drop-line'`: vertical line through the data point's x\n- `{ type, arrow? }`: object form for explicit arrow control\n- `false`: no connector\n\nThe connector leaves the text block on the side facing the data point, with a small standoff gap. A leader shorter than 8px is dropped as noise (the marker alone reads better), as is a connector whose target sits inside the text block. Widen `offset` if you want the line back."
             },
             "connectorOffset": {
               "type": "object",

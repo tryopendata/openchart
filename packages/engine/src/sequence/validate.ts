@@ -108,10 +108,18 @@ function annotationFields() {
 }
 
 function band(input: Record<string, unknown>, path: string, fields: Record<string, Check>) {
-  const error = shape({ ...fields, x1: x, x2: x, y1: y, y2: y, extendToEdges: flag }, ['id'])(
-    input,
-    path,
-  );
+  const error = shape(
+    {
+      ...fields,
+      x1: x,
+      x2: x,
+      y1: y,
+      y2: y,
+      extendToEdges: flag,
+      fillPattern: choice('none', 'hatch'),
+    },
+    ['id'],
+  )(input, path);
   if (error) return error;
   if (
     input.x1 === undefined &&

@@ -5571,6 +5571,34 @@
     {
       "change": "+ @opendata-ai/openchart-core/internal value colorChannels",
       "reason": "Share named and HSL color parsing with the graph renderer without a second copy of d3-color."
+    },
+    {
+      "change": "~ declaration core:RangeAnnotation d07fc79020de -> b47cd1ace05a",
+      "reason": "Range annotations accept a hatch fill in charts and sequence companions."
+    },
+    {
+      "change": "~ declaration core:ResolvedAnnotation e4311709501c -> 6fbb92f77b45",
+      "reason": "Renderers receive the resolved rule cap, range pattern and note disc center."
+    },
+    {
+      "change": "~ declaration core:ResolvedLabel 84b2edee9289 -> f565d741e886",
+      "reason": "Rebuild automatic leaders from text midlines after a move or transition."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#RangeAnnotation 07b95e8409f7 -> 3526482becd0",
+      "reason": "Range annotations accept a hatch fill in charts and sequence companions."
+    },
+    {
+      "change": "~ declaration core:sequence.schema.json#SequenceAnnotation e59b9592dd59 -> 819dcfcd8c06",
+      "reason": "Range annotations accept a hatch fill in charts and sequence companions."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#RangeAnnotation 07b95e8409f7 -> 3526482becd0",
+      "reason": "Range annotations accept a hatch fill in charts and sequence companions."
+    },
+    {
+      "change": "~ declaration engine:AnnotationContext c32e8f48b556 -> b42013fb3e26",
+      "reason": "Use plot-local series geometry and theme provenance for annotation defaults."
     }
   ]
 }
