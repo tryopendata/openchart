@@ -440,7 +440,9 @@ describe('stacked area endpoint labels', () => {
     const grown = compileChart(spec, { ...options, chromeLayout: 'grow' });
     expectColumn(grown, names);
     expect(grown.dimensions.height).toBeGreaterThan(options.height);
-    expect(grown.annotations[0].label!.x).toBeLessThan(grown.area.x + grown.area.width);
+    expect(grown.annotations[0].label!.x).toBeCloseTo(grown.area.x + grown.area.width);
+    expect(grown.annotations[0].label!.connector).toBeUndefined();
+    expect(grown.annotations[0].label!.background).toBeUndefined();
     const fixed = compileChart(spec, { ...options, chromeLayout: 'subtract' });
     expect(fixed.endpointLabels).toBeUndefined();
     expect(legendNames(fixed)).toEqual(names);

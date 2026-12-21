@@ -246,7 +246,7 @@ it.each([
   expect(defaults.theme.colors.annotationRule).toBe(darkMode ? '#9ca3af' : '#6b6b70');
   expect(defaults.theme.colors.annotationRangeFill).toBe(darkMode ? '#fafafa' : '#09090b');
   expect(defaults.annotations[0].stroke).toBe(defaults.theme.colors.annotationRule);
-  expect(defaults.annotations[0].label?.style.fill).toBe(darkMode ? '#d1d5db' : '#27272a');
+  expect(defaults.annotations[0].label?.style.fill).toBe(darkMode ? '#9ca3af' : '#52525b');
   expect(defaults.annotations[1].fill).toBe(darkMode ? '#fafafa' : '#09090b');
   const theme = {
     colors: {

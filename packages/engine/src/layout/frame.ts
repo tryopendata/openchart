@@ -149,14 +149,7 @@ export function frameReference(
   endpointLabelsDemoted?: boolean,
   endpointNamesOnlyWidth?: number,
 ): ReferenceReserve {
-  const reference = chromeInsetReference(
-    ctx.reserves.reference,
-    ctx.spec.annotations,
-    ctx.options.width,
-    ctx.options.measureText,
-    ctx.theme,
-    spacing.padding,
-  );
+  const reference = chromeInsetReference(ctx.reserves.reference, spacing.padding);
   // A fixed gutter cannot expand for outside labels; the existing placement
   // fallback handles a lane that cannot hold their measured width.
   const fixedRight = ctx.spec.frame?.right;

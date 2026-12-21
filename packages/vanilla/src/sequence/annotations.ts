@@ -176,7 +176,8 @@ function bandMotion(
         y2 = mix(end.y, otherEnd.y, t);
       const clip = viewport(own, other, t);
       const left = clip.x(x),
-        top = clip.y(y),
+        // Vertical rules reach their label rows above the plot, even on the settled frame.
+        top = line && !dataY ? y : clip.y(y),
         right = clip.x(x2),
         bottom = clip.y(y2);
       if (rect && peer?.rect && align === 'middle')

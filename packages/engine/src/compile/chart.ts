@@ -26,7 +26,7 @@ import { collectPinnedOverlapWarnings } from '../annotations/collisions';
 import { computeAnnotations } from '../annotations/compute';
 import { annotationSeriesPaths } from '../annotations/mark-context';
 import { annotationNoteLineCount, wrapAnnotationNotes } from '../annotations/notes';
-import { resolvePosition } from '../annotations/position';
+import { resolvePosition, resolvePositionEdge } from '../annotations/position';
 import { admitReferenceRows } from '../annotations/reference-layout';
 import { thinAnnotations } from '../annotations/thinning';
 import { attachMarkMetadata } from '../charts/_shared/mark-metadata';
@@ -261,9 +261,20 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
           const xScale = computeScales(renderSpec, area, renderSpec.data, theme.locale).x;
           return (index) => {
             const annotation = chartSpec.annotations[index];
-            return annotation?.type === 'refline' && annotation.x !== undefined
-              ? resolvePosition(annotation.x, xScale)
-              : null;
+            if (annotation?.type === 'refline' && annotation.x !== undefined) {
+              const x = resolvePosition(annotation.x, xScale);
+              return x === null ? null : { x };
+            }
+            if (
+              annotation?.type !== 'range' ||
+              annotation.x1 === undefined ||
+              annotation.x2 === undefined
+            )
+              return null;
+            const edge = annotation.extendToEdges === false ? resolvePosition : resolvePositionEdge;
+            const x = edge(annotation.x1, xScale, 'start');
+            const x2 = edge(annotation.x2, xScale, 'end');
+            return x === null || x2 === null ? null : { x, x2 };
           };
         }
       : undefined;

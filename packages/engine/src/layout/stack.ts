@@ -4,14 +4,15 @@
  * height the budget resolves.
  */
 
-import type { Annotation, MeasureTextFn, Rect, ResolvedTheme } from '@opendata-ai/openchart-core';
+import type { MeasureTextFn, Rect, ResolvedTheme } from '@opendata-ai/openchart-core';
 import { getHeightClass } from '@opendata-ai/openchart-core';
 import { type AnnotationMeasureTextFn, heuristicMeasure } from '../annotations/geometry';
+import type { ReferencePosition } from '../annotations/reference-lane';
 import {
   defaultReferenceContainer,
   packReferenceRows,
+  REFERENCE_PANEL_INSET,
   type ReferenceReserve,
-  referenceLabelReserve,
   referenceLaneHeights,
 } from '../annotations/reference-layout';
 import type { NormalizedChartSpec } from '../compiler/types';
@@ -127,23 +128,10 @@ export function annotationMeasureFn(measureText?: MeasureTextFn): AnnotationMeas
  * authored reserve is measured before the figure height (and so the scaled
  * padding) is known; only `right` depends on it.
  */
-export function chromeInsetReference(
-  reserve: ReferenceReserve,
-  annotations: Annotation[],
-  width: number,
-  measureText: MeasureTextFn | undefined,
-  theme: ResolvedTheme,
-  pad: number,
-): ReferenceReserve {
+export function chromeInsetReference(reserve: ReferenceReserve, pad: number): ReferenceReserve {
   if (reserve.right === 0) return reserve;
-  const { right } = referenceLabelReserve(
-    annotations,
-    width,
-    annotationMeasureFn(measureText),
-    theme.fonts.sizes.small,
-    pad,
-  );
-  return { ...reserve, right };
+  // Replace the panel inset, keeping exactly the labels visible at this height.
+  return { ...reserve, right: reserve.right - REFERENCE_PANEL_INSET + pad };
 }
 
 /**
@@ -173,10 +161,10 @@ export function fitReferenceLane(
 }
 
 /**
- * Pixel x of each vertical reference rule (by spec annotation index) for a
+ * Pixel positions of vertical rules and band edges (by spec annotation index) for a
  * scale area. Built by the compile from the render spec's x scale.
  */
-export type ReferenceXResolver = (scaleArea: Rect) => (index: number) => number | null;
+export type ReferenceXResolver = (scaleArea: Rect) => (index: number) => ReferencePosition | null;
 
 /** The x-scale range for a plot: inset past inline y-tick labels when they fit. */
 export function scaleAreaFor(chartArea: Rect, inlineYLabelInset: number): Rect {
