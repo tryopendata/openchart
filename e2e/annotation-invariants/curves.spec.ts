@@ -2,7 +2,7 @@
 import type { ChartLayout } from '@opendata-ai/openchart-core';
 import { expect, test } from '@playwright/test';
 import { settleEntrances } from '../settle';
-import { leaderExit } from '../../packages/engine/src/annotations/leader';
+import { leaderExit as calloutOrigin } from '../../packages/engine/src/annotations/leader';
 
 for (const width of [320, 390, 768, 1280])
   for (const colorScheme of ['light', 'dark'] as const) {
@@ -25,7 +25,7 @@ for (const width of [320, 390, 768, 1280])
         const annotation = layout.annotations[0];
         const bounds = annotation.bounds!;
         const connector = annotation.label!.connector!;
-        const exit = leaderExit(bounds, connector.textAttach!, connector.endpoint!);
+        const exit = calloutOrigin(bounds, connector.textAttach!, connector.endpoint!);
         expect(exit).not.toBeNull();
         expect(connector.exit).toBe(exit!.exit);
         expect(connector.from.x).toBeCloseTo(exit!.x, 7);

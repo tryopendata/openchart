@@ -36,7 +36,7 @@ export function mirrorCallout(x: number, width: number, plot: Rect): boolean {
 }
 
 /** Leave a callout at its aligned edge or a line midline, unless the gap would reach the target. */
-export function leaderExit(bounds: Rect, attach: Attachment, target: Point) {
+export const leaderExit = (bounds: Rect, attach: Attachment, target: Point) => {
   const { x, y, width, height } = bounds;
   const right = x + width;
   const bottom = y + height;
@@ -59,7 +59,7 @@ export function leaderExit(bounds: Rect, attach: Attachment, target: Point) {
     y: y + (target.y <= y + height / 2 ? attach.first : attach.last),
     exit: 'horizontal' as const,
   };
-}
+};
 
 /** Keep a straight chord within ten degrees of either axis. */
 export function leaderStyle(from: Point, endpoint: Point): 'straight' | 'curve' {

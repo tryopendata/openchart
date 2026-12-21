@@ -23,7 +23,7 @@ import {
   TARGET_LABEL_REACH,
   TARGET_LABEL_STANDOFF,
 } from './constants';
-import { leaderControl, leaderExit, leaderStyle } from './leader';
+import { leaderExit as calloutOrigin, leaderControl, leaderStyle } from './leader';
 import { BOLD_SPAN_FONT_WEIGHT, parseAnnotationSpans } from './rich-text';
 
 /**
@@ -514,16 +514,19 @@ function rebuildConnector(
     };
   }
 
-  const exit =
-    (connector.labelAttachment === 'left-center'
+  const fixedOrigin =
+    connector.labelAttachment === 'left-center'
       ? {
           x: bounds.x - BOX_INFLATE - CONNECTOR_STANDOFF,
           y: bounds.y + bounds.height / 2,
           exit: 'horizontal' as const,
         }
-      : connector.textAttach
-        ? leaderExit(bounds, connector.textAttach, endpoint)
-        : connectorExit(bounds, endpoint.x, endpoint.y)) ??
+      : undefined;
+  const exit =
+    fixedOrigin ??
+    (connector.textAttach
+      ? calloutOrigin(bounds, connector.textAttach, endpoint)
+      : connectorExit(bounds, endpoint.x, endpoint.y)) ??
     (keepVisible
       ? {
           x: bounds.x + bounds.width / 2,
