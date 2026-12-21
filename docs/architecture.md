@@ -102,7 +102,7 @@ Step by step:
 13. **Apply suppression truth table**: A single source of truth (`legend/suppression.ts`) decides what disappears for each hidden series — endpoint label, leader line, dot annotation, and series-anchored text annotations all consult the same table so legend toggles, `hiddenSeries`, and runtime hides never disagree.
 14. **Compute annotations**: Resolve reference lines, ranges, and text callouts using the scales. Automatic placement follows priority/source order and scores leader crossings; compact thinning creates source-numbered rich notes. Resolved note bands participate in figure growth.
 15. **Compute tooltips**: Build tooltip content descriptors keyed by mark ID.
-16. **Compute a11y**: Generate alt text, ARIA labels, and a screen-reader data table from the spec and data.
+16. **Compute accessibility.** Generate alt text, ARIA labels and a screen-reader table from the prepared observations. For layers, keep repeated rows within one series, remove duplicate overlays and preserve distinct measures without guessing how to join their rows.
 
 The output is a `ChartLayout` with everything the renderer needs: positioned marks, resolved chrome, axes, gridlines, annotations, tooltips, accessibility metadata, and the resolved theme.
 

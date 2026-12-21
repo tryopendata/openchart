@@ -26,6 +26,7 @@
 | Area stack order | `packages/engine/src/data/area-stack-order.ts` → `resolveAreaStackOrder()`; reorder crossfades in `packages/vanilla/src/transition/area-reorder.ts`. |
 | Flat stacked-area diagnostic | `packages/engine/src/design/stacked-area-diagnostic.ts` → `stackedAreaDiagnostics()`. |
 | Diagnostic patch safety | `packages/engine/src/design/patch-precondition.ts` leaves advice available without a patch for non-JSON data. |
+| Accessible chart tables | `packages/engine/src/compile/accessibility.ts` uses `tableEncoding` to keep measure names when axis titles are blank. `compile/layer-accessibility.ts` combines observations for shared and dual axes. |
 | Layer diagnostic paths | `packages/engine/src/compile/layer-diagnostics.ts` → `layerDiagnosticRouter()` traces reports and fixes to the authored scope, including nested layers and shared domains. |
 | Explicit temporal ticks and note anchors | `packages/engine/src/data/temporal-anchor.ts` → `parseTemporalAnchor` distinguishes years from epoch milliseconds. `layout/axes/ticks.ts` uses the same date for tick placement and formatting. |
 | Date-only UTC inference | `packages/engine/src/data/date-only.ts` → `isDateOnlyField()`, shared by temporal scales and timeUnit. |

@@ -110,3 +110,26 @@ it('keeps the authored stack path when the active measure field changes', () => 
   expect(validateSpec(spec).errors).toEqual([]);
   expect(() => compileChart(spec, { ...options, width: 340 })).toThrow('\n/encoding/y/stack:');
 });
+
+it.each([
+  'unit',
+  'wrapper',
+  'facet',
+])('keeps a readable %s table header when an aggregate axis is hidden', (kind) => {
+  const encoding = {
+    x,
+    y: { ...y, aggregate: 'sum', axis: { title: '' } },
+    ...(kind === 'facet' ? { column: x } : {}),
+  };
+  const spec =
+    kind === 'wrapper'
+      ? { data, encoding, layer: [{ mark: 'bar' }] }
+      : { data, encoding, mark: 'bar' };
+  const layout = compileChart(spec, options);
+  expect(layout.a11y.dataTableFallback).toEqual([
+    ['k', 'Sum of v'],
+    ['A', 98],
+    ['B', 1],
+    ['C', 1],
+  ]);
+});

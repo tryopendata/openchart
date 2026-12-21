@@ -1,10 +1,29 @@
 /** Lower positional summaries and matching tooltips to a single aggregate transform. */
-import type { AggregateOp, AggregateTransform, Transform } from '@opendata-ai/openchart-core';
+import type {
+  AggregateOp,
+  AggregateTransform,
+  Encoding,
+  Transform,
+} from '@opendata-ai/openchart-core';
 import { isRecord } from '../compiler/authored/rule';
 import { allocateField } from '../compiler/generated-fields';
 import { measureGroups } from '../compiler/measure-fields';
 
 type Input = Record<string, unknown>;
+
+// An empty visible title still needs a meaningful header in the accessible table.
+const TABLE_TITLE = Symbol('aggregate-table-title');
+
+/** Resolve suppressed measure titles without exposing a generated field name. */
+export function tableEncoding(encoding: Encoding): Encoding {
+  let result = encoding;
+  for (const axis of ['x', 'y'] as const) {
+    const channel = encoding[axis];
+    if (channel && TABLE_TITLE in channel && typeof channel[TABLE_TITLE] === 'string')
+      result = { ...result, [axis]: { ...channel, title: channel[TABLE_TITLE] } };
+  }
+  return result;
+}
 
 function outputChannel(channel: Input, field: string): Input {
   const { aggregate, ...rest } = channel;
@@ -14,7 +33,14 @@ function outputChannel(channel: Input, field: string): Input {
       ? 'Count'
       : `${op[0].toUpperCase()}${op.slice(1)} of ${channel.field}`;
   const axisTitle = isRecord(channel.axis) ? channel.axis.title : undefined;
-  return { ...rest, field, type: 'quantitative', title: channel.title ?? axisTitle ?? label };
+  const title = channel.title ?? axisTitle ?? label;
+  return {
+    ...rest,
+    field,
+    type: 'quantitative',
+    title,
+    ...(title === '' && { [TABLE_TITLE]: label }),
+  };
 }
 
 /** Append one aggregate after authored transforms, bins and time units, before normalization. */
