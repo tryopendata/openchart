@@ -9,7 +9,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import { SOURCE_MARK_TYPE, type SourceMarkSpec } from '../../compile/source-mark';
 import { hasTimeEncoding } from '../../playback/time-spec';
-import { type Columns, transformedColumns } from '../../transforms/columns';
+import { applyColumnEffects, type Columns, sourceColumns } from '../../transforms/columns';
 import { validateMeasures } from '../measure-plan';
 import {
   densityOrderFieldError,
@@ -111,11 +111,15 @@ function isMirroredMark(spec: Record<string, unknown>): boolean {
 // Chart validation
 // ---------------------------------------------------------------------------
 
+/** Only validated source columns are shared, for one layer document and one validation call. */
+export type ColumnSources = Map<DataRow[], Columns>;
+
 /** Validate data before any consumer reads it, sharing the column plan across widths. */
 export function validateChartSpec(
   spec: Record<string, unknown>,
   errors: ValidationError[],
   context: TimeValidationContext = {},
+  sources?: ColumnSources,
 ): Columns | undefined {
   validateSpecDimensions(spec, errors);
   validateFrame(spec, errors);
@@ -135,24 +139,30 @@ export function validateChartSpec(
     return;
   }
 
-  // Validate data entries are objects
-  const invalidRow = spec.data.findIndex(
-    (row) => typeof row !== 'object' || row === null || Array.isArray(row),
-  );
-  if (invalidRow !== -1) {
-    errors.push({
-      message: 'Spec error: each item in "data" must be a plain object',
-      path: jsonPointer('data', invalidRow),
-      code: 'INVALID_TYPE',
-      suggestion:
-        'Each data item should be an object with key-value pairs, e.g. { name: "Alice", value: 10 }',
-    });
-    return;
+  let source = sources?.get(spec.data);
+  if (!source) {
+    // Validate data entries are objects
+    const invalidRow = spec.data.findIndex(
+      (row) => typeof row !== 'object' || row === null || Array.isArray(row),
+    );
+    if (invalidRow !== -1) {
+      errors.push({
+        message: 'Spec error: each item in "data" must be a plain object',
+        path: jsonPointer('data', invalidRow),
+        code: 'INVALID_TYPE',
+        suggestion:
+          'Each data item should be an object with key-value pairs, e.g. { name: "Alice", value: 10 }',
+      });
+      return;
+    }
+
+    source = sourceColumns(spec.data);
+    sources?.set(spec.data, source);
   }
 
   validateTransformOptions(spec, errors);
   const transforms = Array.isArray(spec.transform) ? (spec.transform as Transform[]) : [];
-  const columns = transformedColumns(spec.data, transforms, errors);
+  const columns = applyColumnEffects(source, transforms, errors);
   const validate = (candidate: Record<string, unknown>, found: ValidationError[]) =>
     validateChartBody(candidate, found, context, columns);
   validate(spec, errors);

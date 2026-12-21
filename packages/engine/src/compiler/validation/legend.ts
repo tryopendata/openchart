@@ -3,9 +3,9 @@
 import { inferFieldType, jsonPointer } from '@opendata-ai/openchart-core';
 import { hasSizeKey } from '../../compile/channel-legend';
 import { describeValue } from '../authored/issues';
-import { inheritLayer, type LayerScope } from '../layer-scope';
 import type { ValidationError } from '../types';
 import { isSpecObject } from './collect';
+import type { ResolutionLeaf } from './layer-resolution';
 
 type Input = Record<string, unknown>;
 
@@ -129,23 +129,20 @@ export function validateChannelLegends(spec: Input, errors: ValidationError[]): 
 }
 
 /** Check the single color position shared by visible layer keys at each channel's author. */
-export function validateLayerLegends(root: Input, errors: ValidationError[]): void {
+export function validateLayerLegends(
+  root: Input,
+  leaves: ResolutionLeaf[],
+  errors: ValidationError[],
+): void {
   const figure = isSpecObject(root.legend) ? root.legend : undefined;
   if (figure?.show === false) return;
   const shared: Input = { position: figure?.position, offset: figure?.offset };
-  function visit(node: Input, path: string, parent?: LayerScope) {
-    const scope = inheritLayer(parent, node, path);
-    if (Array.isArray(node.layer)) {
-      node.layer.forEach((child, index) => {
-        if (isSpecObject(child)) visit(child, path + jsonPointer('layer', index), scope);
-      });
-      return;
-    }
+  for (const { node, scope, path } of leaves) {
     const color = scope.encoding?.color;
-    if (!isSpecObject(color) || color.legend === null) return;
+    if (!isSpecObject(color) || color.legend === null) continue;
     const key = isSpecObject(color.legend) ? color.legend : undefined;
     const leaf = isSpecObject(node.legend) ? node.legend : undefined;
-    if (key?.show === false || leaf?.show === false) return;
+    if (key?.show === false || leaf?.show === false) continue;
     if (key) {
       const owner = scope.channels.get('color') ?? path;
       checkSharedPlacement(key, shared, `${owner}/encoding/color/legend`, errors);
@@ -153,5 +150,4 @@ export function validateLayerLegends(root: Input, errors: ValidationError[]): vo
     shared.position ??= leaf?.position ?? key?.position;
     shared.offset ??= leaf?.offset ?? key?.offset;
   }
-  visit(root, '');
 }

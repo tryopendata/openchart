@@ -126,3 +126,21 @@ it('attributes clipping to the independent maximum instead of the inherited mini
     '/layer/1/overrides/medium/encoding/y/scale',
   ]);
 });
+
+it('reads shared rows afresh after a rejected edit and after recovery', () => {
+  const rows: { v?: number; region: string }[] = [{ region: 'West', v: 3 }];
+  const spec = {
+    data: rows,
+    encoding: { x: category, y: x },
+    layer: [{ mark: 'bar' }, { layer: [{ mark: 'point' }] }],
+  };
+  expect(validateSpec(spec)).toEqual({ valid: true, spec, errors: [] });
+  delete rows[0].v;
+  expect(validateSpec(spec)).toMatchObject({
+    valid: false,
+    spec: null,
+    errors: [expect.objectContaining({ path: '/encoding/y/field' })],
+  });
+  rows[0].v = 8;
+  expect(validateSpec(spec)).toEqual({ valid: true, spec, errors: [] });
+});

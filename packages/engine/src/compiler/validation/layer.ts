@@ -2,6 +2,7 @@
 import { jsonPointer, MARK_TYPES } from '@opendata-ai/openchart-core';
 import { inheritLayer, type LayerScope } from '../layer-scope';
 import type { ValidationError } from '../types';
+import type { ColumnSources } from './chart';
 import { isSpecObject } from './collect';
 import { validateSpecDimensions } from './dimensions';
 import { validateFrame } from './frame';
@@ -12,9 +13,9 @@ import { validateLayerLegends } from './legend';
 /** Validate the authored layer hierarchy and inherited inputs before flattening. */
 export function validateLayerSpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
   const leaves: ResolutionLeaf[] = [];
-  validateLayer(spec, errors, '', leaves, independentY(spec));
+  validateLayer(spec, errors, '', leaves, independentY(spec), new Map());
   validateLayerResolution(spec, leaves, errors);
-  validateLayerLegends(spec, errors);
+  validateLayerLegends(spec, leaves, errors);
   if (leaves.length < 2) return;
   for (const leaf of leaves) {
     for (const channel of ['facet', 'row', 'column']) {
@@ -36,6 +37,7 @@ function validateLayer(
   prefix: string,
   leaves: ResolutionLeaf[],
   independent: boolean,
+  sources: ColumnSources,
   parent?: LayerScope,
 ): void {
   if (prefix) validateResolutionPolicy(spec, prefix, errors, independent);
@@ -64,10 +66,10 @@ function validateLayer(
     }
     const childObj = child as Record<string, unknown>;
     if (Array.isArray(childObj.layer))
-      validateLayer(childObj, errors, path, leaves, independent, scope);
+      validateLayer(childObj, errors, path, leaves, independent, sources, scope);
     else {
       const leaf = inheritLayer(scope, childObj, path);
-      const columns = validateLayerLeaf(leaf, childObj, path, errors);
+      const columns = validateLayerLeaf(leaf, childObj, path, errors, sources);
       leaves.push({ node: childObj, scope: leaf, path, columns });
     }
   }

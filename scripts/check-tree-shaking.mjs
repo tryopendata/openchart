@@ -68,7 +68,7 @@ const RESIDUE_ENTRIES = [
 ];
 
 /** Declarations that belong to charts; no other mount type may carry them. */
-const CHART_ONLY = ['barRenderer', 'lineRenderer', 'pieRenderer', 'validateChartSpec', 'expandChartSugar'];
+const CHART_ONLY = ['barRenderer', 'lineRenderer', 'pieRenderer', 'validateChartSpec', 'planChart', 'validateSharedPositions', 'validateMeasures'];
 const MAP_SIZE_KEY_ONLY = ['measureGeoShapeSizeKey', 'layoutSizeSymbols'];
 /** Declarations that belong to one non-chart type each. */
 const OTHER_TYPES = {

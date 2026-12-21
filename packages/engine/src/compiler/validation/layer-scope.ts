@@ -1,7 +1,7 @@
 /** Validate each leaf against the fields visible at its location. */
 import { authoredPath, type LayerScope } from '../layer-scope';
 import type { ValidationError } from '../types';
-import { validateChartSpec } from './chart';
+import { type ColumnSources, validateChartSpec } from './chart';
 
 type Input = Record<string, unknown>;
 /** Validate a complete effective leaf, including inputs inherited across multiple ancestors. */
@@ -10,6 +10,7 @@ export function validateLayerLeaf(
   leaf: Input,
   path: string,
   errors: ValidationError[],
+  sources: ColumnSources,
 ) {
   if (scope.data === undefined) {
     errors.push({
@@ -27,7 +28,7 @@ export function validateLayerLeaf(
     transform: scope.transforms,
   };
   const problems: ValidationError[] = [];
-  const columns = validateChartSpec(effective, problems, { inLayer: true });
+  const columns = validateChartSpec(effective, problems, { inLayer: true }, sources);
   for (const problem of problems) {
     errors.push({ ...problem, path: authoredPath(scope, path, problem.path) });
   }
