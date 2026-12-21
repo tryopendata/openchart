@@ -1,3 +1,5 @@
+import { guidePlacement } from './migration-v10-guide-changes';
+
 /// <reference types="vite/client" />
 /**
  * v8 -> v9 migration parity, measured against real v8.9.1 compile output.
@@ -350,15 +352,8 @@ const results = capture.entries.map((entry) => {
 type Result = (typeof results)[number];
 const keyOf = (result: Result) => `${result.name} @${result.width}`;
 /** Every exact geometry approval, in no particular order: any matching pair passes. */
-const sizeKeyPlacement: typeof APPROVED_C7_ATTRIBUTION = {
-  '../gallery/showcase.stories.tsx.scatterSpec @1280': {
-    style: {},
-    reason: 'The size key shares the right gutter above the bottom-aligned color legend.',
-    changes: { legend: { 'legends.1.bounds.y': [289.2, 87.2] } },
-  },
-};
 const GEOMETRY_APPROVALS = [
-  sizeKeyPlacement,
+  guidePlacement,
   APPROVED_ARC_LAYOUT,
   APPROVED_C7_ATTRIBUTION,
   APPROVED_CATEGORICAL_Y_ORDER,
@@ -379,6 +374,7 @@ const GEOMETRY_APPROVALS = [
  * design tables the earliest wins, as in the exact before/after checks below.
  */
 const STYLE_APPROVALS = [
+  guidePlacement,
   APPROVED_MAP_KEY_PLACEMENT,
   APPROVED_B3_MAP_LAYOUT,
   APPROVED_C7_ATTRIBUTION,
@@ -563,6 +559,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
   it('approved geometry exceptions match every exact before/final path value', () => {
     for (const [key, approval] of [
       ...Object.entries(APPROVED_ARC_LAYOUT),
+      ...Object.entries(guidePlacement),
       ...Object.entries(APPROVED_C7_ATTRIBUTION),
       ...Object.entries(APPROVED_CATEGORICAL_Y_ORDER),
       ...Object.entries(APPROVED_B3_MAP_LAYOUT),
@@ -590,6 +587,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
           // The new approval still guards the original v8 value and final v9 value.
           // v10 design approvals supersede every older table on the same path.
           const latestPair =
+            guidePlacement[key]?.changes[category]?.[path] ??
             APPROVED_V10_DESIGN.map(
               ({ approvals }) => approvals[key]?.changes[category]?.[path],
             ).find(Boolean) ??
@@ -741,6 +739,7 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
   it('map key corrections match exact before/after style values', () => {
     for (const [key, approval] of [
       ...Object.entries(APPROVED_MAP_KEY_PLACEMENT),
+      ...Object.entries(guidePlacement),
       ...Object.entries(APPROVED_C7_ATTRIBUTION),
       ...Object.entries(APPROVED_CATEGORICAL_Y_ORDER),
       ...Object.entries(APPROVED_B3_MAP_LAYOUT),

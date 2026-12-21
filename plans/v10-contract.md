@@ -102,6 +102,8 @@ Confirmed all five input review findings with tsc. Excluded mixed families, fiel
 
 Phase 1 review confirmed all six items. Guarded malformed later rows, declined epoch numbers in recommendation time roles, tracked deferred label placement authors, and resolved inherited rule repairs. Added positive and negative coverage for nested panels, SVG output, child reference lines and active overrides. Both rejection mutations failed as intended.
 
+Phase 2 preserves the binned renderer's supported y stacks and rejects ordinary category intervals with the range repair. Area order retains its own string comparison. Explicit type checking keeps the original five-row sample while inference gathers the first 50 non-null observations. Alias collisions use numeric suffixes. The migration comparison restores empty historical legend slots on copies. The average-rule key now reserves space, a bottom-right color key shares the gutter with size above it, and a cell with two marks over one row reports one observation. Exact approvals cover these changes. See the release report for timings.
+
 ## Follow-ups
 
 Deferred work is tracked in GitHub issues #224–240.
