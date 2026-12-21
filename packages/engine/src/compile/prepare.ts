@@ -7,6 +7,7 @@
 
 import type {
   Breakpoint,
+  ChartSpec,
   ChromeEconomy,
   CompileOptions,
   ResolvedAnimation,
@@ -22,8 +23,8 @@ import { validatePreparedLabelPlacement } from '../compiler/validation/label-pla
 import { runTransforms } from '../transforms';
 import {
   applyBreakpointOverride,
-  type BreakpointOverride,
   collectUserExplicit,
+  effectiveChannels,
 } from './breakpoint-overrides';
 import {
   applySparklineLabelDefault,
@@ -32,14 +33,14 @@ import {
   watermarkResolver,
 } from './display-defaults';
 import type { InternalCompileOptions } from './internal-options';
-import { mergeEncoding } from './merge-encoding';
+
 import { type PanelRanks, rankObservations } from './rank';
 import { emitSpecWarnings, planChart } from './spec-sugar';
 
 /** A chart spec resolved up to (but not including) theme and layout. */
 export interface PreparedChart {
   /** The authored spec after sugar expansion. */
-  expandedSpec: unknown;
+  expandedSpec: ChartSpec;
   /** `expandedSpec` viewed as a record, for authored-field lookups. */
   rawSpec: Record<string, unknown>;
   /** Compile options with the spec's fixed width/height applied. */
@@ -114,11 +115,7 @@ export function prepareCheckedChart(
   const options = applySpecSize(spec, optionsInput);
   const breakpoint = getBreakpoint(options.width);
   const input = spec as Record<string, unknown>;
-  const overrides = input.overrides as Partial<Record<string, BreakpointOverride>> | undefined;
-  const bp = overrides?.[breakpoint];
-  const effective = bp?.encoding
-    ? { ...input, encoding: mergeEncoding((input.encoding ?? {}) as object, bp.encoding) }
-    : input;
+  const { effective, bp } = effectiveChannels(input, breakpoint);
   const sugarWarnings: string[] = [];
   const { expandedSpec, channels, beforeGrouping } = planChart(effective, sugarWarnings);
 
@@ -127,7 +124,11 @@ export function prepareCheckedChart(
   // console channel as the sugar warnings. Emit both together in one call so
   // dedup spans the whole compile: a message produced by both a sugar pass and
   // a normalize pass prints once, not once per stage.
-  const { spec: normalized, warnings: normalizeWarnings } = normalizeCheckedChart(expandedSpec);
+  const {
+    spec: normalized,
+    expanded,
+    warnings: normalizeWarnings,
+  } = normalizeCheckedChart(expandedSpec);
   emitSpecWarnings([...sugarWarnings, ...normalizeWarnings], options.onWarn);
 
   let chartSpec = normalized;
@@ -203,7 +204,7 @@ export function prepareCheckedChart(
   if (!watermark && baseWatermark) chartSpec = { ...chartSpec, watermark: false };
 
   return {
-    expandedSpec,
+    expandedSpec: expanded,
     panelRanks,
     rawSpec,
     options,

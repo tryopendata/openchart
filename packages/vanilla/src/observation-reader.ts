@@ -13,6 +13,7 @@ import {
   reconcileReaderSelection,
   resolveObservationIdentities,
 } from '@opendata-ai/openchart-engine';
+import { readerChart } from '@opendata-ai/openchart-engine/internal';
 import {
   acquireReaderHost,
   readerEventExcluded,
@@ -43,7 +44,7 @@ const seriesField = (spec: ChartSpec) =>
 
 /**
  * Persistent reader interaction, separate from editor ElementRef selection.
- * Layered specs clear/disable inspection and announce the unsupported binding;
+ * Multi-mark specs clear/disable inspection and announce the unsupported binding;
  * updating back to a single chart resumes inspection without choosing a leaf.
  */
 export function createObservationReader(
@@ -53,7 +54,8 @@ export function createObservationReader(
   onChange: (selection: ReaderSelection, meta: ReaderChangeMeta) => void,
   initialOptions: ReaderPresentationOptions = {},
 ): ReaderController {
-  let spec = 'layer' in initial ? null : initial;
+  let source = initial;
+  let spec = readerChart(initial, instance.layout.dimensions.width);
   let options = initialOptions;
   let destroyed = false;
   const originalTabindex = container.getAttribute('tabindex');
@@ -69,7 +71,7 @@ export function createObservationReader(
   }
   const owner = {};
   let lease = acquireReaderHost(instance, owner);
-  if ('layer' in initial) lease?.release();
+  if (!spec) lease?.release();
   else if (!instance.layout.a11y.hidden && lease?.active) {
     container.setAttribute('tabindex', '0');
     container.setAttribute('aria-label', instance.layout.a11y.altText);
@@ -445,7 +447,7 @@ export function createObservationReader(
     },
     pin,
     clear,
-    update(next, visibleKeys) {
+    update(input, visibleKeys) {
       if (destroyed) return;
       if (settleFrame !== null) {
         cancelAnimationFrame(settleFrame);
@@ -468,7 +470,9 @@ export function createObservationReader(
         container.setAttribute('tabindex', '0');
       }
       visibilityOverride = visibleKeys;
-      if ('layer' in next) {
+      const next = readerChart(input, instance.layout.dimensions.width);
+      source = input;
+      if (!next) {
         lease?.release();
         spec = null;
         identities = [];
@@ -626,7 +630,7 @@ export function createObservationReader(
       }
       if (event.kind === 'layout') {
         const next = lease?.getSpec();
-        controller.update(next && !('type' in next) ? next : (spec ?? initial));
+        controller.update(next && !('type' in next) ? next : source);
       }
     });
   }

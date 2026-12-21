@@ -6,10 +6,11 @@
  * the active breakpoint override."
  */
 
-import type { ChartSpecOverride } from '@opendata-ai/openchart-core';
+import type { Breakpoint, ChartSpecOverride } from '@opendata-ai/openchart-core';
 import { normalizeAnnotations } from '../compiler/normalize';
 import type { NormalizedChartSpec } from '../compiler/types';
 import type { InternalCompileOptions } from './internal-options';
+import { mergeEncoding } from './merge-encoding';
 
 import { emitSpecWarnings } from './spec-sugar';
 
@@ -149,4 +150,15 @@ export function applyBreakpointOverride(
   }
 
   return { chartSpec, annotationsInline, watermark };
+}
+
+/** Select channels before expanding bins and allocating aggregate output names. */
+export function effectiveChannels(input: Record<string, unknown>, breakpoint: Breakpoint) {
+  const overrides = input.overrides as Partial<Record<string, BreakpointOverride>> | undefined;
+  const bp = overrides?.[breakpoint];
+  const effective = bp?.encoding
+    ? { ...input, encoding: mergeEncoding((input.encoding ?? {}) as object, bp.encoding) }
+    : input;
+
+  return { effective, bp };
 }

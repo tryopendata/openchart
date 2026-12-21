@@ -219,7 +219,7 @@ export function compilePreparedChart(
     // A playback envelope (one row per key and period) is judged per authored period.
     const time = options.periodChannel;
     const diagnosticSpec = {
-      ...(prepared.expandedSpec as ChartSpec),
+      ...prepared.expandedSpec,
       data: chartSpec.data,
       encoding: time ? { ...chartSpec.encoding, time } : chartSpec.encoding,
     } as ChartSpec;

@@ -22,3 +22,28 @@ it('renders both panels through a one-leaf layer wrapper', () => {
   expect(svg).toContain('West');
   expect(draw({ layer: [spec] })).toBe(svg);
 });
+it('shows each regional total once in the accessible SVG marks', () => {
+  const data = [
+    { region: 'West', v: 42000 },
+    { region: 'West', v: 38000 },
+    { region: 'East', v: 55000 },
+    { region: 'East', v: 48000 },
+    { region: 'Central', v: 31000 },
+    { region: 'Central', v: 29000 },
+  ];
+  const encoding = {
+    x: { field: 'v', type: 'quantitative', aggregate: 'sum' },
+    y: { field: 'region', type: 'nominal' },
+  };
+  const input = { data: { values: data }, encoding, layer: [{ layer: [{ mark: 'bar' }] }] };
+  const svg = renderStaticSVG(input as unknown as Parameters<typeof renderStaticSVG>[0], {
+    width: 660,
+    height: 420,
+  });
+  const root = new DOMParser().parseFromString(svg, 'image/svg+xml');
+  expect(
+    [...root.querySelectorAll('[aria-label]')]
+      .map((n) => n.getAttribute('aria-label'))
+      .filter((name) => /^(West|East|Central):/.test(name ?? '')),
+  ).toEqual(['West: 80k', 'East: 103k', 'Central: 60k']);
+});

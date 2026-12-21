@@ -40,3 +40,32 @@ it('reports regional totals in both accessible marks and formatted tooltips', ()
   ]);
   expect(recipe).toEqual(before);
 });
+it('matches a named transform with inherited channels, including the screen reader table', () => {
+  const { data, encoding } = recipe;
+  const nested = {
+    data: { values: data },
+    encoding: { y: encoding.y },
+    layer: [{ encoding: { x: encoding.x }, layer: [{ mark: 'bar' }] }],
+  };
+  const explicit = {
+    data,
+    mark: 'bar',
+    transform: [{ aggregate: [{ op: 'sum', field: 'revenue', as: 'total' }], groupby: ['region'] }],
+    encoding: { ...encoding, x: { type: 'quantitative', field: 'total', axis: encoding.x.axis } },
+  };
+  const control = compileChart(explicit, options);
+  for (const input of [recipe, nested]) {
+    const layout = compileChart(input, options);
+    expect(layout.a11y.dataTableFallback.slice(1)).toEqual([
+      [80000, 'West'],
+      [103000, 'East'],
+      [60000, 'Central'],
+    ]);
+    expect(layout.a11y.dataTableFallback[0]).toEqual([expect.stringMatching(/revenue/i), 'region']);
+    expect(layout.a11y.dataTableFallback[0].join(' ')).not.toContain('__');
+    expect(layout.marks.map((m) => m.aria?.label)).toEqual(control.marks.map((m) => m.aria?.label));
+    expect(layout.axes.x?.ticks.map((t) => t.label)).toEqual(
+      control.axes.x?.ticks.map((t) => t.label),
+    );
+  }
+});

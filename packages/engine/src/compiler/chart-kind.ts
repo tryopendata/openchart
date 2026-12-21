@@ -86,12 +86,16 @@ export function assertChartInput(spec: unknown): asserts spec is Record<string, 
  */
 export function normalizeCheckedChart(spec: Record<string, unknown>): {
   spec: NormalizedChartSpec;
+  /** Source rows, with expanded transforms and fully resolved channel types. */
+  expanded: ChartSpec;
   warnings: string[];
 } {
   const warnings: string[] = [];
   warnAboutAnnotationIds(spec.annotations, warnings);
+  const normalized = normalizeChartFamilySpec(spec as unknown as ChartSpec | LayerSpec, warnings);
   return {
-    spec: normalizeChartFamilySpec(spec as unknown as ChartSpec | LayerSpec, warnings),
+    spec: normalized,
+    expanded: { ...spec, data: normalized.data, encoding: normalized.encoding } as ChartSpec,
     warnings,
   };
 }

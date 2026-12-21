@@ -364,3 +364,46 @@ describe('aggregate identities on transformed series (#152)', () => {
     expect(new Set(pinned.map(({ datum }) => datum.Series))).toEqual(new Set(['Sales', 'Margin']));
   });
 });
+
+it('binds a wrapped single-leaf facet and keeps identity on a reader update', () => {
+  const { mark, data, encoding } = spec;
+  const input = {
+    data: { values: data },
+    encoding: { ...encoding, facet: { field: 'name', type: 'nominal' } },
+    layer: [{ layer: [{ mark }] }],
+  };
+  const { reader, container, update } = mount(input as unknown as LayerSpec);
+  container.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+  expect(reader.selection.preview?.datum).toEqual(data[0]);
+  update({ ...spec, data: { values: data } } as unknown as ChartSpec);
+  reader.pin(data[1]);
+  expect(reader.selection.pinned.map((pin) => pin.datum)).toEqual([data[1]]);
+});
+it('uses the actual inline measure for the pin label after a width override', () => {
+  const panel = document.createElement('div');
+  const input = {
+    mark: 'bar',
+    data: [
+      { k: 'East', v: 4, w: 6 },
+      { k: 'East', v: 5, w: 7 },
+    ],
+    encoding: {
+      y: { field: 'k', type: 'nominal' },
+      x: { field: 'v', type: 'quantitative', aggregate: 'sum', axis: { format: '$,.0f' } },
+    },
+    overrides: { compact: { encoding: { x: { field: 'w' } } } },
+  };
+  const container = createContainer(320, 380);
+  const chart = createChart(container, input as ChartSpec);
+  cleanup.push(() => chart.destroy());
+  const reader = createReader(container, chart, input as ChartSpec, () => {}, {
+    panel: { container: panel },
+  });
+  cleanup.push(() => reader.destroy());
+  const mark = chart.layout.marks.find((mark) => mark.type === 'rect');
+  if (!mark?.data) throw new Error('expected a bar');
+  reader.pin(mark.data);
+  expect(panel.textContent).toContain('East');
+  expect(panel.textContent).toContain('$13');
+  expect(panel.textContent).not.toMatch(/__sum/);
+});
