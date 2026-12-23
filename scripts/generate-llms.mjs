@@ -235,7 +235,7 @@ Use \`encoding.time\` on a point, circle or bar. Points and circles need a stabl
 - \`{ filter: FieldPredicate | LogicalExpr }\` - keep matching rows.
 - \`{ bin: true | { maxbins, step, ... }, field, as }\` - bucket a quantitative field.
 - \`{ calculate: { op, field, field2?, value? }, as }\` - derive a field.
-- \`{ timeUnit, field, as, utc?, output? }\` - extract temporal components (including yearquarter and ISO yearweek); date-only ISO text defaults to UTC, output: "start" returns period-start dates for year, yearquarter, yearmonth, yearweek and yearmonthdate.
+- \`{ timeUnit, field, as, week?, utc?, output? }\` - extract temporal components (including yearquarter and ISO yearweek); date-only ISO text defaults to UTC, output: "start" returns period-start dates for year, yearquarter, yearmonth, yearweek and yearmonthdate; week: "iso" | "sunday" fixes the week convention for week and yearweek. On a channel: timeUnit: "yearmonth" or { unit, week?, utc?, output? }.
 - \`{ aggregate: [{ op, field, as }], groupby }\` - group and summarize (sum, mean, count, median, ...).
 - \`{ joinaggregate: [{ op, field, as }], groupby }\` - same ops, joined back onto every row (group totals, shares).
 - \`{ downsample: { points, x, y, groupby? } }\` - LTTB thinning per series (y is a field or field list; points is an integer >= 3); keeps endpoints and unreadable rows in input order.

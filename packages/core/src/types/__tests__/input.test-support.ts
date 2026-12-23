@@ -86,6 +86,13 @@ accepts<ChartInput<Sale>>({
   },
 });
 
+accepts<ChartInput<Sale>>({
+  mark: 'bar',
+  data,
+  transform: [{ timeUnit: 'yearweek', field: 'region', as: 'period', week: 'sunday' }],
+  encoding: { x: { field: 'region', timeUnit: { unit: 'yearweek', week: 'iso', utc: true } }, y },
+});
+
 type X = typeof x;
 type Y = typeof y;
 type Rows = typeof data;
@@ -103,6 +110,10 @@ expectTypeOf<{ mark: 'column'; data: Rows; encoding: { x: X; y: Y } }>().not.toE
 type LineOptions = Extract<ChartInput['mark'], { type: 'line' }>;
 expectTypeOf<'trendline'>().not.toExtend<keyof LineOptions>();
 expectTypeOf<keyof Exclude<ChartInput['data'], DataRow[]>>().toEqualTypeOf<'values'>();
+expectTypeOf<
+  Bar<{ x: X & { timeUnit: { unit: 'yearweek'; week: 'monday' } }; y: Y }>
+>().not.toExtend<ChartInput>();
+expectTypeOf<Bar<{ x: X & { timeUnit: { week: 'iso' } }; y: Y }>>().not.toExtend<ChartInput>();
 expectTypeOf<Bar<{ x: X; y: { field: 'ammount' } }>>().not.toExtend<ChartInput<Sale>>();
 expectTypeOf<{
   data: Rows;

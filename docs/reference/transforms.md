@@ -22,7 +22,7 @@ OpenChart supports the following subset of [Vega-Lite transforms](https://vega.g
 | `filter` | `{ filter: Predicate }` | Keeps rows matching a predicate (field/op/value, or a relative time reference). |
 | `bin` | `{ bin: true \| BinParams, field, as }` | Buckets a quantitative field. `BinParams` is `{ maxbins, step, nice, extent }`. `as` takes a string for the bin start, or `[start, end]` for both edges. |
 | `calculate` | `{ calculate: { op, field, field2? \| value? }, as }` | Arithmetic between two fields or a field and a constant. |
-| `timeUnit` | `{ timeUnit, field, as }` | Truncates a temporal field to a unit (year, month, week, day...). |
+| `timeUnit` | `{ timeUnit, field, as, week?, utc?, output? }` | Truncates a temporal field to a unit (year, month, week, day...). See [weeks](#weeks) for `week`. |
 | `aggregate` | `{ aggregate: [{ op, field, as }], groupby }` | Collapses each group to one row. Ops: `count`, `sum`, `mean`, `median`, `min`, `max`, `variancep`, `stdevp`, `sampleVariance`, `sampleStdev`, `variance`, `stdev`, `distinct`, `q1`, `q3`. |
 | `joinaggregate` | `{ joinaggregate: [{ op, field, as }], groupby }` | Same ops, but keeps every row and writes the group's summary onto each. This is what expresses "this row's share of its group's total". |
 | `fold` | `{ fold: [fields], as }` | Wide to long: one row per (row, field) pair. |
@@ -50,6 +50,52 @@ transform: [
 ```
 
 Carrying both bin edges matters: the end edge goes to `x2`, which is what puts the bars on a continuous axis instead of one equal-width slot per bin.
+
+## Weeks
+
+A weekly total depends on which day starts the week, so choose the convention before you group. Changing a tick label afterwards leaves rows in the wrong week. Set `week` on a `timeUnit` step whose unit is `week` or `yearweek`:
+
+| `week` | Weeks start on | Week 1 | Early January |
+| ------ | -------------- | ------ | ------------- |
+| `"iso"` | Monday | Holds the year's first Thursday | Can belong to week 52 or 53 of the previous year |
+| `"sunday"` | Sunday | Starts on the first Sunday of the calendar year | Days before that Sunday are week 0 |
+
+The same dates land in different weeks. `start` is the value with `output: "start"`:
+
+| Date | `iso` | `iso` start | `sunday` | `sunday` start |
+| ---- | ----- | ----------- | -------- | -------------- |
+| 2020-12-28 | `2020-W53` | 2020-12-28 | `2020-W52` | 2020-12-27 |
+| 2021-01-01 | `2020-W53` | 2020-12-28 | `2021-W00` | 2020-12-27 |
+| 2021-01-03 | `2020-W53` | 2020-12-28 | `2021-W01` | 2021-01-03 |
+| 2021-01-04 | `2021-W01` | 2021-01-04 | `2021-W01` | 2021-01-03 |
+
+Under `"sunday"`, a label and a start can group rows differently at New Year. The first two dates above share the start 2020-12-27, but their labels split the week between `2020-W52` and `2021-W00`. Group by the start for seven-day totals.
+
+To total revenue by week, extract the week first and aggregate second:
+
+```ts
+transform: [
+  { timeUnit: "yearweek", field: "date", as: "week_start", week: "sunday", output: "start" },
+  { aggregate: [{ op: "sum", field: "revenue", as: "total" }], groupby: ["week_start"] },
+],
+encoding: {
+  x: { field: "week_start", type: "temporal" },
+  y: { field: "total", type: "quantitative" },
+}
+```
+
+The object form of the channel shorthand draws the same bars:
+
+```ts
+encoding: {
+  x: { field: "date", type: "temporal", timeUnit: { unit: "yearweek", week: "sunday", output: "start" } },
+  y: { field: "revenue", type: "quantitative", aggregate: "sum" },
+}
+```
+
+`week` doesn't affect how a date is read. `utc` still decides which calendar day a timestamp falls on, and the convention then applies to that day.
+
+Without `week`, weeks are ISO weeks, with one exception kept for existing charts: the `week` unit in local time can be one higher than the ISO number where the clocks change during the year, as in Sydney in winter 2021. Set `week: "iso"` for ISO numbers everywhere. Vega-Lite's `week` unit counts from the first Sunday, which is `week: "sunday"` here.
 
 ## Population and sample spread
 

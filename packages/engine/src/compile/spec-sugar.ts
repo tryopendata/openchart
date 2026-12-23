@@ -5,7 +5,7 @@ import type {
   BinTransform,
   DataRow,
   EncodingChannel,
-  TimeUnit,
+  TimeUnitParams,
   TimeUnitTransform,
   Transform,
 } from '@opendata-ai/openchart-core';
@@ -17,6 +17,7 @@ import { collectRemovedSpecErrors, distributionGroupFields } from '../compiler/r
 import { invalidSpecError } from '../compiler/validation/collect';
 import { hasTimeEncoding, playbackWithoutTimeWarning } from '../playback/time-spec';
 import { transformedFieldType } from '../transforms/columns';
+import { timeUnitParams } from '../transforms/timeunit';
 import { expandChannelLegends } from './channel-legend';
 import { expandInlineMeasures } from './inline-measures';
 import { SOURCE_MARK_TYPE, type SourceMarkSpec } from './source-mark';
@@ -42,6 +43,16 @@ function markTypeOf(spec: Record<string, unknown>): string | undefined {
 // ---------------------------------------------------------------------------
 // Encoding sugar expansion (bin, timeUnit on encoding channels)
 // ---------------------------------------------------------------------------
+
+/**
+ * Name a time unit's output column. Every option that changes the values is part of the name, so
+ * layers that share an axis never mix two week conventions or time zones in one column.
+ */
+function timeUnitField({ unit, week, utc, output }: TimeUnitParams, field: string): string {
+  const zone = utc === undefined ? undefined : utc ? 'utc' : 'local';
+  const start = output === 'start' ? 'start' : undefined;
+  return [unit, week, zone, start, field].filter((part) => part !== undefined).join('_');
+}
 
 /**
  * Expand encoding-level `bin` and `timeUnit` shorthand into explicit transforms.
@@ -140,10 +151,12 @@ export function expandEncodingSugar(
     const current = updatedEncoding[channel] ?? ch;
     if (current.timeUnit) {
       const field = current.field;
-      const unit = current.timeUnit as TimeUnit;
-      const outputField = alias(`${unit}_${field}`);
+      const params = timeUnitParams(current.timeUnit);
+      const { unit, ...options } = params;
+      const outputField = alias(timeUnitField(params, field));
       const timeUnitTransform: TimeUnitTransform = {
         timeUnit: unit,
+        ...options,
         field,
         as: outputField,
       };

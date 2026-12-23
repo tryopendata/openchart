@@ -46,7 +46,7 @@ A histogram counts how many rows fall in each range. `bin` with `step: 0.5` writ
 | `joinaggregate` | Same ops, but keeps every row and writes the group summary onto each. |
 | `bin` | Writes the range a value falls in, by `step` or `maxbins`. |
 | `window` | Running values in sort order: `cumsum`, `rank`, `lag`, `diff`, `pct_change`. |
-| `timeUnit` | Truncates a date to a unit such as year or month. |
+| `timeUnit` | Truncates a date to a unit such as year or month. For weekly totals, `week` picks [Monday or Sunday weeks](/docs/spec/transforms/#weeks). |
 
 ## Related
 
