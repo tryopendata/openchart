@@ -38,8 +38,9 @@ const revenue = { role: 'value', field: 'revenue', aggregate: 'sum', axis: 'defa
 const none = { split: 'none' };
 
 /**
- * `plotted` lists the values of each mark in any order. `encoding` lists the values a channel
- * option may have, where null is not the same as undefined. A case with neither must be declined.
+ * `plotted` lists the values of each mark in any order. `encoding` lists the values an option may
+ * have on the measure, category or color channel, where null is not the same as undefined. A case
+ * with neither must be declined.
  */
 export const CASES = [
   {
@@ -68,7 +69,7 @@ export const CASES = [
       },
     },
     plotted: [['West', 'Online', 40], ['West', 'Store', 55], ['East', 'Online', 60], ['East', 'Store', 15]],
-    encoding: { stack: [null, 'group'] },
+    encoding: { measure: { stack: [null, 'group'] } },
   },
   {
     id: 'stacked-without-guides',
@@ -84,7 +85,11 @@ export const CASES = [
       },
     },
     plotted: [['West', 'Online', 40], ['West', 'Store', 55], ['East', 'Online', 60], ['East', 'Store', 15]],
-    encoding: { stack: [undefined, 'zero'], axis: [false], legend: [null] },
+    encoding: {
+      measure: { stack: [undefined, 'zero'], axis: [false] },
+      category: { axis: [undefined] },
+      color: { legend: [null] },
+    },
   },
   {
     id: 'nested-filter',

@@ -36,7 +36,7 @@ function checkFields(fields: unknown, errors: ValidationError[]): void {
   const seen = new Set<string>();
   fields.forEach((field, index) => {
     const path = `/fields/${index}`;
-    if (!isRecord(field) || typeof field.name !== 'string' || field.name === '') {
+    if (!isRecord(field) || typeof field.name !== 'string' || field.name.trim() === '') {
       errors.push({
         code: 'INVALID_TYPE',
         path,
@@ -46,6 +46,15 @@ function checkFields(fields: unknown, errors: ValidationError[]): void {
       return;
     }
     unknownKeys(field, ['name', 'type'], path, errors);
+    if (field.name === '__proto__') {
+      errors.push({
+        code: 'INVALID_VALUE',
+        path: `${path}/name`,
+        message:
+          'A field cannot be named "__proto__", because JavaScript objects reserve that key.',
+        suggestion: 'Rename the column in the rows and in the request.',
+      });
+    }
     if (!(FIELD_TYPES as readonly unknown[]).includes(field.type)) {
       errors.push({
         code: 'INVALID_VALUE',

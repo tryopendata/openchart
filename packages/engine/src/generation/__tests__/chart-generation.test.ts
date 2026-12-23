@@ -3,7 +3,7 @@ import type { ChartSpec, DataRow, VizInput } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart } from '../../compile';
 import type { ValidationError } from '../../compiler/types';
-import { type GenerationRequest, prepareChartGeneration } from '../index';
+import { type GenerationRequest, openAIFormat, prepareChartGeneration } from '../index';
 
 const request: GenerationRequest = {
   fields: [
@@ -218,6 +218,23 @@ describe('decoding a model response', () => {
     expect(located(prepare().decode({ chart: { ...bar, filter } }, rows))).toEqual(expected);
   });
 
+  it('reads 32 nested groups and rejects the 33rd', () => {
+    const nested = (depth: number) => [
+      ...Array.from({ length: depth }, (_, index) => ({
+        op: 'and',
+        id: `g${index}`,
+        parent: index === 0 ? 'root' : `g${index - 1}`,
+      })),
+      { op: 'gte', field: 'revenue', value: 40, parent: `g${depth - 1}` },
+    ];
+    const decode = (depth: number) =>
+      prepare().decode({ chart: { ...bar, filter: nested(depth) } }, rows);
+    expect(decode(32).ok).toBe(true);
+    const tooDeep = [['/chart/filter/32', 'This group is nested more than 32 deep.']];
+    expect(located(decode(33))).toEqual(tooDeep);
+    expect(located(decode(5000))).toEqual(tooDeep);
+  });
+
   it('leaves the final say to validateSpec, with paths into the chart', () => {
     const chart = {
       ...bar,
@@ -299,6 +316,26 @@ describe('writing a chart in the compact format', () => {
     });
   });
 
+  it('writes 32 nested groups and rejects the 33rd, also in a filter that contains itself', () => {
+    let filter: object = { field: 'revenue', gte: 40 };
+    for (let depth = 0; depth < 32; depth++) filter = { not: filter };
+    const generation = prepare();
+    const encoded = generation.encode(filtered(filter) as unknown as VizInput);
+    expect(encoded.ok && generation.decode(encoded.value, rows)).toEqual({
+      ok: true,
+      value: { kind: 'chart', spec: filtered(filter) },
+    });
+    const tooDeep = (path: string) => [[path, 'This group is nested more than 32 deep.']];
+    expect(located(generation.encode(filtered({ not: filter }) as unknown as VizInput))).toEqual(
+      tooDeep(`/transform/0/filter${'/not'.repeat(32)}`),
+    );
+    const cyclic: { and: object[] } = { and: [] };
+    cyclic.and.push(cyclic, cyclic);
+    expect(located(generation.encode(filtered(cyclic) as unknown as VizInput))).toEqual(
+      tooDeep(`/transform/0/filter${'/and/0'.repeat(32)}`),
+    );
+  });
+
   it('reads the other spellings of a stack and a hidden axis back in one form', () => {
     const generation = prepare();
     const read = (channel: object) => {
@@ -378,6 +415,19 @@ describe('writing a chart in the compact format', () => {
       'The compact format cannot take the "max" of temporal field "month".',
     ],
     [
+      'a null aggregate',
+      { ...spec, encoding: { x, y: { ...y, aggregate: null } } },
+      '/encoding/y/aggregate',
+      'Unknown aggregate null.',
+    ],
+    [
+      'the word none as an aggregate',
+      { ...spec, encoding: { x, y: { ...y, aggregate: 'none' } } },
+      '/encoding/y/aggregate',
+      'Unknown aggregate "none".',
+    ],
+    ['a null transform', { ...spec, transform: null }, '/transform', 'transform must be a list.'],
+    [
       'a stack on the category axis',
       { ...spec, encoding: { x: { ...x, stack: null }, y } },
       '/encoding/x/stack',
@@ -447,6 +497,17 @@ describe('preparing a request', () => {
     });
   });
 
+  it('decodes the same way after the host edits the schema it was given', () => {
+    const generation = prepare();
+    const format = openAIFormat(generation.schema);
+    if (!format.ok) throw new Error(JSON.stringify(format.errors));
+    format.value.schema.$defs?.number.enum?.push('profit');
+    const invented = { ...bar, y: { ...bar.y, field: 'profit' } };
+    expect(located(generation.decode({ chart: invented }, rows))).toEqual([
+      ['/chart/y/field', '"profit" is not one of the allowed values.'],
+    ]);
+  });
+
   it.each<[string, object, string, string]>([
     [
       'a composition',
@@ -478,6 +539,18 @@ describe('preparing a request', () => {
       { ...request, fields: [{ name: '', type: 'nominal' }] },
       '/fields/0',
       'A field needs a non-empty name.',
+    ],
+    [
+      'a blank field name',
+      { ...request, fields: [{ name: ' \t', type: 'nominal' }] },
+      '/fields/0',
+      'A field needs a non-empty name.',
+    ],
+    [
+      'a field named __proto__',
+      { ...request, fields: [{ name: '__proto__', type: 'quantitative' }] },
+      '/fields/0/name',
+      'A field cannot be named "__proto__", because JavaScript objects reserve that key.',
     ],
     [
       'an unknown field type',

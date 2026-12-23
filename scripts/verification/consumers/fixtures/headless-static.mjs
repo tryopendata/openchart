@@ -1,6 +1,7 @@
 /**
  * A Node service with no DOM: validates and compiles a chart, writes it in the compact
- * model-output format and reads it back, renders it and a sequence step to static SVG, through the package root and subpath entries only.
+ * model-output format and reads it back, then renders it and a sequence step to static SVG. It
+ * uses the package root and subpath entries only.
  */
 import { formatNumber } from '@opendata-ai/openchart-core';
 import { compileChart, validateSpec } from '@opendata-ai/openchart-engine';

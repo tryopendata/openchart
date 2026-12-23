@@ -1,7 +1,8 @@
 /** The published generation entry against both schemas, the cookbook data and the live-check cases. */
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { test } from 'node:test';
 import chartSchema from '@opendata-ai/openchart-core/schema/chart.schema.json' with { type: 'json' };
@@ -128,6 +129,73 @@ for (const [script, key] of [
   });
 }
 
+for (const [name, x, y, problems] of [
+  ['the category axis', 'hidden', 'default', ['measure axis is undefined.', 'category axis is false.']],
+  ['both axes', 'hidden', 'hidden', ['category axis is false.']],
+]) {
+  test(`hiding ${name} fails the case that hides the revenue axis`, () => {
+    const testCase = CASES.find(({ id }) => id === 'stacked-without-guides');
+    const output = structuredClone(testCase.response);
+    output.chart.x.axis = x;
+    output.chart.y.axis = y;
+    assert.deepEqual(grade(testCase, prepare(testCase), output), problems);
+  });
+}
+
+test('the grader reads bars that run sideways the same way', () => {
+  const testCase = CASES.find(({ id }) => id === 'stacked-without-guides');
+  const { chart } = testCase.response;
+  const output = { chart: { ...chart, x: chart.y, y: chart.x } };
+  assert.deepEqual(grade(testCase, prepare(testCase), output), []);
+});
+
+/** Stands in for the provider's SDK: keeps each request and answers with the case's response. */
+const STUB_SDK = `
+import { appendFileSync } from 'node:fs';
+import { CASES } from '../../../cases.mjs';
+export default class {
+  messages = {
+    async create(request) {
+      appendFileSync(process.env.REQUEST_LOG, JSON.stringify(request) + '\\n');
+      const testCase = CASES.find(({ prompt }) => request.messages[0].content.endsWith(prompt));
+      const text = JSON.stringify(testCase.response);
+      return { model: 'served', stop_reason: 'end_turn', content: [{ type: 'text', text }] };
+    },
+  };
+}
+`;
+
+test('the Anthropic check runs from a path with a space and sends only documented options', (t) => {
+  const temporary = mkdtempSync(join(tmpdir(), 'generation-live-'));
+  t.after(() => rmSync(temporary, { recursive: true, force: true }));
+  const folder = join(temporary, 'my checks');
+  cpSync(join(root, 'scripts/generation-live'), folder, { recursive: true });
+  const sdk = join(folder, 'node_modules/@anthropic-ai/sdk');
+  mkdirSync(sdk, { recursive: true });
+  writeFileSync(join(sdk, 'package.json'), '{"type":"module","exports":"./index.js"}');
+  writeFileSync(join(sdk, 'index.js'), STUB_SDK);
+  mkdirSync(join(folder, 'node_modules/@opendata-ai'));
+  symlinkSync(
+    join(root, 'packages/engine'),
+    join(folder, 'node_modules/@opendata-ai/openchart-engine'),
+  );
+  const log = join(temporary, 'requests.jsonl');
+  const run = spawnSync(process.execPath, [join(folder, 'anthropic.mjs')], {
+    env: { ...process.env, ANTHROPIC_API_KEY: 'stub', REQUEST_LOG: log },
+    encoding: 'utf8',
+  });
+  assert.deepEqual([run.status, run.stderr], [0, '']);
+  const record = JSON.parse(readFileSync(join(folder, 'results/anthropic-claude-opus-5-5.json'), 'utf8'));
+  assert.deepEqual([record.passed, record.cases.length], [true, CASES.length]);
+  const requests = readFileSync(log, 'utf8').trim().split('\n').map((line) => JSON.parse(line));
+  assert.equal(requests.length, CASES.length);
+  for (const request of requests) {
+    assert.deepEqual(Object.keys(request).sort(), ['max_tokens', 'messages', 'model', 'output_config', 'system']);
+    // Some models that support structured outputs reject effort.
+    assert.deepEqual(Object.keys(request.output_config), ['format']);
+  }
+});
+
 test('a live record keeps each result, including a wrong chart and a failed request', async () => {
   const asked = [];
   const ask = async ({ prompt }) => {
@@ -151,7 +219,7 @@ test('a live record keeps each result, including a wrong chart and a failed requ
     cases.map(({ id, passed, problems }) => [id, passed, problems]),
     [
       ['revenue-by-region', true, []],
-      ['grouped-bars', false, ['stack is undefined.']],
+      ['grouped-bars', false, ['measure stack is undefined.']],
       ['stacked-without-guides', true, []],
       ['nested-filter', true, []],
       ['count', false, ['Error: The response stopped with max_tokens.']],

@@ -1,6 +1,7 @@
 /** Runs the shared cases against one provider and records what happened. */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { prepareChartGeneration } from '@opendata-ai/openchart-engine/generation';
 import { CASES } from './cases.mjs';
 import { grade } from './grade.mjs';
@@ -80,8 +81,8 @@ export async function runCommand({ provider, keyName, sdk, defaultModel, format,
   }
   const model = modelFrom(process.argv, defaultModel);
   const record = await runLiveCheck({ provider, model, format, ask: connect(module) });
-  const path = new URL(`./results/${provider}-${model.replace(/[^\w.-]/g, '_')}.json`, import.meta.url)
-    .pathname;
+  const name = `${provider}-${model.replace(/[^\w.-]/g, '_')}.json`;
+  const path = fileURLToPath(new URL(`./results/${name}`, import.meta.url));
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${JSON.stringify(record, null, 2)}\n`);
   for (const { id, passed, schemaBytes, problems } of record.cases) {

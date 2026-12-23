@@ -35,7 +35,8 @@ function visit(schema: GenerationSchema, see: (node: GenerationSchema) => void):
  * https://platform.claude.com/docs/en/build-with-claude/structured-outputs/earlier-models
  * (read 2026-12-23). The projection has no recursion, optional properties or numeric limits, and
  * stays under the 16 parameters with union types. Those models can also change the
- * capitalization of an enum value, so field names that differ only in case are an error.
+ * capitalization of an enum value, so field names that differ only in case are an error for every
+ * model: the schema does not say which one will read it.
  */
 export function anthropicFormat(schema: GenerationSchema): GenerationResult<AnthropicFormat> {
   const collisions = new Set<string>();
@@ -52,7 +53,7 @@ export function anthropicFormat(schema: GenerationSchema): GenerationResult<Anth
     (pair): ValidationError => ({
       code: 'INVALID_VALUE',
       path: '/fields',
-      message: `Fields ${pair} differ only in capitalization, which Claude does not always keep.`,
+      message: `Fields ${pair} differ only in capitalization, which Claude 5.5 and earlier models do not always keep.`,
       suggestion: 'Rename one of the columns before building the schema.',
     }),
   );

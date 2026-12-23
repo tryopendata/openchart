@@ -5,9 +5,10 @@ import { compileChart } from '@opendata-ai/openchart-engine';
 /** Rows without the header, as sorted sets of cells: bars can run either way and sort either way. */
 const cells = (rows) => rows.map((row) => row.map((cell) => JSON.stringify(cell)).sort().join()).sort();
 
-/** The value `key` has on any channel, or undefined when every channel leaves it out. */
-function optionOf(encoding, key) {
-  return Object.values(encoding).find((channel) => channel[key] !== undefined)?.[key];
+/** The channels by what they show, since the measure can be on x or y. */
+function byRole({ x, y, color }) {
+  const [measure, category] = x.type === 'quantitative' ? [x, y] : [y, x];
+  return { measure, category, color };
 }
 
 /**
@@ -28,9 +29,12 @@ export function grade(testCase, generation, output) {
   if (!isDeepStrictEqual(cells(plotted), cells(testCase.plotted))) {
     problems.push(`Plotted ${JSON.stringify(plotted)}, expected ${JSON.stringify(testCase.plotted)}.`);
   }
-  for (const [key, allowed] of Object.entries(testCase.encoding ?? {})) {
-    const value = optionOf(spec.encoding, key);
-    if (!allowed.includes(value)) problems.push(`${key} is ${JSON.stringify(value)}.`);
+  const channels = byRole(spec.encoding);
+  for (const [role, options] of Object.entries(testCase.encoding ?? {})) {
+    for (const [key, allowed] of Object.entries(options)) {
+      const value = channels[role]?.[key];
+      if (!allowed.includes(value)) problems.push(`${role} ${key} is ${JSON.stringify(value)}.`);
+    }
   }
   return problems;
 }

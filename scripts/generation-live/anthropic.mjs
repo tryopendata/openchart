@@ -18,7 +18,7 @@ function connect({ default: Anthropic }) {
       max_tokens: 16000,
       system: instructions,
       messages: [{ role: 'user', content: prompt }],
-      output_config: { effort: 'medium', format },
+      output_config: { format },
     });
     // A refusal or the token limit can end a response before its JSON is complete.
     if (response.stop_reason !== 'end_turn') {

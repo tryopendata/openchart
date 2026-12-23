@@ -107,7 +107,7 @@ describe('anthropicFormat', () => {
           code: 'INVALID_VALUE',
           path: '/fields',
           message:
-            'Fields "Region" and "region" differ only in capitalization, which Claude does not always keep.',
+            'Fields "Region" and "region" differ only in capitalization, which Claude 5.5 and earlier models do not always keep.',
           suggestion: 'Rename one of the columns before building the schema.',
         },
       ],

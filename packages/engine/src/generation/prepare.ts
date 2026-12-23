@@ -6,6 +6,7 @@ import { encodeChart } from './encode';
 import { readOutput } from './read';
 import { checkRequest } from './request';
 import { buildSchema } from './schema';
+import { checkStoredValues } from './stored-values';
 import type { ChartGeneration, GenerationRequest, GenerationResult } from './types';
 
 /**
@@ -38,7 +39,8 @@ export function prepareChartGeneration(
   return {
     ok: true,
     value: {
-      schema,
+      // Also a copy, so editing it, or a provider format that shares it, leaves decode alone.
+      schema: structuredClone(schema),
       decode(output, rows) {
         const errors: ValidationError[] = [];
         const read = readOutput(schema, output, defs, '', errors);
@@ -51,6 +53,8 @@ export function prepareChartGeneration(
         if (errors.length > 0) return { ok: false, errors };
         const validation = validateSpec(spec);
         if (!validation.valid) return { ok: false, errors: validation.errors };
+        checkStoredValues(chart.filter, allowed, rows, '/chart/filter', errors);
+        if (errors.length > 0) return { ok: false, errors };
         return { ok: true, value: { kind: 'chart', spec } };
       },
       encode: (spec) => encodeChart(spec, allowed),

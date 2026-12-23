@@ -127,14 +127,15 @@ function encodePosition(reader: Reader, value: unknown, stacked: boolean, path: 
       );
     return { role: 'category', field: field.name, axis };
   }
-  const aggregate = channel.aggregate ?? 'none';
-  if (aggregate !== 'none' && !(MEASURES as readonly unknown[]).includes(aggregate))
+  // `none` is a word of the compact format. In a spec it is an unknown aggregate, as null is.
+  const { aggregate } = channel;
+  if (aggregate !== undefined && !(MEASURES as readonly unknown[]).includes(aggregate))
     reader.reject(
       `${path}/aggregate`,
       `Unknown aggregate ${shown(aggregate)}.`,
       `Use one of: ${['count', 'distinct', ...MEASURES].join(', ')}.`,
     );
-  return { role: 'value', field: field?.name, aggregate, ...measure };
+  return { role: 'value', field: field?.name, aggregate: aggregate ?? 'none', ...measure };
 }
 
 function encodeColor(reader: Reader, value: unknown): Record_ {
@@ -192,9 +193,13 @@ export function encodeChart(
     );
   const encoding = reader.object(root.encoding, ['x', 'y', 'color'], '/encoding');
   const stacked = authored === 'bar';
-  const transform = root.transform ?? [];
+  const { transform = [] } = root;
   if (!Array.isArray(transform))
-    reader.reject('/transform', 'transform must be a list.', 'Use a list of filter steps.');
+    reader.reject(
+      '/transform',
+      'transform must be a list.',
+      'Use a list of filter steps, or leave it out.',
+    );
   const chart = {
     mark: authored,
     title: encodeTitle(reader, root.chrome),

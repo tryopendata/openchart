@@ -36,3 +36,6 @@ export const GUIDES = ['default', 'hidden'] as const;
 
 /** The parent of a top-level filter condition. */
 export const ROOT = 'root';
+
+/** How many filter groups may enclose each other. Reading and drawing a filter are recursive. */
+export const MAX_NESTING = 32;

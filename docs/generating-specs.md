@@ -105,6 +105,8 @@ else {
 
 `decode` checks the response against the compact schema, attaches your rows and runs `validateSpec`. On failure, send `errors` back for [one repair](#the-validate-and-repair-loop). A path that starts with `/chart` points into the response. Any other path points into the finished chart, such as `/encoding/y/field`.
 
+The model does not see how the rows store booleans and dates. If a filter compares with `"true"` and the rows hold `true`, or with `"2024-01-01"` and the rows hold `Date` objects or milliseconds, `decode` returns an error that names the stored form. For text spelled another way, such as `"TRUE"`, the error quotes it. A value with no counterpart in the rows is allowed. The format can only write text and booleans here, so store dates as text if the model should filter on them.
+
 The compact schema for these two fields is 6.2 kB as minified JSON, while `chart.schema.json` is 329 kB. It contains your field names, grouped by where they can go, and none of your values. Providers can cache a schema apart from the prompt, so leave out columns whose names are sensitive.
 
 ### What the compact format holds
@@ -115,7 +117,7 @@ The compact schema for these two fields is 6.2 kB as minified JSON, while `chart
 | Stack, on bars | `unset` leaves `stack` out, `null` writes `stack: null`, and the other words are the [stack values](reference/encoding.md) |
 | Axis or color legend | `default` leaves the key out, `hidden` turns the guide off |
 | Color | `none`, or `series` with a nominal or ordinal field |
-| Filter | A flat list. Each condition names its parent, which is `root` or an earlier `and`, `or` or `not` group |
+| Filter | A flat list. Each condition names its parent, which is `root` or an earlier `and`, `or` or `not` group. Groups nest up to 32 deep |
 
 Every key is required, so the model has to choose between leaving something out and setting it to null. The two draw different bars when there is a color series.
 
@@ -130,7 +132,7 @@ The formats follow each provider's published schema rules as read on 2026-12-23.
 | Anthropic | `anthropicFormat` | [Schema rules](https://platform.claude.com/docs/en/build-with-claude/structured-outputs/schema-rules) | `claude-opus-5-5` | Not run |
 | OpenAI | `openAIFormat` | [Supported schemas](https://developers.openai.com/api/docs/guides/structured-outputs#supported-schemas) | `gpt-6.3-astra` | Not run |
 
-`anthropicFormat` rejects field names that differ only in capitalization, because Claude 5.5 and earlier can change the case of an enum value. `openAIFormat` rejects a field list over OpenAI's size limits. Check the stop reason before you parse a response, since a refusal or a token limit can cut it short.
+`anthropicFormat` rejects field names that differ only in capitalization, because Claude 5.5 and earlier models can change the case of an enum value. It does so for every model, since the schema does not say which one will read it. `openAIFormat` rejects a field list over OpenAI's size limits. Check the stop reason before you parse a response, since a refusal or a token limit can cut it short.
 
 To run a live check, clone the repository, run `bun install && bun run build`, then use your own key. Each run makes six paid requests and writes the provider, model, date, schema sizes and results to `scripts/generation-live/results/`.
 

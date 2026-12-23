@@ -4,7 +4,14 @@ import { jsonPointer } from '@opendata-ai/openchart-core';
 import { isRecord } from '../compiler/authored/rule';
 import type { ValidationError } from '../compiler/types';
 import type { GenerationRequest } from './types';
-import { ROOT } from './vocabulary';
+import { MAX_NESTING, ROOT } from './vocabulary';
+
+const tooDeep = (path: string): ValidationError => ({
+  code: 'INVALID_VALUE',
+  path,
+  message: `This group is nested more than ${MAX_NESTING} deep.`,
+  suggestion: 'Put its conditions in an earlier group, or list them at the top level.',
+});
 
 /** One entry of the flat list. Groups have an `id`; every other key depends on `op`. */
 export interface Condition {
@@ -28,8 +35,8 @@ function testOf({ op, field, value, values, min, max, valid }: Condition): Filte
 
 /**
  * Build one filter step per top-level condition. Conditions must have passed `readOutput`.
- * Reports a duplicate or reserved id, a parent that is not an earlier group, an empty group and
- * a `not` with several conditions.
+ * Reports a duplicate or reserved id, a parent that is not an earlier group, an empty group, a
+ * `not` with several conditions and the first group of a branch that is nested too deep.
  */
 export function decodeFilter(
   conditions: Condition[],
@@ -37,12 +44,16 @@ export function decodeFilter(
   errors: ValidationError[],
 ): FilterTransform[] {
   const steps: FilterPredicate[] = [];
-  const groups = new Map<string, { op: string; children: FilterPredicate[]; path: string }>();
+  const groups = new Map<
+    string,
+    { op: string; children: FilterPredicate[]; path: string; depth: number }
+  >();
   // A `not` holds one predicate, so its object is filled in once its only child is known.
   const nots: { target: { not?: FilterPredicate }; children: FilterPredicate[] }[] = [];
   conditions.forEach((entry, index) => {
     const at = `${path}/${index}`;
-    const siblings = entry.parent === ROOT ? steps : groups.get(entry.parent)?.children;
+    const parent = groups.get(entry.parent);
+    const siblings = entry.parent === ROOT ? steps : parent?.children;
     if (!siblings) {
       errors.push({
         code: 'INVALID_VALUE',
@@ -65,7 +76,9 @@ export function decodeFilter(
       return;
     }
     const children: FilterPredicate[] = [];
-    groups.set(entry.id, { op: entry.op, children, path: at });
+    const depth = (parent?.depth ?? 0) + 1;
+    if (depth === MAX_NESTING + 1) errors.push(tooDeep(at));
+    groups.set(entry.id, { op: entry.op, children, path: at, depth });
     if (entry.op === 'not') {
       const target = {};
       nots.push({ target, children });
@@ -121,10 +134,12 @@ export function encodeFilter(
 ): Condition[] {
   const conditions: Condition[] = [];
   let groupCount = 0;
+  let stopped = false;
   const reject = (path: string, message: string, suggestion: string) =>
     errors.push({ code: 'INVALID_VALUE', path, message, suggestion });
 
-  const add = (predicate: unknown, parent: string, path: string): void => {
+  const add = (predicate: unknown, parent: string, path: string, depth: number): void => {
+    if (stopped) return;
     const keys = isRecord(predicate)
       ? Object.keys(predicate).filter((key) => predicate[key] !== undefined)
       : [];
@@ -140,10 +155,16 @@ export function encodeFilter(
         reject(`${path}/${op}`, `This ${op} group is empty.`, 'Add a condition or remove it.');
         return;
       }
+      if (depth > MAX_NESTING) {
+        // Stop at the first one: a filter that contains itself has no end of them.
+        stopped = true;
+        errors.push(tooDeep(path));
+        return;
+      }
       const id = `g${++groupCount}`;
       conditions.push({ op, id, parent });
       children.forEach((child, index) => {
-        add(child, id, op === 'not' ? `${path}/not` : `${path}/${op}/${index}`);
+        add(child, id, op === 'not' ? `${path}/not` : `${path}/${op}/${index}`, depth + 1);
       });
       return;
     }
@@ -183,7 +204,7 @@ export function encodeFilter(
   transform.forEach((step, index) => {
     const path = `/transform/${index}`;
     if (isRecord(step) && Object.keys(step).length === 1 && 'filter' in step) {
-      add(step.filter, ROOT, `${path}/filter`);
+      add(step.filter, ROOT, `${path}/filter`, 1);
       return;
     }
     reject(
