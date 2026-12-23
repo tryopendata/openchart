@@ -345,7 +345,15 @@ export function compileFaceted(
       }
       return { leaf, spec, scales };
     });
-    const { spec: panelSpecWithDomains, scales: panelScales } = drawn[0];
+    const panelSpecWithDomains = drawn[0].spec;
+    // An independent axis fits the panel's own rows. Without any, only an authored domain
+    // gives it values to show.
+    const panelScales = { ...drawn[0].scales };
+    for (const axis of ['x', 'y'] as const) {
+      const fits = ({ spec: { data, encoding } }: (typeof drawn)[number]) =>
+        encoding[axis] && (data.length || encoding[axis].scale?.domain?.length);
+      if (resolution[axis] === 'independent' && !drawn.some(fits)) delete panelScales[axis];
+    }
 
     const isLeftCol = gridPanel.col === 0;
 

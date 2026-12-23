@@ -115,6 +115,42 @@ describe('panel scales in a faceted layer', () => {
     expect(vertices(marks)[0]).toEqual(at(area, [0, 2], [0, 10], [2, 10]));
   });
 
+  describe.each([
+    ['row', 'x', 'y'],
+    ['column', 'y', 'x'],
+  ] as const)('a %s panel (shared %s) without rows for its own %s', (channel, shared, own) => {
+    const figure = (scale?: object) =>
+      compile({
+        encoding: { [channel]: n('region') },
+        layer: [
+          {
+            mark: 'point',
+            data: ROWS.filter(({ region }) => region === 'North'),
+            encoding: { [shared]: q('x'), [own]: { ...q('v'), ...scale } },
+          },
+          { mark: 'rule', data: ROWS, encoding: { [shared]: q('x') } },
+        ],
+        annotations: [{ type: 'refline', [own]: 5 }],
+      } as unknown as LayerSpec);
+
+    it('draws its marks without an axis or annotations for values it does not have', () => {
+      const [north, south] = panels(figure());
+      expect(north.axes[own]!.ticks.map(({ label }) => label)).toEqual(NORTH_Y);
+      expect(north.annotations).toHaveLength(1);
+      expect(south.axes[own]).toBeUndefined();
+      expect(south.annotations).toEqual([]);
+      expect(south.marks.map(({ type }) => type)).toEqual(['rule', 'rule']);
+    });
+
+    it('keeps the axis of an authored domain', () => {
+      const [, south] = panels(figure(pinned([0, 10])));
+      expect(south.axes[own]!.ticks.map(({ value }) => value)).toEqual(
+        expect.arrayContaining([0, 10]),
+      );
+      expect(south.annotations).toHaveLength(1);
+    });
+  });
+
   it('keeps an authored domain in every panel of an independent axis', () => {
     const y = { ...q('v'), ...pinned([0, 50]) };
     const layout = compile(lineAndPoints({ encoding: { x: q('x'), y, row: n('region') } }));
