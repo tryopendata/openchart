@@ -177,6 +177,69 @@ describe('the top x axis band', () => {
   });
 });
 
+describe('the top x axis band under custom styles', () => {
+  const chrome = { title: 'Cities' };
+  const drawn = (extra: object, size = { width: 680, height: 420 }) =>
+    compile(twoMeasures({ chrome, ...extra }), size);
+  /** Baseline-to-axis distance the renderer uses, plus the letters above it. */
+  const labelTop = ({ axes: { x2 }, theme }: ChartLayout) =>
+    x2!.start.y -
+    (x2!.labelPadding ?? theme.spacing.xAxisLabelPadding) -
+    x2!.tickLabelStyle.fontSize;
+  const padded = (labelPadding: number) => ({
+    layer: [
+      { mark: 'point', encoding: { x: SPEED } },
+      { mark: 'point', encoding: { x: { ...PRICE, axis: { title: 'Price ($)', labelPadding } } } },
+    ],
+  });
+
+  it.each([
+    ['the axis', padded(60)],
+    ['the theme', { theme: { spacing: { xAxisLabelPadding: 60 } } }],
+    [
+      "the second layer's theme",
+      {
+        layer: [
+          { mark: 'point', encoding: { x: SPEED } },
+          {
+            mark: 'point',
+            theme: { spacing: { xAxisLabelPadding: 60 } },
+            encoding: { x: PRICE },
+          },
+        ],
+      },
+    ],
+  ])('makes room for label padding set on %s, with and without a title', (_name, extra) => {
+    const plain = drawn({});
+    const tall = drawn(extra);
+    expect(tall.axes.x2!.labelPadding).toBe(60);
+    expect(tall.area.y - plain.area.y).toBeCloseTo(56, 6);
+    expect(tall.axes.x2!.titlePosition!.y).toBeCloseTo(plain.axes.x2!.titlePosition!.y, 6);
+    expect(labelTop(tall)).toBeGreaterThan(tall.axes.x2!.titlePosition!.y);
+    const short = drawn(extra, { width: 680, height: 230 });
+    expect(short.axes.x2!.label).toBeUndefined();
+    expect(labelTop(short)).toBeGreaterThanOrEqual(chromeBottom(short));
+  });
+
+  it('leaves the band alone for padding the default already covers', () => {
+    expect(drawn(padded(0)).area.y).toBe(drawn({}).area.y);
+  });
+
+  it("clears inline y labels drawn in the first layer's larger font", () => {
+    const y = q('score', { axis: { tickPosition: 'inline' } });
+    const layer = (theme?: object) => [
+      { mark: 'line', encoding: { x: SPEED }, ...(theme ? { theme } : {}) },
+      { mark: 'line', encoding: { x: PRICE } },
+    ];
+    const layout = drawn({ encoding: { y }, theme: themed(10), layer: layer(themed(24)) });
+    const { y: left, x2 } = layout.axes;
+    expect(left!.tickLabelStyle.fontSize).toBe(24);
+    const top = Math.min(...left!.ticks.map(({ position }) => position));
+    // Inline labels stand on a baseline 4 px above their gridline.
+    expect(top - 4 - 24).toBeGreaterThanOrEqual(x2!.start.y);
+  });
+});
+
 describe('short figures with a top x axis', () => {
   const figure = (axisTick: number, width: number, height: number, independent = true) =>
     compile(

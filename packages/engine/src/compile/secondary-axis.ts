@@ -19,6 +19,7 @@ import {
 } from '@opendata-ai/openchart-core/internal';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { yTickPositionIsInline } from '../layout/axes';
+import { extraLabelPadding } from '../layout/axes/top-axis';
 import { authoredTitleFootprint, isYAxisHeader } from '../layout/axis-title-plan';
 import type { MeasureFn } from '../layout/plan';
 import { createMeasureFn } from '../layout/plan';
@@ -252,7 +253,9 @@ export function topAxis(
       const rotated = Math.abs(axes.x.tickAngle ?? 0) > 10;
       const reserve = Math.ceil(
         titles !== 'both' && !rotated
-          ? TICK_LABEL_CLEARANCE + TICK_LINE_HEIGHT * axes.x.tickLabelStyle.fontSize
+          ? TICK_LABEL_CLEARANCE +
+              TICK_LINE_HEIGHT * axes.x.tickLabelStyle.fontSize +
+              extraLabelPadding(axes.x)
           : (axes.x.extent ?? 0),
       );
       // The band sits above whatever either layer draws past the top of the plot.
@@ -263,7 +266,8 @@ export function topAxis(
           ...layouts.map((layout) => plotOverhang(layout) - clearance),
           ...[primary, secondary].map(({ encoding, markType }, index) =>
             yTickPositionIsInline(encoding.y, markType)
-              ? layouts[index].theme.fonts.sizes.axisTick + INLINE_Y_TICK_OFFSET
+              ? (layouts[index].axes.y?.tickLabelStyle.fontSize ??
+                  layouts[index].theme.fonts.sizes.axisTick) + INLINE_Y_TICK_OFFSET
               : 0,
           ),
         ),

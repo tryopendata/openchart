@@ -534,9 +534,6 @@ function assembleIndependent(figure: IndependentFigure, side: SecondaryAxis): Ch
     });
   }
 
-  const grown = side.grow?.(layout0, layout1);
-  if (grown) return assembleIndependent(figure, grown);
-
   // Leaf 0's marks and axes take its merged theme. Its compile above used the
   // root theme for chrome, so redraw them in the same plot when the two differ.
   if (layerSpec.theme && leaves[0].theme) {
@@ -561,6 +558,10 @@ function assembleIndependent(figure: IndependentFigure, side: SecondaryAxis): Ch
       ...(layout0.endpointLabels ? { endpointLabels: leafView.endpointLabels } : {}),
     };
   }
+
+  // Checked with both leaves in the themes they are drawn in.
+  const grown = side.grow?.(layout0, layout1);
+  if (grown) return assembleIndependent(figure, grown);
 
   const taggedMarks1 = layout1.marks.map((mark) => ({ ...mark, ...side.tag }) as Mark);
 

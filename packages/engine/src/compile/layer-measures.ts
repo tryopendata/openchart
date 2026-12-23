@@ -34,8 +34,9 @@ function measure(channel: EncodingChannel, transforms?: Transform[]): string {
 }
 
 /**
- * The measures `leaves` draw on one axis. The two ends of an interval, and marks that repeat one
- * of them, are one measure.
+ * The measures `leaves` draw on one axis. An interval isn't counted, nor are marks that repeat one
+ * of its ends: it usually surrounds another layer's value, and nothing in the spec tells that
+ * apart from an unrelated range.
  */
 export function layerMeasures(
   leaves: Pick<ChartSpec, 'encoding' | 'transform'>[],

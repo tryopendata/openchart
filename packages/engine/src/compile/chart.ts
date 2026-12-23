@@ -502,7 +502,13 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
 
   offsetValueLabelAxes(axes, plan.valueLabelPlan);
   if (options.topAxis)
-    placeAroundTopAxis(axes, chartArea, options.topAxis, isYAxisHeader(renderSpec.encoding.y));
+    placeAroundTopAxis(
+      axes,
+      chartArea,
+      options.topAxis,
+      isYAxisHeader(renderSpec.encoding.y),
+      theme.spacing.xAxisLabelPadding,
+    );
   emitValueLabelDiagnostic(plan.valueLabelPlan, options);
 
   // Intentional post-hoc mutation: axes must resolve before we know the x-axis extent.
