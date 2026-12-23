@@ -11,6 +11,7 @@ import { type DataRow, isGeoMapSpec } from "@opendata-ai/openchart-core";
 import { compileGeoMap, compileTileMap, validateSpec } from "@opendata-ai/openchart-engine";
 import { describe, expect, it } from "vitest";
 import chooseAMap from "../../content/docs/maps/choose-a-map.mdx?raw";
+import symbolMapPage from "../../content/docs/maps/symbol-map.mdx?raw";
 import { validateDemo } from "../../lib/demo/validate";
 import type { DemoDef } from "../types";
 import { projectedBoundaries } from "./boundaries";
@@ -329,15 +330,19 @@ describe("other symbol map findings", () => {
   });
 });
 
-const fragments = new Map(
-  Array.from(
-    chooseAMap.matchAll(/\x60{3}json title="([^"]+)"\n([\s\S]*?)\n\x60{3}/g),
-    ([, title, json]) => {
-      if (!title || !json) throw new Error("Each map fragment needs a title and a JSON body.");
-      return [title, JSON.parse(json)];
-    },
-  ),
-);
+function jsonFragments(page: string) {
+  return new Map(
+    Array.from(
+      page.matchAll(/\x60{3}json title="([^"]+)"\n([\s\S]*?)\n\x60{3}/g),
+      ([, title, json]) => {
+        if (!title || !json) throw new Error("Each map fragment needs a title and a JSON body.");
+        return [title, JSON.parse(json)];
+      },
+    ),
+  );
+}
+
+const fragments = jsonFragments(chooseAMap);
 
 function mapFixture({ spec }: DemoDef) {
   if (!isGeoMapSpec(spec)) throw new Error("Expected map geography and rows.");
@@ -460,4 +465,19 @@ describe("the map chooser's printed fragments", () => {
       usStateUnemployment.data,
     );
   });
+});
+
+it("rejects the chart form on the symbol map page and suggests the corrected layer", () => {
+  const page = jsonFragments(symbolMapPage);
+  const { geo } = mapFixture(basicSymbolMap);
+  const data = [{ lon: -100, lat: 40, amplitudeRatio: 3 }];
+  const withLayer = (title: string) => {
+    const { points } = page.get(title);
+    return { type: "map", geo, data: [], encoding: {}, points: { data, ...points } };
+  };
+  const { errors } = validateSpec(withLayer("invalid-nested-points"));
+  expect(errors.map(({ path }) => path)).toEqual(["/points/encoding"]);
+  const paste = errors[0]?.suggestion?.split("set on points: ")[1];
+  expect(JSON.parse(`{${paste}}`)).toEqual(page.get("corrected-points").points);
+  expect(validateSpec(withLayer("corrected-points")).errors).toEqual([]);
 });
