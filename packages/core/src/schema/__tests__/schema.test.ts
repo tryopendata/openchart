@@ -193,6 +193,31 @@ describe('chart.schema.json', () => {
 });
 
 describe('vizspec.schema.json', () => {
+  it('marks race timing as deprecated with a boolean and names the playback option to use', () => {
+    const viz = JSON.parse(readFileSync(join(schemaDir, 'vizspec.schema.json'), 'utf8'));
+    const fields: Record<string, { deprecated?: unknown; description: string }> =
+      viz.definitions.RaceConfig.properties;
+    const deprecated = Object.entries(fields)
+      .filter(([, field]) => 'deprecated' in field)
+      .map(([name, field]) => [
+        name,
+        field.deprecated,
+        field.description.endsWith(` Deprecated. Use \`playback.${name}\`.`),
+      ]);
+    // JSON Schema 2020-12, which LLM tool schemas are checked against, allows only a boolean.
+    expect(deprecated).toEqual(
+      ['duration', 'step', 'gaps', 'holdEnd', 'loop', 'autoplay', 'controls', 'period'].map(
+        (name) => [name, true, true],
+      ),
+    );
+    expect(Object.keys(fields).filter((name) => !('deprecated' in fields[name]))).toEqual([
+      'top',
+      'swap',
+      'rescale',
+      'summary',
+    ]);
+  });
+
   it('accepts a chart spec (mark-discriminated union member)', () => {
     expect(validateViz(minimalSpecForMark('line'))).toBe(true);
   });

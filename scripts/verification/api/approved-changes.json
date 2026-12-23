@@ -533,6 +533,14 @@
       "reason": "Expose the v9 document preflight and its opt-in, reversible repair report."
     },
     {
+      "change": "+ @opendata-ai/openchart-engine value migrateRaceTiming",
+      "reason": "Moves a saved race's timing options from race to playback on a copy."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#RaceConfig afa5c265cf39 -> 4512dc9b374e",
+      "reason": "Marks the race timing options deprecated. They still work. Set the same option in playback instead."
+    },
+    {
       "change": "+ @opendata-ai/openchart-engine value migrateSpecV10",
       "reason": "Repair saved v9 callout offsets once and flag uncertain positions for visual review."
     },

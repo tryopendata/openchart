@@ -6322,7 +6322,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "Playback options for charts and maps with a `time` channel. Fields shared with the race's `race` block have the same names, types and defaults."
+      "description": "Playback options for races, and for charts and maps with a `time` channel. A race accepts every field except `labels` and `trails`."
     },
     "PlaybackPeriodPosition": {
       "type": "string",
@@ -11709,11 +11709,11 @@
         },
         "race": {
           "$ref": "#/definitions/RaceConfig",
-          "description": "Ranking and playback options. Omit to use the race defaults."
+          "description": "Ranking options. Omit to use the race defaults."
         },
         "playback": {
           "$ref": "#/definitions/PlaybackTimingConfig",
-          "description": "Playback timing in the shared form. Setting a field here and in `race` is an error."
+          "description": "Playback timing and controls. Setting a field here and in `race` is an error."
         },
         "chrome": {
           "$ref": "#/definitions/Chrome",
@@ -11756,7 +11756,7 @@
         },
         "animation": {
           "$ref": "#/definitions/AnimationSpec",
-          "description": "Set false to disable autoplay and open on the final frame. Playback otherwise follows `race`."
+          "description": "Set false to disable autoplay and open on the final frame. Playback otherwise follows `playback`."
         }
       },
       "required": [
@@ -12813,11 +12813,13 @@
         },
         "duration": {
           "type": "number",
-          "description": "Total playback duration in milliseconds at 1× speed. Defaults to 700ms per period, clamped to 8000–90000ms. Mutually exclusive with `step`."
+          "description": "Total playback duration in milliseconds at 1× speed. Defaults to 700ms per period, clamped to 8000–90000ms. Mutually exclusive with `step`. Deprecated. Use `playback.duration`.",
+          "deprecated": true
         },
         "step": {
           "type": "number",
-          "description": "Duration per period in milliseconds. Omitted by default and mutually exclusive with `duration`."
+          "description": "Duration per period in milliseconds. Omitted by default and mutually exclusive with `duration`. Deprecated. Use `playback.step`.",
+          "deprecated": true
         },
         "swap": {
           "type": "number",
@@ -12855,15 +12857,18 @@
             "hold",
             "drop"
           ],
-          "description": "Interior gap policy. Defaults to `interpolate`. Use `hold` to carry the previous value or `drop` to leave the value absent."
+          "description": "Interior gap policy. Defaults to `interpolate`. Use `hold` to carry the previous value or `drop` to leave the value absent. Deprecated. Use `playback.gaps`.",
+          "deprecated": true
         },
         "holdEnd": {
           "type": "number",
-          "description": "Time to dwell on the final frame in milliseconds. Defaults to 1500."
+          "description": "Time to dwell on the final frame in milliseconds. Defaults to 1500. Deprecated. Use `playback.holdEnd`.",
+          "deprecated": true
         },
         "loop": {
           "type": "boolean",
-          "description": "Restart after the final hold. Defaults to false."
+          "description": "Restart after the final hold. Defaults to false. Deprecated. Use `playback.loop`.",
+          "deprecated": true
         },
         "autoplay": {
           "anyOf": [
@@ -12875,11 +12880,13 @@
               "type": "boolean"
             }
           ],
-          "description": "Start when 25% visible (`visible`, the default), immediately (`true`), or on demand (`false`). Reduced motion disables autoplay."
+          "description": "Start when 25% visible (`visible`, the default), immediately (`true`), or on demand (`false`). Reduced motion disables autoplay. Deprecated. Use `playback.autoplay`.",
+          "deprecated": true
         },
         "controls": {
           "type": "boolean",
-          "description": "Show play/pause, scrubber, and period readout. Defaults to true."
+          "description": "Show play/pause, scrubber, and period readout. Defaults to true. Deprecated. Use `playback.controls`.",
+          "deprecated": true
         },
         "period": {
           "anyOf": [
@@ -12898,7 +12905,8 @@
               "additionalProperties": false
             }
           ],
-          "description": "Large period label. On by default with automatic placement and the time channel's format. Set false to hide it."
+          "description": "Large period label. On by default with automatic placement and the time channel's format. Set false to hide it. Deprecated. Use `playback.period`.",
+          "deprecated": true
         },
         "summary": {
           "type": [
@@ -12913,7 +12921,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "Ranking and playback options for a race."
+      "description": "Ranking options for a race. Timing goes in the top-level `playback` block; the timing fields here still work."
     },
     "PlaybackTimingConfig": {
       "type": "object",

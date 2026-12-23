@@ -3587,8 +3587,8 @@ export interface BarListEncoding {
 export type PlaybackPeriodPosition = 'auto' | 'center' | 'top-right' | 'bottom-left';
 
 /**
- * Playback options for charts and maps with a `time` channel. Fields shared
- * with the race's `race` block have the same names, types and defaults.
+ * Playback options for races, and for charts and maps with a `time` channel. A race
+ * accepts every field except `labels` and `trails`.
  */
 export interface PlaybackConfig {
   /** Total playback duration in milliseconds at 1× speed. Defaults to 700ms per period, clamped to 8000–90000ms. Mutually exclusive with `step`. */
@@ -3675,29 +3675,53 @@ export interface RaceEncoding {
   label?: RaceFieldEncoding<'nominal'>;
 }
 
-/** Ranking and playback options for a race. */
+/** Ranking options for a race. Timing goes in the top-level `playback` block; the timing fields here still work. */
 export interface RaceConfig {
   /** Number of visible slots. Defaults to 10. */
   top?: number;
-  /** Total playback duration in milliseconds at 1× speed. Defaults to 700ms per period, clamped to 8000–90000ms. Mutually exclusive with `step`. */
+  /**
+   * Total playback duration in milliseconds at 1× speed. Defaults to 700ms per period, clamped to 8000–90000ms. Mutually exclusive with `step`.
+   * @deprecated Use `playback.duration`.
+   */
   duration?: number;
-  /** Duration per period in milliseconds. Omitted by default and mutually exclusive with `duration`. */
+  /**
+   * Duration per period in milliseconds. Omitted by default and mutually exclusive with `duration`.
+   * @deprecated Use `playback.step`.
+   */
   step?: number;
   /** Reorder duration in milliseconds. Defaults to 400. */
   swap?: number;
   /** Value domain policy. Defaults to `frame` for the visible items. Use `fixed` for the full run or `{ min }` for a floor on the frame maximum. */
   rescale?: 'frame' | 'fixed' | { min: number };
-  /** Interior gap policy. Defaults to `interpolate`. Use `hold` to carry the previous value or `drop` to leave the value absent. */
+  /**
+   * Interior gap policy. Defaults to `interpolate`. Use `hold` to carry the previous value or `drop` to leave the value absent.
+   * @deprecated Use `playback.gaps`.
+   */
   gaps?: 'interpolate' | 'hold' | 'drop';
-  /** Time to dwell on the final frame in milliseconds. Defaults to 1500. */
+  /**
+   * Time to dwell on the final frame in milliseconds. Defaults to 1500.
+   * @deprecated Use `playback.holdEnd`.
+   */
   holdEnd?: number;
-  /** Restart after the final hold. Defaults to false. */
+  /**
+   * Restart after the final hold. Defaults to false.
+   * @deprecated Use `playback.loop`.
+   */
   loop?: boolean;
-  /** Start when 25% visible (`visible`, the default), immediately (`true`), or on demand (`false`). Reduced motion disables autoplay. */
+  /**
+   * Start when 25% visible (`visible`, the default), immediately (`true`), or on demand (`false`). Reduced motion disables autoplay.
+   * @deprecated Use `playback.autoplay`.
+   */
   autoplay?: 'visible' | boolean;
-  /** Show play/pause, scrubber, and period readout. Defaults to true. */
+  /**
+   * Show play/pause, scrubber, and period readout. Defaults to true.
+   * @deprecated Use `playback.controls`.
+   */
   controls?: boolean;
-  /** Large period label. On by default with automatic placement and the time channel's format. Set false to hide it. */
+  /**
+   * Large period label. On by default with automatic placement and the time channel's format. Set false to hide it.
+   * @deprecated Use `playback.period`.
+   */
   period?:
     | false
     | {
@@ -3718,9 +3742,9 @@ export interface RaceSpec {
   mark: RaceMarkType | RaceMarkDef;
   /** Maps fields to time, key, value, and optional color and label. */
   encoding: RaceEncoding;
-  /** Ranking and playback options. Omit to use the race defaults. */
+  /** Ranking options. Omit to use the race defaults. */
   race?: RaceConfig;
-  /** Playback timing in the shared form. Setting a field here and in `race` is an error. */
+  /** Playback timing and controls. Setting a field here and in `race` is an error. */
   playback?: PlaybackTimingConfig;
   /** Editorial chrome. Omit to draw without authored title, subtitle, or other chrome text. */
   chrome?: Chrome;
@@ -3738,7 +3762,7 @@ export interface RaceSpec {
   height?: number;
   /** Value label format override. Omit to use the value channel's format or automatic formatting. */
   labels?: Pick<LabelConfig, 'format'>;
-  /** Set false to disable autoplay and open on the final frame. Playback otherwise follows `race`. */
+  /** Set false to disable autoplay and open on the final frame. Playback otherwise follows `playback`. */
   animation?: AnimationSpec;
 }
 
