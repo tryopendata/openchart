@@ -177,9 +177,11 @@ const small: Record<string, Fields> = {
   },
 };
 
+const teams = ['Blue', 'Gold', 'Rose'];
+const codes: Record<string, string> = { Blue: 'b', Gold: 'g', Rose: 'r' };
 const timed = {
   ...single,
-  data: wins,
+  data: wins.map((row) => ({ ...row, code: codes[row.team] })),
   encoding: { x, y, key: { field: 'team' }, time: { field: 'year', type: 'ordinal' } },
   playback: { step: 500 },
 };
@@ -258,9 +260,20 @@ describe('migrateCircleMarks parity', () => {
   });
 
   it.each([
-    ['stems', timed],
-    ['stems colored by value', with_(timed, { color: { field: 'wins', type: 'quantitative' } })],
-  ])('plays the same frames for timed %s', (_name, spec) => {
+    ['stems', timed, teams],
+    [
+      'stems colored by value',
+      with_(timed, { color: { field: 'wins', type: 'quantitative' } }),
+      teams,
+    ],
+    [
+      'stems colored by group',
+      with_(timed, { color: { field: 'league', type: 'nominal' } }),
+      teams,
+    ],
+    ['stems colored by category', with_(timed, { color: byTeam }), teams],
+    ['stems keyed by another field', with_(timed, { key: { field: 'code' } }), ['b', 'g', 'r']],
+  ])('plays the same frames for timed %s', (_name, spec, keys) => {
     const frames = (input: unknown) => {
       const options = { width: 560, height: 360, onWarn: () => {} };
       const run = compileChartPlayback(input as never, options);
@@ -280,8 +293,14 @@ describe('migrateCircleMarks parity', () => {
     };
     const before = frames(spec);
     expect(frames(migrated(spec))).toStrictEqual(before);
-    const { frames: at } = before as { frames: { marks: { key: string; presence: number }[] }[] };
-    expect(at.map(({ marks }) => marks.length)).toEqual([3, 3, 3, 3, 3]);
+    const { frames: at, still } = before as {
+      frames: { marks: { key: string; mark: { key: string } }[] }[];
+      still: { base: { marks: { type: string; key?: string }[] } };
+    };
+    for (const { marks } of at)
+      expect(marks.map(({ key, mark }) => [key, mark.key])).toEqual(keys.map((k) => [k, k]));
+    const dots = still.base.marks.filter(({ type }) => type === 'point');
+    expect(dots.map(({ key }) => key)).toEqual(keys);
     expect(at[0].marks).not.toEqual(at[1].marks);
   });
 });

@@ -2426,7 +2426,7 @@ In Vega-Lite, `circle` is a filled dot without a stem. In OpenChart that drawing
 
 `lollipop` and `circle` differ in two defaults. A lollipop draws the x axis line and hides a legend that repeats the y categories. A circle does the opposite.
 
-Both accept `encoding.time`. Playback draws their dots without stems. Set `key` to the same field as `y`, and leave out categorical color.
+Both accept `encoding.time`. Playback draws their dots without stems or connecting lines.
 
 ### Migrate circle to lollipop
 

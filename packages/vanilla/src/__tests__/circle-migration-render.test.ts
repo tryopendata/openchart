@@ -7,10 +7,10 @@ import { createChart } from '../mount';
 import { renderStaticSVG } from '../static';
 
 const wins = [
-  { team: 'Blue', wins: 8, year: 2020 },
-  { team: 'Gold', wins: 5, year: 2020 },
-  { team: 'Blue', wins: 2, year: 2021 },
-  { team: 'Gold', wins: 9, year: 2021 },
+  { team: 'Blue', code: 'b', league: 'East', wins: 8, year: 2020 },
+  { team: 'Gold', code: 'g', league: 'West', wins: 5, year: 2020 },
+  { team: 'Blue', code: 'b', league: 'East', wins: 2, year: 2021 },
+  { team: 'Gold', code: 'g', league: 'West', wins: 9, year: 2021 },
 ];
 const stems = {
   mark: 'circle',
@@ -22,7 +22,7 @@ const stems = {
   },
   chrome: { title: 'Wins' },
 };
-const { color: _color, ...positions } = stems.encoding;
+const { color: byTeam, ...positions } = stems.encoding;
 const timed = {
   ...stems,
   data: wins,
@@ -42,6 +42,9 @@ function mount(spec: unknown) {
   cleanup.push(() => chart.destroy());
   return { chart, container };
 }
+
+const parseSvg = (markup: unknown) =>
+  new DOMParser().parseFromString(String(markup), 'image/svg+xml');
 
 /** Markup with the mark's own name, and the ids that count up per mount, put on common terms. */
 const neutral = (markup: string) =>
@@ -74,6 +77,62 @@ describe('a chart migrated from circle to lollipop', () => {
     });
     expect(views[0].dots.map(([key]) => key).sort()).toEqual(['Blue', 'Gold']);
     expect(views[1]).toEqual(views[0]);
+  });
+
+  it.each([
+    ['its key', {}, ['Blue', 'Gold']],
+    ['a group', { color: { field: 'league', type: 'nominal' } }, ['Blue', 'Gold']],
+    ['its category', { color: byTeam }, ['Blue', 'Gold']],
+    ['another key field', { key: { field: 'code' } }, ['b', 'g']],
+  ])('moves the mounted and exported dots over time when identified by %s', (_name, added, keys) => {
+    const spec = { ...timed, mark: 'lollipop', encoding: { ...timed.encoding, ...added } };
+    const { chart, container } = mount(spec);
+    const xs = (root: ParentNode) =>
+      keys.map((key) =>
+        Number(root.querySelector(`circle.oc-mark-point[data-key="${key}"]`)?.getAttribute('cx')),
+      );
+    const [start, middle, end] = [0, 0.5, 1].map((t) => {
+      chart.playback?.seek(t);
+      const file = renderStaticSVG(spec as ChartInput, { width: 640, height: 420, t });
+      return {
+        mounted: xs(container),
+        exported: xs(parseSvg(chart.export('svg'))),
+        file: xs(parseSvg(file)),
+      };
+    });
+    for (const view of ['mounted', 'exported', 'file'] as const) {
+      // Exports round coordinates. Blue falls from 8 to 2 wins and Gold rises from 5 to 9.
+      expect(start[view][0]).toBeGreaterThan(start[view][1]);
+      expect(end[view][0]).toBeLessThan(end[view][1]);
+      const fall = start[view][0] - end[view][0];
+      expect(end[view][1] - start[view][1]).toBeCloseTo((fall * 4) / 6, 2);
+      keys.forEach((_key, index) => {
+        expect(middle[view][index]).toBeCloseTo((start[view][index] + end[view][index]) / 2, 2);
+      });
+    }
+  });
+
+  it('keeps a group hidden from the legend while a timed lollipop plays', () => {
+    const color = { field: 'league', type: 'nominal' };
+    const { chart, container } = mount({
+      ...timed,
+      mark: 'lollipop',
+      encoding: { ...timed.encoding, color },
+    });
+    container
+      .querySelector('[data-legend-label="West"]')
+      ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    chart.playback?.seek(0.5);
+    const shown = [...container.querySelectorAll<SVGElement>('circle.oc-mark-point')].map((dot) => [
+      dot.getAttribute('data-key'),
+      dot.style.display,
+    ]);
+    expect(shown).toEqual([
+      ['Blue', ''],
+      ['Gold', 'none'],
+    ]);
+    const exported = [...parseSvg(chart.export('svg')).querySelectorAll('circle.oc-mark-point')];
+    expect(exported.map((dot) => dot.getAttribute('data-key'))).toEqual(['Blue']);
   });
 
   it('keeps its keyed dots when a mounted circle updates to the migrated spec', () => {
