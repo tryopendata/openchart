@@ -17,7 +17,7 @@ export {
   wireEndpointLabelHover,
   wireMirrorHalfLabelHover,
 } from './hover-emphasis';
-export { invertScale } from './invert';
+export { annotationXInvert, invertScale } from './invert';
 export { wireKeyboardNav } from './keyboard-nav';
 export { wireLegendInteraction } from './legend-interaction';
 export {

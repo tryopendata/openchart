@@ -186,7 +186,7 @@ describe('shared positions', () => {
 
 describe('layer resolution', () => {
   it.each([
-    [{ scale: { x: 'independent' } }, 'scale/x'],
+    [{ scale: { x: 'independent', y: 'independent' } }, 'scale/x'],
     [{ scale: { color: 'independent' } }, 'scale/color'],
     [{ scale: { size: 'independent' } }, 'scale/size'],
     [{ legend: { color: 'independent' } }, 'legend/color'],

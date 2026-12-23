@@ -30,6 +30,7 @@ const stories = [
   { name: 'v9-curves', slug: 'features--annotation-curves' },
 
   { name: 'overlaid-bars', slug: 'bar--overlaid-bars' },
+  { name: 'independent-x', slug: 'layers--independent-x' },
 
   { name: 'mr-long-title', slug: 'testing--mobile-regression--long-title-mobile' },
   { name: 'mr-grouped-columns-labels-all', slug: 'testing--mobile-regression--grouped-columns-labels-all' },

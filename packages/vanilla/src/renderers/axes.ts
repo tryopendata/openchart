@@ -7,7 +7,7 @@ import type { AxisLayout, ChartLayout } from '@opendata-ai/openchart-core';
 import { axisTitleOffset, estimateTextWidth } from '@opendata-ai/openchart-core';
 import { TICK_LABEL_OFFSET } from '@opendata-ai/openchart-core/internal';
 import { serializeKeyValue } from '@opendata-ai/openchart-engine';
-import { applyAxisTickLabel } from './axis-label-geometry';
+import { type AxisSlot, applyAxisTickLabel } from './axis-label-geometry';
 import { applyTextStyle, createSVGElement, setAttrs } from './svg-dom';
 
 function appendCompoundLabel(
@@ -33,7 +33,7 @@ function appendCompoundLabel(
 function renderAxis(
   parent: SVGElement,
   axis: AxisLayout,
-  orientation: 'x' | 'y',
+  orientation: AxisSlot,
   layout: ChartLayout,
   opts?: { skipGridlines?: boolean },
   ctx: RenderContext = createRenderContext(),
@@ -49,9 +49,9 @@ function renderAxis(
 
   const { area } = layout;
 
-  // Only draw axis line for x-axis (bottom baseline), unless explicitly disabled.
+  // Only draw axis lines for the x axes, unless explicitly disabled.
   // Horizontal gridlines already guide y-values, so the vertical y-axis line is redundant.
-  if (orientation === 'x' && axis.domainLine !== false) {
+  if (orientation !== 'y' && axis.domainLine !== false) {
     const line = createSVGElement('line', ctx.factory);
     line.setAttribute('class', 'oc-axis-line');
     setAttrs(line, {
@@ -73,7 +73,7 @@ function renderAxis(
     // Stable key for data-update transitions
     const tickKey = serializeKeyValue(tick.value);
 
-    if (orientation === 'x') {
+    if (orientation !== 'y') {
       // Label (no tick marks -- gridlines provide sufficient reference)
       const label = createSVGElement('text', ctx.factory);
 
@@ -256,7 +256,7 @@ function renderAxis(
           axisLabel.appendChild(span);
         }
       }
-    } else if (orientation === 'x') {
+    } else if (orientation !== 'y') {
       const tickFontSize = axis.tickLabelStyle.fontSize;
       const tickBand = Math.max(26, 4 + tickFontSize + Math.max(11, Math.ceil(tickFontSize * 0.7)));
       let titleY = axis.start.y + tickBand + 9;
@@ -341,6 +341,9 @@ export function renderAxes(
 ): void {
   if (layout.axes.x) {
     renderAxis(parent, layout.axes.x, 'x', layout, opts, ctx);
+  }
+  if (layout.axes.x2) {
+    renderAxis(parent, layout.axes.x2, 'x2', layout, opts, ctx);
   }
   if (layout.axes.y) {
     renderAxis(parent, layout.axes.y, 'y', layout, opts, ctx);

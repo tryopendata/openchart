@@ -16,6 +16,7 @@ export { countryIndicators } from './country-indicators';
 export { countyPopulation } from './county-population';
 export { countyPresidentialMargin2024 } from './county-presidential-margin-2024';
 export { departmentBudgets } from './department-budgets';
+export { eggPricesMonthly } from './egg-prices-monthly';
 export { eiaPowerPlants } from './eia-power-plants';
 export { electionMargins } from './election-margins';
 export { electricityMix } from './electricity-mix';

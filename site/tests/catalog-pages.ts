@@ -24,7 +24,7 @@ export const catalogPages = {
   flow: ["sankey", "graph"],
   maps: ["choropleth", "symbol-map", "flow-map", "tile-map", "geographic-labels", "time-lapse"],
   tables: ["data-table", "column-types", "row-inspection"],
-  composition: ["layers", "facets", "dashboard-tiles"],
+  composition: ["layers", "two-axes", "facets", "dashboard-tiles"],
 } as const satisfies Record<string, readonly string[]>;
 
 /** Every catalog page id, "<section>/<slug>". */

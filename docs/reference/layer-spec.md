@@ -34,7 +34,7 @@ Use `compileChart(input, options)` or `compileLayer(input, options)` to draw eve
 | `responsive`   | `boolean \| ResponsiveConfig` | `undefined` | Same as `ChartSpec.responsive`. When omitted, the first leaf's value applies.                 |
 | `theme`        | `ThemeConfig`                | `undefined` | Theme overrides.                                                                              |
 | `watermark`    | `boolean`                    | `true`      | Whether to show the watermark. Defaults to `true`; auto-hides when the container is under 200px tall unless explicitly set. |
-| `resolve`      | `ResolveConfig`              | `undefined` | Shared by default. Only y can be independent. See [Resolution](#resolution).                           |
+| `resolve`      | `ResolveConfig`              | `undefined` | Shared by default. Either y or x can be independent. See [Resolution](#resolution). |
 | `hiddenSeries` | `string[]`                   | `undefined` | Series names to hide from rendering.                                                          |
 | `animation`    | `AnimationSpec`              | on | Animation configuration. On by default; `false` disables it. See [Animation](./animation.md#animation-1). |
 
@@ -46,7 +46,57 @@ Root `labels` likewise controls the composed figure. A parent labels object with
 
 Shared positions use one pixel mapping across the transformed layers. Categories follow the first layer's order, then unseen categories in layer order. An overlay on a bar uses the band center. A shared temporal domain spans the layers. An explicit domain controls the shared scale. Conflicting domains, transforms on the scale or explicit orders fail validation.
 
-OpenChart supports a subset of [Vega-Lite resolution](https://vega.github.io/vega-lite/docs/resolve.html). With exactly two leaf charts sharing compatible x channels, set `resolve: { scale: { y: "independent" } }` at the root for two y axes. An explicit `resolve.axis.y` must agree. Independent x, color, size and legend policies are unsupported.
+OpenChart supports a subset of [Vega-Lite resolution](https://vega.github.io/vega-lite/docs/resolve.html). Either y or x can be independent, never both, and the layer must flatten to exactly two leaf charts. Set it at the root. An explicit `resolve.axis` for the same channel must agree. Independent color, size and legend policies are unsupported.
+
+`resolve: { scale: { y: "independent" } }` draws two y axes over one compatible x. The first leaf uses the left axis and the second the right.
+
+#### Independent x
+
+`resolve: { scale: { x: "independent" } }` draws two x axes over one compatible y. The first leaf uses the bottom axis and the second the top. Each leaf keeps its own x type, domain, `sort`, `nice`, `reverse` and breakpoint overrides, and equal y values land on the same height.
+
+```ts
+const spec = {
+  data: readings, // rows of { depth, temperature, salinity }
+  resolve: { scale: { x: 'independent' } },
+  encoding: { y: { field: 'depth', type: 'quantitative', scale: { reverse: true } } },
+  layer: [
+    {
+      mark: { type: 'point', fill: '#c2410c' },
+      encoding: {
+        x: {
+          field: 'temperature',
+          type: 'quantitative',
+          axis: { title: 'Temperature (°C)', labelColor: '#c2410c' },
+        },
+      },
+    },
+    {
+      mark: { type: 'point', fill: '#0e7490' },
+      encoding: {
+        x: {
+          field: 'salinity',
+          type: 'quantitative',
+          axis: { title: 'Salinity (PSU)', labelColor: '#0e7490' },
+        },
+      },
+    },
+  ],
+};
+```
+
+Title both axes, and match each `axis.labelColor` to its marks. The top axis draws no gridlines, since they would cross the bottom axis's at unrelated values. Y tick labels sit in the gutter unless you set `axis.tickPosition`. When neither linear x axis sets a domain or `reverse` and both ranges contain zero, the two zeros line up, unless one range ends at zero, such as −5 to 0 beside 0 to 10.
+
+In a chart too short for both titles, the top axis title is dropped first, then the bottom one. Tooltips still name the fields.
+
+Tooltips, keyboard labels and the reader's table use the x field of the mark's own layer. On two line layers, the crosshair follows the line nearest the pointer and lists that layer's values only, skipping a layer with no point near the pointer's x. The left and right arrow keys move along one layer, and up and down step through that layer's series before moving to the other layer.
+
+These fail validation, with the error at the setting to change:
+
+- `x` and `y` both independent, or a third leaf.
+- `axis.orient: "top"` on the first leaf's x, or `"bottom"` on the second's. Reorder `layer` to swap the axes.
+- Any annotation with an x position. It has no field to say which axis it means. A `refline` or `range` that sets only y values is fine. Because the top axis sits right above the plot, a range is trimmed to the plot, a line outside the y domain isn't drawn, and their labels stay inside.
+
+Use it for one measure over two periods, or two readings taken at the same depths or for the same categories. Where the two sets of marks cross depends on the domains, so it says nothing about the data. If readers would compare the two measures with each other, split them into [panels](#facets) instead: put the measure name in a `column` channel and set `resolve.scale.x` to `"independent"`. The [Two axes page](https://openchart.steamfield.io/docs/composition/two-axes/) shows both.
 
 A quantitative color key covers the visible observations across layers. Size uses a shared scale for marks with the same size mapping. For example, two point layers compare areas on the same scale, even with independent y axes. For each shared color or size setting, the first explicit value in layer order wins. Use the same units across layers.
 
@@ -54,7 +104,7 @@ A quantitative color key covers the visible observations across layers. Size use
 
 Put `facet`, `row` or `column` in the root `encoding` to draw every layer in each panel. Layers can have their own data as long as it carries the facet field. A panel appears for each value found in any layer, and a layer with no rows for a panel draws nothing there. Panels sort by value. With `sort: null` they follow the first layer's data, then values found only in later layers.
 
-`resolve.scale.x` and `resolve.scale.y` set sharing between panels, with the [defaults for each facet channel](encoding.md#faceting). Layers inside a panel always share both scales, so `resolve.scale.y: "independent"` warns when the layers measure different fields. An independent axis is left out of a panel with no values for it. The first layer supplies the axes and annotations.
+`resolve.scale.x` and `resolve.scale.y` set sharing between panels, with the [defaults for each facet channel](encoding.md#faceting). Layers inside a panel always share both scales, so setting either to `"independent"` warns when the layers measure different fields on that axis. An independent axis is left out of a panel with no values for it. The first layer supplies the axes and annotations.
 
 These fail validation, with the error at the setting to change:
 

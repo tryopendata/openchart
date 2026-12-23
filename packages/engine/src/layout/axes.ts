@@ -518,6 +518,18 @@ export interface AxesDataContext {
    * since the category labels sit in the gutter.
    */
   mirrorXTicks?: AxisTick[];
+  /** The x axis is drawn above the plot, so rotated labels run away from the pivot the other way. */
+  xOnTop?: boolean;
+  /** Leave the x axis title out of the drawing. */
+  omitXTitle?: boolean;
+}
+
+/**
+ * The angle whose label extent matches the drawn one. A label rotated above its axis reaches the
+ * opposite way from the same label below it.
+ */
+function xTrailAngle(angle: number | undefined, context?: AxesDataContext): number | undefined {
+  return angle && context?.xOnTop ? -angle : angle;
 }
 
 /**
@@ -656,7 +668,14 @@ export function computeAxes(
         : {}),
     }));
 
-    const tickAngle = fitted?.angle ?? axisConfig?.labelAngle;
+    const fittedAngle = fitted?.angle;
+    // Labels we rotate ourselves run left from the tick on both sides of the plot, into the room
+    // the left gutter keeps for them.
+    const tickAngle =
+      fittedAngle && dataContext?.xOnTop && axisConfig?.labelAngle === undefined
+        ? -fittedAngle
+        : (fittedAngle ?? axisConfig?.labelAngle);
+    const trailAngle = xTrailAngle(tickAngle, dataContext);
     // Thin tick labels to prevent overlap (skip for explicit tick values).
     const hasExplicitValues = !!axisConfig?.values || !!mirrorTicks || steppedTicks !== null;
     let ticks: AxisTick[];
@@ -723,7 +742,7 @@ export function computeAxes(
           ticks,
           boundary,
           totalWidth,
-          tickAngle,
+          trailAngle,
           fontSize,
           fontWeight,
           measureText,
@@ -751,7 +770,7 @@ export function computeAxes(
           ticks,
           boundary,
           totalWidth,
-          tickAngle,
+          trailAngle,
           fontSize,
           fontWeight,
           measureText,
@@ -783,7 +802,7 @@ export function computeAxes(
       });
     }
 
-    const axisTitle = axisConfig?.title;
+    const axisTitle = dataContext?.omitXTitle ? undefined : axisConfig?.title;
     const xLabelColor = axisConfig?.labelColor;
     // X-axis defaults to gutter (no inline mode is sensible for the x axis
     // because tick labels need horizontal room around their x position).
@@ -959,7 +978,7 @@ export function computeAxes(
     result.x.ticks = clampXTickLabels(
       result.x.ticks,
       totalWidth,
-      result.x.tickAngle,
+      xTrailAngle(result.x.tickAngle, dataContext),
       result.x.tickLabelStyle.fontSize,
       result.x.tickLabelStyle.fontWeight,
       measureText,

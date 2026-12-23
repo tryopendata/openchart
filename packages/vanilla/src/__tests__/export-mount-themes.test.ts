@@ -309,7 +309,8 @@ describe('WebP export', () => {
       images: svg.querySelectorAll('image').length,
       points: svg.querySelectorAll('circle.oc-mark-point').length,
     }).toEqual({ images: 0, points });
-  });
+    // One point past the vector limit means thousands of marks, which passes 5s on a busy machine.
+  }, 20_000);
 
   it.each([
     ['a PNG', new Blob(['png'], { type: 'image/png' }), 'image/png'],

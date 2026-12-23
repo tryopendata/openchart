@@ -130,8 +130,8 @@ export function buildElementRef(
 
   if (element.closest('.oc-gridline')) return null;
   const axis = element.closest('[data-axis]')?.getAttribute('data-axis');
-  if (axis === 'x' || axis === 'y' || axis === 'y2')
-    return elementRef.axis(axis, axis === 'y2' ? undefined : `/encoding/${axis}/axis`);
+  if (axis === 'x' || axis === 'y') return elementRef.axis(axis, `/encoding/${axis}/axis`);
+  if (axis === 'x2' || axis === 'y2') return elementRef.axis(axis);
 
   const mark = element.closest('[data-series], [data-mark-id], [data-endpoint-key]');
   if (mark) {
@@ -182,7 +182,9 @@ export function withElementPath(
       return { ...ref, path: '/legend' };
     // A chart spec has no columns, so there is no authored object to point at.
     case 'axis':
-      return ref.axis === 'y2' ? ref : { ...ref, path: `/encoding/${ref.axis}/axis` };
+      return ref.axis === 'y2' || ref.axis === 'x2'
+        ? ref
+        : { ...ref, path: `/encoding/${ref.axis}/axis` };
     case 'column':
       return ref;
   }
@@ -223,10 +225,10 @@ export function getEditableElements(
     refs.push(elementRef.legend('/legend'));
   }
 
-  for (const axis of ['x', 'y', 'y2'] as const) {
+  for (const axis of ['x', 'x2', 'y', 'y2'] as const) {
     if (
       layout.axes[axis] ||
-      (axis !== 'y2' && layout.facet?.panels.some((panel) => panel.axes[axis]))
+      ((axis === 'x' || axis === 'y') && layout.facet?.panels.some((panel) => panel.axes[axis]))
     )
       refs.push(withElementPath(elementRef.axis(axis), spec));
   }

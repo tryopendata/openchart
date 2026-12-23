@@ -437,7 +437,7 @@ export function resolveFigureBudget(
     const sparkPad = options.sparklinePad ?? getSparklinePad(spec);
 
     // Axis space only when user explicitly set encoding.x/y.axis.
-    const xAxisSpace = userExplicit.xAxis ? 26 : 0;
+    const xAxisSpace = userExplicit.xAxis && !options.topAxis?.draws ? 26 : 0;
     const yAxisSpace = userExplicit.yAxis ? 30 : 0;
 
     // Reserve legend space only when user explicitly opted into a legend.
@@ -450,7 +450,7 @@ export function resolveFigureBudget(
       search: 0,
       topLegendBand:
         legend && legendLayout.position === 'top' ? legendLayout.bounds.height + gap : 0,
-      axisGap: 0,
+      axisGap: options.topAxis ? options.topAxis.reserve + options.topAxis.lift : 0,
       bottom: chrome.bottomHeight + sparkPad.bottom + xAxisSpace + noteBand,
     };
     if (legend && legendLayout.position === 'bottom')
@@ -485,7 +485,7 @@ export function resolveFigureBudget(
       margins,
       theme,
       xAxisHeight: xAxisSpace,
-      effectiveAxisGap: 0,
+      effectiveAxisGap: bands.axisGap,
       topPad: padding,
       noteBand,
       reference: { ...frame.reference, top: 0, rows: [], topLane: false },
@@ -534,14 +534,15 @@ export function resolveFigureBudget(
   // outranks optional label lanes.
   const full = frame.place(chrome);
   const preliminary = full.stackArea;
+  // The x axis titles go before the chrome does, so a top axis band counts once both are gone.
+  const uncounted = options.topAxis?.titles === 'none' ? 0 : frame.topAxisBand;
+  const plotHeight = frame.effectiveHeight - preliminary.y - full.bands.bottom + uncounted;
   // The share check uses the raw height budget (not effectiveHeight); it is
   // off when chrome sits outside the budget, where the plot keeps its budget.
   const chromeEatsPlot =
     !outsideBudget(chromeLayout, 'chrome') && chrome.topHeight > height * PLOT_SHARE_MAX;
   if (
-    (preliminary.width < MIN_CHART_WIDTH ||
-      preliminary.height < MIN_CHART_HEIGHT ||
-      chromeEatsPlot) &&
+    (preliminary.width < MIN_CHART_WIDTH || plotHeight < MIN_CHART_HEIGHT || chromeEatsPlot) &&
     chromeMode !== 'hidden'
   ) {
     const fallbackMode = chromeMode === 'full' ? 'compact' : 'hidden';

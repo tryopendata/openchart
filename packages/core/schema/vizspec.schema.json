@@ -6622,7 +6622,8 @@
               "$ref": "#/definitions/ResolveMode"
             }
           },
-          "additionalProperties": false
+          "additionalProperties": false,
+          "description": "In a layer of exactly two charts, `x` or `y` (not both) can be `'independent'`. With `x`, the first chart takes the bottom axis and the second the top. With `y`, they take left and right."
         },
         "axis": {
           "type": "object",

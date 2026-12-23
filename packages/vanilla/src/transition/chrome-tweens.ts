@@ -2,7 +2,11 @@ import type { AxisLayout, AxisTick, ChartLayout, Gridline } from '@opendata-ai/o
 import { serializeKeyValue } from '@opendata-ai/openchart-engine';
 import { interpolateLab } from 'd3-interpolate';
 
-import { applyAxisTickLabel, axisTickLabelAttrs } from '../renderers/axis-label-geometry';
+import {
+  type AxisSlot,
+  applyAxisTickLabel,
+  axisTickLabelAttrs,
+} from '../renderers/axis-label-geometry';
 import type { MarkDomIndex } from './dom-index';
 import { keyAnnotations } from './keys';
 import type { Tween } from './types';
@@ -180,7 +184,7 @@ export function buildAnnotationTweens(
 // ---------------------------------------------------------------------------
 
 /**
- * Build tweens for axis tick labels and gridlines across both x and y axes.
+ * Build tweens for axis tick labels and gridlines on the x axes and the left y axis.
  * Matches ticks by `data-tick-key` (stamped at render time).
  */
 export function buildAxisTweens(
@@ -190,27 +194,17 @@ export function buildAxisTweens(
   tweens: Tween[],
   ghosts: SVGElement[],
 ): void {
-  // Process each axis orientation
-  buildSingleAxisTweens(
-    svg,
-    prevLayout.axes.x,
-    nextLayout.axes.x,
-    'x',
-    nextLayout,
-    tweens,
-    ghosts,
-    prevLayout,
-  );
-  buildSingleAxisTweens(
-    svg,
-    prevLayout.axes.y,
-    nextLayout.axes.y,
-    'y',
-    nextLayout,
-    tweens,
-    ghosts,
-    prevLayout,
-  );
+  for (const slot of ['x', 'x2', 'y'] as const)
+    buildSingleAxisTweens(
+      svg,
+      prevLayout.axes[slot],
+      nextLayout.axes[slot],
+      slot,
+      nextLayout,
+      tweens,
+      ghosts,
+      prevLayout,
+    );
 }
 
 /**
@@ -257,7 +251,7 @@ export function buildSingleAxisTweens(
   svg: SVGSVGElement,
   prevAxis: AxisLayout | undefined,
   nextAxis: AxisLayout | undefined,
-  orientation: 'x' | 'y',
+  slot: AxisSlot,
   layout: ChartLayout,
   tweens: Tween[],
   ghosts: SVGElement[],
@@ -265,7 +259,8 @@ export function buildSingleAxisTweens(
 ): void {
   if (!prevAxis || !nextAxis) return;
 
-  const axisClass = `oc-axis-${orientation}`;
+  const orientation = slot === 'y' ? 'y' : 'x';
+  const axisClass = `oc-axis-${slot}`;
   const axisGroup = svg.querySelector(`.${axisClass}`) as SVGElement | null;
   if (!axisGroup) return;
 
@@ -278,14 +273,14 @@ export function buildSingleAxisTweens(
   for (const tick of prevAxis.ticks) {
     prevTickMap.set(
       serializeKeyValue(tick.value),
-      axisTickLabelAttrs(prevAxis, tick, orientation, prevLayout)[posAttr],
+      axisTickLabelAttrs(prevAxis, tick, slot, prevLayout)[posAttr],
     );
   }
   const nextTickMap = new Map<string, number>();
   for (const tick of nextAxis.ticks) {
     nextTickMap.set(
       serializeKeyValue(tick.value),
-      axisTickLabelAttrs(nextAxis, tick, orientation, layout)[posAttr],
+      axisTickLabelAttrs(nextAxis, tick, slot, layout)[posAttr],
     );
   }
 
@@ -354,7 +349,7 @@ export function buildSingleAxisTweens(
     if (!prevTick) continue;
 
     const ghost = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-    applyAxisTickLabel(ghost, prevAxis, prevTick, orientation, prevLayout);
+    applyAxisTickLabel(ghost, prevAxis, prevTick, slot, prevLayout);
     ghost.classList.add('oc-ghost');
     ghost.setAttribute('aria-hidden', 'true');
     ghost.setAttribute('pointer-events', 'none');

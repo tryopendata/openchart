@@ -26,6 +26,20 @@ export interface FrozenBudget {
   noteReserve?: number;
 }
 
+/** The top x axis both leaves reserve and the second one draws. */
+export interface TopAxisBand {
+  /** Height of the tick labels and title. */
+  reserve: number;
+  /** Gap between the plot and the axis, for labels drawn above the top of the plot. */
+  lift: number;
+  /** Height of the bottom axis, which both leaves leave below the plot. */
+  bottom: number;
+  /** The x axis titles still drawn. A short figure drops the top one, then the bottom one. */
+  titles: 'both' | 'bottom' | 'none';
+  /** This leaf's x axis is the one on top. */
+  draws: boolean;
+}
+
 /** Out-parameters a leaf compile reports back to its layer assembly. */
 export interface LeafContext {
   /** The leaf's resolved figure budget (reference lanes, note band, plot). */
@@ -70,6 +84,8 @@ export interface InternalCompileOptions extends CompileOptions {
   facetLayer?: FacetLayer;
   /** Right-margin reserve for a dual-axis secondary y-axis. */
   rightAxisReserve?: number;
+  /** The band above the plot for the second x axis of a figure with independent x. */
+  topAxis?: TopAxisBand;
   /** Share the measured title band between independent y-axis headers. */
   axisHeaderWidthFraction?: number;
   /** Use the assembly's plot and note band instead of resolving a budget. */

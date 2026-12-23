@@ -3,7 +3,7 @@ import type {
   ChartLayout,
   ScaleInvert,
 } from '@opendata-ai/openchart-core';
-import { invertScale } from './invert';
+import { annotationXInvert, invertScale } from './invert';
 import type { PlacementPoint } from './placement-preview';
 
 /** Spoken instructions shared by the surface and placement live region. */
@@ -57,7 +57,8 @@ export function wirePlacementKeyboard(
   state: PlacementKeyboardState,
 ): () => void {
   let point: PlacementPoint | undefined;
-  const { area, xInvert, yInvert } = state.layout;
+  const { area, yInvert } = state.layout;
+  const xInvert = annotationXInvert(state.layout);
   const keydown = (event: KeyboardEvent) => {
     if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Enter', 'Escape'].includes(event.key))
       return;
@@ -86,7 +87,8 @@ export function wirePlacementKeyboard(
       point.y = Math.max(area.y, Math.min(area.y + area.height, point.y));
     }
     state.move({ ...point });
-    state.live.textContent = `x ${spoken(xInvert, point.x)}, y ${spoken(yInvert, point.y)}`;
+    const y = `y ${spoken(yInvert, point.y)}`;
+    state.live.textContent = state.layout.independentX ? y : `x ${spoken(xInvert, point.x)}, ${y}`;
   };
   surface.addEventListener('keydown', keydown);
   return () => surface.removeEventListener('keydown', keydown);

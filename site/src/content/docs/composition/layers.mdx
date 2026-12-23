@@ -27,6 +27,8 @@ A `point` layer draws every state and a `text` layer labels only five of them. T
 
 `resolve: { scale: { y: "independent" } }` at the root gives exactly two layers their own y axes, so series in different units can share one x axis. Color each axis to match its series with `axis.labelColor`. Here net revenue is in dollars and enrollment is a headcount, and a `condition` on the bar color turns the deficit years red.
 
+Two layers can have separate x axes instead. [Two axes](/docs/composition/two-axes/) covers both, and when separate panels are clearer.
+
 <Demo id="composition/layer-dual-axis" />
 
 ## Fields that matter
@@ -34,7 +36,8 @@ A `point` layer draws every state and a `text` layer labels only five of them. T
 | Field | What it does |
 | --- | --- |
 | `layer` | An array of chart specs drawn on one plot, each with its own `mark`, and its own `data` and `encoding` unless shared at the top level. |
-| `resolve.scale.y` | `"independent"` gives two layers separate y scales and axes. They must share x. |
+| `resolve.scale.y` | `"independent"` gives two layers separate y scales and axes. They must share x. With `facet`, `row` or `column` it separates the panels instead. |
+| `resolve.scale.x` | `"independent"` gives two layers separate x scales and axes. They must share y. With `facet`, `row` or `column` it separates the panels instead. |
 | `encoding.y.scale.domain` | Pins the shared axis domain, for example to add headroom for labels. |
 | `mark: { type: "rule" }` | A reference line drawn from data, colored by the color scale. |
 | `mark: { type: "text", dy }` | Labels from the `text` channel, offset in pixels by `dy`. |

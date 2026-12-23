@@ -83,8 +83,8 @@ export type ElementRef =
     }
   | {
       type: 'axis';
-      axis: 'x' | 'y' | 'y2';
-      /** `/encoding/x/axis` or `/encoding/y/axis`; absent for y2 */
+      axis: 'x' | 'y' | 'y2' | 'x2';
+      /** `/encoding/x/axis` or `/encoding/y/axis`; absent for y2 and x2 */
       path?: string;
     }
   | {
@@ -128,7 +128,7 @@ export const elementRef = {
     index,
     ...(path !== undefined ? { path } : {}),
   }),
-  axis: (axis: 'x' | 'y' | 'y2', path?: string): ElementRef => ({
+  axis: (axis: 'x' | 'y' | 'y2' | 'x2', path?: string): ElementRef => ({
     type: 'axis',
     axis,
     ...(path !== undefined ? { path } : {}),

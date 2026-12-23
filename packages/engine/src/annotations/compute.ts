@@ -44,6 +44,7 @@ import {
   subtitleFontSize,
   TARGET_LABEL_REACH,
 } from './constants';
+import { bandAbovePlot, clipToPlot, keepLabelInPlot } from './contain-plot';
 import { type AnnotationMeasureTextFn, stopAtTargetLabel } from './geometry';
 import type { SeriesPath } from './mark-context';
 import { annotationBlockBounds, moveAnnotationBy, moveAnnotationTo } from './move';
@@ -168,8 +169,15 @@ function fitVerticalCallout(
  */
 export function computeAnnotations(
   spec: NormalizedChartSpec,
-  ctx: AnnotationContext & { authoredColors?: ThemeConfig['colors'] },
+  input: AnnotationContext & {
+    authoredColors?: ThemeConfig['colors'];
+    /** A top x axis fills the space above the plot, so lines, ranges and labels stay inside it. */
+    containInPlot?: boolean;
+  },
 ): ResolvedAnnotation[] {
+  const ctx = input.containInPlot
+    ? { ...input, obstacles: [...input.obstacles, bandAbovePlot(input.chartArea, input.svg.width)] }
+    : input;
   const isCompact = ctx.strategy.annotationPosition === 'tooltip-only' && !ctx.autoThin;
 
   const svgRect: Rect = { x: 0, y: 0, width: ctx.svg.width, height: ctx.svg.height };
@@ -270,6 +278,7 @@ export function computeAnnotations(
         break;
     }
 
+    if (resolved && ctx.containInPlot) resolved = clipToPlot(resolved, ctx.chartArea, ctx.measure);
     if (resolved) {
       // Range labels are fixed obstacles too; their bands are not. Record the
       // measured text block before automatic callouts choose a placement.
@@ -316,7 +325,14 @@ export function computeAnnotations(
             ),
           ],
         );
-      if (annotation.type === 'refline' && !annotation.labelPlacement && ctx.obstacles.length > 0) {
+      const offset = annotation.type === 'refline' ? annotation.labelOffset : undefined;
+      if (ctx.containInPlot && offset) {
+        keepLabelInPlot(resolved, ctx.chartArea, ctx.measure, offset.dy);
+      } else if (
+        annotation.type === 'refline' &&
+        !annotation.labelPlacement &&
+        ctx.obstacles.length > 0
+      ) {
         nudgeRefLineLabel(resolved, annotation, ctx.obstacles, ctx.chartArea, ctx.measure);
       }
       annotations.push(resolved);
@@ -472,6 +488,20 @@ export function computeAnnotations(
   // Clamp labels that overflow the SVG boundary back inside
   if (ctx.svg.width > 0 && ctx.svg.height > 0) {
     clampAnnotationsToBounds(annotations, ctx.svg.width, ctx.svg.height, ctx.measure, ctx.topBound);
+  }
+
+  if (ctx.containInPlot) {
+    for (const annotation of annotations) keepLabelInPlot(annotation, ctx.chartArea, ctx.measure);
+    // Labels kept inside can now meet those of ranges, whichever was authored first.
+    for (const line of annotations) {
+      const source = spec.annotations[line.specIndex!];
+      if (source.type !== 'refline' || source.labelOffset || source.labelPlacement === 'outside')
+        continue;
+      const others = annotations.flatMap((other) =>
+        other.bounds && other !== line ? [{ ...other.bounds, kind: 'annotation' as const }] : [],
+      );
+      nudgeRefLineLabel(line, source, [...ctx.obstacles, ...others], ctx.chartArea, ctx.measure);
+    }
   }
 
   // Sort by zIndex (lower first, undefined treated as 0)

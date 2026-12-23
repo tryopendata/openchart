@@ -74,8 +74,11 @@ export function sharedDomain(positions: LeafScale[]): ScaleConfig['domain'] {
   return applyDomainEnds([min, max], ends);
 }
 
-/** Keep independent y extents separate while aligning unfixed linear baselines. */
-export function independentYDomains(positions: LeafScale[]) {
+/**
+ * Keep independent extents separate while aligning unfixed linear baselines. A y axis reaches to
+ * zero first. An x axis aligns only when both fitted domains already contain zero.
+ */
+export function independentDomains(positions: LeafScale[], axis: Axis) {
   if (
     positions.length !== 2 ||
     positions.some(
@@ -93,7 +96,7 @@ export function independentYDomains(positions: LeafScale[]) {
     return;
   const extents = positions.map(({ resolved, config }) => {
     let [min, max] = resolved.scale.domain().map(Number);
-    if (config?.zero !== false) {
+    if (axis === 'y' && config?.zero !== false) {
       min = Math.min(min, 0);
       max = Math.max(max, 0);
     }

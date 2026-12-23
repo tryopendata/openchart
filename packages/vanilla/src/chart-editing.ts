@@ -21,6 +21,7 @@ import type {
 import { applyEditTransaction, cssTokenDefault } from '@opendata-ai/openchart-core';
 import { activeAnnotationSource } from '@opendata-ai/openchart-core/internal';
 import {
+  annotationXInvert,
   buildElementRef,
   findElementByRef,
   getEditableElements,
@@ -64,7 +65,7 @@ function selectionLabel(ref: ElementRef, spec: ChartInput | LayerInput, width: n
     case 'legend-entry':
       return `Legend entry: ${ref.series}`;
     case 'axis':
-      return { x: 'X axis', y: 'Y axis', y2: 'Right Y axis' }[ref.axis];
+      return { x: 'X axis', x2: 'Top X axis', y: 'Y axis', y2: 'Right Y axis' }[ref.axis];
     case 'column':
       return ref.key;
   }
@@ -421,7 +422,8 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
 
       // Double-click on empty canvas: create a new annotation
       const layout = ctx.layout();
-      if (!ref && layout?.xInvert && layout?.yInvert) {
+      const xInvert = layout && annotationXInvert(layout);
+      if (!ref && xInvert && layout.yInvert) {
         const svgEl = svg as SVGSVGElement;
         const viewBox = svgEl.viewBox?.baseVal;
         const svgRect = svgEl.getBoundingClientRect();
@@ -436,7 +438,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
         if (svgX < area.x || svgX > area.x + area.width) return;
         if (svgY < area.y || svgY > area.y + area.height) return;
 
-        const dataX = invertScale(layout.xInvert, svgX);
+        const dataX = invertScale(xInvert, svgX);
         const dataY = invertScale(layout.yInvert, svgY);
 
         isTextEditingActive = true;

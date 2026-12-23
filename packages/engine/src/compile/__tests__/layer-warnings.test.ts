@@ -46,6 +46,38 @@ describe('annotations on layers that cannot draw them', () => {
   });
 });
 
+describe('independent x between panels whose layers measure different things', () => {
+  const data = ROWS.map((row) => ({ ...row, target: row.x * 10 }));
+  const panels = (second: object, extra: object = {}) =>
+    lineAndPoints({
+      data,
+      encoding: { y: q('v'), facet: n('region') },
+      layer: [
+        { mark: 'point', encoding: { x: q('x') } },
+        { mark: 'rule', encoding: { x: second } },
+      ],
+      resolve: { scale: { x: 'independent' } },
+      ...extra,
+    });
+
+  it('names both measures and still draws both layers in every panel', () => {
+    const spec = panels(q('target'));
+    expect(warnings(spec)).toEqual([
+      '[openchart] /resolve/scale/x: "independent" applies between panels in a faceted layer. Inside each panel "x" and "target" share one x scale, so a much smaller measure can bunch up. Facet each measure in its own chart to give it a scale.',
+    ]);
+    const { facet, independentX } = compileLayer(spec, { ...SIZE, onWarn: () => {} });
+    expect(independentX).toBeUndefined();
+    expect(facet!.panels.length).toBeGreaterThan(1);
+    for (const { marks } of facet!.panels)
+      expect(new Set(marks.map(({ type }) => type))).toEqual(new Set(['point', 'rule']));
+  });
+
+  it('stays quiet when the layers share a measure or the panels share a scale', () => {
+    expect(warnings(panels(q('x')))).toEqual([]);
+    expect(warnings(panels(q('target'), { resolve: undefined }))).toEqual([]);
+  });
+});
+
 describe('independent y between panels whose layers measure different things', () => {
   const data = ROWS.map((row) => ({ ...row, share: row.v / 100, lo: row.v - 1, hi: row.v + 1 }));
   const figure = (layer: object[], extra: object = {}) =>

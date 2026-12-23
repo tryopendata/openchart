@@ -269,6 +269,8 @@ export interface FigureFrame {
   spacing: FrameSpacing;
   /** Height the plot-area math derives from (grows past the authored height outside the budget). */
   effectiveHeight: number;
+  /** Height a top x axis takes from the axis gap. */
+  topAxisBand: number;
   reference: ReferenceReserve;
   /** Top reference-lane rows, packed against the final plot x-range. */
   lane: ReturnType<typeof referenceLaneFor>;
@@ -334,6 +336,12 @@ export function createFrame(
   // legend is reserved inside chrome.bottomHeight.
   const topLegendBand = hasTopLegend ? TOP_LEGEND_GAP_ABOVE + legend.height + legendGap(width) : 0;
 
+  // Marks can reach higher than the room this leaf already keeps over its plot.
+  const headroom = inlineTickOverhang + (measures.valueLabelPlan?.reserveTop ?? 0);
+  const topAxisBand = options.topAxis
+    ? options.topAxis.reserve + Math.max(0, options.topAxis.lift - headroom)
+    : 0;
+
   /**
    * The vertical bands for a chrome block (see VerticalBands for the order).
    * The axis gap sits after the legend so the subtitle-to-legend gap stays
@@ -341,7 +349,9 @@ export function createFrame(
    */
   const bandsFor = (block: ResolvedChrome): VerticalBands => {
     // Radial charts have no axes: the axis margin only separates real chrome.
-    const topAxisGap = isRadial && block.topHeight === 0 ? 0 : axisMargin + inlineTickOverhang;
+    const tight = options.topAxis && options.topAxis.titles !== 'both';
+    const margin = tight ? 0 : axisMargin;
+    const topAxisGap = isRadial && block.topHeight === 0 ? 0 : margin + inlineTickOverhang;
     return {
       topPad,
       chromeTop: block.topHeight,
@@ -351,11 +361,16 @@ export function createFrame(
       axisGap:
         (hasTopLegend ? inlineTickOverhang : topAxisGap) +
         (measures.valueLabelPlan?.reserveTop ?? 0) +
-        (measures.axisTitleHeader?.height ?? 0),
+        (measures.axisTitleHeader?.height ?? 0) +
+        topAxisBand,
       // Additive: the note list stacks above the source/byline/footer row that
       // bottomHeight already covers, rather than replacing it.
       bottom:
-        bottomMargin(block.bottomHeight, padding, measures.xAxisExtent) +
+        bottomMargin(
+          block.bottomHeight,
+          padding,
+          options.topAxis?.draws ? options.topAxis.bottom : measures.xAxisExtent,
+        ) +
         noteBand +
         (measures.valueLabelPlan?.reserveBottom ?? 0),
     };
@@ -436,5 +451,5 @@ export function createFrame(
     };
   };
 
-  return { spacing, effectiveHeight, reference, lane, place };
+  return { spacing, effectiveHeight, topAxisBand, reference, lane, place };
 }
