@@ -17,6 +17,7 @@
 | Docs playground links | `site/src/components/demo/Link.tsx` renders links. `site/src/lib/demo/playground-link.ts` supplies demo file URLs and editable example fragments for `site/src/lib/prose-markdown.ts`. |
 | Renderer imports | `packages/core/src/internal.ts` exports measured spacing constants. `packages/engine/src/internal.ts` exports connector and flow geometry. Use named imports through the corresponding package's `/internal` entry. |
 | v10 document migration | `packages/engine/src/migration/v9.ts` preflights structure with `migrateSpecV9` and `v9-repairs.ts`. `migration/v10.ts` exports `migrateSpecV10` for a one-time offset repair on original v9 charts, layers, overrides and sequence companions. Both use `document.ts` and return `MigrationResult`. Optional `notices` flag uncertain widths without invalidating the document. |
+| Race timing migration | `packages/engine/src/migration/race-timing.ts` → `migrateRaceTiming()` moves race timing to `playback` and leaves conflicts with a notice. Schema deprecation flags: `scripts/schema/deprecations.mjs`. |
 | Installed framework apps and WebGL | `bun run test:packed-browser` runs `scripts/verification/consumers/browser.mjs`. It bundles React, Vue, Svelte and the optional 3D entry from the release tarballs in an isolated consumer. |
 | v10 import migration | `scripts/audit-v10-imports.mjs` and [publisher migration guide](./migrating-v10.md). |
 | Published names and signatures | `scripts/verification/api/cli.mjs check` compares built entry points with the v9 inventory plus reviewed `approved-changes.json`. |
@@ -308,6 +309,7 @@
 | Schema/artifact tests | `packages/core/src/schema/__tests__/{schema,generated-artifacts}.test.ts` (ajv-validates all 19 marks, rejects hallucinated fields, asserts artifacts cover every mark). |
 | "Did you mean" repair hints | levenshtein `editDistance`/`nearestColumn`/`didYouMean` in `packages/engine/src/compiler/validation/helpers.ts` (wired into DATA_FIELD_MISSING suggestions). Test: `validate-did-you-mean.test.ts`. |
 | Table column name repairs (`field`/`title` to `key`/`label`) | `packages/engine/src/compiler/validation/table-columns.ts` |
+| Misplaced map overlay channels (`points.encoding`, coordinates in `encoding`) | `packages/engine/src/compiler/validation/geo-map-overlay-channels.ts` → `findMisplacedOverlayChannels()`; `geo-map-encoding-coordinates.ts`, `geo-map-channel-conflict.ts` |
 | Undefined sample statistics (null below two values) | `packages/engine/src/transforms/sample-statistics.ts` tracks which columns can hold one through later transforms and conditions |
 | `timeUnit` option checks (transforms and channels) | `packages/engine/src/compiler/validation/time-unit.ts` |
 | LLM spec-generation eval (manual, per-release) | `scripts/llm-eval/` (`fixtures.json`, `run.mjs`, `README.md`). Hits the Anthropic API; not in CI; `@anthropic-ai/sdk` is not a monorepo dep (dynamic import). |

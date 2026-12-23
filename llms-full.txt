@@ -373,8 +373,8 @@ A race plays a ranked leaderboard over a sequence of periods. Supply one row per
   mark: "bar" | "line" | "table" | RaceMarkDef,
   data: Array<Record<string, unknown>>,
   encoding: { time, key, value, color?, label? },
-  race?: { top?, swap?, rescale?, gaps?, period?, summary? },
-  playback?: { duration?, step?, holdEnd?, loop?, autoplay?, controls? },
+  race?: { top?, swap?, rescale?, summary? },
+  playback?: { duration?, step?, gaps?, holdEnd?, loop?, autoplay?, controls?, period? },
   chrome?, theme?, a11y?, watermark?, width?, height?, labels?, animation?,
 }
 ```
@@ -382,10 +382,10 @@ A race plays a ranked leaderboard over a sequence of periods. Supply one row per
 - Required encodings are `time` (period field), `key` (stable series identity), and `value` (numeric ranking field). Quantitative and temporal periods sort by value. Ordinal periods use first-seen order. Pass an explicit array of period labels to `encoding.time.sort` to put those periods first in the given order. `encoding.value.format` formats displayed values.
 - Optional `color` maps a field or sets a constant CSS color with `{ value: "#357" }`. By default each key gets a stable color. Optional `label` uses the last non-null label per key, with the key as the fallback.
 - Mark objects take `{ type: "bar", cornerRadius? }`, `{ type: "line", window? }`, or `{ type: "table", columns? }`. The line window defaults to `"reveal"` and grows with the playhead. Use `"all"` to show the full time axis. Table columns are `rank`, `change`, `name`, `bar`, `value`, and `share` by default. The inline bar hides when the table area is narrower than 520px, unless it is the only requested column. Below 520px, a compact Change heading leaves more room for names.
-- `race.top` defaults to 10. For bars and the table's inline bar column, `rescale: "frame"` (default) adapts the value domain as the race plays. `"fixed"` uses the full run, and `{ min }` sets a floor on the frame maximum. The line's value domain uses the series history through the playhead. Interior gaps use `"interpolate"` by default, with `"hold"` and `"drop"` as alternatives.
-- Set timing in `playback` in milliseconds. Race also accepts the older timing fields in `race`. Avoid conflicting settings. `duration` sets total playback time, or `step` sets the time between consecutive periods. Use one at most. The default duration is 700ms per period, clamped to 8000–90000ms. `swap` defaults to 400ms, `holdEnd` to 1500ms, and `loop` to false.
+- `race.top` defaults to 10. For bars and the table's inline bar column, `rescale: "frame"` (default) adapts the value domain as the race plays. `"fixed"` uses the full run, and `{ min }` sets a floor on the frame maximum. The line's value domain uses the series history through the playhead. Interior gaps (`playback.gaps`) use `"interpolate"` by default, with `"hold"` and `"drop"` as alternatives.
+- Set timing in `playback` in milliseconds. The same fields in `race` are deprecated but still work. Setting one in both blocks is an error, and so is `duration` in one with `step` in the other. For saved specs, `migrateRaceTiming(spec)` from `@opendata-ai/openchart-engine` moves them on a copy. `duration` sets total playback time, or `step` sets the time between consecutive periods. Use one at most. The default duration is 700ms per period, clamped to 8000–90000ms. `holdEnd` defaults to 1500ms and `loop` to false. `race.swap`, the time a bar takes to change rank, defaults to 400ms.
 - `autoplay: "visible"` (default) starts at 25% visibility. Use `true` to start immediately or `false` to wait for input. `controls` defaults to true. Keep controls visible when autoplay is enabled so viewers can pause. Reduced motion and `animation: false` open on the final frame without autoplay. With reduced motion, Play advances one whole period at a time.
-- Bar races show a large period label by default. Use `period: false` to hide it or `period: { format }` to override the time formatter. Use `summary: "sum"` to display the sum of the top N values on the bar mark.
+- Bar races show a large period label by default. Use `playback.period: false` to hide it or `playback.period: { format }` to override the time formatter. Use `race.summary: "sum"` to display the sum of the top N values on the bar mark.
 
 Mount with `createRace(container, spec, options?)` from `@opendata-ai/openchart-vanilla` or use the `Race` or `Visualization` component in React, Vue, and Svelte. For a standalone picture of the final period, use either `renderStaticSVG(spec, options?)` or `renderRaceStaticSVG(spec, options?)` from `@opendata-ai/openchart-vanilla/static`. The supplied height includes the space reserved for the control strip.
 
@@ -1282,6 +1282,54 @@ Both helpers leave your input untouched. Inspect `repairs` for each changed path
 - **Sequences** use `migrateSpecV9(companion, { kind: 'sequence' })`. Check the base chart separately, then prepare the sequence with that chart to catch problems that depend on its data.
 
 The published schema checks structure. A valid structure can still fail `validateSpec` if a field references a column absent from the data.
+
+## Race timing
+
+Set a race's timing in the top-level `playback` block, the same block that times charts and maps with a `time` channel. That covers `duration`, `step`, `gaps`, `holdEnd`, `loop`, `autoplay`, `controls` and `period`. Keep `top`, `swap`, `rescale` and `summary` in `race`. The timing options in `race` are deprecated. They still work in v10, and an unchanged saved race plays as it did.
+
+`migrateRaceTiming` moves them on a copy. It was added after rc.3, so it needs a later version of `@opendata-ai/openchart-engine`.
+
+```ts
+import { migrateRaceTiming } from '@opendata-ai/openchart-engine';
+
+const savedRace = {
+  type: 'race',
+  mark: 'bar',
+  data: [
+    { year: 2023, country: 'Japan', gdp: 4213 },
+    { year: 2024, country: 'Japan', gdp: 4026 },
+  ],
+  encoding: {
+    time: { field: 'year', type: 'temporal' },
+    key: { field: 'country' },
+    value: { field: 'gdp' },
+  },
+  race: { top: 8, duration: 12000, swap: 400, controls: true },
+};
+
+const report = migrateRaceTiming(savedRace);
+for (const notice of report.notices ?? []) console.log(notice.path, notice.message);
+if (!report.valid) throw new Error(JSON.stringify(report.errors));
+console.log(report.spec, report.repairs);
+```
+
+The `race` block in this example
+
+```json
+{ "race": { "top": 8, "duration": 12000, "swap": 400, "controls": true } }
+```
+
+becomes
+
+```json
+{ "race": { "top": 8, "swap": 400 }, "playback": { "duration": 12000, "controls": true } }
+```
+
+Rankings, timing, period labels and controls stay the same. Explicit `false` and `0` values move too. If nothing is left in `race`, the empty block is removed. `repairs` records both ends of each move, so writing each `from` value back in reverse order restores the original. Running the helper again changes nothing, and other chart families come back unchanged.
+
+Some combinations need your decision. If one option is set in both blocks, even to the same value, or `duration` is in one block and `step` in the other, the helper leaves those options alone. The report has `valid: false`, an error at the `playback` option, and a notice with the `race` option's path and value. Keep the value you want in `playback`, delete the one in `race`, and run the helper again. Options outside the conflict still move.
+
+A `period` moves when it is `false` or an object with only a `format`. `playback.period.position` has no effect on a race.
 
 ## Annotations
 
@@ -4317,7 +4365,7 @@ Symbol overlay projected through the same geo projection as the features. Indepe
 | `shape`     | `GeoMapPointShape \| EncodingChannel`  | `'circle'`  | One shape for all points or a shape per category. See [Point shapes](../maps.md#point-shapes). |
 | `tooltip`   | `EncodingChannel \| EncodingChannel[]` | `undefined` | Tooltip field(s) for point hover.                                                 |
 | `key`       | `EncodingChannel`                      | `undefined` | Stable id for event callbacks and for matching points across updates, so points tween, enter and exit on `.update()`. |
-| `opacity`   | `number`                               | `0.65`      | Fill opacity for point symbols (0-1).                                             |
+| `opacity`   | `number`                               | `0.85`      | Fill opacity for point symbols (0-1).                                             |
 
 `feature` requires a string `field` and cannot be combined with `longitude` or `latitude`, which are both required when `feature` is omitted.
 
@@ -4411,7 +4459,7 @@ Reader gestures and the imperative camera API (`zoomTo`, `panTo`, `resetView`, `
 
 A quantitative choropleth shows its color key above the map by default. Set `legend: { position: 'bottom' }` to move it below, or `position: 'right'` for a column beside the map. `legend.orient` is accepted as another name for those three ([details](./chrome.md#legend)).
 
-A points-layer color legend renders below the map by default; `legend: { position: 'top-left' }` floats it inside the map area's top-left corner on its own backdrop (useful when vertical space is tight). Other `LegendPosition` values fall back to the default. `legend: { show: false }` hides legends.
+A points-layer color legend renders above the map by default. `'bottom'` moves it below, and `'right'` and `'bottom-right'` give it a column beside the map. A column that doesn't fit moves above the map with a `MAP_SIDE_LEGEND_FALLBACK` warning. `legend: { position: 'top-left' }` floats it inside the map area's top-left corner on its own backdrop (useful when vertical space is tight). `legend: { show: false }` hides legends.
 
 ### Map events and updates
 

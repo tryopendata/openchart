@@ -34,6 +34,7 @@ import { createGenerator } from 'ts-json-schema-generator';
 import { addAuthoredChartForms } from './schema/authored-forms.mjs';
 import { hoistChartUnion } from './schema/chart-union.mjs';
 import { assertRefsResolve, mergeDuplicateDefinition } from './schema/definitions.mjs';
+import { normalizeDeprecations } from './schema/deprecations.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const repoRoot = join(__dirname, '..');
@@ -115,6 +116,7 @@ function generateSchema(rootType) {
     additionalProperties: false,
   });
   const schema = generator.createSchema(rootType);
+  normalizeDeprecations(schema);
   if (rootType === 'SequenceSpecSchema') return constrainSequence(schema);
   return shapeChartSchema(schema);
 }
