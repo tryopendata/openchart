@@ -13,7 +13,9 @@ The recipe suits a mark you can assemble from bars, ranges, rules, points, text 
 
 ## The box plot recipe
 
-The author writes one mark with a name and a version, one row per observation, and ordinary channels. The host turns that into an error bar for the whiskers, a floating bar for the quartiles, a ring for the median and points for the outliers.
+The author writes one mark with a name and a version, one row per observation, and ordinary channels. The host turns that into an error bar for the whiskers, a floating bar for the quartiles, a dot for the median and points for the outliers. The median dot has the box color and an outline in the background color.
+
+The box spans linearly interpolated quartiles, and each whisker reaches the furthest value within 1.5 IQR (1.5 times the length of the box) of the box edge.
 
 The files below live in [`examples/src/custom-marks`](../examples/src/custom-marks). Copy them into your project and change the box plot into the mark you need. They import only public OpenChart packages.
 
@@ -506,38 +508,36 @@ The tests beside the recipe check each of these.
 | Tooltips | The box and its median show the same five statistics and the number of values. Outliers show their own value. |
 | Keyboard | Arrow keys visit every box, then every median, then the outliers. |
 | Screen reader labels | Each box reads as one sentence with its median, middle half and whiskers. The figure's label names a box plot. |
-| Accessible table | Incomplete. See [Limits](#limits). |
 | Legend | With `color`, each group gets one entry. Hiding an entry hides the box, whiskers, median and outliers together. |
 | Layout | The parts stay aligned at 330 and 680 pixels wide with 12 and 14 pixel tick labels. |
 | Updates | `chart.update()` accepts the new expansion. A rejected document leaves the current chart untouched. |
-| Export | Live SVG and static SVG draw the same boxes. CSV has the summary rows. |
+| Export | Live SVG and static SVG draw the same boxes. CSV has one row per box, with its statistics and outliers. |
 | Saving | You save the authored document. Expanding a saved and reloaded copy gives the same layout. |
 
 A plain OpenChart host that receives the document reports `"newsroom/boxplot" is not a valid mark type` at `/mark`.
 
 ## Limits
 
-- The hidden data table has a block of rows for each layer. It leaves out `x2`, so the upper quartile and upper whisker are missing. Each box still announces both values. For a complete table, set `a11y: { "table": false }` and draw `clinicWaitsTable()` next to the chart with `createTable`.
+- The hidden data table has a block of rows for each layer. It leaves out `x2`, so the upper quartile and upper whisker are missing. Each box still announces both values. For a table with every statistic, the number of values and the outliers, set `a11y: { "table": false }` and draw `clinicWaitsTable()` next to the chart with `createTable`.
 - Keyboard order follows the layers. You can't group a box with its own median and outliers.
-- CSV export contains the shared summary rows. Outliers are left out because they have their own data, and so are the raw observations.
+- CSV export leaves out the raw observations.
 - Click and hover events report the summary row for a box, not the observations behind it.
 - The document follows the [LayerSpec](reference/layer-spec.md) rules, so `facet` and `overrides` are errors. Two boxes can't sit side by side in one category.
-- The recipe rejects `transform`, because its rows are summarized before OpenChart runs transforms. Transform the rows in the host first.
 - The custom mark has to be the root of the document. It isn't recognized inside a `layer` array.
-- The summary columns start with `box`, such as `boxMedian`. Don't give a category or color column one of those names.
+- A category or color column can't share a name with a summary column, such as `boxMedian`. The recipe reports an error at its `field`.
 - Published JSON Schemas and the TypeScript spec types reject the authored document. Your host owns its type.
 - Layers share one kind of axis in each direction. A violin plot needs a category axis for its groups and a measured one for its curves, so it fails with `Layers require matching y-field types.`
 - You can only use shapes a built-in mark draws. A hexbin has no built-in polygon to use. For these, draw your own SVG.
 
 ## Renderer overrides
 
-`registerChartRenderer` changes how an existing mark is drawn. It can't add one. `registerChartRenderer('newsroom/boxplot', fn)` throws `Unknown chart renderer key "newsroom/boxplot"`, because the key has to be one the compiler already [dispatches to](../packages/engine/README.md#chart-renderer-registry). Even a registered function never runs until the document has passed validation, and validation accepts only built-in mark names.
+`registerChartRenderer` changes how an existing mark is drawn. It can't add a mark: `registerChartRenderer('newsroom/boxplot', fn)` throws `Unknown chart renderer key "newsroom/boxplot"`, and validation accepts only built-in mark names.
 
-It is also shared. An override reaches every chart that uses the same copy of the engine until you dispose it, so it isn't safe for one server request among many. Use it for a change you want on every chart of that kind. `registerMarkRenderer` in the vanilla package replaces the SVG drawing of a primitive such as `rect`. It is shared too, and returns no function to undo it.
+An override is also shared. It reaches every chart that uses the same copy of the engine until you dispose it, so it isn't safe for one server request among many. See [Chart renderer registry](../packages/engine/README.md#chart-renderer-registry).
 
 ## Why there is no plugin runtime
 
-Expansion drew the prototype without an OpenChart change. A runtime would have to open up most of the compiler to do the same job. These figures are from commit `befbed55`, at version 10.0.0-rc.3.
+A box plot can be composed from built-in marks, so the prototype shows that expansion covers composite marks without an OpenChart change. Violin plots and hexbins remain unsupported. A plugin runtime that could draw them would have to open up most of the compiler. These figures are from commit `befbed55`, at version 10.0.0-rc.3.
 
 | Area | What a runtime would need |
 | --- | --- |
@@ -551,17 +551,17 @@ Expansion drew the prototype without an OpenChart change. A runtime would have t
 
 ### Bundle size
 
-These sizes are one minified esbuild file per import. They count modules that normally load on demand, such as GIF export, so they run higher than the `bun run check:tree-shaking` figures.
+These sizes come from a clean `bun run build`, with each import bundled by esbuild 0.27.3 using `bundle: true`, `minify: true`, `format: 'esm'`, `platform: 'browser'` and `external: ['gifenc']`. 1 kB is 1,000 bytes. Without `splitting`, the file includes modules that normally load on demand, so the sizes are higher than the ones `bun run check:tree-shaking` reports.
 
 | Import | Minified | Gzip |
 | --- | --- | --- |
 | `createChart` | 975.3 kB | 334.8 kB |
 | `createChart` and `validateSpec` | 1,051.8 kB | 357.0 kB |
-| The recipe's host and box plot | 1,057.3 kB | 359.2 kB |
+| The recipe's host and box plot | 1,057.7 kB | 359.4 kB |
 
-An ordinary chart pays nothing for this recipe, since nothing was added to OpenChart. A page that uses it pays 82.0 kB (24.4 kB gzip) over `createChart`. Most of that is `validateSpec`, which covers every kind of document. The recipe's own code is 5.5 kB (2.3 kB gzip).
+An ordinary chart pays nothing for this recipe, since nothing was added to OpenChart. A page that uses it pays 82.4 kB (24.6 kB gzip) over `createChart`. Most of that is `validateSpec`, which covers every kind of document. The recipe's own code is 5.9 kB (2.4 kB gzip).
 
-The cost of a runtime is unknown because none was built. One part can be measured. If plugins supplied JSON Schemas to check in the browser, a general validator would be needed, and Ajv alone is 117.5 kB (36.2 kB gzip).
+The full cost of a runtime is unknown because none was built. If plugins supplied JSON Schemas to check in the browser, a validator such as Ajv 8.20.0 would add 117.5 kB (36.1 kB gzip).
 
 ## What would reopen the decision
 
