@@ -26,7 +26,7 @@ export function expandCustomMark(input: unknown, marks: CustomMarks) {
   const name = typeof mark === 'string' ? mark : mark?.type;
   if (typeof name !== 'string' || !name.includes('/')) return validateSpec(input);
 
-  const versions = Object.hasOwn(marks, name) ? marks[name] : undefined;
+  const versions = marks[name];
   if (!versions) {
     return failed({
       path: typeof mark === 'string' ? '/mark' : '/mark/type',
@@ -36,8 +36,7 @@ export function expandCustomMark(input: unknown, marks: CustomMarks) {
     });
   }
   const version = typeof mark === 'string' ? undefined : mark?.version;
-  const expand =
-    typeof version === 'number' && Object.hasOwn(versions, version) ? versions[version] : undefined;
+  const expand = typeof version === 'number' ? versions[version] : undefined;
   if (!expand) {
     return failed({
       path: typeof mark === 'string' ? '/mark' : '/mark/version',

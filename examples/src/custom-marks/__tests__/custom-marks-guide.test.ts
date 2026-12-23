@@ -56,12 +56,12 @@ describe('the clinic waits example', () => {
     expect(titles).toEqual(live);
   });
 
-  it('tabulates all five statistics', () => {
+  it('tabulates all five statistics, the count and the outliers', () => {
     const table = compileTable(clinicWaitsTable(), { width: 640, height: 300 });
     expect(table.rows.map((row) => row.cells.map((cell) => cell.value))).toEqual([
-      ['Harbor', 12, 20.25, 25, 31.75, 34],
-      ['Hillside', 20, 30.5, 38, 44, 52],
-      ['Riverside', 9, 14.5, 17, 20.5, 25],
+      ['Harbor', 12, 20.25, 25, 31.75, 34, 8, '72'],
+      ['Hillside', 20, 30.5, 38, 44, 52, 7, 'None'],
+      ['Riverside', 9, 14.5, 17, 20.5, 25, 7, 'None'],
     ]);
   });
 });

@@ -40,7 +40,7 @@ export function drawClinicWaits(container: HTMLElement) {
   return host;
 }
 
-/** A complete table of the drawn boxes, for `createTable` or `renderStaticSVG`. */
+/** A table with every drawn value, for `createTable` or `renderStaticSVG`. */
 export function clinicWaitsTable(): TableSpec {
   const { spec } = expandCustomMark(clinicWaits, marks);
   return {
@@ -53,6 +53,8 @@ export function clinicWaitsTable(): TableSpec {
       { key: 'boxMedian', label: 'Median' },
       { key: 'boxQ3', label: 'Upper quartile' },
       { key: 'boxHigh', label: 'Upper whisker' },
+      { key: 'boxCount', label: 'Values' },
+      { key: 'boxOutliers', label: 'Outliers' },
     ],
   };
 }

@@ -32,6 +32,21 @@ const press = (key: string) =>
 const boxLabels = () =>
   [...container.querySelectorAll('.oc-mark-rect')].map((box) => box.getAttribute('aria-label'));
 
+it('passes mount options to the chart', () => {
+  const clicked: unknown[] = [];
+  const mounted = createCustomMarkHost(container, {
+    marks,
+    onErrors: () => {},
+    onMarkClick: (event) => clicked.push(event.datum.clinic),
+  });
+  mounted.render(waits);
+  container
+    .querySelector('.oc-mark-rect')
+    ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  mounted.destroy();
+  expect(clicked).toEqual(['North']);
+});
+
 it('walks boxes, then medians, then outliers with the arrow keys', () => {
   expect(host.render(waits)).toBe(true);
   const visited = Array.from({ length: 6 }, () => {
@@ -84,11 +99,10 @@ it('exports the drawn boxes as SVG and the summary rows as CSV', () => {
   const drawn = [...svg.querySelectorAll('.oc-mark')].map((mark) => mark.getAttribute('class'));
   expect(drawn.filter((name) => name?.includes('oc-mark-rect'))).toHaveLength(2);
   expect(drawn.filter((name) => name?.includes('oc-mark-point'))).toHaveLength(3);
-  // The outlier belongs to its own layer, and CSV carries the shared rows only.
   expect(host.chart?.export('csv').trim().split(/\r?\n/)).toEqual([
-    'boxLow,boxQ1,boxMedian,boxQ3,boxHigh,boxCount,clinic,boxText',
-    `10,20,30,40,50,5,North,"${NORTH}"`,
-    `20,22,24,26,26,5,South,"${SOUTH}"`,
+    'boxLow,boxQ1,boxMedian,boxQ3,boxHigh,boxCount,boxOutliers,clinic,boxText',
+    `10,20,30,40,50,5,None,North,"${NORTH}"`,
+    `20,22,24,26,26,5,90,South,"${SOUTH}"`,
   ]);
 });
 

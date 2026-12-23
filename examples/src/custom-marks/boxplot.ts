@@ -10,9 +10,21 @@ import {
 import { type ValidationError, validateSpec } from '@opendata-ai/openchart-engine';
 import type { AuthoredDocument, ExpandMark } from './expand';
 
+/** Columns this recipe adds to each summary row. */
+const SUMMARY_COLUMNS = [
+  'boxLow',
+  'boxQ1',
+  'boxMedian',
+  'boxQ3',
+  'boxHigh',
+  'boxCount',
+  'boxOutliers',
+  'boxText',
+];
+
 type Channels = Record<'x' | 'y' | 'color', EncodingChannel>;
 
-/** Version 1: horizontal boxes with whiskers at the last value within 1.5 IQR. */
+/** Version 1: horizontal boxes with whiskers to the furthest value within 1.5 IQR. */
 export const expandBoxplot: ExpandMark = (document) => {
   const { mark: _mark, data, encoding, ...figure } = document;
   const errors = checkDocument(document);
@@ -51,22 +63,22 @@ export const expandBoxplot: ExpandMark = (document) => {
     ];
   }
 
-  const pattern = typeof x.axis === 'object' ? x.axis?.format : undefined;
+  const pattern = x.format ?? (x.axis || undefined)?.format;
   const format = (pattern && buildD3Formatter(pattern)) || formatNumber;
   const boxes: DataRow[] = [];
   const outliers: DataRow[] = [];
   for (const [name, group] of groups) {
-    const box = summarize(group.map((row) => measured(row[x.field]) as number));
+    const measure = (row: DataRow) => measured(row[x.field]) as number;
+    const { fences, ...box } = summarize(group.map(measure));
+    const outside = group.filter((row) => measure(row) < fences[0] || measure(row) > fences[1]);
+    for (const row of outside) outliers.push(row);
     boxes.push({
       ...box,
+      boxOutliers: outside.map((row) => format(measure(row))).join(', ') || 'None',
       [y.field]: group[0][y.field],
       ...(color && { [color.field]: group[0][color.field] }),
       boxText: `${name}: median ${format(box.boxMedian)}, middle half ${format(box.boxQ1)} to ${format(box.boxQ3)}, whiskers ${format(box.boxLow)} to ${format(box.boxHigh)}, ${group.length} values`,
     });
-    for (const row of group) {
-      const value = measured(row[x.field]) as number;
-      if (value < box.boxLow || value > box.boxHigh) outliers.push(row);
-    }
   }
 
   // Each layer repeats the authored x so its axis, scale and title still apply.
@@ -105,8 +117,8 @@ export const expandBoxplot: ExpandMark = (document) => {
       },
     },
     {
-      // A ring in the box color, so hiding a legend entry hides it too.
-      mark: { type: 'point', size: 4, fillOpacity: 1, stroke: '#ffffff', strokeWidth: 2 },
+      // A dot in the box color. Its default outline matches the background, so it shows on the box.
+      mark: { type: 'point', size: 4, fillOpacity: 1, strokeWidth: 2 },
       encoding: {
         x: at('boxMedian', 'Median'),
         key: { field: y.field, type: y.type },
@@ -172,10 +184,20 @@ function checkDocument({ mark, encoding, ...rest }: AuthoredDocument): Validatio
         );
     }
   }
-  if (typeof channels.y?.sort === 'object' && channels.y.sort && !Array.isArray(channels.y.sort))
+  for (const name of ['y', 'color'] as const) {
+    const field = channels[name]?.field;
+    if (SUMMARY_COLUMNS.includes(field))
+      reject(
+        `/encoding/${name}/field`,
+        `The box plot writes its own "${field}" column, so ${name} cannot use that name.`,
+        `Rename the column in data and in encoding.${name}.field.`,
+      );
+  }
+  const sort = channels.y?.sort;
+  if (sort === 'x' || sort === '-x' || (typeof sort === 'object' && sort && !Array.isArray(sort)))
     reject(
       '/encoding/y/sort',
-      'A box plot cannot sort by a field, because its rows are summarized first.',
+      'A box plot cannot sort by a field or by x, because its rows are summarized first.',
       'List the categories in order, such as ["A", "B"].',
     );
   if (errors.length) return errors;
@@ -189,7 +211,10 @@ function measured(value: unknown): number | undefined {
   return Number.isFinite(number) ? number : undefined;
 }
 
-/** Linear-interpolated quartiles, matching OpenChart's q1, median and q3 aggregates. */
+/**
+ * Linearly interpolated quartiles, matching OpenChart's q1, median and q3 aggregates.
+ * Values outside the fences are outliers. A whisker never ends inside the box.
+ */
 function summarize(values: number[]) {
   const sorted = [...values].sort((a, b) => a - b);
   const quantile = (p: number) => {
@@ -200,13 +225,15 @@ function summarize(values: number[]) {
   };
   const [boxQ1, boxMedian, boxQ3] = [quantile(0.25), quantile(0.5), quantile(0.75)];
   const reach = 1.5 * (boxQ3 - boxQ1);
-  const within = sorted.filter((v) => v >= boxQ1 - reach && v <= boxQ3 + reach);
+  const fences = [boxQ1 - reach, boxQ3 + reach];
+  const within = sorted.filter((v) => v >= fences[0] && v <= fences[1]);
   return {
-    boxLow: within[0],
+    fences,
+    boxLow: Math.min(within[0], boxQ1),
     boxQ1,
     boxMedian,
     boxQ3,
-    boxHigh: within[within.length - 1],
+    boxHigh: Math.max(within[within.length - 1], boxQ3),
     boxCount: sorted.length,
   };
 }

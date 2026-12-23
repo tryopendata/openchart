@@ -56,6 +56,46 @@ describe('box plot statistics', () => {
   });
 });
 
+/** Box plot rows for one clinic, or for several by name. */
+const measuring = (values: unknown[] | Record<string, unknown[]>) => ({
+  ...waits,
+  data: Object.entries(Array.isArray(values) ? { North: values } : values).flatMap(
+    ([clinic, minutes]) => minutes.map((value) => ({ clinic, minutes: value })),
+  ),
+});
+const drawnOutliers = (document: unknown) =>
+  only(layoutOf(document).marks, 'point')
+    .filter((dot) => dot.aria.label?.startsWith('Data point'))
+    .map((dot) => dot.data.minutes);
+
+describe('box plot whiskers and outliers', () => {
+  // The fences sit 1.5 box widths past the quartiles. Whiskers stop at the furthest value inside.
+  it.each([
+    ['a high value alone past the box', [1, 2, 3, 100], [1, 1.75, 2.5, 27.25, 27.25], [100]],
+    ['a low value alone past the box', [0, 10, 10, 10], [7.5, 7.5, 10, 10, 10], [0]],
+    ['a low value past the fence', [-90, 20, 22, 24, 26], [20, 20, 22, 24, 26], [-90]],
+    ['values between 1.5 and 3 box widths', [10, 16, 20, 22, 24, 30, 36], [10, 18, 22, 27, 36], []],
+    ['values about 2 box widths out', [10, 20, 22, 24, 26, 28, 40], [20, 21, 24, 27, 28], [10, 40]],
+    ['ties', [5, 5], [5, 5, 5, 5, 5], []],
+    ['one value', [7], [7, 7, 7, 7, 7], []],
+  ])('handles %s', (_name, values, [boxLow, boxQ1, boxMedian, boxQ3, boxHigh], outliers) => {
+    const document = measuring(values);
+    expect(expandValid(document).data).toEqual([
+      expect.objectContaining({ boxLow, boxQ1, boxMedian, boxQ3, boxHigh }),
+    ]);
+    expect(drawnOutliers(document)).toEqual(outliers);
+  });
+
+  it('skips rows without a category', () => {
+    const rows = [...(waits.data as object[]), { clinic: null, minutes: 5 }, { minutes: 6 }];
+    expect(expandValid({ ...waits, data: rows })).toEqual(expandValid(waits));
+  });
+
+  it('reads rows wrapped in values', () => {
+    expect(expandValid({ ...waits, data: { values: waits.data } })).toEqual(expandValid(waits));
+  });
+});
+
 describe('box plot geometry', () => {
   it.each([
     [330, 12],
@@ -84,6 +124,46 @@ describe('box plot geometry', () => {
       near([centers[0], centers[1], centers[1]]),
     );
     expect(outlier.cx).toBeLessThanOrEqual(area.x + area.width + 1e-6);
+  });
+});
+
+describe('box plot x channel', () => {
+  const x = { field: 'minutes', type: 'quantitative', title: 'Minutes waited' };
+
+  it('keeps an authored scale', () => {
+    const scale = { domain: [0, 200], nice: false };
+    const { marks: drawn, area } = layoutOf(withEncoding({ x: { ...x, scale } }));
+    const at = (minutes: number) => expect.closeTo(area.x + (minutes / 200) * area.width, 6);
+    expect(only(drawn, 'rule').map((line) => [line.x1, line.x2])).toEqual([
+      [at(10), at(50)],
+      [at(20), at(26)],
+    ]);
+    expect(only(drawn, 'point').map((dot) => dot.cx)).toEqual([at(30), at(24), at(90)]);
+  });
+
+  it.each([false, null])('hides the axis with axis: %s', (axis) => {
+    expect(layoutOf(waits).axes.x?.label).toBe('Minutes waited');
+    const layout = layoutOf(withEncoding({ x: { ...x, axis } }));
+    expect(layout.axes.x).toBeUndefined();
+    expect(only(layout.marks, 'rect')).toHaveLength(2);
+  });
+
+  it.each([
+    ['axis.format', { axis: { format: '.1f' } }],
+    ['format', { format: '.1f' }],
+    ['format over axis.format', { format: '.1f', axis: { format: '.3f' } }],
+    ['format without an axis', { format: '.1f', axis: false }],
+  ])('writes every number with %s', (_name, options) => {
+    const { marks: drawn, tooltipDescriptors } = layoutOf(
+      withEncoding({ x: { ...x, ...options } }),
+    );
+    expect(only(drawn, 'rect')[0].aria.label).toBe(
+      'North: median 30.0, middle half 20.0 to 40.0, whiskers 10.0 to 50.0, 5 values',
+    );
+    const tips = [...tooltipDescriptors.values()].map(({ fields }) => fields.map((f) => f.value));
+    const north = ['50.0', '40.0', '30.0', '20.0', '10.0', '5'];
+    const south = ['26.0', '26.0', '24.0', '22.0', '20.0', '5'];
+    expect(tips).toEqual([north, south, north, south, ['90.0']]);
   });
 });
 
@@ -144,6 +224,19 @@ describe('box plot labels', () => {
 });
 
 describe('box plot color', () => {
+  it.each([
+    ['light', false, '#ffffff'],
+    ['dark', true, '#09090b'],
+  ])('fills the median with the box color and outlines it for %s mode', (_n, darkMode, outline) => {
+    // With tied values the box has no width, so only the dot shows the group.
+    const spec = expandValid(measuring({ North: [10, 20, 30], South: [5, 5] }));
+    const layout = compileChart(spec, { width: 640, height: 360, darkMode });
+    const boxes = only(layout.marks, 'rect');
+    const medians = only(layout.marks, 'point');
+    expect(medians.map((dot) => dot.fill)).toEqual(boxes.map((box) => box.fill));
+    expect(medians.map((dot) => dot.stroke)).toEqual([outline, outline]);
+  });
+
   const byArea = withEncoding({ color: { field: 'area', type: 'nominal' } });
 
   it('draws one legend entry per group and colors every part of the box', () => {
@@ -170,7 +263,8 @@ describe('box plot color', () => {
 
 describe('box plot errors point at the authored document', () => {
   const x = { field: 'minutes', type: 'quantitative' };
-  const cases: [string, unknown, [string, string][]][] = [
+  type ErrorCase = [name: string, document: unknown, errors: [string, string][]];
+  const cases: ErrorCase[] = [
     [
       'a missing column',
       withEncoding({ x: { ...x, field: 'wait' } }),
@@ -208,6 +302,39 @@ describe('box plot errors point at the authored document', () => {
       'a sort by field',
       withEncoding({ y: { field: 'clinic', type: 'nominal', sort: { field: 'minutes' } } }),
       [['/encoding/y/sort', 'cannot sort by a field']],
+    ],
+    ...(['x', '-x'] as const).map(
+      (sort): ErrorCase => [
+        `a sort by channel ${sort}`,
+        withEncoding({ y: { field: 'clinic', type: 'nominal', sort } }),
+        [['/encoding/y/sort', 'cannot sort by a field or by x']],
+      ],
+    ),
+    [
+      'a bin',
+      withEncoding({ x: { ...x, bin: true } }),
+      [['/encoding/x/bin', 'x cannot set "bin"']],
+    ],
+    [
+      'a time unit',
+      withEncoding({ y: { field: 'clinic', type: 'ordinal', timeUnit: 'year' } }),
+      [['/encoding/y/timeUnit', 'y cannot set "timeUnit"']],
+    ],
+    [
+      'columns the box plot writes itself',
+      {
+        ...waits,
+        data: [{ boxMedian: 'North', boxText: 'City', minutes: 3 }],
+        encoding: {
+          x,
+          y: { field: 'boxMedian', type: 'nominal' },
+          color: { field: 'boxText', type: 'nominal' },
+        },
+      },
+      [
+        ['/encoding/y/field', 'The box plot writes its own "boxMedian" column'],
+        ['/encoding/color/field', 'The box plot writes its own "boxText" column'],
+      ],
     ],
     [
       'a transform',
