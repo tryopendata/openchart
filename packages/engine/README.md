@@ -81,6 +81,10 @@ if (!result.valid) {
 }
 ```
 
+### prepareChartGeneration()
+
+The `@opendata-ai/openchart-engine/generation` entry builds a compact JSON Schema for one bar or line chart from the field names you allow. A model fills it in, and `decode` attaches your rows and runs `validateSpec`. `anthropicFormat` and `openAIFormat` wrap the schema for each provider without loading an SDK. See [Generating specs](../../docs/generating-specs.md#let-the-model-choose-the-whole-chart).
+
 ### normalizeSpec()
 
 Fills in defaults on canonical specs without validation. For authored input with shorthand, use `compile` for inspection or the family compiler for rendering.

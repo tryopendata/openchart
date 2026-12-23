@@ -6051,6 +6051,58 @@
     {
       "change": "~ declaration core:RectMark 324862097336 -> f1ac68916c11",
       "reason": "Expose the band overlaid bars share, for paint order and transitions."
+    },
+    {
+      "change": "+ entry @opendata-ai/openchart-engine/generation",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation value anthropicFormat",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation value openAIFormat",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation value prepareChartGeneration",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type AnthropicFormat",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type ChartGeneration",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type GeneratedChart",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type GenerationField",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type GenerationMark",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type GenerationRequest",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type GenerationResult",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type GenerationSchema",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type OpenAIFormat",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
     }
   ]
 }

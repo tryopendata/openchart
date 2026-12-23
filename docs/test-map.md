@@ -137,6 +137,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | `packages/engine/src/design/__tests__` | Design diagnostics: annotations, domains, stacked areas and reader slices. |
 | `packages/engine/src/endpoint-labels/__tests__` | Endpoint labels: compute, placement, fit budget, affixes, precision, muted names and sources. |
 | `packages/engine/src/format/__tests__` | Field formats. |
+| `packages/engine/src/generation/__tests__` | Compact schemas for model output: requests, decoding, encoding and provider limits. |
 | `packages/engine/src/geo/__tests__` | Map compile: projections and views, joins, color scales and domains, legends (`legend-*`, `lines-legend*`), labels, flow lines (`lines-*`), points and shapes, insets, territories and GeoJSON. |
 | `packages/engine/src/graphs/__tests__` | Graph compile, encoding, communities, resolvers and publication edges. |
 | `packages/engine/src/layout/__tests__` | Scales and domains, axis defaults, category fit, tick steps, budgets, metrics and the locale and chrome theme sweeps. |

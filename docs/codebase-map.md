@@ -319,7 +319,8 @@
 | Undefined sample statistics (null below two values) | `packages/engine/src/transforms/sample-statistics.ts` tracks which columns can hold one through later transforms and conditions |
 | `timeUnit` option checks (transforms and channels) | `packages/engine/src/compiler/validation/time-unit.ts` |
 | LLM spec-generation eval (manual, per-release) | `scripts/llm-eval/` (`fixtures.json`, `run.mjs`, `README.md`). Hits the Anthropic API; not in CI; `@anthropic-ai/sdk` is not a monorepo dep (dynamic import). |
-| Generating-specs guide | `docs/generating-specs.md` (schema usage, tool-use, strict-mode transform, validate-repair loop). |
+| Compact schemas for model output | `packages/engine/src/generation/`: `schema.ts` builds, `read.ts` checks output, `decode.ts`, `encode.ts` and `filter.ts` convert, `stored-values.ts` compares filter values with the rows, `providers.ts` holds provider limits. Live checks: `scripts/generation-live/`. |
+| Generating-specs guide | `docs/generating-specs.md` (schema usage, data-only choices, compact schema for a whole chart, validate-repair loop). |
 | v9 migration guide | `docs/migrating-v9.md` (default changes, edit transactions, theme merging, removed forms, and styling migration modes) |
 | v8 migration guide | `docs/migrating-v8.md` (breaking changes, before/after specs, jq codemods). Keep in sync with the deprecation warnings. |
 | Dashboard usage guide (tile sizing, sparkline KPI cards, metrics vs HTML stat cards, chrome economy, watermark auto-hide rules, grid composition, BarList/DataTable in tiles) | `docs/dashboards.md` |
