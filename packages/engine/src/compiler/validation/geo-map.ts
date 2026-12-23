@@ -10,6 +10,7 @@ import { GEO_INSET_MIN_WIDTH } from '../../geo/view-geometry';
 import type { ValidationError } from '../types';
 import { validateSpecDimensions } from './dimensions';
 import { validateGeoMapLines } from './geo-map-lines';
+import { findMisplacedOverlayChannels } from './geo-map-overlay-channels';
 import { validateGeoMapTime } from './geo-time';
 import { checkMapSchemeName, didYouMean, MAP_PALETTE_NAMES } from './helpers';
 import { fieldNameCode } from './map-channel';
@@ -384,6 +385,15 @@ function validateGeoMapZoom(zoom: unknown, errors: ValidationError[]): void {
 
 /** Append validation errors for an authored geographic map spec. */
 export function validateGeoMapSpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
+  const misplaced = findMisplacedOverlayChannels(spec);
+  if (misplaced) {
+    // Check the rest as if the channels were in place, so none is also reported missing.
+    const rest: ValidationError[] = [];
+    validateGeoMapSpec(misplaced.corrected, rest);
+    errors.push(...misplaced.errors);
+    for (const error of rest) errors.push({ ...error, path: misplaced.authoredPath(error.path) });
+    return;
+  }
   validateSpecDimensions(spec, errors);
   validateGeoMapTime(spec, errors);
   if (spec.colorKey !== undefined) {
