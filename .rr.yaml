@@ -1,0 +1,23 @@
+# Runs builds and test suites on other machines through rr
+# (https://github.com/rileyhilliard/rr). Use `bun run remote "<command>"`, which runs the
+# command here instead when rr is missing or these hosts aren't in ~/.rr/config.yaml.
+version: 1
+
+# Host names from the maintainer's ~/.rr/config.yaml, tried in order.
+hosts:
+  - prod
+  - m4-mini
+
+require: [bun, node]
+
+# An unreachable cluster is an error. A silent local run could pass for a remote one.
+local_fallback: never
+
+defaults:
+  setup:
+    - bun install --frozen-lockfile --silent
+
+# The browser suites hold a host for several minutes, so later runs queue behind them.
+lock:
+  timeout: 30m
+  wait_timeout: 30m
