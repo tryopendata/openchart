@@ -164,7 +164,7 @@ Without a local install, replace `<version>` in `https://unpkg.com/@opendata-ai/
 3. On success, `validation.errors` is empty and `validation.spec` is the authored `VizInput`. Narrow the family before reading data. For a chart, read `Array.isArray(spec.data) ? spec.data : spec.data.values`. A layer child can inherit its rows and channels. A race has both `type` and `mark`, so checking for `mark` alone is insufficient.
 4. Use `compileChart` for a chart or a whole layer, `compileGraph` for a graph and `compileTable` for a table. Compilation can still fail on the actual values or available space. A valid filter can also leave nothing to draw. Keep the last good view when a replacement fails.
 
-For inspection, `compile(input).spec` keeps the source rows even when a transform creates a field. On a layer it returns only the first normalized leaf and warns. Read the layout for plotted values.
+To find which layer, breakpoint patch or transform to change, use [`inspectSpec`](reference/layer-spec.md#inspect-a-document). It returns every leaf with a JSON Pointer for each value. `compile(input).spec` keeps the source rows even when a transform creates a field. On a layer it returns only the first normalized leaf and warns. Read the layout for plotted values.
 
 ## Choose the right grammar
 

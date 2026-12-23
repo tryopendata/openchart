@@ -44,6 +44,8 @@ if (result.valid) {
 }
 ```
 
+To see what a valid chart or layer resolves to, with a pointer to the source of each value, use [`inspectSpec`](layer-spec.md#inspect-a-document).
+
 ### ValidationError
 
 | Field        | Type                  | Description                                                                                                                     |

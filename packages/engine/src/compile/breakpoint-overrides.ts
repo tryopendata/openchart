@@ -155,10 +155,13 @@ export function applyBreakpointOverride(
   return { chartSpec, annotationsInline, watermark };
 }
 
-/** Select channels, with point sizes in radii, before expanding bins and allocating aggregate output names. */
-export function effectiveChannels(authored: Record<string, unknown>, breakpoint: Breakpoint) {
+/**
+ * Select channels, with point sizes in radii, before expanding bins and allocating aggregate
+ * output names. Without a breakpoint these are the base channels.
+ */
+export function effectiveChannels(authored: Record<string, unknown>, breakpoint?: Breakpoint) {
   const input = expandLegendOrient(authored);
   const overrides = input.overrides as Partial<Record<string, BreakpointOverride>> | undefined;
-  const bp = overrides?.[breakpoint];
+  const bp = breakpoint && overrides?.[breakpoint];
   return { effective: mergeInRadii(input, bp?.encoding), bp };
 }
