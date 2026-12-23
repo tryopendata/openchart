@@ -63,12 +63,16 @@ export function liftMapEncoding(
   // Channels beside the coordinates go with them only when every coordinate has the same layer.
   const [layer, ...others] = new Set([...targets.values()].flat());
   if (!others.length) {
-    // Without region rows, or without a region key or an authored layer, the shared channels can
-    // only describe the overlay.
+    // Without a region key or an authored layer, the shared channels can only describe the overlay.
+    // Without region rows that holds for all but labels, which can name a basemap property.
     const noRegions = Array.isArray(spec.data) && spec.data.length === 0;
-    const ownsShared = noRegions || (!object(spec[layer]) && encoding.key === undefined);
+    const ownsAll = !object(spec[layer]) && encoding.key === undefined;
+    const describesRegions = (name: string) =>
+      REGION_CHANNELS.includes(name) &&
+      !ownsAll &&
+      (!noRegions || name === 'text' || name === 'textPriority');
     for (const name of present)
-      if (layerChannels(layer).includes(name) && (ownsShared || !REGION_CHANNELS.includes(name)))
+      if (layerChannels(layer).includes(name) && !describesRegions(name))
         targets.set(name, [layer]);
   }
 

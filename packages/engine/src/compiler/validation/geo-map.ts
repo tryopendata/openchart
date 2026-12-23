@@ -7,6 +7,7 @@ import { geoJSONFeatureId, isMapBoundarySource } from '../../geo/feature-source'
 import { isPointShape, POINT_SHAPES } from '../../geo/point-shapes';
 import { PROJECTION_NAMES, resolveDefaultProjection } from '../../geo/projections';
 import { GEO_INSET_MIN_WIDTH } from '../../geo/view-geometry';
+import { checkMap } from '../authored';
 import type { ValidationError } from '../types';
 import { validateSpecDimensions } from './dimensions';
 import { validateGeoMapLines } from './geo-map-lines';
@@ -393,6 +394,20 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
     validateGeoMapSpec(misplaced.corrected, rest);
     errors.push(...misplaced.errors);
     for (const error of rest) errors.push({ ...error, path: misplaced.authoredPath(error.path) });
+    // The grammar rejects the whole misplaced object, which hides a fault inside a channel.
+    for (const error of checkMap(misplaced.corrected).errors) {
+      const path = misplaced.authoredPath(error.path);
+      const explained = rest.some(
+        (other) => error.path === other.path || error.path.startsWith(`${other.path}/`),
+      );
+      const parent = (pointer: string) => pointer.slice(0, pointer.lastIndexOf('/'));
+      if (path !== error.path && !explained)
+        errors.push({
+          ...error,
+          path,
+          message: error.message.replace(parent(error.path), parent(path)),
+        });
+    }
     return;
   }
   validateSpecDimensions(spec, errors);

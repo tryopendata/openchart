@@ -86,6 +86,29 @@ describe('channels nested in an overlay encoding', () => {
     expect((layer === 'points' ? pointMarks : lineMarks)?.length).toBe(2);
   });
 
+  it.each([
+    [
+      'nested in the layer',
+      withPoints({ encoding: { longitude: { field: 'lon' }, latitude: start.latitude } }),
+      '/points/encoding/longitude',
+    ],
+    [
+      "in the map's own encoding",
+      {
+        ...withPoints({}),
+        data: [],
+        encoding: { longitude: { field: 'lon' }, latitude: start.latitude },
+      },
+      '/encoding/longitude',
+    ],
+  ])('reports a missing type beside a channel %s', (_place, spec, channel) => {
+    expect(reported(spec)).toContainEqual([
+      `${channel}/type`,
+      `Missing required field "type" at ${channel}`,
+      'Add "type".',
+    ]);
+  });
+
   it('keeps the flat channels and lists only the nested ones', () => {
     expect(
       reported(withPoints({ longitude: start.longitude, encoding: { latitude: start.latitude } })),
@@ -256,6 +279,22 @@ describe('overlay coordinates in the map encoding', () => {
       color: nominal('corridor'),
       ...start,
     });
+  });
+
+  it('leaves labels in place without region rows, because they can name a basemap property', () => {
+    const spec = {
+      ...withPoints({}),
+      data: [],
+      encoding: { color: nominal('corridor'), text: nominal('name'), ...start },
+    };
+    const lead = 'Delete encoding.longitude, encoding.latitude, encoding.color and set on points: ';
+    expect(pasted(spec, '/encoding/longitude', lead)).toEqual({
+      ...start,
+      color: nominal('corridor'),
+    });
+    expect(validateSpec(spec).errors[0].suggestion).toContain(
+      'Move encoding.text too if meant for points.',
+    );
   });
 
   it('leaves encoding.shape to its own error', () => {
