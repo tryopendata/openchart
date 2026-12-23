@@ -8,8 +8,11 @@ import {
   registerChartRenderer,
   validateSpec,
 } from '@opendata-ai/openchart-engine';
-import { afterEach, describe, expect, it } from 'vitest';
-import { clinicWaitsTable, drawClinicWaits } from '../clinic-waits';
+import { act, createElement } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { clinicWaits, clinicWaitsTable, drawClinicWaits, marks } from '../clinic-waits';
+import { CustomMarkChart } from '../clinic-waits-chart';
 import { renderClinicWaits } from '../clinic-waits-static';
 
 const root = join(import.meta.dirname, '../../../..');
@@ -18,9 +21,16 @@ const guide = read('docs/custom-marks.md');
 
 describe('the custom marks guide', () => {
   it('prints every recipe module exactly as tested', () => {
-    const fences = [...guide.matchAll(/^```ts\n([\s\S]*?)^```$/gm)].map((match) => match[1]);
-    const modules = ['expand', 'boxplot', 'host', 'clinic-waits', 'clinic-waits-static'];
-    expect(fences).toEqual(modules.map((name) => read(`examples/src/custom-marks/${name}.ts`)));
+    const fences = [...guide.matchAll(/^```tsx?\n([\s\S]*?)^```$/gm)].map((match) => match[1]);
+    const modules = [
+      'expand.ts',
+      'boxplot.ts',
+      'host.ts',
+      'clinic-waits.ts',
+      'clinic-waits-static.ts',
+      'clinic-waits-chart.tsx',
+    ];
+    expect(fences).toEqual(modules.map((name) => read(`examples/src/custom-marks/${name}`)));
   });
 
   it('is linked from the pages where an author looks for custom marks', () => {
@@ -54,6 +64,26 @@ describe('the clinic waits example', () => {
     const svg = new DOMParser().parseFromString(renderClinicWaits(), 'image/svg+xml');
     const titles = [...svg.querySelectorAll('.oc-mark-rect title')].map((t) => t.textContent);
     expect(titles).toEqual(live);
+  });
+
+  it('draws in React and lists errors instead of a rejected document', () => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    const target = document.createElement('div');
+    const root = createRoot(target);
+    const render = (authored: unknown) =>
+      act(() => root.render(createElement(CustomMarkChart, { document: authored, marks })));
+    try {
+      render(clinicWaits);
+      expect(target.querySelectorAll('.oc-mark-rect')).toHaveLength(3);
+      render({ ...clinicWaits, data: [] });
+      expect(target.querySelector('svg')).toBeNull();
+      expect([...target.querySelectorAll('li')].map((item) => item.textContent)).toEqual([
+        '/data: Spec error: "data" must be a non-empty array',
+      ]);
+    } finally {
+      act(() => root.unmount());
+      vi.unstubAllGlobals();
+    }
   });
 
   it('tabulates all five statistics, the count and the outliers', () => {
