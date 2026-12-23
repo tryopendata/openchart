@@ -351,11 +351,16 @@ export function createFrame(
       axisGap:
         (hasTopLegend ? inlineTickOverhang : topAxisGap) +
         (measures.valueLabelPlan?.reserveTop ?? 0) +
-        (measures.axisTitleHeader?.height ?? 0),
+        (measures.axisTitleHeader?.height ?? 0) +
+        (options.topAxis?.reserve ?? 0),
       // Additive: the note list stacks above the source/byline/footer row that
       // bottomHeight already covers, rather than replacing it.
       bottom:
-        bottomMargin(block.bottomHeight, padding, measures.xAxisExtent) +
+        bottomMargin(
+          block.bottomHeight,
+          padding,
+          options.topAxis?.draws ? 0 : measures.xAxisExtent,
+        ) +
         noteBand +
         (measures.valueLabelPlan?.reserveBottom ?? 0),
     };

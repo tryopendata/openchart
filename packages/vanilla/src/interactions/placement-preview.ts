@@ -2,7 +2,7 @@
 import type { Annotation, AnnotationPlacementTool, ChartLayout } from '@opendata-ai/openchart-core';
 import { hasExplicitColor } from '@opendata-ai/openchart-core/internal';
 import { defaultRangeOpacity } from '@opendata-ai/openchart-engine/internal';
-import { invertScale } from './invert';
+import { annotationXInvert, invertScale } from './invert';
 
 /** A location in the chart's SVG viewBox. */
 export interface PlacementPoint {
@@ -67,8 +67,9 @@ export function placementRangeAxis(
   to: PlacementPoint,
 ): 'x' | 'y' | undefined {
   const axis = tool.axis ?? (Math.abs(to.x - start.x) >= Math.abs(to.y - start.y) ? 'x' : 'y');
-  if (axis === 'x') return layout.xInvert ? 'x' : layout.yInvert ? 'y' : undefined;
-  return layout.yInvert ? 'y' : layout.xInvert ? 'x' : undefined;
+  const xInvert = annotationXInvert(layout);
+  if (axis === 'x') return xInvert ? 'x' : layout.yInvert ? 'y' : undefined;
+  return layout.yInvert ? 'y' : xInvert ? 'x' : undefined;
 }
 
 /** Convert a placement's pixels into an authored annotation with an empty label. */
@@ -78,7 +79,8 @@ export function placementAnnotation(
   to: PlacementPoint,
   start?: PlacementPoint,
 ): Annotation | undefined {
-  const { xInvert, yInvert } = layout;
+  const { yInvert } = layout;
+  const xInvert = annotationXInvert(layout);
   if (tool.type === 'text') {
     if (xInvert && yInvert)
       return {
@@ -88,7 +90,7 @@ export function placementAnnotation(
         text: '',
       };
   } else if (tool.type === 'refline') {
-    const axis = tool.axis ?? (yInvert && !yInvert.domain ? 'y' : 'x');
+    const axis = tool.axis ?? (yInvert && (!yInvert.domain || !xInvert) ? 'y' : 'x');
     const invert = axis === 'x' ? xInvert : yInvert;
     if (invert) return { type: 'refline', [axis]: invertScale(invert, to[axis]) };
   } else if (start) {

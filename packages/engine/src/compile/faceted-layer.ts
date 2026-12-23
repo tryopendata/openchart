@@ -59,7 +59,7 @@ export function compileFacetedLayer(
     const chartSpec: PartitionedSpec = { ...prepared.chartSpec, stackPartition: field };
     return { ...prepared, chartSpec };
   });
-  const shared = sharePositions(partitioned, false, true);
+  const shared = sharePositions(partitioned, undefined, true);
   const resolution = panelResolution(partitioned[0].chartSpec.resolve, direction);
   const independent = (['x', 'y'] as const).filter((axis) => resolution[axis] === 'independent');
 

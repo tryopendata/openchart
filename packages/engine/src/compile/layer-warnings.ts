@@ -1,62 +1,16 @@
 /** Warnings for layer settings that are valid but don't do what they suggest. */
-import {
-  type ChartSpec,
-  type EncodingChannel,
-  jsonPointer,
-  type Transform,
-} from '@opendata-ai/openchart-core';
+import { type ChartSpec, jsonPointer } from '@opendata-ai/openchart-core';
 import { isSpecObject } from '../compiler/validation/collect';
 import type { LayerDocument } from './layer-diagnostics';
+import { layerMeasures } from './layer-measures';
 import { advise, type WarningTarget } from './warnings';
-
-/** Operations whose result is not in the units of the field they read. */
-const OTHER_UNITS: ReadonlySet<string> = new Set([
-  'count',
-  'distinct',
-  'variance',
-  'rank',
-  'pct_change',
-]);
-
-/** The data field behind a column, so a mean and the values it averages count as one measure. */
-function sourceMeasure(field: string, transforms: Transform[] = []): string {
-  return transforms.reduceRight((name, step) => {
-    const steps =
-      'aggregate' in step
-        ? step.aggregate
-        : 'joinaggregate' in step
-          ? step.joinaggregate
-          : 'window' in step
-            ? step.window
-            : [];
-    const made = steps.find(({ as }) => as === name);
-    return made && !OTHER_UNITS.has(made.op) ? made.field : name;
-  }, field);
-}
-
-function measure(channel: EncodingChannel, transforms?: Transform[]): string {
-  const { field, aggregate } = channel;
-  if (aggregate && (!field || OTHER_UNITS.has(aggregate)))
-    return field ? `${aggregate} of ${field}` : aggregate;
-  return sourceMeasure(field, transforms);
-}
 
 /**
  * Warn when `resolve.scale.y: 'independent'` meets layers with different measures in a faceted
  * layer. The setting separates the panels, and both measures still share each panel's scale.
- * The two ends of an interval, and marks that repeat one of them, are one measure.
  */
 export function warnSharedPanelMeasures(leaves: ChartSpec[], target: WarningTarget): void {
-  const ends = new Set<string>();
-  const measures = new Set<string>();
-  for (const { encoding, transform } of leaves) {
-    const { y, y2 } = encoding;
-    if (!y) continue;
-    if (y2 && 'field' in y2)
-      for (const { field } of [y, y2]) ends.add(sourceMeasure(field, transform));
-    else measures.add(measure(y, transform));
-  }
-  const names = [...measures].filter((name) => !ends.has(name));
+  const names = layerMeasures(leaves, 'y');
   if (names.length < 2) return;
   advise(
     target,

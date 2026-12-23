@@ -8,6 +8,7 @@ import { isSpecObject } from './collect';
 import { validateSpecDimensions } from './dimensions';
 import { validateFrame } from './frame';
 import { type PanelModes, panelModes, validateLayerFacets } from './layer-facet';
+import { validateIndependentX, validatePanelX } from './layer-independent-x';
 import { type ResolutionLeaf, validateSharedPositions } from './layer-resolution';
 import { validateLayerLeaf } from './layer-scope';
 import { validateSharedSizeUnits } from './layer-size';
@@ -17,7 +18,7 @@ import { validateLayerLegends } from './legend';
 export function validateLayerSpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
   const leaves: ResolutionLeaf[] = [];
   const panels = panelModes(spec);
-  validateLayer(spec, errors, '', leaves, !panels && independentY(spec), new Map());
+  validateLayer(spec, errors, '', leaves, panels ? undefined : independentAxis(spec), new Map());
   explainSharedArrangement(leaves, errors);
   validateLayerResolution(spec, leaves, errors, panels);
   validateLayerFacets(spec, leaves, errors);
@@ -29,7 +30,7 @@ function validateLayer(
   errors: ValidationError[],
   prefix: string,
   leaves: ResolutionLeaf[],
-  independent: boolean,
+  independent: IndependentAxis,
   sources: ColumnSources,
   parent?: LayerScope,
 ): void {
@@ -123,12 +124,18 @@ export function layerChildError(
   };
 }
 
-function independentY(node: Record<string, unknown>) {
-  return (
-    isSpecObject(node.resolve) &&
-    isSpecObject(node.resolve.scale) &&
-    node.resolve.scale.y === 'independent'
-  );
+type IndependentAxis = 'x' | 'y' | undefined;
+
+function scalePolicy(node: Record<string, unknown>) {
+  const { x, y } =
+    isSpecObject(node.resolve) && isSpecObject(node.resolve.scale) ? node.resolve.scale : {};
+  return { x: x === 'independent', y: y === 'independent' };
+}
+
+/** The axis a two-leaf figure draws twice. When both are requested, x carries the error. */
+function independentAxis(node: Record<string, unknown>): IndependentAxis {
+  const { x, y } = scalePolicy(node);
+  return y ? 'y' : x ? 'x' : undefined;
 }
 
 /** Check each policy where written. A unit facet keeps its own panel resolution. */
@@ -136,7 +143,7 @@ function validateResolutionPolicy(
   node: Record<string, unknown>,
   path: string,
   errors: ValidationError[],
-  independent = false,
+  independent?: IndependentAxis,
   panels?: PanelModes,
 ) {
   if (!isSpecObject(node.resolve)) return;
@@ -151,7 +158,7 @@ function validateResolutionPolicy(
       const expected =
         panels && position && !path
           ? panels[channel]
-          : position && channel === 'y' && independent
+          : position && channel === independent
             ? 'independent'
             : 'shared';
       if (path ? mode === 'shared' && expected === 'shared' : mode === expected) continue;
@@ -162,7 +169,7 @@ function validateResolutionPolicy(
           ? 'Nested layers cannot change the figure resolution.'
           : `Layered figures require a ${expected} ${channel} ${group}.`,
         suggestion: path
-          ? 'Set shared scales or independent y on the root layer only.'
+          ? 'Set shared scales, independent x or independent y on the root layer only.'
           : `Use "${expected}" or omit this request.`,
       });
     }
@@ -176,14 +183,25 @@ function validateLayerResolution(
   errors: ValidationError[],
   panels: PanelModes,
 ) {
-  const independent = !panels && independentY(root);
+  const requested = scalePolicy(root);
+  if (!panels && requested.x && requested.y) {
+    errors.push({
+      code: 'INVALID_VALUE',
+      path: '/resolve/scale/x',
+      message: 'Layered figures cannot have independent x and independent y scales together.',
+      suggestion:
+        'Use "scale": { "x": "independent" } or "scale": { "y": "independent" }, or draw each layer as its own chart.',
+    });
+    return;
+  }
+  const independent = panels ? undefined : independentAxis(root);
   validateResolutionPolicy(root, '', errors, independent, panels);
   if (independent && leaves.length !== 2)
     errors.push({
       code: 'INVALID_VALUE',
-      path: '/resolve/scale/y',
-      message: `Independent y requires exactly two flattened leaves. Found ${leaves.length}.`,
-      suggestion: 'Use shared y or put exactly two marks in this figure.',
+      path: `/resolve/scale/${independent}`,
+      message: `Independent ${independent} requires exactly two flattened leaves. Found ${leaves.length}.`,
+      suggestion: `Use shared ${independent} or put exactly two marks in this figure.`,
     });
   for (const { node, path, scope } of leaves) {
     if (leaves.length === 1 && ['facet', 'row', 'column'].some((ch) => scope.channels.has(ch)))
@@ -191,6 +209,8 @@ function validateLayerResolution(
     validateResolutionPolicy(node, path, errors, independent);
   }
   if (leaves.length < 2 || errors.length) return;
+  if (independent === 'x') validateIndependentX(root, leaves, errors);
+  if (panels && requested.x) validatePanelX(leaves, errors);
   validateSharedPositions(leaves, independent, errors);
   validateSharedSizeUnits(leaves, errors);
 }

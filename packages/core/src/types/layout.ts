@@ -365,6 +365,8 @@ export interface LineMark extends MarkMetadata {
   animationIndex?: number;
   /** Which y-scale produced this mark ('y' = left, 'y2' = right). */
   yScale?: 'y' | 'y2';
+  /** Which x-scale produced this mark ('x' = bottom, 'x2' = top). */
+  xScale?: 'x' | 'x2';
 }
 
 /**
@@ -429,6 +431,8 @@ export interface AreaMark extends MarkMetadata {
   animationIndex?: number;
   /** Which y-scale produced this mark ('y' = left, 'y2' = right). */
   yScale?: 'y' | 'y2';
+  /** Which x-scale produced this mark ('x' = bottom, 'x2' = top). */
+  xScale?: 'x' | 'x2';
 }
 
 /**
@@ -514,6 +518,8 @@ export interface RectMark extends MarkMetadata {
   overlayGroup?: string;
   /** Which y-scale produced this mark ('y' = left, 'y2' = right). */
   yScale?: 'y' | 'y2';
+  /** Which x-scale produced this mark ('x' = bottom, 'x2' = top). */
+  xScale?: 'x' | 'x2';
 }
 
 /**
@@ -595,6 +601,8 @@ export interface PointMark extends MarkMetadata {
   animationIndex?: number;
   /** Which y-scale produced this mark ('y' = left, 'y2' = right). */
   yScale?: 'y' | 'y2';
+  /** Which x-scale produced this mark ('x' = bottom, 'x2' = top). */
+  xScale?: 'x' | 'x2';
 }
 
 /**
@@ -644,6 +652,8 @@ export interface TextMarkLayout extends MarkMetadata {
   animationIndex?: number;
   /** Which y-scale produced this mark ('y' = left, 'y2' = right). */
   yScale?: 'y' | 'y2';
+  /** Which x-scale produced this mark ('x' = bottom, 'x2' = top). */
+  xScale?: 'x' | 'x2';
 }
 
 /**
@@ -685,6 +695,8 @@ export interface RuleMarkLayout extends MarkMetadata {
   animationIndex?: number;
   /** Which y-scale produced this mark ('y' = left, 'y2' = right). */
   yScale?: 'y' | 'y2';
+  /** Which x-scale produced this mark ('x' = bottom, 'x2' = top). */
+  xScale?: 'x' | 'x2';
 }
 
 /**
@@ -717,6 +729,8 @@ export interface TickMarkLayout extends MarkMetadata {
   animationIndex?: number;
   /** Which y-scale produced this mark ('y' = left, 'y2' = right). */
   yScale?: 'y' | 'y2';
+  /** Which x-scale produced this mark ('x' = bottom, 'x2' = top). */
+  xScale?: 'x' | 'x2';
 }
 
 /** Discriminated union of all mark types. */
@@ -1572,6 +1586,8 @@ export interface ChartLayout {
     y?: AxisLayout;
     /** Right-side y-axis for independent-scale layers (dual-axis charts). */
     y2?: AxisLayout;
+    /** Top x-axis of a layered chart with `resolve.scale.x: 'independent'`. */
+    x2?: AxisLayout;
   };
   /** Data marks: the visual representation of data points. */
   marks: Mark[];
@@ -1625,6 +1641,11 @@ export interface ChartLayout {
   measureText?: MeasureTextFn;
   /** Scale inversion anchors for the x axis. Used by anchor drag to convert pixel to data-space. */
   xInvert?: ScaleInvert;
+  /**
+   * Scale inversion anchors for the top x axis. Present only when two layers have independent x
+   * scales, where `xInvert` describes the first layer alone.
+   */
+  x2Invert?: ScaleInvert;
   /** Scale inversion anchors for the y axis. Used by anchor drag to convert pixel to data-space. */
   yInvert?: ScaleInvert;
   /** Faceted (small-multiples) layout. When present, renderers iterate panels instead of using top-level marks/axes. */

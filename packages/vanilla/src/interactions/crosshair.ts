@@ -39,7 +39,7 @@ const SNAP_DOT_RADIUS = 4.5;
 export interface CrosshairController {
   /** Remove all listeners. */
   cleanup(): void;
-  /** Number of snap positions along x. */
+  /** Number of snap positions along x. With independent x, those of the current layer. */
   readonly snapCount: number;
   /**
    * The snap index currently shown, or -1 when nothing is. Pointer and keyboard
@@ -64,6 +64,12 @@ export interface CrosshairController {
    * current snap index (Escape / blur, where the reader has left the chart).
    */
   hide(resetIndex?: boolean): void;
+}
+
+/** The series one slice can cover, and the x positions it stops at. */
+interface SliceLayer {
+  groups: SeriesGroup[];
+  snapXs: number[];
 }
 
 function snapKey(x: number): number {
@@ -158,6 +164,22 @@ function collectSnapXs(groups: SeriesGroup[]): number[] {
   return Array.from(seen).sort((a, b) => a - b);
 }
 
+/**
+ * One layer holds every series, unless x is independent. Then the same pixel is a different value
+ * on each x axis, so a slice covers the series of a single chart layer.
+ */
+function sliceLayers(layout: ChartLayout, groups: SeriesGroup[]): SliceLayer[] {
+  if (!layout.x2Invert) return [{ groups, snapXs: collectSnapXs(groups) }];
+  const byLeaf = new Map<string, SeriesGroup[]>();
+  for (const group of groups) {
+    const leaf = group.key.match(/^layer:\d+:/)?.[0] ?? '';
+    byLeaf.set(leaf, [...(byLeaf.get(leaf) ?? []), group]);
+  }
+  return [...byLeaf]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([, own]) => ({ groups: own, snapXs: collectSnapXs(own) }));
+}
+
 function findNearestX(sortedXs: number[], x: number): number | null {
   if (sortedXs.length === 0) return null;
   let lo = 0;
@@ -241,8 +263,10 @@ export function wireVoronoiTooltipEvents(
   const groups = collectSeriesGroups(layout);
   if (groups.length === 0) return null;
 
-  const snapXs = collectSnapXs(groups);
-  if (snapXs.length === 0) return null;
+  const layers = sliceLayers(layout, groups);
+  // The layer the slice reads. The pointer and ArrowUp/Down move it when x is independent.
+  let active = layers[0];
+  if (active.snapXs.length === 0) return null;
 
   const crosshair = svg.querySelector('[data-crosshair]') as SVGLineElement | null;
   const dotsLayer = svg.querySelector('[data-snap-dots]') as SVGGElement | null;
@@ -293,7 +317,7 @@ export function wireVoronoiTooltipEvents(
     let anchorCount = 0;
     for (let i = 0; i < groups.length; i++) {
       const group = groups[i];
-      const point = group.pointsByX.get(snappedX);
+      const point = active.groups.includes(group) ? group.pointsByX.get(snappedX) : undefined;
       const dot = dots[i];
       if (point) {
         hits.push({ group, point });
@@ -340,10 +364,26 @@ export function wireVoronoiTooltipEvents(
   /** Series keys present at a snapped x, in draw order. */
   function keysAt(snappedX: number): string[] {
     const keys: string[] = [];
-    for (const group of groups) {
+    for (const group of active.groups) {
       if (group.pointsByX.has(snappedX)) keys.push(group.key);
     }
     return keys;
+  }
+
+  /** The series drawn nearest to a height at a snapped x. */
+  function nearestSeries({ groups }: SliceLayer, snappedX: number, svgY: number) {
+    let key: string | null = null;
+    let distance = Number.POSITIVE_INFINITY;
+    for (const group of groups) {
+      const point = group.pointsByX.get(snappedX);
+      if (!point) continue;
+      const dy = Math.abs(point.y - svgY);
+      if (dy < distance) {
+        distance = dy;
+        key = group.key;
+      }
+    }
+    return { key, distance };
   }
 
   const positionAt = (
@@ -351,24 +391,23 @@ export function wireVoronoiTooltipEvents(
     svgY: number,
     geometry: ReturnType<typeof screenGeometry>,
   ): boolean => {
-    const snappedX = findNearestX(snapXs, svgX);
+    let snappedX: number | null = null;
+    let nearest = { key: null as string | null, distance: Number.POSITIVE_INFINITY };
+    for (const layer of layers) {
+      const x = findNearestX(layer.snapXs, svgX);
+      if (x === null) continue;
+      const series = nearestSeries(layer, x, svgY);
+      if (snappedX !== null && series.distance >= nearest.distance) continue;
+      active = layer;
+      snappedX = x;
+      nearest = series;
+    }
     if (snappedX === null) return false;
-    currentIndex = snapXs.indexOf(snappedX);
+    currentIndex = active.snapXs.indexOf(snappedX);
 
     // Raise the series the pointer is actually near. Past the threshold the
     // slice still shows, with nothing dimmed.
-    let nearestKey: string | null = null;
-    let nearestDy = Number.POSITIVE_INFINITY;
-    for (const group of groups) {
-      const point = group.pointsByX.get(snappedX);
-      if (!point) continue;
-      const dy = Math.abs(point.y - svgY);
-      if (dy < nearestDy) {
-        nearestDy = dy;
-        nearestKey = group.key;
-      }
-    }
-    const emphasisKey = nearestDy <= EMPHASIS_PROXIMITY_PX ? nearestKey : null;
+    const emphasisKey = nearest.distance <= EMPHASIS_PROXIMITY_PX ? nearest.key : null;
 
     return showAt(snappedX, emphasisKey, geometry);
   };
@@ -390,7 +429,10 @@ export function wireVoronoiTooltipEvents(
     for (const dot of dots) dot.style.display = 'none';
     tooltipManager.hide();
     currentEmphasis = null;
-    if (resetIndex) currentIndex = -1;
+    if (resetIndex) {
+      currentIndex = -1;
+      active = layers[0];
+    }
     emphasis?.clear();
   };
 
@@ -400,6 +442,7 @@ export function wireVoronoiTooltipEvents(
 
   /** Show the slice at a snap index (wraps). Shared by pointer and keyboard. */
   function stepTo(index: number, emphasisKey = currentEmphasis): void {
+    const { snapXs } = active;
     if (snapXs.length === 0) return;
     const wrapped = ((index % snapXs.length) + snapXs.length) % snapXs.length;
     currentIndex = wrapped;
@@ -432,7 +475,7 @@ export function wireVoronoiTooltipEvents(
       overlay.removeEventListener('touchend', hideOnPointerOut);
     },
     get snapCount() {
-      return snapXs.length;
+      return active.snapXs.length;
     },
     get currentIndex() {
       return currentIndex;
@@ -442,8 +485,8 @@ export function wireVoronoiTooltipEvents(
     },
     get focusedMark() {
       if (currentIndex < 0) return null;
-      const x = snapXs[currentIndex];
-      const candidates = groups.filter((group) => group.pointsByX.has(x));
+      const x = active.snapXs[currentIndex];
+      const candidates = active.groups.filter((group) => group.pointsByX.has(x));
       const group =
         candidates.find((candidate) => candidate.key === currentEmphasis) ?? candidates[0];
       const point = group?.pointsByX.get(x);
@@ -453,8 +496,8 @@ export function wireVoronoiTooltipEvents(
     },
     stepTo,
     restoreSlice(field, value, emphasis) {
-      const index = snapXs.findIndex((x) =>
-        groups.some(
+      const index = active.snapXs.findIndex((x) =>
+        active.groups.some(
           (group) =>
             (!emphasis || group.key === emphasis) && group.pointsByX.get(x)?.datum[field] === value,
         ),
@@ -466,10 +509,19 @@ export function wireVoronoiTooltipEvents(
         stepTo(0);
         return;
       }
-      const snappedX = snapXs[currentIndex];
-      const keys = keysAt(snappedX);
+      let snappedX = active.snapXs[currentIndex];
+      let keys = keysAt(snappedX);
       if (keys.length === 0) return;
-      const at = currentEmphasis ? keys.indexOf(currentEmphasis) : -1;
+      let at = currentEmphasis ? keys.indexOf(currentEmphasis) : -1;
+      // Past the last series here, carry on into the next layer at its nearest x.
+      if (layers.length > 1 && at >= 0 && !keys[at + delta]) {
+        const next = layers.indexOf(active) + Math.sign(delta) + layers.length;
+        active = layers[next % layers.length];
+        snappedX = findNearestX(active.snapXs, snappedX) ?? active.snapXs[0];
+        currentIndex = active.snapXs.indexOf(snappedX);
+        keys = keysAt(snappedX);
+        at = delta > 0 ? -1 : keys.length;
+      }
       const next = (((at + delta) % keys.length) + keys.length) % keys.length;
       showAt(snappedX, keys[next], screenGeometry());
     },

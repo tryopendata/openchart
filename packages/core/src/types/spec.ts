@@ -2948,6 +2948,10 @@ export type ResolveMode = 'shared' | 'independent';
  * are shared or independent across layers.
  */
 export interface ResolveConfig {
+  /**
+   * In a layer of exactly two charts, `x` or `y` (not both) can be `'independent'`. With `x`, the
+   * first chart takes the bottom axis and the second the top. With `y`, they take left and right.
+   */
   scale?: Partial<Record<'x' | 'y' | 'color' | 'size', ResolveMode>>;
   axis?: Partial<Record<'x' | 'y', ResolveMode>>;
   legend?: Partial<Record<'color' | 'size', ResolveMode>>;

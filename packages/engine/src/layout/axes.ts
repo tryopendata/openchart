@@ -518,6 +518,16 @@ export interface AxesDataContext {
    * since the category labels sit in the gutter.
    */
   mirrorXTicks?: AxisTick[];
+  /** The x axis is drawn above the plot, so rotated labels run away from the pivot the other way. */
+  xOnTop?: boolean;
+}
+
+/**
+ * The angle whose label extent matches the drawn one. A label rotated above its axis reaches the
+ * opposite way from the same label below it.
+ */
+function xTrailAngle(angle: number | undefined, context?: AxesDataContext): number | undefined {
+  return angle && context?.xOnTop ? -angle : angle;
 }
 
 /**
@@ -657,6 +667,7 @@ export function computeAxes(
     }));
 
     const tickAngle = fitted?.angle ?? axisConfig?.labelAngle;
+    const trailAngle = xTrailAngle(tickAngle, dataContext);
     // Thin tick labels to prevent overlap (skip for explicit tick values).
     const hasExplicitValues = !!axisConfig?.values || !!mirrorTicks || steppedTicks !== null;
     let ticks: AxisTick[];
@@ -723,7 +734,7 @@ export function computeAxes(
           ticks,
           boundary,
           totalWidth,
-          tickAngle,
+          trailAngle,
           fontSize,
           fontWeight,
           measureText,
@@ -751,7 +762,7 @@ export function computeAxes(
           ticks,
           boundary,
           totalWidth,
-          tickAngle,
+          trailAngle,
           fontSize,
           fontWeight,
           measureText,
@@ -959,7 +970,7 @@ export function computeAxes(
     result.x.ticks = clampXTickLabels(
       result.x.ticks,
       totalWidth,
-      result.x.tickAngle,
+      xTrailAngle(result.x.tickAngle, dataContext),
       result.x.tickLabelStyle.fontSize,
       result.x.tickLabelStyle.fontWeight,
       measureText,

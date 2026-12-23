@@ -4,12 +4,7 @@ import type { ScaleBand, ScalePoint } from 'd3-scale';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { applyCategoricalSort, categoricalAxisIsBand } from '../layout/scales';
 import type { DomainSources } from './layer-diagnostics';
-import {
-  independentYDomains,
-  type LeafScale,
-  measurePositions,
-  sharedDomain,
-} from './layer-domain';
+import { independentDomains, type LeafScale, measurePositions, sharedDomain } from './layer-domain';
 import { shareMagnitudes } from './layer-magnitudes';
 import type { PreparedChart } from './prepare';
 
@@ -119,25 +114,28 @@ export function sharePanelPositions(
  * Pin shared coordinates on normalized copies only, retaining each prepared observation set.
  * A `faceted` layer also pins an axis only one leaf uses, so its panels keep one domain.
  */
-export function sharePositions(prepared: PreparedChart[], independent: boolean, faceted = false) {
+export function sharePositions(prepared: PreparedChart[], independent?: Axis, faceted = false) {
   const specs = prepared.map((p) => p.chartSpec);
   shareColors(specs);
   const measured = measurePositions(specs);
   const sources: DomainSources = {};
   if (independent) {
-    sources.independentY = prepared;
-    const domains = independentYDomains(measured.y);
+    sources.independent = { axis: independent, leaves: prepared };
+    const domains = independentDomains(measured[independent], independent);
     domains?.forEach((domain, index) => {
       const spec = specs[index];
-      const y = spec.encoding.y!;
+      const channel = spec.encoding[independent]!;
       specs[index] = {
         ...spec,
-        encoding: { ...spec.encoding, y: { ...y, scale: { ...y.scale, domain } } },
+        encoding: {
+          ...spec.encoding,
+          [independent]: { ...channel, scale: { ...channel.scale, domain } },
+        },
       };
     });
   }
   for (const axis of ['x', 'y'] as const) {
-    if (measured[axis].length < (faceted ? 1 : 2) || (independent && axis === 'y')) continue;
+    if (measured[axis].length < (faceted ? 1 : 2) || axis === independent) continue;
     if (pinAxis(specs, measured[axis], axis)) sources[axis] = prepared;
   }
   // Clip against the final positions before fitting the magnitude scales.

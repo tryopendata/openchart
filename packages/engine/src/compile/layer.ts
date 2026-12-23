@@ -1,10 +1,8 @@
-/** Assemble prepared layer observations in one plot, with an optional second y axis. */
+/** Assemble prepared layer observations in one plot, with an optional second x or y axis. */
 import type {
   ChartLayout,
   ChartSpec,
   CompileOptions,
-  DataRow,
-  Encoding,
   EndpointLabelEntry,
   EndpointLabelsLayout,
   LayerInput,
@@ -13,27 +11,17 @@ import type {
   Mark,
 } from '@opendata-ai/openchart-core';
 import {
-  axisTitleOffset,
-  BREAKPOINT_COMPACT_MAX,
-  computeFieldFormatContext,
   computeNoteBandHeight,
-  defaultNumberFormatter,
-  estimateTextWidth,
   getBreakpoint,
   mergeThemeConfig,
   resolveMarkDef,
-  resolveNumberFormatter,
 } from '@opendata-ai/openchart-core';
-import { AXIS_TITLE_TRAILING_PAD, TICK_LABEL_OFFSET } from '@opendata-ai/openchart-core/internal';
 import { draftLayerTheme, LEAF_ORIGIN, type LeafOrigin } from '../compiler/layer-scope';
 import { flattenForLayout } from '../compiler/normalize';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { ENDPOINT_LEADER_THRESHOLD } from '../endpoint-labels/constants';
 import { placeEndpointEntries } from '../endpoint-labels/placement';
-import { authoredTitleFootprint, isYAxisHeader } from '../layout/axis-title-plan';
 import { getSparklinePad, NO_REFERENCE_RESERVE, outsideBudget } from '../layout/budget';
-import type { MeasureFn } from '../layout/plan';
-import { createMeasureFn } from '../layout/plan';
 import { resolveChromeLayout } from '../layout/shared';
 import { effectiveChannels } from './breakpoint-overrides';
 import { compilePreparedChart } from './chart';
@@ -45,6 +33,7 @@ import { appendLayerMarks } from './layer-marks';
 import { sharePositions } from './layer-scales';
 import { warnSharedPanelMeasures, warnUnusedAnnotations } from './layer-warnings';
 import { applySpecSize, type PreparedChart, prepareCheckedChart } from './prepare';
+import { rightAxis, type SecondaryAxis, topAxis } from './secondary-axis';
 import { withRadii } from './size-units';
 import { resolveCompileTheme } from './theme-sources';
 import { deferWarnings, WARNINGS, warningScope } from './warnings';
@@ -154,7 +143,9 @@ export function compileLayer(
 
   // In a faceted layer the scale policy describes the panels, never two axes in one plot.
   const faceted = leaves.some(({ encoding: { facet, row, column } }) => facet ?? row ?? column);
-  const independent = !faceted && spec.resolve?.scale?.y === 'independent';
+  const scale = faceted ? undefined : spec.resolve?.scale;
+  const independent =
+    scale?.y === 'independent' ? 'y' : scale?.x === 'independent' ? 'x' : undefined;
   const prepared = leaves.map((leaf, index) => {
     const input =
       index === 0 || independent
@@ -322,66 +313,8 @@ function sharedEndpointLabels(
 }
 
 // ---------------------------------------------------------------------------
-// Independent y-scale compilation (dual-axis charts)
+// Independent scale compilation (dual-axis charts)
 // ---------------------------------------------------------------------------
-
-function estimateYAxisLabelWidth(
-  data: DataRow[],
-  encoding: Encoding | undefined,
-  baseFontSize: number,
-  measure?: MeasureFn,
-  locale?: string,
-): number {
-  if (!encoding?.y) return 40;
-  const yEnc = encoding.y;
-  const yField = yEnc.field;
-  if (!yField) return 40;
-
-  const m = measure ?? estimateTextWidth;
-  const axis = yEnc.axis || undefined;
-  const prefix = axis?.labelPrefix ?? '';
-  const suffix = axis?.labelSuffix ?? '';
-
-  const yType = yEnc.type;
-  if (yType === 'nominal' || yType === 'ordinal') {
-    let maxWidth = 0;
-    for (const row of data) {
-      const label = prefix + String(row[yField] ?? '') + suffix;
-      const w = m(label, baseFontSize, 400);
-      if (w > maxWidth) maxWidth = w;
-    }
-    return maxWidth > 0 ? maxWidth + 10 : 40;
-  }
-
-  const yAxisFormat = (encoding.y.axis as Record<string, unknown> | undefined)?.format as
-    | string
-    | undefined;
-  let maxAbsVal = 0;
-  for (const row of data) {
-    const v = Number(row[yField]);
-    if (Number.isFinite(v) && Math.abs(v) > maxAbsVal) maxAbsVal = Math.abs(v);
-  }
-  // Round to 2 significant figures to approximate d3 tick values, which land
-  // at round numbers. Without this, a max of 80,505,294 formatted with "$~s"
-  // produces "$80.5053M" while actual ticks show "$80M", over-reserving space.
-  if (maxAbsVal > 0) {
-    const mag = 10 ** (Math.floor(Math.log10(maxAbsVal)) - 1);
-    maxAbsVal = Math.ceil(maxAbsVal / mag) * mag;
-  }
-  const ctx = { ...computeFieldFormatContext(data.map((r) => r[yField])), locale };
-  let sampleLabel: string;
-  if (yAxisFormat) {
-    const fmt = resolveNumberFormatter(yAxisFormat, ctx);
-    sampleLabel = fmt ? fmt(maxAbsVal) : String(maxAbsVal);
-  } else {
-    sampleLabel = defaultNumberFormatter({ ...ctx, extent: ctx.extent ?? [0, maxAbsVal] })(
-      maxAbsVal,
-    );
-  }
-  const hasNeg = data.some((r) => Number(r[yField]) < 0);
-  const labelEst = prefix + (hasNeg ? '-' : '') + sampleLabel + suffix;
-  return m(labelEst, baseFontSize, 400) + 10;
-}
 
 function compileLayerIndependent(
   leaves: ChartSpec[],
@@ -391,6 +324,7 @@ function compileLayerIndependent(
   diagnostics: ReturnType<typeof layerDiagnosticRouter>,
   domainSources: DomainSources,
 ): ChartLayout {
+  const axis = domainSources.independent?.axis ?? 'y';
   // Independently scaled bands can cover each other's accepted interior boxes.
   // Choose endpoint identification before measuring either leaf, so no name is
   // lost and the shared column reserves the complete fallback text up front.
@@ -405,9 +339,9 @@ function compileLayerIndependent(
       severity: 'warning',
       status: 'failed',
       origin: 'author',
-      path: '/resolve/scale/y',
+      path: `/resolve/scale/${axis}`,
       viewport: { width: options.width, height: options.height },
-      message: `Layer ${index + 1}: interior names cannot be reconciled across independent y-scales; using endpoint names while preserving the authored anchor and value format.`,
+      message: `Layer ${index + 1}: interior names cannot be reconciled across independent ${axis}-scales; using endpoint names while preserving the authored anchor and value format.`,
     });
     return { ...leaf, endpointLabels: { ...leaf.endpointLabels, placement: 'end' } };
   };
@@ -424,64 +358,46 @@ function compileLayerIndependent(
     { ...options, darkMode: false },
     layerSpec.locale ?? leaf1.locale,
   );
-  const axisFontSize = theme.fonts?.sizes?.axisTick ?? 11;
-  const measureFn = createMeasureFn(options.measureText);
-  const rightAxisWidth = estimateYAxisLabelWidth(
-    leaf1.data,
-    leaf1.encoding,
-    axisFontSize,
-    measureFn,
-    theme.locale,
+  const secondary = { ...leaf1, theme: leafTheme1, annotations: [] };
+  const side =
+    axis === 'x' ? topAxis(leaf0, secondary) : rightAxis(leaf0, secondary, theme, options);
+  return assembleIndependent(
+    { leaves, layerSpec, options, prepared, diagnostics, domainSources },
+    side,
   );
-  const yAxisConfig = leaf1.encoding?.y?.axis || undefined;
-  const rightHeader = isYAxisHeader(leaf1.encoding?.y);
-  const hasHeader = rightHeader || isYAxisHeader(leaf0.encoding?.y);
-  const hasRightAxisTitle = !!yAxisConfig?.title && !rightHeader;
-  const titleFootprint = authoredTitleFootprint(leaf1.encoding?.y, theme, options.measureText);
-  const tickExtent = TICK_LABEL_OFFSET + rightAxisWidth;
-  const bodyFontSize = theme.fonts?.sizes?.body ?? 13;
-  const halfGlyph = Math.ceil(bodyFontSize / 2);
-  // estimateYAxisLabelWidth adds +10px safety padding for tick rendering,
-  // but axisTitleOffset already adds its own structural gaps, so subtract
-  // the padding to avoid double-counting
-  const rawTickWidth = Math.max(0, rightAxisWidth - 10);
-  const titleCenterOffset = axisTitleOffset(rawTickWidth, bodyFontSize, options.width);
-  const titleExtent = hasRightAxisTitle
-    ? titleCenterOffset +
-      halfGlyph +
-      Math.max(0, (titleFootprint?.width ?? bodyFontSize) - bodyFontSize) +
-      (options.width < BREAKPOINT_COMPACT_MAX ? 0 : AXIS_TITLE_TRAILING_PAD)
-    : 0;
-  const rightReserve = Math.max(tickExtent, titleExtent);
+}
 
-  const optionsWithReserve: InternalCompileOptions = {
-    ...options,
-    rightAxisReserve: rightReserve,
-    ...(rightHeader && isYAxisHeader(leaf0.encoding?.y) ? { axisHeaderWidthFraction: 0.45 } : {}),
-  };
-  const options0 = {
+interface IndependentFigure {
+  leaves: ChartSpec[];
+  layerSpec: LayerSpec;
+  options: InternalCompileOptions;
+  prepared: PreparedChart[];
+  diagnostics: ReturnType<typeof layerDiagnosticRouter>;
+  domainSources: DomainSources;
+}
+
+/** Draw both leaves into one plot, starting over when the second axis needs a larger band. */
+function assembleIndependent(figure: IndependentFigure, side: SecondaryAxis): ChartLayout {
+  const { leaves, layerSpec, options, prepared, diagnostics, domainSources } = figure;
+  const { rightReserve, primary: primary0, secondary: primary1 } = side;
+  const reported0 = {
     layerGuides: prepared.map((leaf) => leaf.chartSpec),
-    ...optionsWithReserve,
+    ...options,
+    ...side.leafOptions,
     [WARNINGS]: prepared[0].options[WARNINGS],
     onDiagnostic: diagnostics?.(0, 'both', domainSources, prepared[0].breakpoint),
   };
-  const options1 = {
-    ...optionsWithReserve,
+  const reported1 = {
+    ...options,
+    ...side.leafOptions,
+    ...side.secondaryOptions,
     [WARNINGS]: prepared[1].options[WARNINGS],
     onDiagnostic: diagnostics?.(1, 'leaf', domainSources, prepared[1].breakpoint),
   };
-  const primary0 = leaf0;
-  const primary1 = {
-    ...leaf1,
-    theme: leafTheme1,
-    annotations: [],
-  };
-  if (hasHeader && primary1.encoding?.y) {
-    primary1.encoding = {
-      ...primary1.encoding,
-      y: { ...primary1.encoding.y, axis: { ...(primary1.encoding.y.axis || {}), orient: 'right' } },
-    };
-  }
+  // Only the attempt that fits its band reports.
+  const held = side.grow && [holdReports(reported0), holdReports(reported1)];
+  const options0 = { ...reported0, ...held?.[0].sinks };
+  const options1 = { ...reported1, ...held?.[1].sinks };
   const drawPrimary = (chartSpec: NormalizedChartSpec, opts: InternalCompileOptions) =>
     drawLeaf(prepared[0], opts, chartSpec);
   const drawSecondary = (opts: InternalCompileOptions) => drawLeaf(prepared[1], opts, primary1);
@@ -498,7 +414,11 @@ function compileLayerIndependent(
   });
 
   const measure1 = holdReports(options1);
-  let layout1 = drawSecondary({ ...options1, ...measure1.sinks });
+  const leaf1Budget: LeafContext = {};
+  let layout1 = drawSecondary({ ...options1, ...measure1.sinks, leafContext: leaf1Budget });
+  const plans = [leaf0Budget.plan, leaf1Budget.plan];
+  const measured = side.grow?.(layout1, plans);
+  if (measured) return assembleIndependent(figure, measured);
 
   // The secondary leaf draws its y labels on the right, so its x range takes
   // the primary's inline-label inset rather than one measured from its own ticks.
@@ -579,7 +499,7 @@ function compileLayerIndependent(
   // Without endpoint columns the secondary leaf still needs the primary's
   // stable note band. It owns no annotations, so an independent compile would
   // otherwise stretch its scale below the assembled plot.
-  if (!columns.length && (hasHeader || layout0.legends.length)) {
+  if (!columns.length && (side.sharedPlot || layout0.legends.length)) {
     const y = Math.max(layout0.area.y, layout1.area.y);
     const bottom = Math.min(
       layout0.area.y + layout0.area.height,
@@ -610,6 +530,9 @@ function compileLayerIndependent(
     });
   }
 
+  const grown = side.grow?.(layout1, plans);
+  if (grown) return assembleIndependent(figure, grown);
+
   // Leaf 0's marks and axes take its merged theme. Its compile above used the
   // root theme for chrome, so redraw them in the same plot when the two differ.
   if (layerSpec.theme && leaves[0].theme) {
@@ -635,41 +558,7 @@ function compileLayerIndependent(
     };
   }
 
-  const y2Axis = layout1.axes.y
-    ? {
-        ...layout1.axes.y,
-        orient: 'right' as const,
-        gridlines: [],
-        start: {
-          x: layout0.area.x + layout0.area.width,
-          y: layout0.area.y,
-        },
-        end: {
-          x: layout0.area.x + layout0.area.width,
-          y: layout0.area.y + layout0.area.height,
-        },
-        ...(layout1.axes.y.label
-          ? {
-              titlePosition: rightHeader
-                ? layout1.axes.y.titlePosition
-                : {
-                    x:
-                      layout0.area.x +
-                      layout0.area.width +
-                      axisTitleOffset(rawTickWidth, bodyFontSize, layout0.dimensions.width) +
-                      Math.max(0, (titleFootprint?.width ?? bodyFontSize) - bodyFontSize) / 2,
-                    y: yAxisConfig?.titleAnchor
-                      ? (layout1.axes.y.titlePosition?.y ??
-                        layout0.area.y + layout0.area.height / 2)
-                      : layout0.area.y + layout0.area.height / 2,
-                    angle: yAxisConfig?.titleAngle ?? 90,
-                  },
-            }
-          : {}),
-      }
-    : undefined;
-
-  const taggedMarks1 = layout1.marks.map((mark) => ({ ...mark, yScale: 'y2' as const }));
+  const taggedMarks1 = layout1.marks.map((mark) => ({ ...mark, ...side.tag }) as Mark);
 
   const endpointColumns = [layout0, layout1].flatMap((layout, index) => {
     const column = layout.endpointLabels;
@@ -714,14 +603,11 @@ function compileLayerIndependent(
     appendLayerMarks(source, layer.leafIndex, marks, mergedTooltips);
   }
 
+  for (const reports of held ?? []) reports.release();
   return {
     ...layout0,
     ...(endpointLabels ? { endpointLabels } : {}),
-    axes: {
-      x: layout0.axes.x,
-      y: layout0.axes.y,
-      y2: y2Axis,
-    },
+    ...side.place(layout0, layout1),
     a11y: buildLayerA11y(prepared, marks, layout0),
     marks,
     tooltipDescriptors: mergedTooltips,

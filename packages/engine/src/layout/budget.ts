@@ -437,7 +437,7 @@ export function resolveFigureBudget(
     const sparkPad = options.sparklinePad ?? getSparklinePad(spec);
 
     // Axis space only when user explicitly set encoding.x/y.axis.
-    const xAxisSpace = userExplicit.xAxis ? 26 : 0;
+    const xAxisSpace = userExplicit.xAxis && !options.topAxis?.draws ? 26 : 0;
     const yAxisSpace = userExplicit.yAxis ? 30 : 0;
 
     // Reserve legend space only when user explicitly opted into a legend.
@@ -450,7 +450,7 @@ export function resolveFigureBudget(
       search: 0,
       topLegendBand:
         legend && legendLayout.position === 'top' ? legendLayout.bounds.height + gap : 0,
-      axisGap: 0,
+      axisGap: options.topAxis?.reserve ?? 0,
       bottom: chrome.bottomHeight + sparkPad.bottom + xAxisSpace + noteBand,
     };
     if (legend && legendLayout.position === 'bottom')
@@ -485,7 +485,7 @@ export function resolveFigureBudget(
       margins,
       theme,
       xAxisHeight: xAxisSpace,
-      effectiveAxisGap: 0,
+      effectiveAxisGap: bands.axisGap,
       topPad: padding,
       noteBand,
       reference: { ...frame.reference, top: 0, rows: [], topLane: false },

@@ -31,7 +31,12 @@ interface Position {
   path: (property: string) => string;
 }
 
-function position(leaf: ResolutionLeaf, axis: Axis, breakpoint?: Breakpoint): Position | undefined {
+/** One leaf's effective position channel at a breakpoint, with the author of each property. */
+export function resolvePosition(
+  leaf: ResolutionLeaf,
+  axis: Axis,
+  breakpoint?: Breakpoint,
+): Position | undefined {
   const { node, path, scope } = leaf;
   const base = scope.encoding;
   if (!base || !isSpecObject(base[axis])) return;
@@ -201,7 +206,7 @@ function checkPositions(positions: Position[], axis: Axis, errors: ValidationErr
 /** Compare the base and every viewport, including combinations of fixed leaf widths. */
 export function validateSharedPositions(
   leaves: ResolutionLeaf[],
-  independent: boolean,
+  independent: Axis | undefined,
   errors: ValidationError[],
 ) {
   const widths = new Set<Breakpoint | undefined>([undefined]);
@@ -212,12 +217,12 @@ export function validateSharedPositions(
   if (fixed) for (const name of ['compact', 'medium', 'full'] as const) widths.add(name);
   for (const width of widths) {
     for (const axis of ['x', 'y'] as const) {
-      if (axis === 'y' && independent) continue;
+      if (axis === independent) continue;
       const collect = (active: boolean) =>
         leaves.flatMap((leaf) => {
           const breakpoint =
             active && typeof leaf.node.width === 'number' ? getBreakpoint(leaf.node.width) : width;
-          const candidate = position(leaf, axis, breakpoint);
+          const candidate = resolvePosition(leaf, axis, breakpoint);
           return candidate ? [candidate] : [];
         });
       checkPositions(collect(false), axis, errors);

@@ -1,4 +1,12 @@
-import type { ScaleInvert } from '@opendata-ai/openchart-core';
+import type { ChartLayout, ScaleInvert } from '@opendata-ai/openchart-core';
+
+/**
+ * The scale an authored annotation's x value goes through. Undefined with two x scales, where an
+ * annotation has no way to say which one it means.
+ */
+export function annotationXInvert(layout: ChartLayout): ScaleInvert | undefined {
+  return layout.x2Invert ? undefined : layout.xInvert;
+}
 
 /**
  * Convert a pixel position back to a data value in the form a spec writes it,
