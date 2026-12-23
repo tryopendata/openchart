@@ -176,7 +176,7 @@ export const groupedColumns = defineDemo({
       y: {
         field: "capacity",
         type: "quantitative",
-        stack: null,
+        stack: "group",
         axis: { title: "Capacity added (GW)" },
       },
       color: { field: "type", type: "nominal" },

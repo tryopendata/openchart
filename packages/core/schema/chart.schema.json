@@ -2646,10 +2646,18 @@
               "const": "center"
             },
             {
+              "type": "string",
+              "const": "group"
+            },
+            {
+              "type": "string",
+              "const": "overlay"
+            },
+            {
               "type": "null"
             }
           ],
-          "description": "Stacking behavior for quantitative channels (Vega-Lite aligned).\n\nVega-Lite accepts `'zero' | 'normalize' | 'center' | null`. OpenChart adds `true` (sugar for `'zero'`) and `false` (sugar for `null`) so callers can write `stack: true` / `stack: false` without learning the string forms. The string forms are still the canonical input — the boolean shorthand is normalized to the matching string before reaching layout.\n\n- undefined: chart-type default (see below) -- stacked for bar/column/area\n- true | 'zero': stack from zero baseline\n- 'normalize': stack and normalize to fraction of total (0-1 per category)\n- 'center': center stacks around zero (streamgraph style)\n- null | false: no stacking -- renders grouped/dodged (bar) or overlap (area)\n\n**Defaults differ by chart type:**\n- **Bar/Column**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: null` (or `false`) for grouped/side-by-side bars.\n- **Area**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: null` (or `false`) to opt into overlap rendering, where each   series renders as a translucent gradient band anchored at the   y-domain baseline.\n- **Line**: stacking is not applied (lines always overlap)."
+          "description": "Stacking behavior for quantitative channels (Vega-Lite aligned).\n\nVega-Lite accepts `'zero' | 'normalize' | 'center' | null`. OpenChart adds `true` (sugar for `'zero'`) and `false` (sugar for `null`) so callers can write `stack: true` / `stack: false` without learning the string forms, plus `'group'` and `'overlay'` to name how bars share a category. The string forms are still the canonical input — the boolean shorthand is normalized to the matching string before reaching layout.\n\n- undefined: chart-type default (see below) -- stacked for bar/column/area\n- true | 'zero': stack from zero baseline\n- 'normalize': stack and normalize to fraction of total (0-1 per category)\n- 'center': center stacks around zero (streamgraph style)\n- null | false: no stacking -- renders grouped/dodged (bar) or overlap (area)\n- 'group': bars only -- series sit side by side in each category\n- 'overlay': bars only -- series share one baseline and the full band, with   the longest bar painted first so a shorter bar is never covered\n\n**Defaults differ by chart type:**\n- **Bar/Column**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: 'group'` for side-by-side bars. `null` and `false` also group   them, unlike Vega-Lite, where `null` overlaps them: that is `'overlay'`.\n- **Binned bar (histogram)**: defaults to `'overlay'`. Bins cannot be grouped.\n- **Area**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: null` (or `false`) to opt into overlap rendering, where each   series renders as a translucent gradient band anchored at the   y-domain baseline.\n- **Line**: stacking is not applied (lines always overlap)."
         },
         "bin": {
           "anyOf": [
@@ -3623,10 +3631,18 @@
               "const": "center"
             },
             {
+              "type": "string",
+              "const": "group"
+            },
+            {
+              "type": "string",
+              "const": "overlay"
+            },
+            {
               "type": "null"
             }
           ],
-          "description": "Stacking behavior for quantitative channels (Vega-Lite aligned).\n\nVega-Lite accepts `'zero' | 'normalize' | 'center' | null`. OpenChart adds `true` (sugar for `'zero'`) and `false` (sugar for `null`) so callers can write `stack: true` / `stack: false` without learning the string forms. The string forms are still the canonical input — the boolean shorthand is normalized to the matching string before reaching layout.\n\n- undefined: chart-type default (see below) -- stacked for bar/column/area\n- true | 'zero': stack from zero baseline\n- 'normalize': stack and normalize to fraction of total (0-1 per category)\n- 'center': center stacks around zero (streamgraph style)\n- null | false: no stacking -- renders grouped/dodged (bar) or overlap (area)\n\n**Defaults differ by chart type:**\n- **Bar/Column**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: null` (or `false`) for grouped/side-by-side bars.\n- **Area**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: null` (or `false`) to opt into overlap rendering, where each   series renders as a translucent gradient band anchored at the   y-domain baseline.\n- **Line**: stacking is not applied (lines always overlap)."
+          "description": "Stacking behavior for quantitative channels (Vega-Lite aligned).\n\nVega-Lite accepts `'zero' | 'normalize' | 'center' | null`. OpenChart adds `true` (sugar for `'zero'`) and `false` (sugar for `null`) so callers can write `stack: true` / `stack: false` without learning the string forms, plus `'group'` and `'overlay'` to name how bars share a category. The string forms are still the canonical input — the boolean shorthand is normalized to the matching string before reaching layout.\n\n- undefined: chart-type default (see below) -- stacked for bar/column/area\n- true | 'zero': stack from zero baseline\n- 'normalize': stack and normalize to fraction of total (0-1 per category)\n- 'center': center stacks around zero (streamgraph style)\n- null | false: no stacking -- renders grouped/dodged (bar) or overlap (area)\n- 'group': bars only -- series sit side by side in each category\n- 'overlay': bars only -- series share one baseline and the full band, with   the longest bar painted first so a shorter bar is never covered\n\n**Defaults differ by chart type:**\n- **Bar/Column**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: 'group'` for side-by-side bars. `null` and `false` also group   them, unlike Vega-Lite, where `null` overlaps them: that is `'overlay'`.\n- **Binned bar (histogram)**: defaults to `'overlay'`. Bins cannot be grouped.\n- **Area**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: null` (or `false`) to opt into overlap rendering, where each   series renders as a translucent gradient band anchored at the   y-domain baseline.\n- **Line**: stacking is not applied (lines always overlap)."
         },
         "bin": {
           "anyOf": [
@@ -5717,6 +5733,114 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "color": {
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "type": {
+                  "$ref": "#/definitions/FieldType"
+                },
+                "axis": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/definitions/AxisConfig"
+                    },
+                    {
+                      "type": "boolean",
+                      "const": false
+                    }
+                  ]
+                },
+                "scale": {
+                  "type": "object",
+                  "properties": {
+                    "domain": {
+                      "anyOf": [
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "number"
+                          }
+                        },
+                        {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      ],
+                      "description": "Explicit domain override. Auto-derived from data if omitted. Continuous scales take `[min, max]`; threshold scales take the full list of class break values; categorical scales take the value list."
+                    },
+                    "domainMin": {
+                      "type": "number",
+                      "description": "Fixed lower end of a quantitative scale. The upper end still fits the data (with `zero` and `nice` applied to it). Ignored when `domain` is set; validation rejects both together."
+                    },
+                    "domainMax": {
+                      "type": "number",
+                      "description": "Fixed upper end of a quantitative scale; the lower end still fits the data."
+                    },
+                    "domainMid": {
+                      "type": "number",
+                      "description": "The value a diverging color scale is centered on, such as 50 for a vote share or a national rate. Read by quantitative map color channels with a diverging scheme or an authored range; the neutral color sits at this value."
+                    },
+                    "type": {
+                      "$ref": "#/definitions/ScaleType",
+                      "description": "Scale type override. Usually inferred from field type."
+                    },
+                    "nice": {
+                      "type": "boolean",
+                      "description": "Whether to nice-ify the domain for clean tick values. Defaults to true."
+                    },
+                    "zero": {
+                      "type": "boolean",
+                      "description": "Whether the domain should include zero. Defaults to true for quantitative."
+                    },
+                    "clip": {
+                      "type": "boolean",
+                      "description": "When true and domain is set, filter out data rows with values outside the domain range."
+                    },
+                    "range": {
+                      "type": "array",
+                      "items": {},
+                      "description": "Explicit range override."
+                    },
+                    "clamp": {
+                      "type": "boolean",
+                      "description": "Clamp output to the range."
+                    },
+                    "padding": {
+                      "type": "number",
+                      "description": "Padding for band/point scales. Point-scale default (a categorical x/y on a line/area/point mark) is 0 for line and area marks (the trend runs flush to the plot edges) and 0.5 for other marks (e.g. scatter, so points don't collide with the axis). `paddingOuter` is accepted as an alias here since point scales have no inner bands."
+                    },
+                    "paddingInner": {
+                      "type": "number",
+                      "description": "Inner padding for band scales."
+                    },
+                    "paddingOuter": {
+                      "type": "number",
+                      "description": "Outer padding for band scales."
+                    },
+                    "exponent": {
+                      "type": "number",
+                      "description": "Exponent for pow scales."
+                    },
+                    "base": {
+                      "type": "number",
+                      "description": "Base for log scales (default 10)."
+                    },
+                    "constant": {
+                      "type": "number",
+                      "description": "Constant for symlog scales."
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "description": "The channel settings a breakpoint can patch."
+            },
             "size": {
               "type": "object",
               "additionalProperties": false,
@@ -5931,10 +6055,41 @@
                     }
                   },
                   "additionalProperties": false
+                },
+                "stack": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "string",
+                      "const": "zero"
+                    },
+                    {
+                      "type": "string",
+                      "const": "normalize"
+                    },
+                    {
+                      "type": "string",
+                      "const": "center"
+                    },
+                    {
+                      "type": "string",
+                      "const": "group"
+                    },
+                    {
+                      "type": "string",
+                      "const": "overlay"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Stacking behavior for quantitative channels (Vega-Lite aligned).\n\nVega-Lite accepts `'zero' | 'normalize' | 'center' | null`. OpenChart adds `true` (sugar for `'zero'`) and `false` (sugar for `null`) so callers can write `stack: true` / `stack: false` without learning the string forms, plus `'group'` and `'overlay'` to name how bars share a category. The string forms are still the canonical input — the boolean shorthand is normalized to the matching string before reaching layout.\n\n- undefined: chart-type default (see below) -- stacked for bar/column/area\n- true | 'zero': stack from zero baseline\n- 'normalize': stack and normalize to fraction of total (0-1 per category)\n- 'center': center stacks around zero (streamgraph style)\n- null | false: no stacking -- renders grouped/dodged (bar) or overlap (area)\n- 'group': bars only -- series sit side by side in each category\n- 'overlay': bars only -- series share one baseline and the full band, with   the longest bar painted first so a shorter bar is never covered\n\n**Defaults differ by chart type:**\n- **Bar/Column**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: 'group'` for side-by-side bars. `null` and `false` also group   them, unlike Vega-Lite, where `null` overlaps them: that is `'overlay'`.\n- **Binned bar (histogram)**: defaults to `'overlay'`. Bins cannot be grouped.\n- **Area**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: null` (or `false`) to opt into overlap rendering, where each   series renders as a translucent gradient band anchored at the   y-domain baseline.\n- **Line**: stacking is not applied (lines always overlap)."
                 }
               },
               "additionalProperties": false,
-              "description": "The channel settings a breakpoint can patch."
+              "description": "A position channel can also change how its bars or areas stack."
             },
             "y": {
               "type": "object",
@@ -6039,121 +6194,44 @@
                     }
                   },
                   "additionalProperties": false
-                }
-              },
-              "additionalProperties": false,
-              "description": "The channel settings a breakpoint can patch."
-            },
-            "color": {
-              "type": "object",
-              "properties": {
-                "field": {
-                  "type": "string"
                 },
-                "type": {
-                  "$ref": "#/definitions/FieldType"
-                },
-                "axis": {
+                "stack": {
                   "anyOf": [
                     {
-                      "$ref": "#/definitions/AxisConfig"
+                      "type": "boolean"
                     },
                     {
-                      "type": "boolean",
-                      "const": false
+                      "type": "string",
+                      "const": "zero"
+                    },
+                    {
+                      "type": "string",
+                      "const": "normalize"
+                    },
+                    {
+                      "type": "string",
+                      "const": "center"
+                    },
+                    {
+                      "type": "string",
+                      "const": "group"
+                    },
+                    {
+                      "type": "string",
+                      "const": "overlay"
+                    },
+                    {
+                      "type": "null"
                     }
-                  ]
-                },
-                "scale": {
-                  "type": "object",
-                  "properties": {
-                    "domain": {
-                      "anyOf": [
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "number"
-                          }
-                        },
-                        {
-                          "type": "array",
-                          "items": {
-                            "type": "string"
-                          }
-                        }
-                      ],
-                      "description": "Explicit domain override. Auto-derived from data if omitted. Continuous scales take `[min, max]`; threshold scales take the full list of class break values; categorical scales take the value list."
-                    },
-                    "domainMin": {
-                      "type": "number",
-                      "description": "Fixed lower end of a quantitative scale. The upper end still fits the data (with `zero` and `nice` applied to it). Ignored when `domain` is set; validation rejects both together."
-                    },
-                    "domainMax": {
-                      "type": "number",
-                      "description": "Fixed upper end of a quantitative scale; the lower end still fits the data."
-                    },
-                    "domainMid": {
-                      "type": "number",
-                      "description": "The value a diverging color scale is centered on, such as 50 for a vote share or a national rate. Read by quantitative map color channels with a diverging scheme or an authored range; the neutral color sits at this value."
-                    },
-                    "type": {
-                      "$ref": "#/definitions/ScaleType",
-                      "description": "Scale type override. Usually inferred from field type."
-                    },
-                    "nice": {
-                      "type": "boolean",
-                      "description": "Whether to nice-ify the domain for clean tick values. Defaults to true."
-                    },
-                    "zero": {
-                      "type": "boolean",
-                      "description": "Whether the domain should include zero. Defaults to true for quantitative."
-                    },
-                    "clip": {
-                      "type": "boolean",
-                      "description": "When true and domain is set, filter out data rows with values outside the domain range."
-                    },
-                    "range": {
-                      "type": "array",
-                      "items": {},
-                      "description": "Explicit range override."
-                    },
-                    "clamp": {
-                      "type": "boolean",
-                      "description": "Clamp output to the range."
-                    },
-                    "padding": {
-                      "type": "number",
-                      "description": "Padding for band/point scales. Point-scale default (a categorical x/y on a line/area/point mark) is 0 for line and area marks (the trend runs flush to the plot edges) and 0.5 for other marks (e.g. scatter, so points don't collide with the axis). `paddingOuter` is accepted as an alias here since point scales have no inner bands."
-                    },
-                    "paddingInner": {
-                      "type": "number",
-                      "description": "Inner padding for band scales."
-                    },
-                    "paddingOuter": {
-                      "type": "number",
-                      "description": "Outer padding for band scales."
-                    },
-                    "exponent": {
-                      "type": "number",
-                      "description": "Exponent for pow scales."
-                    },
-                    "base": {
-                      "type": "number",
-                      "description": "Base for log scales (default 10)."
-                    },
-                    "constant": {
-                      "type": "number",
-                      "description": "Constant for symlog scales."
-                    }
-                  },
-                  "additionalProperties": false
+                  ],
+                  "description": "Stacking behavior for quantitative channels (Vega-Lite aligned).\n\nVega-Lite accepts `'zero' | 'normalize' | 'center' | null`. OpenChart adds `true` (sugar for `'zero'`) and `false` (sugar for `null`) so callers can write `stack: true` / `stack: false` without learning the string forms, plus `'group'` and `'overlay'` to name how bars share a category. The string forms are still the canonical input — the boolean shorthand is normalized to the matching string before reaching layout.\n\n- undefined: chart-type default (see below) -- stacked for bar/column/area\n- true | 'zero': stack from zero baseline\n- 'normalize': stack and normalize to fraction of total (0-1 per category)\n- 'center': center stacks around zero (streamgraph style)\n- null | false: no stacking -- renders grouped/dodged (bar) or overlap (area)\n- 'group': bars only -- series sit side by side in each category\n- 'overlay': bars only -- series share one baseline and the full band, with   the longest bar painted first so a shorter bar is never covered\n\n**Defaults differ by chart type:**\n- **Bar/Column**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: 'group'` for side-by-side bars. `null` and `false` also group   them, unlike Vega-Lite, where `null` overlaps them: that is `'overlay'`.\n- **Binned bar (histogram)**: defaults to `'overlay'`. Bins cannot be grouped.\n- **Area**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: null` (or `false`) to opt into overlap rendering, where each   series renders as a translucent gradient band anchored at the   y-domain baseline.\n- **Line**: stacking is not applied (lines always overlap)."
                 }
               },
               "additionalProperties": false,
-              "description": "The channel settings a breakpoint can patch."
+              "description": "A position channel can also change how its bars or areas stack."
             }
           },
-          "description": "Change a field or its type and patch axis or scale settings at this breakpoint."
+          "description": "Change a field or its type, patch axis or scale settings, or change how a position channel stacks at this breakpoint."
         },
         "chrome": {
           "$ref": "#/definitions/Chrome",
@@ -10125,10 +10203,18 @@
                   "const": "center"
                 },
                 {
+                  "type": "string",
+                  "const": "group"
+                },
+                {
+                  "type": "string",
+                  "const": "overlay"
+                },
+                {
                   "type": "null"
                 }
               ],
-              "description": "Stacking behavior for quantitative channels (Vega-Lite aligned).\n\nVega-Lite accepts `'zero' | 'normalize' | 'center' | null`. OpenChart adds `true` (sugar for `'zero'`) and `false` (sugar for `null`) so callers can write `stack: true` / `stack: false` without learning the string forms. The string forms are still the canonical input — the boolean shorthand is normalized to the matching string before reaching layout.\n\n- undefined: chart-type default (see below) -- stacked for bar/column/area\n- true | 'zero': stack from zero baseline\n- 'normalize': stack and normalize to fraction of total (0-1 per category)\n- 'center': center stacks around zero (streamgraph style)\n- null | false: no stacking -- renders grouped/dodged (bar) or overlap (area)\n\n**Defaults differ by chart type:**\n- **Bar/Column**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: null` (or `false`) for grouped/side-by-side bars.\n- **Area**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: null` (or `false`) to opt into overlap rendering, where each   series renders as a translucent gradient band anchored at the   y-domain baseline.\n- **Line**: stacking is not applied (lines always overlap)."
+              "description": "Stacking behavior for quantitative channels (Vega-Lite aligned).\n\nVega-Lite accepts `'zero' | 'normalize' | 'center' | null`. OpenChart adds `true` (sugar for `'zero'`) and `false` (sugar for `null`) so callers can write `stack: true` / `stack: false` without learning the string forms, plus `'group'` and `'overlay'` to name how bars share a category. The string forms are still the canonical input — the boolean shorthand is normalized to the matching string before reaching layout.\n\n- undefined: chart-type default (see below) -- stacked for bar/column/area\n- true | 'zero': stack from zero baseline\n- 'normalize': stack and normalize to fraction of total (0-1 per category)\n- 'center': center stacks around zero (streamgraph style)\n- null | false: no stacking -- renders grouped/dodged (bar) or overlap (area)\n- 'group': bars only -- series sit side by side in each category\n- 'overlay': bars only -- series share one baseline and the full band, with   the longest bar painted first so a shorter bar is never covered\n\n**Defaults differ by chart type:**\n- **Bar/Column**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: 'group'` for side-by-side bars. `null` and `false` also group   them, unlike Vega-Lite, where `null` overlaps them: that is `'overlay'`.\n- **Binned bar (histogram)**: defaults to `'overlay'`. Bins cannot be grouped.\n- **Area**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: null` (or `false`) to opt into overlap rendering, where each   series renders as a translucent gradient band anchored at the   y-domain baseline.\n- **Line**: stacking is not applied (lines always overlap)."
             },
             "bin": {
               "anyOf": [
@@ -10739,10 +10825,18 @@
               "const": "center"
             },
             {
+              "type": "string",
+              "const": "group"
+            },
+            {
+              "type": "string",
+              "const": "overlay"
+            },
+            {
               "type": "null"
             }
           ],
-          "description": "Stacking behavior for quantitative channels (Vega-Lite aligned).\n\nVega-Lite accepts `'zero' | 'normalize' | 'center' | null`. OpenChart adds `true` (sugar for `'zero'`) and `false` (sugar for `null`) so callers can write `stack: true` / `stack: false` without learning the string forms. The string forms are still the canonical input — the boolean shorthand is normalized to the matching string before reaching layout.\n\n- undefined: chart-type default (see below) -- stacked for bar/column/area\n- true | 'zero': stack from zero baseline\n- 'normalize': stack and normalize to fraction of total (0-1 per category)\n- 'center': center stacks around zero (streamgraph style)\n- null | false: no stacking -- renders grouped/dodged (bar) or overlap (area)\n\n**Defaults differ by chart type:**\n- **Bar/Column**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: null` (or `false`) for grouped/side-by-side bars.\n- **Area**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: null` (or `false`) to opt into overlap rendering, where each   series renders as a translucent gradient band anchored at the   y-domain baseline.\n- **Line**: stacking is not applied (lines always overlap)."
+          "description": "Stacking behavior for quantitative channels (Vega-Lite aligned).\n\nVega-Lite accepts `'zero' | 'normalize' | 'center' | null`. OpenChart adds `true` (sugar for `'zero'`) and `false` (sugar for `null`) so callers can write `stack: true` / `stack: false` without learning the string forms, plus `'group'` and `'overlay'` to name how bars share a category. The string forms are still the canonical input — the boolean shorthand is normalized to the matching string before reaching layout.\n\n- undefined: chart-type default (see below) -- stacked for bar/column/area\n- true | 'zero': stack from zero baseline\n- 'normalize': stack and normalize to fraction of total (0-1 per category)\n- 'center': center stacks around zero (streamgraph style)\n- null | false: no stacking -- renders grouped/dodged (bar) or overlap (area)\n- 'group': bars only -- series sit side by side in each category\n- 'overlay': bars only -- series share one baseline and the full band, with   the longest bar painted first so a shorter bar is never covered\n\n**Defaults differ by chart type:**\n- **Bar/Column**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: 'group'` for side-by-side bars. `null` and `false` also group   them, unlike Vega-Lite, where `null` overlaps them: that is `'overlay'`.\n- **Binned bar (histogram)**: defaults to `'overlay'`. Bins cannot be grouped.\n- **Area**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use   `stack: null` (or `false`) to opt into overlap rendering, where each   series renders as a translucent gradient band anchored at the   y-domain baseline.\n- **Line**: stacking is not applied (lines always overlap)."
         },
         "bin": {
           "anyOf": [

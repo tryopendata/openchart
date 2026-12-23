@@ -17,6 +17,7 @@ export const page: PageEntry = {
     { id: 'simple-bars', title: 'Simple bars (horizontal)' },
     { id: 'columns', title: 'Columns (vertical)' },
     { id: 'grouped-columns', title: 'Grouped columns' },
+    { id: 'overlaid-columns', title: 'Overlaid columns' },
     { id: 'stacked-bars', title: 'Stacked bars' },
     { id: 'normalized-stacked', title: '100% stacked' },
     { id: 'bar-list', title: 'Bar list' },

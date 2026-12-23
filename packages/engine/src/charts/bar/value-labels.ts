@@ -4,9 +4,11 @@ import type { NormalizedChartSpec } from '../../compiler/types';
 import { resolveFieldFormatter } from '../../format/field-format';
 import { filterByDensity } from '../_shared/density-filter';
 import { filterHighlighted } from '../_shared/highlight-filter';
+import { resolveBarArrangement } from './arrangement';
 import type { BarLabelPlan } from './label-plan';
 import type { computeBarLabels } from './labels';
 import { stackTotals } from './labels';
+import { overlayLabelSlots } from './overlay';
 
 function labelInputs(
   spec: NormalizedChartSpec,
@@ -19,7 +21,9 @@ function labelInputs(
   // A normalized stack labels each segment with its share of the stack,
   // formatted as a percent like the normalized axis unless a format is set.
   const totals =
-    valueField && channel?.stack === 'normalize' ? stackTotals(marks, valueField) : undefined;
+    valueField && resolveBarArrangement(spec.encoding).mode === 'normalize'
+      ? stackTotals(marks, valueField)
+      : undefined;
   const labelFormatter = resolveFieldFormatter({
     locale: theme.locale,
     surfaceFormat: spec.labels.format || channel?.format || (totals ? '.0%' : undefined),
@@ -62,7 +66,7 @@ export function attachValueLabels(
   const labelField = spec.encoding[axis === 'x' ? 'y' : 'x']?.field;
   const grouped =
     axis === 'x' &&
-    (spec.encoding.x?.stack === null || spec.encoding.x?.stack === false) &&
+    resolveBarArrangement(spec.encoding).mode === 'group' &&
     marks[0]?.seriesKey !== undefined &&
     labelField !== undefined &&
     new Set(spec.data.map((row) => String(row[labelField]))).size < spec.data.length;
@@ -84,6 +88,7 @@ export function attachValueLabels(
       grouped,
       simple,
       stackTotals: totals,
+      overlay: overlayLabelSlots(marks, theme.colors.neutral.surface),
       placement: labelPlan?.placement ?? spec.labels.placement,
       columnWidth: labelPlan?.columnWidth,
       measureText,

@@ -69,7 +69,7 @@ export const groupedBar = defineDemo({
       y: {
         field: "capacity",
         type: "quantitative",
-        stack: null,
+        stack: "group",
         axis: { title: "Capacity added (GW)" },
       },
       color: { field: "type", type: "nominal" },
@@ -78,6 +78,31 @@ export const groupedBar = defineDemo({
     chrome: {
       title: "Solar added more capacity than wind and hydro combined in every year",
       subtitle: "Global renewable capacity additions by source, 2019-2023 (gigawatts)",
+    },
+  },
+});
+
+export const overlaidBar = defineDemo({
+  id: "comparison/bar-overlay",
+  title: "Renewable capacity added in 2019 and 2023",
+  source: sourceOf(renewableCapacityAdditions),
+  height: 360,
+  spec: {
+    mark: "bar",
+    data: renewableCapacityAdditions.data.filter(({ year }) => year === "2019" || year === "2023"),
+    encoding: {
+      x: {
+        field: "capacity",
+        type: "quantitative",
+        stack: "overlay",
+        axis: { title: "Capacity added (GW)" },
+      },
+      y: { field: "type", type: "nominal" },
+      color: { field: "year", type: "nominal" },
+    },
+    chrome: {
+      title: "Solar additions more than tripled in four years",
+      subtitle: "Global renewable capacity additions by source, 2019 and 2023 (gigawatts)",
     },
   },
 });

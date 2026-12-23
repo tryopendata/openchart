@@ -18,6 +18,7 @@ import {
 } from '../removed-spec-fields';
 import type { ValidationError } from '../types';
 import { validateAxisScaleOptions } from './axis-scale';
+import { validateBarArrangement } from './bar-arrangement';
 import { validateSpecDimensions } from './dimensions';
 import { validateEffectiveEncoding } from './effective-encoding';
 import { validateFrame } from './frame';
@@ -204,6 +205,7 @@ function validateChartBody(
   if (hasTimeEncoding(spec)) validateTimeEncoding(resolved, errors, context);
   if (isMirroredMark(spec)) validateMirror(resolved, errors);
   if (markType === 'bar') validateBarPositions(spec.mark, encoding, errors);
+  validateBarArrangement(resolved, markType, errors);
   validateMeasures(resolved, errors);
   validateChannelLegends(resolved, errors);
   const columnList = [...columns.keys()];

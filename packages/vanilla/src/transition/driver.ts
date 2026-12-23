@@ -22,44 +22,23 @@ import { buildEndpointExitMotion, buildLabelMotion } from './labels';
  * because transitions tween computed geometry, not class-toggled states.
  */
 
-import type {
-  AreaMark,
-  ChartLayout,
-  LineMark,
-  Mark,
-  ResolvedAnimation,
-} from '@opendata-ai/openchart-core';
-import { isGradientDef, sampleMotion, updateTimeline } from '@opendata-ai/openchart-core';
+import type { ChartLayout, ResolvedAnimation } from '@opendata-ai/openchart-core';
+import { sampleMotion, updateTimeline } from '@opendata-ai/openchart-core';
 import { buildAreaPath, buildLinePath, EXIT_DEFAULTS } from '@opendata-ai/openchart-engine';
-import { buildGradientDefs } from '../gradient-utils';
 
 import { applyTweenState, getKeyForTween, lerpArcGeom, snapTweenToFinal } from './apply';
-import {
-  buildCanvasGridlinesTween,
-  buildCanvasPointsTween,
-  enterMotionPhase,
-} from './canvas-tweens';
-import { buildAnnotationTweens, buildAxisTweens, buildColorTweens } from './chrome-tweens';
-import { buildMarkDomIndex } from './dom-index';
+import { buildCanvasGridlinesTween, enterMotionPhase } from './canvas-tweens';
+import { buildAnnotationTweens, buildAxisTweens } from './chrome-tweens';
 import {
   applyFinalAreaPaths,
   applyFinalLinePath,
   interpolatePoints,
   lerpGeom,
 } from './interpolate';
+import { buildMarkScopes, buildMarkTweens } from './mark-scopes';
+import { createOverlayOrder } from './overlay-order';
 import { pointFade } from './point-fade';
-import {
-  buildArcTweens,
-  buildAreaTweens,
-  buildLineTweens,
-  buildPointTweens,
-  buildRectTweens,
-  buildRuleTweens,
-  buildTextMarkTweens,
-  buildTickTweens,
-} from './svg-tweens';
 import type {
-  AreaSnapshot,
   CanvasLayerLike,
   GeometrySnapshot,
   SnapshotGeometry,
@@ -74,19 +53,6 @@ import type {
 
 /** Set on the SVG root while the rAF driver owns per-frame inline opacity. */
 const TRANSITIONING_CLASS = 'oc-transitioning';
-
-/**
- * Panels clip their marks, so a mark can only fade out inside its own panel. When an update
- * removes the whole panel, its marks go with it instead of fading over another panel's data.
- */
-function withoutRemovedPanels(prev: ChartLayout, next: ChartLayout): ChartLayout {
-  if (!prev.facet || !next.facet) return prev;
-  const kept = new Set(next.facet.panels.map(({ key }) => key));
-  const removed = new Set(
-    prev.facet.panels.flatMap(({ key, marks }) => (kept.has(key) ? [] : marks)),
-  );
-  return removed.size ? { ...prev, marks: prev.marks.filter((mark) => !removed.has(mark)) } : prev;
-}
 
 export function runTransition(args: {
   svg: SVGSVGElement;
@@ -115,8 +81,7 @@ export function runTransition(args: {
   /** Annotation spec indices whose committed geometry a gesture already previewed; they snap. */
   settledAnnotations?: ReadonlySet<number>;
 }): TransitionHandle {
-  const { svg, nextLayout, animation, onComplete, fromSnapshot, manual, canvas } = args;
-  const prevLayout = withoutRemovedPanels(args.prevLayout, nextLayout);
+  const { svg, prevLayout, nextLayout, animation, onComplete, fromSnapshot, manual, canvas } = args;
   const update = animation.update!;
   const exit = animation.exit ?? { ...EXIT_DEFAULTS };
 
@@ -144,198 +109,11 @@ export function runTransition(args: {
   // transition off, so a hover mid-update cannot smear the tween.
   svg.classList.add(TRANSITIONING_CLASS);
 
-  // One DOM pass for every keyed mark element; valid for the whole transition
-  // (the transition owns the DOM until onComplete, and ghosts carry no data-key).
-  // Faceted charts render one `.oc-marks` group per panel, so scan the SVG root
-  // when faceting is active so every panel transitions together.
-  const dom = buildMarkDomIndex(nextLayout.facet ? svg : marksContainer);
-
-  // Build all tweens
-  const tweens: Tween[] = [];
   const ghosts: SVGElement[] = [];
-
-  // Fix gradient ghosts: ensure exiting marks with gradient fills have valid
-  // gradient defs in the new SVG. Build any missing gradients into <defs>.
   const defs = svg.querySelector('defs') as SVGElement | null;
-  let ghostGradientMap = new Map<string, string>();
-  if (defs) {
-    // Collect gradient fills from exiting marks (marks in prev but not next)
-    const nextKeySet = new Set(nextLayout.marks.filter((m) => m.key).map((m) => m.key));
-    const exitingMarks = prevLayout.marks.filter(
-      (m) => m.key && !nextKeySet.has(m.key) && 'fill' in m,
-    );
-    const gradientMarks = exitingMarks.filter(
-      (m) => 'fill' in m && isGradientDef((m as { fill: unknown }).fill),
-    );
-    if (gradientMarks.length > 0) {
-      ghostGradientMap = buildGradientDefs(gradientMarks as Array<{ fill?: unknown }>, defs);
-    }
-  }
-
-  // Determine what mark types we're dealing with
-  const hasRects =
-    prevLayout.marks.some((m) => m.type === 'rect') ||
-    nextLayout.marks.some((m) => m.type === 'rect');
-  const hasLines =
-    prevLayout.marks.some((m) => m.type === 'line') ||
-    nextLayout.marks.some((m) => m.type === 'line');
-  const hasAreas =
-    prevLayout.marks.some((m) => m.type === 'area') ||
-    nextLayout.marks.some((m) => m.type === 'area');
-  const hasArcs =
-    prevLayout.marks.some((m) => m.type === 'arc') ||
-    nextLayout.marks.some((m) => m.type === 'arc');
-  const hasPoints =
-    prevLayout.marks.some((m) => m.type === 'point') ||
-    nextLayout.marks.some((m) => m.type === 'point');
-  const hasRules =
-    prevLayout.marks.some((m) => m.type === 'rule') ||
-    nextLayout.marks.some((m) => m.type === 'rule');
-  const hasTicks =
-    prevLayout.marks.some((m) => m.type === 'tick') ||
-    nextLayout.marks.some((m) => m.type === 'tick');
-  const hasTextMarks =
-    prevLayout.marks.some((m) => m.type === 'textMark') ||
-    nextLayout.marks.some((m) => m.type === 'textMark');
-
-  const panelGroups = new Map(
-    Array.from(svg.querySelectorAll<SVGElement>('.oc-facet-panel'), (panel) => [
-      panel.getAttribute('data-facet'),
-      panel.querySelector<SVGElement>('.oc-marks'),
-    ]),
-  );
-  // Panels clip their marks, so an exiting mark only shows inside its own panel.
-  const panelByMark = new Map(
-    prevLayout.facet?.panels.flatMap((panel) => panel.marks.map((mark) => [mark, panel.key])),
-  );
-  const ghostContainer = (mark: Mark) =>
-    panelGroups.get(panelByMark.get(mark) ?? null) ?? marksContainer;
-
-  if (hasRects) {
-    buildRectTweens(
-      prevLayout,
-      nextLayout,
-      ghostContainer,
-      dom,
-      tweens,
-      ghosts,
-      ghostGradientMap,
-      fromSnapshot,
-    );
-  }
-  const nextAreaPaths: { mark: AreaMark; el: SVGElement }[] = [];
-  if (hasAreas) {
-    const addAreaTweens = (
-      previous: ChartLayout['marks'],
-      next: ChartLayout['marks'],
-      container: SVGElement,
-      index: typeof dom,
-      markIndexOffset: number,
-      facetKey?: string,
-    ) => {
-      buildAreaTweens({
-        prevMarks: previous,
-        nextMarks: next,
-        marksContainer: container,
-        dom: index,
-        tweens,
-        ghosts,
-        defs,
-        ghostGradientMap,
-        markIndexOffset,
-        fromSnapshot,
-        facetKey,
-      });
-      for (const mark of next) {
-        if (mark.type !== 'area' || !mark.key) continue;
-        const el = index.any(mark.key);
-        if (el) nextAreaPaths.push({ mark, el });
-      }
-    };
-    if (nextLayout.facet) {
-      const previousPanels = new Map(prevLayout.facet?.panels.map((panel) => [panel.key, panel]));
-      // Each panel can use the same series keys. Keep both paints inside its clip.
-      let markIndexOffset = 0;
-      for (const panel of nextLayout.facet.panels) {
-        const group = panelGroups.get(panel.key);
-        if (group) {
-          addAreaTweens(
-            previousPanels.get(panel.key)?.marks ?? [],
-            panel.marks,
-            group,
-            buildMarkDomIndex(group),
-            markIndexOffset,
-            panel.key,
-          );
-        }
-        markIndexOffset += panel.marks.length;
-      }
-    } else {
-      addAreaTweens(prevLayout.marks, nextLayout.marks, marksContainer, dom, 0);
-    }
-  }
-  const areaPeers = new Set(
-    tweens.flatMap((tw) =>
-      tw.tweenType === 'area' && tw.kind === 'enter' ? (tw.opacityPeers ?? []) : [],
-    ),
-  );
-  const excludeAreaPeer = (el: SVGElement | null) => (el && areaPeers.has(el) ? null : el);
-  const otherMarks = {
-    ...dom,
-    any: (key: string) => excludeAreaPeer(dom.any(key)),
-    point: (key: string) => excludeAreaPeer(dom.point(key)),
-  };
-  if (hasLines) {
-    buildLineTweens(
-      prevLayout,
-      nextLayout,
-      ghostContainer,
-      otherMarks,
-      tweens,
-      ghosts,
-      fromSnapshot,
-    );
-  }
-  if (hasArcs) {
-    buildArcTweens(
-      prevLayout,
-      nextLayout,
-      ghostContainer,
-      dom,
-      tweens,
-      ghosts,
-      ghostGradientMap,
-      fromSnapshot,
-    );
-  }
-  if (hasPoints) {
-    // Either/or, never both: in canvas mode the SVG carries no point circles
-    // for the DOM builder to find, and every point (including exit ghosts)
-    // lives on the layer.
-    if (canvas) {
-      buildCanvasPointsTween(prevLayout, nextLayout, canvas, tweens, fromSnapshot);
-    } else {
-      buildPointTweens(
-        prevLayout,
-        nextLayout,
-        ghostContainer,
-        otherMarks,
-        tweens,
-        ghosts,
-        ghostGradientMap,
-        fromSnapshot,
-      );
-    }
-  }
-  if (hasRules) {
-    buildRuleTweens(prevLayout, nextLayout, ghostContainer, dom, tweens, ghosts, fromSnapshot);
-  }
-  if (hasTicks) {
-    buildTickTweens(prevLayout, nextLayout, ghostContainer, dom, tweens, ghosts, fromSnapshot);
-  }
-  if (hasTextMarks) {
-    buildTextMarkTweens(prevLayout, nextLayout, ghostContainer, dom, tweens, ghosts, fromSnapshot);
-  }
+  const scopes = buildMarkScopes(svg, marksContainer, prevLayout, nextLayout, fromSnapshot);
+  for (const scope of scopes) buildMarkTweens(scope, ghosts, defs, canvas);
+  const tweens: Tween[] = scopes.flatMap((scope) => scope.tweens);
 
   // Axis tick/gridline transitions. In canvas mode the SVG axes carry tick
   // labels but no gridlines (the layer paints those), so both run: the SVG pass
@@ -344,9 +122,6 @@ export function runTransition(args: {
   if (canvas) {
     buildCanvasGridlinesTween(prevLayout, nextLayout, canvas, tweens);
   }
-
-  // Mark fill/stroke (a highlight mute recolors marks that never move)
-  buildColorTweens(prevLayout, nextLayout, otherMarks, tweens);
 
   // Annotations: keyed diff, so only NEW annotations fade in and surviving
   // ones hold steady instead of blinking.
@@ -357,7 +132,7 @@ export function runTransition(args: {
     (svg.querySelector('.oc-graphic') ?? svg).appendChild(endpointExits);
     ghosts.push(endpointExits);
   }
-  const labelMotion = buildLabelMotion(svg, prevLayout, nextLayout, fromSnapshot);
+  const labelMotion = buildLabelMotion(svg, prevLayout, nextLayout, scopes, fromSnapshot);
   labelMotion.apply(0);
 
   // Exits first: when marks are removed, survivors hold until the ghosts have
@@ -383,6 +158,8 @@ export function runTransition(args: {
   for (const tw of tweens) {
     applyTweenState(tw, 0, clock);
   }
+  const overlayOrder = createOverlayOrder(tweens, clock);
+  overlayOrder?.apply(0);
   // ...and paint them. The state writes above only rewind the layer's data; the
   // bitmap still shows the final state until something repaints. Relying on
   // rAF-runs-before-paint is an accident of ordering, and manual mode has no
@@ -401,9 +178,6 @@ export function runTransition(args: {
   let startTime: number | null = null;
   let lastElapsed = 0;
 
-  // Track line/area marks that need final path snapping
-  const nextLineMarks = nextLayout.marks.filter((m): m is LineMark => m.type === 'line');
-
   function tick(now: number): void {
     if (!running) return;
     if (startTime === null) startTime = now;
@@ -416,6 +190,7 @@ export function runTransition(args: {
       applyTweenState(tw, elapsed, clock);
     }
 
+    overlayOrder?.apply(elapsed);
     // Attached labels share the marks' update clock.
     labelMotion.apply(updateProgress(elapsed), labelFade(elapsed));
     applyEndpointExits?.(elapsed);
@@ -457,12 +232,16 @@ export function runTransition(args: {
     }
     // Snap line/area paths to exact final mark paths (not interpolated)
     // to ensure round-trip invariant
-    for (const mark of nextLineMarks) {
-      if (!mark.key) continue;
-      const el = dom.any(mark.key);
-      if (el) applyFinalLinePath(el, mark);
+    for (const { dom, next } of scopes) {
+      for (const mark of next.marks) {
+        if ((mark.type !== 'line' && mark.type !== 'area') || !mark.key) continue;
+        const el = dom.any(mark.key);
+        if (!el) continue;
+        if (mark.type === 'line') applyFinalLinePath(el, mark);
+        else applyFinalAreaPaths(el, mark);
+      }
     }
-    for (const { mark, el } of nextAreaPaths) applyFinalAreaPaths(el, mark);
+    overlayOrder?.restore();
   }
 
   function removeGhosts(): void {
@@ -475,14 +254,26 @@ export function runTransition(args: {
   /** Capture the current interpolated geometry of all in-flight tweens. */
   function captureSnapshot(): GeometrySnapshot {
     const snap: GeometrySnapshot = new Map();
-    for (const tw of tweens) {
+    for (const { facetKey, tweens: markTweens } of scopes) {
+      if (facetKey === undefined) captureMarks(markTweens, snap);
+      else {
+        const panel: GeometrySnapshot = new Map();
+        captureMarks(markTweens, panel);
+        snap.panels ??= new Map();
+        snap.panels.set(facetKey, panel);
+      }
+    }
+    labelMotion.snapshot(snap);
+    return snap;
+  }
+
+  function captureMarks(markTweens: Tween[], snap: GeometrySnapshot): void {
+    for (const tw of markTweens) {
       if (tw.tweenType === 'areaGhost') {
         const opacity = Number(tw.el.style.opacity);
         if (tw.crossfade && opacity > 0) {
-          const stacks = (snap.areaGhosts ??= new Map());
-          const stack = stacks.get(tw.facetKey) ?? [];
-          stack.push({ mark: tw.mark, opacity });
-          stacks.set(tw.facetKey, stack);
+          snap.areaGhosts ??= [];
+          snap.areaGhosts.push({ mark: tw.mark, opacity });
         }
         continue;
       }
@@ -596,7 +387,7 @@ export function runTransition(args: {
                 ? buildLinePath(top, tw.interpolate)
                 : (tw.topPathEl?.getAttribute('d') ?? '');
           }
-          const area: AreaSnapshot = {
+          snap.set(key, {
             type: 'area',
             d,
             topD,
@@ -605,14 +396,7 @@ export function runTransition(args: {
             pointKeys: tw.pointKeys,
             opacity: Number(tw.el.style.opacity || 1),
             stackFade: tw.stackFade,
-          };
-          snap.set(key, area);
-          if (tw.facetKey !== undefined) {
-            const panels = (snap.facetAreas ??= new Map());
-            const panel = panels.get(tw.facetKey) ?? new Map<string, AreaSnapshot>();
-            panel.set(key, area);
-            panels.set(tw.facetKey, panel);
-          }
+          });
           break;
         }
         case 'arc': {
@@ -626,8 +410,6 @@ export function runTransition(args: {
         }
       }
     }
-    labelMotion.snapshot(snap);
-    return snap;
   }
 
   // In manual mode the caller drives the transition via `step()`; skip the rAF
@@ -668,6 +450,7 @@ export function runTransition(args: {
       for (const tw of tweens) {
         applyTweenState(tw, elapsedMs, clock);
       }
+      overlayOrder?.apply(elapsedMs);
       labelMotion.apply(updateProgress(elapsedMs), labelFade(elapsedMs));
       applyEndpointExits?.(elapsedMs);
       if (elapsedMs >= totalMs) {

@@ -4,7 +4,6 @@ import type {
   ChartLayout,
   GradientDef,
   LineMark,
-  Mark,
   PointMark,
   RectMark,
   RuleMarkLayout,
@@ -81,7 +80,7 @@ export function resolveGhostGradientFill<T extends { fill?: string | GradientDef
 export function buildRectTweens(
   prevLayout: ChartLayout,
   nextLayout: ChartLayout,
-  ghostContainer: (mark: Mark) => SVGElement,
+  marksContainer: SVGElement,
   dom: MarkDomIndex,
   tweens: Tween[],
   ghosts: SVGElement[],
@@ -172,7 +171,7 @@ export function buildRectTweens(
     ghost.setAttribute('aria-hidden', 'true');
     ghost.setAttribute('pointer-events', 'none');
     ghost.removeAttribute('data-key');
-    ghostContainer(prev).appendChild(ghost);
+    marksContainer.appendChild(ghost);
     ghosts.push(ghost);
 
     let toGeom: RectGeom;
@@ -205,7 +204,7 @@ export function buildRectTweens(
 export function buildLineTweens(
   prevLayout: ChartLayout,
   nextLayout: ChartLayout,
-  ghostContainer: (mark: Mark) => SVGElement,
+  marksContainer: SVGElement,
   dom: MarkDomIndex,
   tweens: Tween[],
   ghosts: SVGElement[],
@@ -241,7 +240,7 @@ export function buildLineTweens(
       ghost.removeAttribute('data-key');
       const ghostPath = ghost.querySelector('path');
       if (ghostPath) ghostPath.setAttribute('d', snap.d);
-      ghostContainer(prev).appendChild(ghost);
+      marksContainer.appendChild(ghost);
       ghosts.push(ghost);
 
       tweens.push({
@@ -298,7 +297,7 @@ export function buildLineTweens(
         ghost.setAttribute('aria-hidden', 'true');
         ghost.setAttribute('pointer-events', 'none');
         ghost.removeAttribute('data-key');
-        ghostContainer(prev).appendChild(ghost);
+        marksContainer.appendChild(ghost);
         ghosts.push(ghost);
 
         tweens.push({
@@ -389,7 +388,7 @@ export function buildLineTweens(
     ghost.setAttribute('aria-hidden', 'true');
     ghost.setAttribute('pointer-events', 'none');
     ghost.removeAttribute('data-key');
-    ghostContainer(prev).appendChild(ghost);
+    marksContainer.appendChild(ghost);
     ghosts.push(ghost);
 
     tweens.push({
@@ -429,7 +428,6 @@ export function buildAreaTweens(args: {
   ghostGradientMap: Map<string, string>;
   markIndexOffset: number;
   fromSnapshot?: GeometrySnapshot;
-  facetKey?: string;
 }): void {
   const {
     prevMarks,
@@ -442,7 +440,6 @@ export function buildAreaTweens(args: {
     ghostGradientMap,
     markIndexOffset,
     fromSnapshot,
-    facetKey,
   } = args;
   const prevByKey = new Map<string, AreaMark>();
   for (const mark of prevMarks) {
@@ -454,12 +451,11 @@ export function buildAreaTweens(args: {
   }
 
   const reordered = hasStackReorder(prevByKey, nextByKey);
-  const snapshots = facetKey === undefined ? fromSnapshot : fromSnapshot?.facetAreas?.get(facetKey);
   const fading = new Set<string>();
   const stackFades = new Set<string>();
   const outgoing = [...prevByKey].flatMap(([key, previous]) => {
     const next = nextByKey.get(key);
-    const sampled = snapshots?.get(key);
+    const sampled = fromSnapshot?.get(key);
     const snap = sampled?.type === 'area' ? sampled : undefined;
     const stackFade = previous.stacked === true && (reordered || snap?.stackFade === true);
     const crossfade =
@@ -479,11 +475,10 @@ export function buildAreaTweens(args: {
   const exits = buildAreaGhostTweens({
     prevMarks,
     outgoing,
-    carried: fromSnapshot?.areaGhosts?.get(facetKey) ?? [],
+    carried: fromSnapshot?.areaGhosts ?? [],
     container: marksContainer,
     defs,
     ghostGradientMap,
-    facetKey,
   });
   tweens.push(...exits);
   ghosts.push(...exits.map(({ el }) => el));
@@ -499,7 +494,6 @@ export function buildAreaTweens(args: {
     const destination = {
       tweenType: 'area' as const,
       el,
-      facetKey,
       finalTopPoints: next.topPoints,
       finalBottomPoints: next.bottomPoints,
       interpolate: next.interpolate,
@@ -580,7 +574,7 @@ function arcGeomFromMark(m: ArcMark): ArcGeom {
 export function buildArcTweens(
   prevLayout: ChartLayout,
   nextLayout: ChartLayout,
-  ghostContainer: (mark: Mark) => SVGElement,
+  marksContainer: SVGElement,
   dom: MarkDomIndex,
   tweens: Tween[],
   ghosts: SVGElement[],
@@ -661,7 +655,7 @@ export function buildArcTweens(
     ghost.setAttribute('aria-hidden', 'true');
     ghost.setAttribute('pointer-events', 'none');
     ghost.removeAttribute('data-key');
-    ghostContainer(prev).appendChild(ghost);
+    marksContainer.appendChild(ghost);
     ghosts.push(ghost);
 
     const mid = (prev.startAngle + prev.endAngle) / 2;
@@ -688,7 +682,7 @@ export function buildArcTweens(
 export function buildPointTweens(
   prevLayout: ChartLayout,
   nextLayout: ChartLayout,
-  ghostContainer: (mark: Mark) => SVGElement,
+  marksContainer: SVGElement,
   dom: MarkDomIndex,
   tweens: Tween[],
   ghosts: SVGElement[],
@@ -791,7 +785,7 @@ export function buildPointTweens(
     ghost.setAttribute('aria-hidden', 'true');
     ghost.setAttribute('pointer-events', 'none');
     ghost.removeAttribute('data-key');
-    ghostContainer(prev).appendChild(ghost);
+    marksContainer.appendChild(ghost);
     ghosts.push(ghost);
 
     // A point removed while an interrupted transition was moving or fading it
@@ -828,7 +822,7 @@ export function buildPointTweens(
 export function buildRuleTweens(
   prevLayout: ChartLayout,
   nextLayout: ChartLayout,
-  ghostContainer: (mark: Mark) => SVGElement,
+  marksContainer: SVGElement,
   dom: MarkDomIndex,
   tweens: Tween[],
   ghosts: SVGElement[],
@@ -913,7 +907,7 @@ export function buildRuleTweens(
     ghost.setAttribute('aria-hidden', 'true');
     ghost.setAttribute('pointer-events', 'none');
     ghost.removeAttribute('data-key');
-    ghostContainer(prev).appendChild(ghost);
+    marksContainer.appendChild(ghost);
     ghosts.push(ghost);
     tweens.push({
       tweenType: 'rule',
@@ -942,7 +936,7 @@ export function buildRuleTweens(
 export function buildTickTweens(
   prevLayout: ChartLayout,
   nextLayout: ChartLayout,
-  ghostContainer: (mark: Mark) => SVGElement,
+  marksContainer: SVGElement,
   dom: MarkDomIndex,
   tweens: Tween[],
   ghosts: SVGElement[],
@@ -1029,7 +1023,7 @@ export function buildTickTweens(
     ghost.setAttribute('aria-hidden', 'true');
     ghost.setAttribute('pointer-events', 'none');
     ghost.removeAttribute('data-key');
-    ghostContainer(prev).appendChild(ghost);
+    marksContainer.appendChild(ghost);
     ghosts.push(ghost);
     const pEnd = tickEndpoints(prev);
     tweens.push({
@@ -1059,7 +1053,7 @@ export function buildTickTweens(
 export function buildTextMarkTweens(
   prevLayout: ChartLayout,
   nextLayout: ChartLayout,
-  ghostContainer: (mark: Mark) => SVGElement,
+  marksContainer: SVGElement,
   dom: MarkDomIndex,
   tweens: Tween[],
   ghosts: SVGElement[],
@@ -1130,7 +1124,7 @@ export function buildTextMarkTweens(
     ghost.setAttribute('aria-hidden', 'true');
     ghost.setAttribute('pointer-events', 'none');
     ghost.removeAttribute('data-key');
-    ghostContainer(prev).appendChild(ghost);
+    marksContainer.appendChild(ghost);
     ghosts.push(ghost);
     tweens.push({
       tweenType: 'textMark',

@@ -9,8 +9,10 @@ import type {
 } from '@opendata-ai/openchart-core';
 import type { NormalizedChartSpec } from '../../compiler/types';
 import { filterByDensity } from '../_shared/density-filter';
+import { isAuthoredStack, resolveBarArrangement } from '../bar/arrangement';
 import { barLabelInk } from '../bar/label-ink';
 import type { BarLabelPlacement } from '../bar/label-plan';
+import type { OverlayLabelSlot } from '../bar/overlay';
 import { measureValue, placeValues } from '../bar/value-box';
 import { formattedValues, type ValueOptions } from '../bar/value-text';
 
@@ -63,10 +65,15 @@ export function computeColumnLabels(
       : LABEL_FONT_SIZE);
   const candidates = values.map(({ mark, text, negative }) => {
     const { width, height } = measureValue(text, size, fontFamily, options.measureText);
+    const slot = options.overlay?.get(mark);
     const inside =
-      placement === 'inside' || (mark.stackGroup !== undefined && placement === 'adaptive');
-    const fill = barLabelInk(mark, inside, labelColor, darkMode, options.surface);
-    const box = columnBox(mark, inside, negative, width, height, placement);
+      placement === 'inside' ||
+      ((mark.stackGroup !== undefined || slot?.beyond !== undefined) && placement === 'adaptive');
+    const surface = slot?.backdrop ?? options.surface;
+    const fill = barLabelInk(mark, inside, labelColor, darkMode, surface);
+    const box = slot
+      ? overlayBox(slot, inside, negative, width, height)
+      : columnBox(mark, inside, negative, width, height, placement);
     return {
       ...box,
       inside,
@@ -109,6 +116,25 @@ function columnBox(
   return { anchorX, anchorY, fits: true };
 }
 
+/** An overlaid column's value sits just inside its end, or past it where no longer column is near. */
+function overlayBox(
+  { visible, beyond }: OverlayLabelSlot,
+  inside: boolean,
+  negative: boolean,
+  width: number,
+  height: number,
+) {
+  const box = columnBox(visible, inside, negative, width, height, inside ? 'inside' : 'outside');
+  if (!inside) {
+    const fits = beyond === undefined || LABEL_OFFSET_Y + height + LABEL_PADDING_Y <= beyond;
+    return { ...box, fits };
+  }
+  const anchorY = negative
+    ? visible.y + visible.height - LABEL_PADDING_Y - height
+    : visible.y + LABEL_PADDING_Y;
+  return { ...box, anchorY };
+}
+
 const LARGE_SIZE = 13;
 const COLUMN_GAP = 2;
 
@@ -139,11 +165,11 @@ function fittedSize(
 
 /** Only categorical columns with a single value per band can use the larger type. */
 export function simpleColumns(spec: NormalizedChartSpec): boolean {
-  const { x, y, color, y2 } = spec.encoding;
+  const { x, color, y2 } = spec.encoding;
   return (
     !color &&
     !y2 &&
-    !y?.stack &&
+    !isAuthoredStack(resolveBarArrangement(spec.encoding)) &&
     (x?.type === 'nominal' || x?.type === 'ordinal') &&
     (!spec.labels.content || spec.labels.content === 'value') &&
     spec.display !== 'sparkline'

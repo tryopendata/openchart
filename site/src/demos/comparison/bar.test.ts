@@ -1,6 +1,6 @@
 // @vitest-environment node
 /**
- * The bar page shows its six demos, each with a cited source. Whether each spec
+ * The bar page shows its seven demos, each with a cited source. Whether each spec
  * validates is checked for every registered demo in catalog.test.ts.
  */
 import { describe, expect, it } from "vitest";
@@ -9,12 +9,13 @@ import * as barDemos from "./bar";
 const demos = Object.values(barDemos);
 
 describe("bar page demos", () => {
-  it("defines the six demos the page shows", () => {
+  it("defines the seven demos the page shows", () => {
     expect(demos.map((demo) => demo.id).sort()).toEqual([
       "comparison/bar-basic",
       "comparison/bar-grouped",
       "comparison/bar-highlight",
       "comparison/bar-labels",
+      "comparison/bar-overlay",
       "comparison/bar-sorted",
       "comparison/bar-stacked",
     ]);

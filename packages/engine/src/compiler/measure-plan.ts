@@ -1,5 +1,6 @@
 /** Validate inline summaries and the bar identities left by aggregation. */
 import { type DataRow, jsonPointer } from '@opendata-ai/openchart-core';
+import { resolveBarArrangement } from '../charts/bar/arrangement';
 import { isBinnedBarEncoding } from '../charts/post-process';
 import { finiteNumber } from '../data/finite-number';
 import { isRecord } from './authored/rule';
@@ -195,7 +196,8 @@ export function validatePreparedMeasures(
   const { dimensions, band, hasSeries } = barDimensions(chart);
   const axis = band === 'x' ? 'y' : 'x';
   const value = chart.encoding[axis];
-  const checkSign = hasSeries && (value?.stack === 'normalize' || value?.stack === 'center');
+  const { mode } = resolveBarArrangement(chart.encoding);
+  const checkSign = value && hasSeries && (mode === 'normalize' || mode === 'center');
   if (!step && !checkSign) return [];
   const seen = new Map<string, DataRow>();
   for (const row of chart.data) {
@@ -205,7 +207,7 @@ export function validatePreparedMeasures(
         return [
           mismatch(
             jsonPointer('encoding', axis, 'stack'),
-            `Stack "${value.stack}" requires nonnegative bar totals, received ${total}.`,
+            `Stack "${mode}" requires nonnegative bar totals, received ${total}.`,
             `Set stack: null on encoding.${axis} to show signed values separately.`,
           ),
         ];

@@ -28,9 +28,10 @@ import { formatNumber } from '@opendata-ai/openchart-core';
 import type { ScaleLinear } from 'd3-scale';
 import { dedupeKeys, serializeKeyValue } from '../../compiler/keys';
 import type { NormalizedChartSpec } from '../../compiler/types';
-import { createBarStack, isExplicitStack } from '../../data/bar-stack';
+import { createBarStack } from '../../data/bar-stack';
 import { finiteNumber } from '../../data/finite-number';
 import type { ResolvedScales } from '../../layout/scales';
+import { type BarStackMode, isStackMode, resolveBarArrangement } from '../bar/arrangement';
 import { getColor, groupByField, stackSeamStroke } from '../utils';
 
 // ---------------------------------------------------------------------------
@@ -97,11 +98,12 @@ export function computeBinnedBarMarks(
 
   const groups = groupByField(spec.data, colorField);
   // `stack` is opt-in here, the inverse of the band-axis bar default.
-  const stackEnabled = colorField && isExplicitStack(yChannel.stack);
+  const { mode } = resolveBarArrangement(encoding);
 
-  const marks = stackEnabled
-    ? stackedBins(groups, spec, scales, xScale, yScale, theme)
-    : overlappingBins(groups, spec, scales, xScale, yScale, baseline, colorField);
+  const marks =
+    colorField && isStackMode(mode)
+      ? stackedBins(groups, spec, scales, xScale, yScale, mode, theme)
+      : overlappingBins(groups, spec, scales, xScale, yScale, baseline, colorField);
 
   stampKeys(marks, xChannel.field, colorField);
   return marks;
@@ -220,6 +222,7 @@ function stackedBins(
   scales: ResolvedScales,
   xScale: ScaleLinear<number, number>,
   yScale: ScaleLinear<number, number>,
+  mode: BarStackMode,
   theme?: ResolvedTheme,
 ): RectMark[] {
   const encoding = spec.encoding as Encoding;
@@ -230,7 +233,7 @@ function stackedBins(
   // Paint in series order, with an independent accumulator for each bin.
   const stacks = new Map<string, ReturnType<typeof createBarStack>>();
   for (const [key, rows] of groupByField(spec.data, xField)) {
-    stacks.set(key, createBarStack(rows, yField, encoding.y!.stack));
+    stacks.set(key, createBarStack(rows, yField, mode));
   }
   const seam = stackSeamStroke(theme);
   const marks: RectMark[] = [];

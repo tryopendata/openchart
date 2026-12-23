@@ -17,6 +17,7 @@ import type {
 import type { PlacementObstacle } from '../annotations/placement';
 import { sampleAreaObstacles, samplePolylineObstacles } from '../annotations/placement';
 import type { ResolvedScales } from '../layout/scales';
+import { overlayBands } from './bar/overlay';
 
 // ---------------------------------------------------------------------------
 // Mark obstacles for annotation collision avoidance
@@ -251,4 +252,10 @@ export function assignAnimationIndices(
       groupStackPos.set(group, pos + 1);
     }
   }
+
+  // Phase 3: Overlaid bars grow together, so a longer bar never shows without the ones on it.
+  // Without value ordering no index is set yet, and the bands keep their drawn order.
+  const first = (band: RectMark[]) => Math.min(...band.map((mark) => mark.animationIndex ?? 0));
+  const bands = [...new Set(overlayBands(marks).values())].sort((a, b) => first(a) - first(b));
+  for (const [index, band] of bands.entries()) for (const mark of band) mark.animationIndex = index;
 }
