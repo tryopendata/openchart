@@ -295,6 +295,8 @@ export type {
   ScaleType,
   SeriesSearchConfig,
   SeriesStyle,
+  SizeChannel,
+  SizeUnit,
   SortByField,
   SpringConfig,
   StoredVizSpec,

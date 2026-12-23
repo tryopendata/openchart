@@ -287,7 +287,7 @@ Use a donut for up to 6 categories. Use stacked columns with `color` if comparin
 
 **Data shape:** Each row has two numeric values. Optional category (color) and a third numeric (size) for bubble charts.
 
-Use `point` for a scatter plot. Add `size` encoding for a bubble chart. Add `color` for group differentiation. See it live: [scatter](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#basic-scatter), [bubble](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#bubble)
+Use `point` for a scatter plot. Add `size` encoding for a bubble chart. Sizes are radii in px; when you have areas in px² (Vega-Lite's unit), keep the numbers and add `sizeUnit: "area"` beside them: `size: { field: "population", type: "quantitative", scale: { range: [30, 900] }, sizeUnit: "area" }`. Add `color` for group differentiation. See it live: [scatter](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#basic-scatter), [bubble](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#bubble)
 
 ```json demo title="GDP per person and life expectancy" source="World Bank WDI, OWID (PPP GDP), WHO Global Health Observatory" height=500
 {
@@ -721,7 +721,7 @@ For the number of sales, replace `x` with `{ "aggregate": "count", "type": "quan
 
 ## 11. Dots on stems
 
-Use `lollipop` to compare distances from zero. The older `circle` mark also draws stems. Neither accepts `mark.size` or `encoding.size`. Use `point` when you need to control the radius.
+Use `lollipop` to compare distances from zero. The older `circle` mark also draws stems. Neither accepts `mark.size` or `encoding.size`. Use `point` when you need to control the size.
 
 ```json
 {

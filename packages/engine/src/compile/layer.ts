@@ -41,6 +41,7 @@ import { buildLayerA11y } from './layer-accessibility';
 import { type DomainSources, type LayerDocument, layerDiagnosticRouter } from './layer-diagnostics';
 import { sharePositions } from './layer-scales';
 import { type PreparedChart, prepareCheckedChart } from './prepare';
+import { withRadii } from './size-units';
 import { resolveCompileTheme } from './theme-sources';
 import { deferWarnings, WARNINGS, warningScope } from './warnings';
 
@@ -145,16 +146,17 @@ export function compileLayer(
     spec.display === 'sparkline'
       ? leaves.reduce(
           (pad, leaf) => {
-            const markDef = resolveMarkDef(leaf.mark);
+            const { mark, encoding } = withRadii(leaf);
+            const markDef = resolveMarkDef(mark);
             const isTrend = markDef.type === 'line' || markDef.type === 'area';
             const defaults =
-              isTrend && !leaf.encoding.color && !('point' in markDef)
+              isTrend && !encoding.color && !('point' in markDef)
                 ? { ...markDef, point: 'last' as const }
                 : markDef;
             const reserve = getSparklinePad({
               markDef: defaults,
               markType: markDef.type,
-              encoding: leaf.encoding,
+              encoding,
             });
             return {
               left: Math.max(pad.left, reserve.left),

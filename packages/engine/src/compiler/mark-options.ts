@@ -21,6 +21,7 @@ const APPLIES_TO: Partial<Record<keyof NormalizedMarkDef, readonly MarkType[]>> 
   cumulative: ['density'],
   steps: ['density'],
   trendline: ['point'],
+  sizeUnit: ['point', 'beeswarm'],
   dx: ['text'],
   dy: ['text'],
   align: ['text'],

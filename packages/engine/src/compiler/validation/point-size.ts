@@ -1,46 +1,80 @@
 /** Sizes on point and beeswarm marks: the units and limits of every number an author can write. */
 import { jsonPointer } from '@opendata-ai/openchart-core';
+import { areaToRadius } from '../../compile/size-units';
 import type { ValidationError } from '../types';
 import { isSpecObject } from './collect';
 
 type Input = Record<string, unknown>;
 
+/** An authored number: its value, its dotted name, its pointer and the unit written beside it. */
+interface AuthoredSize {
+  value: unknown;
+  name: string;
+  path: string;
+  /** The `sizeUnit` of the object holding the number, or undefined when omitted. */
+  unit: unknown;
+}
+
 /**
- * Ceiling above which a point size is, in practice, always an imported
+ * Ceiling above which a point radius is, in practice, always an imported
  * Vega-Lite *area* value rather than an intentional radius. VL defines point
  * `size` as symbol area in px^2 (size: 110 is a ~12px-wide dot); openchart's
- * `mark.size` and `encoding.size` ranges are a radius in px (default 5), so
- * VL-habit values render as chart-swallowing discs. Radii up to the ceiling
- * stay legal: a 50px bubble is enormous but plausible as a deliberate choice.
+ * `mark.size` and `encoding.size` numbers are a radius in px (default 5) unless
+ * `sizeUnit: 'area'` says otherwise, so VL-habit values render as
+ * chart-swallowing discs. Radii up to the ceiling stay legal: a 50px bubble is
+ * enormous but plausible as a deliberate choice. Areas are held to the same radius.
  */
 const MAX_PLAUSIBLE_POINT_RADIUS = 50;
+/** The area of a circle at that radius, rounded down. */
+const MAX_AREA = 7853;
 
-function oversizeError(name: string, path: string, value: number): ValidationError {
-  const radius = Math.max(1, Math.round(Math.sqrt(value / Math.PI)));
+function radiusOf({ value, unit }: AuthoredSize): number {
+  return unit === 'area' ? areaToRadius(value as number) : (value as number);
+}
+
+function oversizeError(size: AuthoredSize): ValidationError {
+  const { name, path, unit } = size;
+  const value = size.value as number;
+  if (unit === 'area')
+    return {
+      message: `Spec error: ${name} is an area in square pixels, and ${value} would draw a circle with a ${Math.round(areaToRadius(value))}px radius. The limit is ${MAX_PLAUSIBLE_POINT_RADIUS}px.`,
+      path,
+      code: 'INVALID_VALUE',
+      suggestion: `Use an area of ${MAX_AREA} or less. For example, 400 draws a radius of 11.3 px (r = sqrt(area / pi)).`,
+    };
+  const converted = areaToRadius(value);
+  const radii = 'write a radius in px (default 5, typical 2-12).';
   return {
-    message: `Spec error: ${name} is a radius in pixels, and ${value} would draw a ${Math.round(value * 2)}px-wide circle. This usually means the value was written in Vega-Lite's units, where point size is an area in px^2.`,
+    message: `Spec error: ${name} is a radius in pixels, and ${value} would draw a ${Math.round(value * 2)}px-wide circle. Vega-Lite's point size is an area in px^2 instead.`,
     path,
     code: 'INVALID_VALUE',
-    suggestion: `Point sizes are radii in px (default 5, typical 2-12). For the dot a Vega-Lite size of ${value} draws, use ${radius} (r = sqrt(area / pi)).`,
+    suggestion:
+      converted > MAX_PLAUSIBLE_POINT_RADIUS
+        ? `As an area, ${value} is also over the ${MAX_PLAUSIBLE_POINT_RADIUS}px radius limit, so ${radii}`
+        : `If ${value} is an area, write sizeUnit: "area" beside it or use ${Math.max(1, Math.round(converted))} (r = sqrt(area / pi)). Otherwise, ${radii}`,
   };
 }
 
-function checkConditionalNumber(
-  value: unknown,
-  name: string,
-  path: string,
-  errors: ValidationError[],
-): void {
+/** Check one constant: a positive finite number whose radius stays under the ceiling. */
+function checkConstant(size: AuthoredSize, errors: ValidationError[]): void {
+  const { value, name, path, unit } = size;
   if (value === undefined) return;
   if (typeof value === 'number' && value > 0 && Number.isFinite(value)) {
-    if (value > MAX_PLAUSIBLE_POINT_RADIUS) errors.push(oversizeError(name, path, value));
+    if (radiusOf(size) > MAX_PLAUSIBLE_POINT_RADIUS) errors.push(oversizeError(size));
     return;
   }
+  const [noun, example] =
+    unit === 'area'
+      ? ['area in square pixels', 'Use an area in px^2, e.g. 113, which draws a radius of 6 px']
+      : [
+          'radius in pixels',
+          'Use a radius in px, e.g. 6, or an area with sizeUnit: "area", e.g. 113',
+        ];
   errors.push({
-    message: `Spec error: ${name} must be a positive number of pixels, got ${typeof value === 'number' ? value : JSON.stringify(value)}`,
+    message: `Spec error: ${name} must be a positive ${noun}, got ${typeof value === 'number' ? value : JSON.stringify(value)}`,
     path,
     code: typeof value === 'number' ? 'INVALID_VALUE' : 'INVALID_TYPE',
-    suggestion: 'Use a radius in px, e.g. value: 8. To leave points out, filter the data.',
+    suggestion: `${example} (r = sqrt(area / pi)). To leave points out, filter the data.`,
   });
 }
 
@@ -60,21 +94,32 @@ function checkConditions(size: Input, errors: ValidationError[]): void {
         suggestion:
           'Give the condition a value, e.g. { test: { field: "pop", gte: 1000 }, value: 12 }, or map the field with size: { field: "pop", type: "quantitative" }.',
       });
-    checkConditionalNumber(condition.value, `${name}.value`, jsonPointer(...at, 'value'), errors);
+    checkConstant(
+      {
+        value: condition.value,
+        name: `${name}.value`,
+        path: jsonPointer(...at, 'value'),
+        unit: size.sizeUnit,
+      },
+      errors,
+    );
   }
-  checkConditionalNumber(size.value, 'encoding.size.value', '/encoding/size/value', errors);
 }
 
+/** Shape, sign and type of a range are checked with every other channel's. */
 function checkRange(size: Input, prefix: string, errors: ValidationError[]): void {
   const range = isSpecObject(size.scale) ? size.scale.range : undefined;
   if (!Array.isArray(range)) return;
-  const worst = range.find(
-    (entry) => typeof entry === 'number' && entry > MAX_PLAUSIBLE_POINT_RADIUS,
+  const authored = range.map((value) => ({
+    value,
+    name: 'encoding.size.scale.range',
+    path: `${prefix}/encoding/size/scale/range`,
+    unit: size.sizeUnit,
+  }));
+  const worst = authored.find(
+    (entry) => typeof entry.value === 'number' && radiusOf(entry) > MAX_PLAUSIBLE_POINT_RADIUS,
   );
-  if (worst !== undefined)
-    errors.push(
-      oversizeError('encoding.size.scale.range', `${prefix}/encoding/size/scale/range`, worst),
-    );
+  if (worst) errors.push(oversizeError(worst));
 }
 
 function unsupportedSizeErrors(spec: Input, markType: string): ValidationError[] {
@@ -92,10 +137,52 @@ function unsupportedSizeErrors(spec: Input, markType: string): ValidationError[]
   });
 }
 
+/** Every authored `encoding.size` object, the base first, with the pointer of what holds it. */
+function authoredChannels(spec: Input): { size: Input; prefix: string }[] {
+  const holders = [{ holder: spec, prefix: '' }];
+  if (isSpecObject(spec.overrides))
+    for (const [breakpoint, override] of Object.entries(spec.overrides))
+      if (isSpecObject(override))
+        holders.push({ holder: override, prefix: jsonPointer('overrides', breakpoint) });
+  return holders.flatMap(({ holder, prefix }) =>
+    isSpecObject(holder.encoding) && isSpecObject(holder.encoding.size)
+      ? [{ size: holder.encoding.size, prefix }]
+      : [],
+  );
+}
+
+/** A unit with no number of its own would look like it converts someone else's. */
+function checkUnitHasNumber(
+  mark: Input | undefined,
+  channels: ReturnType<typeof authoredChannels>,
+  errors: ValidationError[],
+): void {
+  if (mark?.sizeUnit !== undefined && mark.size === undefined && channels.length > 0)
+    errors.push({
+      message: 'Spec error: mark.sizeUnit describes mark.size only, and this mark has no size.',
+      path: '/mark/sizeUnit',
+      code: 'INVALID_VALUE',
+      suggestion: `Move it to the channel: size: { ..., sizeUnit: "${mark.sizeUnit}" }.`,
+    });
+  const base = channels.find(({ prefix }) => prefix === '')?.size;
+  if (!base || base.field !== undefined) return;
+  for (const { size, prefix } of channels) {
+    if (prefix === '' || size.sizeUnit === undefined || size.field !== undefined) continue;
+    if (isSpecObject(size.scale) && size.scale.range !== undefined) continue;
+    errors.push({
+      message:
+        'Spec error: this sizeUnit describes numbers written in the override, and there are none.',
+      path: `${prefix}/encoding/size/sizeUnit`,
+      code: 'INVALID_VALUE',
+      suggestion: 'Remove it, or write sizeUnit beside the value in the base encoding.size.',
+    });
+  }
+}
+
 /**
  * Check every size an author wrote on a chart, in the base spec and in each breakpoint
- * override, at the place it was written. A number that would silently draw the wrong circle
- * fails with the conversion.
+ * override, against the unit written beside it and at the place it was written. A number that
+ * would silently draw the wrong circle fails with the conversion; its unit is never guessed.
  */
 export function validatePointSize(spec: Input, errors: ValidationError[]): void {
   const mark = isSpecObject(spec.mark) ? spec.mark : undefined;
@@ -104,24 +191,40 @@ export function validatePointSize(spec: Input, errors: ValidationError[]): void 
     errors.push(...unsupportedSizeErrors(spec, markType));
     return;
   }
-  if (markType !== 'point' && markType !== 'beeswarm') return;
+  const channels = authoredChannels(spec);
+  if (markType !== 'point' && markType !== 'beeswarm') {
+    for (const { size, prefix } of channels) {
+      if (size.sizeUnit === undefined) continue;
+      errors.push({
+        message: `Spec error: sizeUnit applies to point and beeswarm marks, not ${markType}.`,
+        path: `${prefix}/encoding/size/sizeUnit`,
+        code: 'INVALID_VALUE',
+        suggestion:
+          'Remove sizeUnit. In a layer, put a size with a unit on the point layer instead of the shared encoding.',
+      });
+    }
+    return;
+  }
 
-  if (typeof mark?.size === 'number' && mark.size > MAX_PLAUSIBLE_POINT_RADIUS)
-    errors.push(oversizeError('mark.size', '/mark/size', mark.size));
-
-  const size = isSpecObject(spec.encoding) ? spec.encoding.size : undefined;
-  if (!isSpecObject(size)) return;
-  if (size.condition !== undefined) checkConditions(size, errors);
-  else if (typeof size.value === 'number' && size.value > MAX_PLAUSIBLE_POINT_RADIUS)
-    errors.push(oversizeError('encoding.size.value', '/encoding/size/value', size.value));
-
-  // A beeswarm range has no ceiling: existing swarms may use one above it.
-  if (markType === 'beeswarm') return;
-  checkRange(size, '', errors);
-  if (!isSpecObject(spec.overrides)) return;
-  for (const [breakpoint, override] of Object.entries(spec.overrides)) {
-    const patch = isSpecObject(override) && isSpecObject(override.encoding) && override.encoding;
-    if (patch && isSpecObject(patch.size))
-      checkRange(patch.size, jsonPointer('overrides', breakpoint), errors);
+  checkConstant(
+    { value: mark?.size, name: 'mark.size', path: '/mark/size', unit: mark?.sizeUnit },
+    errors,
+  );
+  checkUnitHasNumber(mark, channels, errors);
+  for (const { size, prefix } of channels) {
+    if (size.condition !== undefined) checkConditions(size, errors);
+    // The channel check reports a constant of the wrong type.
+    if (size.condition !== undefined || typeof size.value === 'number')
+      checkConstant(
+        {
+          value: size.value,
+          name: 'encoding.size.value',
+          path: '/encoding/size/value',
+          unit: size.sizeUnit,
+        },
+        errors,
+      );
+    // A beeswarm range in plain radii has no ceiling: existing swarms may use one above it.
+    if (markType === 'point' || size.sizeUnit !== undefined) checkRange(size, prefix, errors);
   }
 }

@@ -21,8 +21,16 @@ function checkRanges(encoding: Input, prefix: string, errors: ValidationError[])
       errors.push({
         code: 'INVALID_VALUE',
         path: `${prefix}/encoding/size/scale/range`,
-        message: 'A size scale needs two finite, nonnegative pixel sizes.',
-        suggestion: 'Provide a range such as [3, 20] or omit range for the mark defaults.',
+        ...(input.sizeUnit === 'area'
+          ? {
+              message: 'A size scale with sizeUnit "area" needs two finite, nonnegative areas.',
+              suggestion:
+                'Provide areas in px^2 such as [28, 1257], which draw radii of 3 to 20 px, or omit range for the mark defaults.',
+            }
+          : {
+              message: 'A size scale needs two finite, nonnegative pixel sizes.',
+              suggestion: 'Provide a range such as [3, 20] or omit range for the mark defaults.',
+            }),
       });
     }
     for (let index = 0; index < range.length; index++) {

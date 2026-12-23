@@ -30,7 +30,24 @@ function conditional(matched: number, rest: number): ChartSpec {
   };
 }
 
-const CASES = [['conditional radii', conditional(20, 4), [4, 20, 20]]] as const;
+const base = conditional(20, 4);
+const sized = (size: object): ChartSpec =>
+  ({ ...base, encoding: { ...base.encoding, size } }) as ChartSpec;
+
+const CASES: [string, ChartSpec, number[]][] = [
+  ['conditional radii', base, [4, 20, 20]],
+  [
+    'conditional areas',
+    sized({ condition: { test: { field: 'x', gte: 2 }, value: 400 }, value: 25, sizeUnit: 'area' }),
+    [2.82, 11.28, 11.28],
+  ],
+  // Areas 25, 212.5 and 400: halfway along the field is halfway in area.
+  [
+    'a field between two areas',
+    sized({ field: 'x', type: 'quantitative', scale: { range: [25, 400] }, sizeUnit: 'area' }),
+    [2.82, 8.22, 11.28],
+  ],
+];
 
 const drawnRadii = (root: ParentNode) =>
   [...root.querySelectorAll('circle.oc-mark-point')].map((el) => Number(el.getAttribute('r')));

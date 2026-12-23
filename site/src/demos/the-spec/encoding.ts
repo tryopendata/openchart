@@ -163,3 +163,49 @@ export const encodingSize = defineDemo({
     },
   },
 });
+
+/** Population in millions above which a country is drawn with the larger area. */
+const LARGE = 300;
+
+export const encodingSizeArea = defineDemo({
+  id: "the-spec/encoding-size-area",
+  title: "Income and life expectancy, with the largest countries drawn at four times the area",
+  source: sourceOf(countryIndicators),
+  height: 480,
+  spec: {
+    mark: { type: "point", fill: ACCENT, opacity: 0.7 },
+    data: countries,
+    encoding: {
+      x: {
+        field: "gdpPerCapita",
+        type: "quantitative",
+        axis: { title: "GDP per person (PPP, constant international $)", format: "$,.0f" },
+      },
+      y: {
+        field: "lifeExpectancy",
+        type: "quantitative",
+        axis: { title: "Life expectancy at birth (years)" },
+        scale: { zero: false, domain: [66, 86] },
+      },
+      size: {
+        condition: { test: { field: "population", gte: LARGE }, value: 600 },
+        value: 150,
+        sizeUnit: "area",
+      },
+      tooltip: [
+        { field: "country", type: "nominal", title: "Country" },
+        {
+          field: "population",
+          type: "quantitative",
+          title: "Population (millions)",
+          format: ",.0f",
+        },
+      ],
+    },
+    chrome: {
+      title: "The three most populous countries here span the range of incomes",
+      subtitle:
+        "GDP per person against life expectancy at birth. Large circles: more than 300 million people.",
+    },
+  },
+});

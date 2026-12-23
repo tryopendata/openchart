@@ -1,3 +1,4 @@
+import { withRadii } from '../compile/size-units';
 import { SOURCE_MARK_TYPE, type SourceMarkSpec } from '../compile/source-mark';
 import { advise, chartWarnings, type WarningTarget } from '../compile/warnings';
 import type { NormalizedMarkDef } from './types';
@@ -413,7 +414,9 @@ function warnIgnoredBarOptions(
   }
 }
 
-function normalizeChartSpec(spec: ChartSpec, warnings: WarningTarget): NormalizedChartSpec {
+function normalizeChartSpec(authored: ChartSpec, warnings: WarningTarget): NormalizedChartSpec {
+  // A compile converts sizes before it merges breakpoints. An inspected spec converts here.
+  const spec = withRadii(authored);
   const inferred = inferEncodingTypes(spec, warnings);
   const markType = resolveMarkType(spec.mark);
   const markDef = resolveMarkDef(spec.mark);

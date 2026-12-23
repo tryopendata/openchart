@@ -559,7 +559,7 @@ One positional channel is the quantitative value axis (`x` for a horizontal swar
 - `x` or `y` (quantitative, required) -- the value axis
 - the other position (nominal/ordinal, optional) -- grouped lanes, one per category
 - `color` (optional) -- categorical grouping, or quantitative for a sequential gradient on dots
-- `size` (optional, quantitative) -- scales dot radius; pass `size.scale.range` to cap the radius so tall stacks stay inside the chart area
+- `size` (optional, quantitative) -- scales dot radius; pass `size.scale.range` to cap the radius so tall stacks stay inside the chart area. Add `sizeUnit: "area"` to write the range in px²
 
 The cross axis has no scale. The dodge layout computes pixel offsets around each lane center, so lane order and dot packing come from the data, not a positional encoding.
 
