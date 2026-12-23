@@ -36,10 +36,10 @@ import {
   validateCalendarSpec,
   validateCenterLabel,
   validateErrorbarSpec,
-  validatePointSize,
   validateRangeSpec,
 } from './mark-rules';
 import { validateMirror } from './mirror';
+import { validatePointSize } from './point-size';
 import {
   resolveChannelTypes,
   validateBarPositions,
@@ -168,6 +168,7 @@ export function validateChartSpec(
   const validate = (candidate: Record<string, unknown>, found: ValidationError[]) =>
     validateChartBody(candidate, found, context, columns);
   validate(spec, errors);
+  validatePointSize(spec, errors);
   validateEffectiveEncoding(spec, errors, validate);
   return columns;
 }
@@ -293,10 +294,6 @@ function validateChartBody(
     validateCalendarSpec(resolved, errors);
   }
 
-  // Point sizes that only make sense as Vega-Lite areas fail loud with the
-  // radius conversion, before they render as chart-swallowing discs.
-  validatePointSize(spec, errors);
-
   const authoredDensity = markType === 'density';
 
   const supportsOrder = isAreaOrderMark(markType);
@@ -376,9 +373,11 @@ function validateChartBody(
           path: jsonPointer('encoding', channel, 'value'),
           code: 'INVALID_TYPE',
           suggestion:
-            channel === 'size'
-              ? 'Use a radius in px, e.g. size: { value: 5 }.'
-              : 'Use an opacity from 0 to 1, e.g. opacity: { value: 0.6 }.',
+            channel === 'opacity'
+              ? 'Use an opacity from 0 to 1, e.g. opacity: { value: 0.6 }.'
+              : markType === 'point' || markType === 'beeswarm'
+                ? 'Use a radius in px, e.g. size: { value: 5 }, or an area in px^2, e.g. size: { value: 79, sizeUnit: "area" }.'
+                : 'Use a size in px, e.g. size: { value: 5 }.',
         });
       continue;
     }

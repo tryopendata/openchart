@@ -25,22 +25,22 @@ const gdp: RaceSpec = {
   chrome: { title: "The world's largest economies", source: worldGdpRaceSource },
 };
 
-const loop: RaceSpec = { ...gdp, race: { loop: true, top: 5 } };
+const loop: RaceSpec = { ...gdp, race: { top: 5 }, playback: { loop: true } };
 const playbackBlock: RaceSpec = {
   ...gdp,
   race: { top: 5 },
   playback: { duration: 12000, loop: true },
 };
 const fixed: RaceSpec = { ...gdp, race: { rescale: 'fixed' } };
-const noControls: RaceSpec = { ...gdp, race: { controls: false, autoplay: true } };
-const barStill: RaceSpec = { ...gdp, race: { autoplay: false } };
+const noControls: RaceSpec = { ...gdp, playback: { controls: false, autoplay: true } };
+const barStill: RaceSpec = { ...gdp, playback: { autoplay: false } };
 const lineStill: RaceSpec = { ...barStill, mark: 'line' };
 const tableStill: RaceSpec = { ...barStill, mark: 'table' };
 const tableLargeText: RaceSpec = {
   ...tableStill,
   theme: { fonts: { sizes: { axisTick: 14, body: 14 } } },
 };
-const fixedStill: RaceSpec = { ...fixed, race: { ...fixed.race, autoplay: false } };
+const fixedStill: RaceSpec = { ...fixed, playback: { autoplay: false } };
 // All ten ranks are settled in 2002, so the mid-race captures have no crossing rows.
 const mid = 22;
 const last = new Set(worldGdpRace.map(({ year }) => year)).size - 1;

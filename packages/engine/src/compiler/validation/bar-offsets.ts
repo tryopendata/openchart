@@ -52,9 +52,16 @@ const categorical = (type: unknown) => type === 'nominal' || type === 'ordinal';
 function seriesColor(scope: LayerScope, field: string, types: Record<string, Input | undefined>) {
   const authored = scope.encoding?.color;
   const color = isSpecObject(authored) && authored.field === field ? authored : undefined;
-  if (color && categorical(types.color?.type)) return;
+  const timeUnit = types.offset?.timeUnit;
+  const sameUnit = JSON.stringify(color?.timeUnit) === JSON.stringify(timeUnit);
+  if (color && sameUnit && categorical(types.color?.type)) return;
   const type = color?.type ?? types.offset?.type;
-  return { ...color, field, type: categorical(type) ? type : 'ordinal' };
+  return {
+    ...color,
+    field,
+    ...(sameUnit ? {} : { timeUnit }),
+    type: categorical(type) ? type : 'ordinal',
+  };
 }
 
 /** Slots follow the rows, so an authored order has to move there. */

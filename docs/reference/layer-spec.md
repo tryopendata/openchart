@@ -7,7 +7,7 @@ order: 3
 
 # LayerSpec
 
-A `LayerSpec` draws several chart specs on one set of axes: a line over an area, points over a line, a rule at a target value. Children read the nearest data source, replace inherited channels by name and run all ancestor transforms before their own. A spec with a `layer` array is a `LayerSpec`.
+A `LayerSpec` draws several chart specs on one set of axes: a line over an area, points over a line, a rule at a target value. Children read the nearest data source, replace inherited channels by name and run all ancestor transforms before their own. A spec with a `layer` array is a `LayerSpec`. To build layers from a mark of your own, see [Custom marks](../custom-marks.md).
 
 See it: [Layers](https://openchart.steamfield.io/docs/composition/layers/) and [Trendlines](https://openchart.steamfield.io/docs/correlation/trendlines/).
 

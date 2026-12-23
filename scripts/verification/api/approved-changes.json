@@ -525,6 +525,22 @@
       "reason": "Expose the v9 document preflight and its opt-in, reversible repair report."
     },
     {
+      "change": "+ @opendata-ai/openchart-engine value migrateCircleMarks",
+      "reason": "Rewrite saved circle marks as lollipop on a copy, with the axis and legend settings that keep the drawing the same."
+    },
+    {
+      "change": "~ declaration core:LollipopEncoding 965b3cd33625 -> 5ed0b035a82b",
+      "reason": "Lollipop charts accept a playback time channel, as circle charts do."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine value migrateRaceTiming",
+      "reason": "Moves a saved race's timing options from race to playback on a copy."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#RaceConfig afa5c265cf39 -> 4512dc9b374e",
+      "reason": "Marks the race timing options deprecated. They still work. Set the same option in playback instead."
+    },
+    {
       "change": "+ @opendata-ai/openchart-engine value migrateSpecV10",
       "reason": "Repair saved v9 callout offsets once and flag uncertain positions for visual review."
     },
@@ -565,6 +581,10 @@
       "reason": "Permit an existing channel to switch its data field and type at a breakpoint. Let a breakpoint change stack on x and y, including the bar values \"group\" and \"overlay\"."
     },
     {
+      "change": "~ declaration core:ChartSpecOverride d78780d5e6e3 -> 77d3a3c4e301",
+      "reason": "Permit an existing channel to switch its data field and type at a breakpoint. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
       "change": "~ declaration core:DensityEncoding b975f3f8f7e6 -> 07e7db815c7c",
       "reason": "Expose grouping order and allow the generated density axis to omit its field."
     },
@@ -583,6 +603,14 @@
     {
       "change": "~ declaration core:vizspec.schema.json#ChartSpecOverride 8d96100f8d66 -> 341c9b685883",
       "reason": "Permit an existing channel to switch its data field and type at a breakpoint. Let a breakpoint change stack on x and y, including the bar values \"group\" and \"overlay\"."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#ChartSpecOverride 8d96100f8d66 -> ac2e92680313",
+      "reason": "Permit an existing channel to switch its data field and type at a breakpoint. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#ChartSpecOverride 8d96100f8d66 -> ac2e92680313",
+      "reason": "Permit an existing channel to switch its data field and type at a breakpoint. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
       "change": "~ declaration core:vizspec.schema.json#GraphAnimationConfig 829249ab2ae6 -> d9a0a522031d",
@@ -5481,84 +5509,88 @@
       "reason": "Support wrapped rows, inferred channel types and inherited layer branches through the public authored input types."
     },
     {
-      "change": "~ declaration core:chart.schema.json#ArcEncoding<DataRow> c918a79e8c57 -> 3411e5bedd99",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:chart.schema.json#ArcEncoding<DataRow> c918a79e8c57 -> 54374e01fe2f",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:chart.schema.json#AreaEncoding<DataRow> 5825e777aee4 -> f1e6ebe1188f",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:chart.schema.json#AreaEncoding<DataRow> 5825e777aee4 -> f7e220ae081d",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:chart.schema.json#BarEncoding<DataRow> ed4c1c25589a -> 09950d4bd43f",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:chart.schema.json#BarEncoding<DataRow> ed4c1c25589a -> c4c8e8318427",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:chart.schema.json#BeeswarmEncoding<DataRow> 3b8df38f7abe -> 4e704298060a",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:chart.schema.json#BeeswarmEncoding<DataRow> 3b8df38f7abe -> b54b302f7061",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:chart.schema.json#CalendarEncoding<DataRow> 11fb26153928 -> 1c30fba665d5",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:chart.schema.json#CalendarEncoding<DataRow> 11fb26153928 -> da4093155ff0",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:chart.schema.json#CircleEncoding<DataRow> ed4c1c25589a -> 09950d4bd43f",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:chart.schema.json#CircleEncoding<DataRow> ed4c1c25589a -> c4c8e8318427",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:chart.schema.json#Encoding<DataRow> 3b8df38f7abe -> 4e704298060a",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:chart.schema.json#DensityEncoding<DataRow> 6f06ec242f6c -> 1c2d42537a4d",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:chart.schema.json#ErrorbarEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:chart.schema.json#Encoding<DataRow> 3b8df38f7abe -> b54b302f7061",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#ErrorbarEncoding<DataRow> 2b639299f7c5 -> b0d2b0ce5cb1",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
       "change": "~ declaration core:chart.schema.json#FacetChannel<DataRow> 2a81fbffc2a5 -> c68708fc7cfd",
       "reason": "Infer omitted facet types from the effective field while retaining categorical type restrictions."
     },
     {
-      "change": "~ declaration core:chart.schema.json#HistogramEncoding<DataRow> 6f06ec242f6c -> bcd0077bb9dd",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:chart.schema.json#HistogramEncoding<DataRow> 6f06ec242f6c -> de63fd996406",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#LineEncoding<DataRow> 2b639299f7c5 -> b0d2b0ce5cb1",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> c4c8e8318427",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#ParliamentEncoding<DataRow> e6dc2a94e4aa -> e70af98c1e33",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#PointEncoding<DataRow> ed4c1c25589a -> c4c8e8318427",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#RangeEncoding<DataRow> 2b639299f7c5 -> b0d2b0ce5cb1",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#RectEncoding<DataRow> 2b639299f7c5 -> b0d2b0ce5cb1",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#TextEncoding<DataRow> 647b5009f3ca -> 0c2737802977",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#TickEncoding<DataRow> 2b639299f7c5 -> b0d2b0ce5cb1",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#WaffleEncoding<DataRow> e6dc2a94e4aa -> e70af98c1e33",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
       "change": "~ declaration core:chart.schema.json#LegendConfig 924ec7b6e380 -> 8d8d1138bfbd",
       "reason": "`legend.orient` is accepted as Vega-Lite's name for `legend.position` for top, right and bottom. `position` is unchanged."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#LineEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#ParliamentEncoding<DataRow> e6dc2a94e4aa -> 530acaed2b12",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#PointEncoding<DataRow> ed4c1c25589a -> 09950d4bd43f",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#RangeEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#RectEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#TextEncoding<DataRow> 647b5009f3ca -> 5c3f443f5701",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#TickEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#WaffleEncoding<DataRow> e6dc2a94e4aa -> 530acaed2b12",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
     },
     {
       "change": "~ declaration core:isBarListSpec 9aa5e374bd3b -> 28f6107fa35e",
@@ -5605,84 +5637,88 @@
       "reason": "Expose explicit trendline settings. Regression is opt-in for scatter plots."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#ArcEncoding<DataRow> c918a79e8c57 -> 3411e5bedd99",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:vizspec.schema.json#ArcEncoding<DataRow> c918a79e8c57 -> 54374e01fe2f",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#AreaEncoding<DataRow> 5825e777aee4 -> f1e6ebe1188f",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:vizspec.schema.json#AreaEncoding<DataRow> 5825e777aee4 -> f7e220ae081d",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#BarEncoding<DataRow> ed4c1c25589a -> 09950d4bd43f",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:vizspec.schema.json#BarEncoding<DataRow> ed4c1c25589a -> c4c8e8318427",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#BeeswarmEncoding<DataRow> 3b8df38f7abe -> 4e704298060a",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:vizspec.schema.json#BeeswarmEncoding<DataRow> 3b8df38f7abe -> b54b302f7061",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#CalendarEncoding<DataRow> 11fb26153928 -> 1c30fba665d5",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:vizspec.schema.json#CalendarEncoding<DataRow> 11fb26153928 -> da4093155ff0",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#CircleEncoding<DataRow> ed4c1c25589a -> 09950d4bd43f",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:vizspec.schema.json#CircleEncoding<DataRow> ed4c1c25589a -> c4c8e8318427",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#Encoding<DataRow> 3b8df38f7abe -> 4e704298060a",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:vizspec.schema.json#DensityEncoding<DataRow> 6f06ec242f6c -> 1c2d42537a4d",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#ErrorbarEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:vizspec.schema.json#Encoding<DataRow> 3b8df38f7abe -> b54b302f7061",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#ErrorbarEncoding<DataRow> 2b639299f7c5 -> b0d2b0ce5cb1",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
       "change": "~ declaration core:vizspec.schema.json#FacetChannel<DataRow> 2a81fbffc2a5 -> c68708fc7cfd",
       "reason": "Infer omitted facet types from the effective field while retaining categorical type restrictions."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#HistogramEncoding<DataRow> 6f06ec242f6c -> bcd0077bb9dd",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:vizspec.schema.json#HistogramEncoding<DataRow> 6f06ec242f6c -> de63fd996406",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#LineEncoding<DataRow> 2b639299f7c5 -> b0d2b0ce5cb1",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> c4c8e8318427",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#ParliamentEncoding<DataRow> e6dc2a94e4aa -> e70af98c1e33",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#PointEncoding<DataRow> ed4c1c25589a -> c4c8e8318427",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#RangeEncoding<DataRow> 2b639299f7c5 -> b0d2b0ce5cb1",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#RectEncoding<DataRow> 2b639299f7c5 -> b0d2b0ce5cb1",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#TextEncoding<DataRow> 647b5009f3ca -> 0c2737802977",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#TickEncoding<DataRow> 2b639299f7c5 -> b0d2b0ce5cb1",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#WaffleEncoding<DataRow> e6dc2a94e4aa -> e70af98c1e33",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
       "change": "~ declaration core:vizspec.schema.json#LegendConfig 924ec7b6e380 -> 8d8d1138bfbd",
       "reason": "`legend.orient` is accepted as Vega-Lite's name for `legend.position` for top, right and bottom. `position` is unchanged."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#LineEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#ParliamentEncoding<DataRow> e6dc2a94e4aa -> 530acaed2b12",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#PointEncoding<DataRow> ed4c1c25589a -> 09950d4bd43f",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#RangeEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#RectEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#TextEncoding<DataRow> 647b5009f3ca -> 5c3f443f5701",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#TickEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#WaffleEncoding<DataRow> e6dc2a94e4aa -> 530acaed2b12",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
     },
     {
       "change": "~ declaration engine:ValidationResult 05d6cf2986b5 -> 0c9be85165c3",
@@ -5851,6 +5887,78 @@
     {
       "change": "~ declaration vue:useChart 4926d172d275 -> 08b3b8585a84",
       "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core type SizeChannel",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core type SizeUnit",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema definition SizeChannel<DataRow>",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema definition SizeUnit",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema/chart.schema.json definition SizeChannel<DataRow>",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema/chart.schema.json definition SizeUnit",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema/vizspec.schema.json definition SizeChannel<DataRow>",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema/vizspec.schema.json definition SizeUnit",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-react type SizeChannel <- core",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-react type SizeUnit <- core",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-svelte type SizeChannel <- core",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-svelte type SizeUnit <- core",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vue type SizeChannel <- core",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vue type SizeUnit <- core",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:Encoding 89213f0f96f6 -> 845bc9fc7e9b",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:MarkDef 8748ce222384 -> e0786f1620b7",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#ChartSpec f0cfb356ab1f -> d0dc93a5d65c",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#ChartSpec f0cfb356ab1f -> d0dc93a5d65c",
+      "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
       "change": "+ @opendata-ai/openchart-core type TimeUnitParams",

@@ -10,7 +10,7 @@ import Demo from "../../../components/demo/Demo.astro";
 
 A chart with `encoding.time` plays through the values of that field one period at a time, and the top-level `playback` block sets how long the run takes, when it starts and what the reader can control. The race reads the same timing fields, so a `playback` block you write for a [bubble playback](/docs/correlation/bubble-playback/) works on a [race](/docs/change-over-time/race/) too.
 
-Point, circle and bar charts take `time`, including the [population pyramid](/docs/comparison/pyramid/), and so do choropleths, tile maps and symbol layers on a [time-lapse map](/docs/maps/time-lapse/).
+Point, circle, lollipop and bar charts take `time`, including the [population pyramid](/docs/comparison/pyramid/), and so do choropleths, tile maps and symbol layers on a [time-lapse map](/docs/maps/time-lapse/).
 
 <Demo id="change-over-time/playback-on-demand" />
 
@@ -45,7 +45,7 @@ A [bar chart](/docs/spec/marks/) with `encoding.time` keeps each category on its
 
 <Demo id="change-over-time/playback-race" />
 
-A race reads `duration`, `step`, `gaps`, `holdEnd`, `loop`, `autoplay`, `controls` and `period` from a top-level `playback` block as well as from `race`. Setting the same field in both is a validation error, and `labels` and `trails` don't apply to races.
+A race reads `duration`, `step`, `gaps`, `holdEnd`, `loop`, `autoplay`, `controls` and `period` from the top-level `playback` block. `labels`, `trails` and `period.position` don't apply to races. Older specs set the timing fields in `race`, which still works, but setting the same field in both blocks is a validation error.
 
 ## When playback starts
 

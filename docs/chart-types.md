@@ -308,11 +308,11 @@ const spec = {
 
 ## Dot plot
 
-Comparing values across categories with emphasis on individual data points rather than bar length. `mark: "circle"` draws a thin stem from zero to each dot, so keep the axis at zero. For dots alone on an axis that starts above zero, use `mark: "point"` with a nominal `y` (no trend line is drawn on a category axis by default).
+Comparing values across categories with emphasis on individual data points rather than bar length. Use `mark: "point"` with a nominal `y` for dots alone, including on an axis that starts above zero (no trend line is drawn on a category axis by default). For a thin stem from zero to each dot, use [`lollipop`](#lollipop). The older `circle` mark draws those stems too. [Point, lollipop or circle](reference/marks.md#point-lollipop-or-circle) compares the three and shows how to migrate saved charts.
 
 ```ts
 const spec = {
-  mark: "circle",
+  mark: "point",
   data: [
     { city: "New York", minutes: 40.6 },
     { city: "Chicago", minutes: 33.5 },
@@ -327,7 +327,7 @@ const spec = {
 };
 ```
 
-Add a `color` encoding to group dots by category. Use diverging data (positive and negative values) for lollipop-style charts.
+Add a `color` encoding to group dots by category.
 
 **Live examples**: [Simple dot plot](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#dot-plot) | [Colored dots](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#dot-plot) | [Diverging lollipop](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#lollipop) | [Dumbbell chart](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#dumbbell)
 
@@ -335,7 +335,7 @@ Add a `color` encoding to group dots by category. Use diverging data (positive a
 
 ## Lollipop
 
-Dots connected to a zero baseline by thin stems. It uses less ink than bars, which helps on a long list; the stems are lengths, so keep the axis at zero. Uses `mark: "lollipop"`, a semantic alias for the dot renderer.
+Dots connected to a zero baseline by thin stems. It uses less ink than bars, which helps on a long list; the stems are lengths, so keep the axis at zero. Uses `mark: "lollipop"`.
 
 ```ts
 const spec = {
@@ -625,7 +625,7 @@ One positional channel is the quantitative value axis (`x` for a horizontal swar
 - `x` or `y` (quantitative, required) -- the value axis
 - the other position (nominal/ordinal, optional) -- grouped lanes, one per category
 - `color` (optional) -- categorical grouping, or quantitative for a sequential gradient on dots
-- `size` (optional, quantitative) -- scales dot radius; pass `size.scale.range` to cap the radius so tall stacks stay inside the chart area
+- `size` (optional, quantitative) -- scales dot radius; pass `size.scale.range` to cap the radius so tall stacks stay inside the chart area. Add `sizeUnit: "area"` to write the range in px²
 
 The cross axis has no scale. The dodge layout computes pixel offsets around each lane center, so lane order and dot packing come from the data, not a positional encoding.
 
@@ -826,7 +826,7 @@ const spec = {
 
 **When to use layers vs. multi-series:** If your data has multiple series of the same mark type (e.g., US vs UK lines), use a single chart with a `color` encoding. Use layers when you need different mark types or independent datasets on the same axes.
 
-See [LayerSpec](reference/layer-spec.md#layerspec-1) for the full field reference.
+See [LayerSpec](reference/layer-spec.md#layerspec-1) for the full field reference. To give a set of layers its own mark name, such as a box plot, see [Custom marks](custom-marks.md).
 
 ---
 

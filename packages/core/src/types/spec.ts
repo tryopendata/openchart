@@ -251,12 +251,19 @@ interface MarkOptions {
    * Bar/column marks: fixed bar thickness in pixels. When set, bars are this
    * height (horizontal) or width (vertical), centered within the band.
    *
-   * Point marks: the dot RADIUS in pixels (default 5, typical 2-12). This is
-   * NOT Vega-Lite's point `size`, which is an area in px^2 -- a VL size of
-   * 110 corresponds to `size: 6` here (r = sqrt(area / pi)). Validation
-   * rejects values above 50 with the conversion.
+   * Point and beeswarm marks: the dot RADIUS in pixels (default 5 for points,
+   * 4 for beeswarms, typical 2-12). This is NOT Vega-Lite's point `size`, which
+   * is an area in px^2. Set `sizeUnit: 'area'` to write one: an area of 110
+   * draws the same dot as `size: 5.9` (r = sqrt(area / pi)). Validation rejects
+   * a radius above 50.
    */
   size?: number;
+  /**
+   * What `size` on this mark measures. `'radius'` (default) is pixels.
+   * `'area'` is square pixels of a circle. It describes `mark.size` only;
+   * `encoding.size` has its own `sizeUnit`. Point and beeswarm marks only.
+   */
+  sizeUnit?: SizeUnit;
   /** Whether the mark is filled (vs stroked only). */
   filled?: boolean;
   /** Default opacity (0-1). */
@@ -447,7 +454,7 @@ export type MarkDef =
   | (SharedMarkOptions & { type: 'bar' } & Pick<MarkOptions, 'orient' | 'cornerRadius' | 'mirror'>)
   | (SharedMarkOptions & { type: 'line' } & Pick<MarkOptions, 'point' | 'interpolate'>)
   | (SharedMarkOptions & { type: 'area' } & Pick<MarkOptions, 'point' | 'interpolate'>)
-  | (SharedMarkOptions & { type: 'point' } & Pick<MarkOptions, 'trendline'>)
+  | (SharedMarkOptions & { type: 'point' } & Pick<MarkOptions, 'trendline' | 'sizeUnit'>)
   | (SharedMarkOptions & { type: 'circle' })
   | (SharedMarkOptions & { type: 'arc' } & Pick<
         MarkOptions,
@@ -461,7 +468,7 @@ export type MarkDef =
   | (SharedMarkOptions & { type: 'tick' })
   | (SharedMarkOptions & { type: 'rect' } & Pick<MarkOptions, 'cornerRadius'>)
   | (SharedMarkOptions & { type: 'lollipop' })
-  | (SharedMarkOptions & { type: 'beeswarm' })
+  | (SharedMarkOptions & { type: 'beeswarm' } & Pick<MarkOptions, 'sizeUnit'>)
   | (SharedMarkOptions & { type: 'errorbar' } & Pick<MarkOptions, 'ticks'>)
   | (SharedMarkOptions & { type: 'range' } & Pick<MarkOptions, 'style' | 'colorByDirection'>)
   | (SharedMarkOptions & { type: 'waffle' } & Pick<
@@ -485,6 +492,12 @@ export type MarkDef =
 // ---------------------------------------------------------------------------
 // Encoding
 // ---------------------------------------------------------------------------
+
+/**
+ * What a number written for a point or beeswarm size measures: a circle's
+ * radius in pixels, or its area in square pixels (r = sqrt(area / pi)).
+ */
+export type SizeUnit = 'radius' | 'area';
 
 /** Data field type, following Vega-Lite conventions. */
 export type FieldType = 'quantitative' | 'temporal' | 'nominal' | 'ordinal';
@@ -834,6 +847,22 @@ export interface EncodingChannel<TData extends DataRow = DataRow> {
   highlight?: string | string[];
 }
 
+/** The unit of the numbers written beside it. Point and beeswarm marks only. */
+interface SizeUnitOption {
+  /**
+   * What the numbers in this object measure: its constant `value`, the values of
+   * its conditions and its `scale.range`. `'radius'` (default) is pixels.
+   * `'area'` is square pixels of a circle, and a field then interpolates
+   * linearly in area between the ends of its range.
+   */
+  sizeUnit?: SizeUnit;
+}
+
+/** A size channel that reads a field, with the unit of its `scale.range`. */
+export interface SizeChannel<TData extends DataRow = DataRow>
+  extends EncodingChannel<TData>,
+    SizeUnitOption {}
+
 /**
  * Facet channel definition: partitions data into small-multiple panels.
  *
@@ -898,11 +927,14 @@ export interface Encoding<TData extends DataRow = DataRow> {
    * field, area-proportionally (sqrt curve). The units are dot RADII in px:
    * `scale.range` defaults to [3, 30] for scatter, and a bare `{ value }`
    * constant expands to `mark.size`, also a radius. This differs from
-   * Vega-Lite, where point size is an area in px^2 -- VL-scale values
-   * (60-900) are rejected by validation with the conversion.
+   * Vega-Lite, where point size is an area in px^2. Set `sizeUnit: 'area'` to
+   * write areas; without it, VL-scale values (60-900) are rejected.
    * Accepts a conditional definition to vary size based on data predicates.
    */
-  size?: EncodingChannel<TData> | ConditionalValueDef<TData> | ValueDef;
+  size?:
+    | SizeChannel<TData>
+    | (ConditionalValueDef<TData> & SizeUnitOption)
+    | (ValueDef & SizeUnitOption);
   /**
    * Detail channel. Groups data into multiple series without mapping to a visual property.
    * Useful when you want separate lines per category but don't need the color to differ.
@@ -1986,7 +2018,7 @@ export type AnimationSpec = boolean | AnimationPreset | AnimationConfig;
  */
 export type Display = 'full' | 'sparkline';
 
-/** The parts of an encoding channel a breakpoint can replace. */
+/** The channel settings a breakpoint can patch. */
 interface ChannelOverride {
   field?: string;
   type?: FieldType;
@@ -2012,10 +2044,8 @@ export interface ChartSpecOverride {
    * position channel stacks at this breakpoint.
    */
   encoding?: {
-    [K in 'x' | 'y' | 'color' | 'size']?: K extends 'x' | 'y'
-      ? PositionChannelOverride
-      : ChannelOverride;
-  };
+    [K in 'x' | 'y']?: PositionChannelOverride;
+  } & { color?: ChannelOverride; size?: ChannelOverride & SizeUnitOption };
   /** Override editorial chrome at this breakpoint. */
   chrome?: Chrome;
   /** Override label configuration at this breakpoint. */
@@ -2138,7 +2168,8 @@ export interface PointEncoding<TData extends DataRow = DataRow> extends Encoding
 }
 
 /**
- * Encoding for circle marks (dot plots).
+ * Encoding for circle marks: dots on stems, drawn like `lollipop`. Prefer `point`
+ * for dots alone and `lollipop` for dots on stems.
  * - `x`: required (quantitative)
  * - `y`: required (nominal/ordinal — the category axis)
  */
@@ -2162,6 +2193,13 @@ export interface CircleEncoding<TData extends DataRow = DataRow> extends Encodin
 export interface LollipopEncoding<TData extends DataRow = DataRow> extends Encoding<TData> {
   x: EncodingChannel<TData>;
   y: EncodingChannel<TData>;
+  /**
+   * Playback field. Each distinct value is one period, and the chart animates
+   * through them with the shared `playback` controls. Temporal and
+   * quantitative periods sort by value; ordinal periods follow `sort` or
+   * first-seen order.
+   */
+  time?: EncodingChannel<TData>;
 }
 
 /**
@@ -2505,7 +2543,7 @@ interface BaseChartSpec<TData extends DataRow = DataRow> {
   zIndex?: number;
   /**
    * Playback timing, controls and period label for a chart with
-   * `encoding.time` (point, circle and bar marks). Ignored with a warning
+   * `encoding.time` (point, circle, lollipop and bar marks). Ignored with a warning
    * when the chart has no time channel.
    */
   playback?: PlaybackConfig;
@@ -3630,8 +3668,8 @@ export interface BarListEncoding {
 export type PlaybackPeriodPosition = 'auto' | 'center' | 'top-right' | 'bottom-left';
 
 /**
- * Playback options for charts and maps with a `time` channel. Fields shared
- * with the race's `race` block have the same names, types and defaults.
+ * Playback options for races, and for charts and maps with a `time` channel. A race
+ * accepts every field except `labels` and `trails`, and ignores `period.position`.
  */
 export interface PlaybackConfig {
   /** Total playback duration in milliseconds at 1× speed. Defaults to 700ms per period, clamped to 8000–90000ms. Mutually exclusive with `step`. */
@@ -3718,29 +3756,53 @@ export interface RaceEncoding {
   label?: RaceFieldEncoding<'nominal'>;
 }
 
-/** Ranking and playback options for a race. */
+/** Ranking options for a race. Timing goes in the top-level `playback` block; the timing fields here still work. */
 export interface RaceConfig {
   /** Number of visible slots. Defaults to 10. */
   top?: number;
-  /** Total playback duration in milliseconds at 1× speed. Defaults to 700ms per period, clamped to 8000–90000ms. Mutually exclusive with `step`. */
+  /**
+   * Total playback duration in milliseconds at 1× speed. Defaults to 700ms per period, clamped to 8000–90000ms. Mutually exclusive with `step`.
+   * @deprecated Use `playback.duration`.
+   */
   duration?: number;
-  /** Duration per period in milliseconds. Omitted by default and mutually exclusive with `duration`. */
+  /**
+   * Duration per period in milliseconds. Omitted by default and mutually exclusive with `duration`.
+   * @deprecated Use `playback.step`.
+   */
   step?: number;
   /** Reorder duration in milliseconds. Defaults to 400. */
   swap?: number;
   /** Value domain policy. Defaults to `frame` for the visible items. Use `fixed` for the full run or `{ min }` for a floor on the frame maximum. */
   rescale?: 'frame' | 'fixed' | { min: number };
-  /** Interior gap policy. Defaults to `interpolate`. Use `hold` to carry the previous value or `drop` to leave the value absent. */
+  /**
+   * Interior gap policy. Defaults to `interpolate`. Use `hold` to carry the previous value or `drop` to leave the value absent.
+   * @deprecated Use `playback.gaps`.
+   */
   gaps?: 'interpolate' | 'hold' | 'drop';
-  /** Time to dwell on the final frame in milliseconds. Defaults to 1500. */
+  /**
+   * Time to dwell on the final frame in milliseconds. Defaults to 1500.
+   * @deprecated Use `playback.holdEnd`.
+   */
   holdEnd?: number;
-  /** Restart after the final hold. Defaults to false. */
+  /**
+   * Restart after the final hold. Defaults to false.
+   * @deprecated Use `playback.loop`.
+   */
   loop?: boolean;
-  /** Start when 25% visible (`visible`, the default), immediately (`true`), or on demand (`false`). Reduced motion disables autoplay. */
+  /**
+   * Start when 25% visible (`visible`, the default), immediately (`true`), or on demand (`false`). Reduced motion disables autoplay.
+   * @deprecated Use `playback.autoplay`.
+   */
   autoplay?: 'visible' | boolean;
-  /** Show play/pause, scrubber, and period readout. Defaults to true. */
+  /**
+   * Show play/pause, scrubber, and period readout. Defaults to true.
+   * @deprecated Use `playback.controls`.
+   */
   controls?: boolean;
-  /** Large period label. On by default with automatic placement and the time channel's format. Set false to hide it. */
+  /**
+   * Large period label. On by default with automatic placement and the time channel's format. Set false to hide it.
+   * @deprecated Use `playback.period`.
+   */
   period?:
     | false
     | {
@@ -3761,9 +3823,9 @@ export interface RaceSpec {
   mark: RaceMarkType | RaceMarkDef;
   /** Maps fields to time, key, value, and optional color and label. */
   encoding: RaceEncoding;
-  /** Ranking and playback options. Omit to use the race defaults. */
+  /** Ranking options. Omit to use the race defaults. */
   race?: RaceConfig;
-  /** Playback timing in the shared form. Setting a field here and in `race` is an error. */
+  /** Playback timing and controls. Setting a field here and in `race` is an error. */
   playback?: PlaybackTimingConfig;
   /** Editorial chrome. Omit to draw without authored title, subtitle, or other chrome text. */
   chrome?: Chrome;
@@ -3781,7 +3843,7 @@ export interface RaceSpec {
   height?: number;
   /** Value label format override. Omit to use the value channel's format or automatic formatting. */
   labels?: Pick<LabelConfig, 'format'>;
-  /** Set false to disable autoplay and open on the final frame. Playback otherwise follows `race`. */
+  /** Set false to disable autoplay and open on the final frame. Playback otherwise follows `playback`. */
   animation?: AnimationSpec;
 }
 

@@ -991,6 +991,9 @@ until fixed. The error message includes the converted value.
 For a size scale, convert each end of the range the same way
 (`range: [30, 900]` in VL units becomes `range: [3, 17]`).
 
+From v10, you can keep the Vega-Lite numbers and add `sizeUnit: 'area'` beside
+them instead. See [Translate a Vega-Lite size](./reference/encoding.md#translate-a-vega-lite-size).
+
 ---
 
 ## 22. `mark.render` moved to the `renderer` mount option

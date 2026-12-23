@@ -1,4 +1,4 @@
-/** Mark-specific chart validation: range, arc center label, calendar, and point size. */
+/** Mark-specific chart validation: range, arc center label and calendar. */
 import { jsonPointer } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
 import { isParseableDate } from './helpers';
@@ -295,85 +295,6 @@ export function validateCalendarSpec(
       return;
     }
     seenDays.set(dayKey, i);
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Point size validation
-// ---------------------------------------------------------------------------
-
-/**
- * Ceiling above which a point size is, in practice, always an imported
- * Vega-Lite *area* value rather than an intentional radius. VL defines point
- * `size` as symbol area in px^2 (size: 110 is a ~12px-wide dot); openchart's
- * `mark.size` and `encoding.size` ranges are a radius in px (default 5), so
- * VL-habit values render as chart-swallowing discs. Radii up to the ceiling
- * stay legal: a 50px bubble is enormous but plausible as a deliberate choice.
- */
-const MAX_PLAUSIBLE_POINT_RADIUS = 50;
-
-function pointSizeError(tokens: readonly string[], value: number): ValidationError {
-  const radius = Math.max(1, Math.round(Math.sqrt(value / Math.PI)));
-  return {
-    message: `Spec error: ${tokens.join('.')} is a radius in pixels, and ${value} would draw a ${Math.round(value * 2)}px-wide circle. This usually means the value was written in Vega-Lite's units, where point size is an area in px^2.`,
-    path: jsonPointer(...tokens),
-    code: 'INVALID_VALUE',
-    suggestion: `Point sizes are radii in px (default 5, typical 2-12). For the dot a Vega-Lite size of ${value} draws, use ${radius} (r = sqrt(area / pi)).`,
-  };
-}
-
-/**
- * Guard against Vega-Lite size semantics on point marks -- the same
- * near-miss-VL treatment as `data.url` and string `calculate` expressions:
- * a form that would silently do the wrong thing fails loud with the recipe.
- */
-export function validatePointSize(spec: Record<string, unknown>, errors: ValidationError[]): void {
-  const markType =
-    typeof spec.mark === 'string' ? spec.mark : (spec.mark as Record<string, unknown>)?.type;
-  if (markType === 'circle' || markType === 'lollipop') {
-    for (const key of ['mark', 'encoding']) {
-      const block = spec[key];
-      if (block && typeof block === 'object' && 'size' in block && block.size !== undefined) {
-        errors.push({
-          code: 'INVALID_VALUE',
-          path: jsonPointer(key, 'size'),
-          message: `${key}.size has no effect on a ${markType} mark.`,
-          suggestion: 'Remove size or use mark: "point" with a size in pixels or a size field.',
-        });
-      }
-    }
-    return;
-  }
-  if (markType !== 'point') return;
-
-  if (spec.mark && typeof spec.mark === 'object') {
-    const size = (spec.mark as Record<string, unknown>).size;
-    if (typeof size === 'number' && size > MAX_PLAUSIBLE_POINT_RADIUS) {
-      errors.push(pointSizeError(['mark', 'size'], size));
-    }
-  }
-
-  const sizeEnc =
-    spec.encoding && typeof spec.encoding === 'object'
-      ? ((spec.encoding as Record<string, unknown>).size as Record<string, unknown> | undefined)
-      : undefined;
-  if (!sizeEnc || typeof sizeEnc !== 'object') return;
-
-  if (typeof sizeEnc.value === 'number' && sizeEnc.value > MAX_PLAUSIBLE_POINT_RADIUS) {
-    errors.push(pointSizeError(['encoding', 'size', 'value'], sizeEnc.value));
-  }
-
-  const range =
-    sizeEnc.scale && typeof sizeEnc.scale === 'object'
-      ? (sizeEnc.scale as Record<string, unknown>).range
-      : undefined;
-  if (Array.isArray(range)) {
-    const worst = range.find(
-      (entry) => typeof entry === 'number' && entry > MAX_PLAUSIBLE_POINT_RADIUS,
-    );
-    if (typeof worst === 'number') {
-      errors.push(pointSizeError(['encoding', 'size', 'scale', 'range'], worst));
-    }
   }
 }
 

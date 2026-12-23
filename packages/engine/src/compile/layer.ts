@@ -19,6 +19,7 @@ import {
   computeNoteBandHeight,
   defaultNumberFormatter,
   estimateTextWidth,
+  getBreakpoint,
   mergeThemeConfig,
   resolveMarkDef,
   resolveNumberFormatter,
@@ -43,7 +44,8 @@ import { type DomainSources, type LayerDocument, layerDiagnosticRouter } from '.
 import { appendLayerMarks } from './layer-marks';
 import { sharePositions } from './layer-scales';
 import { warnSharedPanelMeasures, warnUnusedAnnotations } from './layer-warnings';
-import { type PreparedChart, prepareCheckedChart } from './prepare';
+import { applySpecSize, type PreparedChart, prepareCheckedChart } from './prepare';
+import { withRadii } from './size-units';
 import { resolveCompileTheme } from './theme-sources';
 import { deferWarnings, WARNINGS, warningScope } from './warnings';
 
@@ -69,6 +71,13 @@ function holdReports(options: InternalCompileOptions) {
       for (const diagnostic of diagnostics) options.onDiagnostic?.(diagnostic);
     },
   };
+}
+
+/** The size channel a leaf draws with at its own width, in radii. */
+function activeSize(leaf: object, options: InternalCompileOptions) {
+  const { width } = applySpecSize(leaf, options);
+  const { effective } = effectiveChannels(leaf as Record<string, unknown>, getBreakpoint(width));
+  return (effective.encoding as NormalizedChartSpec['encoding']).size;
 }
 
 function drawLeaf(
@@ -115,13 +124,18 @@ export function compileLayer(
     spec.display === 'sparkline'
       ? leaves.reduce(
           (pad, leaf) => {
-            const markDef = resolveMarkDef(leaf.mark);
+            const { mark, encoding } = withRadii(leaf);
+            const markDef = resolveMarkDef(mark);
             const isTrend = markDef.type === 'line' || markDef.type === 'area';
             const defaults =
-              isTrend && !leaf.encoding.color && !('point' in markDef)
+              isTrend && !encoding.color && !('point' in markDef)
                 ? { ...markDef, point: 'last' as const }
                 : markDef;
-            const reserve = getSparklinePad({ markDef: defaults, markType: markDef.type });
+            const reserve = getSparklinePad({
+              markDef: defaults,
+              markType: markDef.type,
+              encoding: { size: activeSize(leaf, options) },
+            });
             return {
               left: Math.max(pad.left, reserve.left),
               right: Math.max(pad.right, reserve.right),

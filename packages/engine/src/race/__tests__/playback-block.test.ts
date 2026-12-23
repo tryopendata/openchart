@@ -65,7 +65,7 @@ describe('race top-level playback block', () => {
     expect(errors({ ...spec, playback: { [field]: value } })).toContainEqual(
       expect.objectContaining({
         path: `/playback/${field}`,
-        message: `Spec error: playback.${field} applies to point and circle charts only`,
+        message: `Spec error: playback.${field} applies to point charts only`,
       }),
     );
   });

@@ -22,24 +22,13 @@ import type {
   ResolvedTheme,
 } from '@opendata-ai/openchart-core';
 import type { ScaleBand, ScaleLinear } from 'd3-scale';
-import { buildSizeScale, SIZE_SCALE_DEFAULTS } from '../../compile/size-scale';
 import { dedupeKeys, serializeKeyValue } from '../../compiler/keys';
 import type { NormalizedChartSpec } from '../../compiler/types';
 import { finiteNumber } from '../../data/finite-number';
 import type { ResolvedScales } from '../../layout/scales';
+import { pointRadiusFor } from '../_shared/point-radius';
 import { getColor, getSequentialColor, resolveKnockoutColor } from '../utils';
 import { dodgeOffsets } from './dodge';
-
-// ---------------------------------------------------------------------------
-// Constants
-// ---------------------------------------------------------------------------
-
-/**
- * Default dot radius (px). Smaller than the scatter default (5) because
- * beeswarms carry hundreds of dots and the dodge layout trades radius for
- * swarm height: at r=4 a 300-dot swarm stays inside a typical chart area.
- */
-const DEFAULT_DOT_RADIUS = 4;
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -51,9 +40,9 @@ const DEFAULT_DOT_RADIUS = 4;
  * The quantitative channel is the value axis (x = horizontal swarm,
  * y = vertical). The opposite channel, when present, must be nominal/ordinal
  * and lanes the dots via its band scale; otherwise all dots share one lane
- * centered on the cross axis. Radii come from the optional `size` encoding
- * (sqrt scale, area-proportional) or the default dot radius; the dodge
- * layout consumes per-dot radii so sized swarms stay collision-free.
+ * centered on the cross axis. Radii come from the `size` encoding, then
+ * `mark.size`, then the default dot radius; the dodge layout consumes per-dot
+ * radii so sized swarms stay collision-free.
  */
 export function computeBeeswarmMarks(
   spec: NormalizedChartSpec,
@@ -91,11 +80,7 @@ export function computeBeeswarmMarks(
   const colorField = colorEnc?.field;
   const sizeEnc = encoding.size && 'field' in encoding.size ? encoding.size : undefined;
   const sizeField = sizeEnc?.field;
-
-  // Sized dots: sqrt (area-proportional), same override surface as scatter.
-  // Shared builder so the marks and any size legend resolve one scale.
-  const resolvedSize = buildSizeScale(sizeEnc, spec.data, SIZE_SCALE_DEFAULTS.beeswarm);
-  const sizeScale = resolvedSize?.scale;
+  const radiusOf = pointRadiusFor(spec, 'beeswarm');
 
   // Resolve every renderable dot first: dodge needs the full position/radius
   // arrays before any mark can be placed.
@@ -125,13 +110,8 @@ export function computeBeeswarmMarks(
       laneCenter = bandStart + bandScale.bandwidth() / 2;
     }
 
-    let radius = DEFAULT_DOT_RADIUS;
-    if (sizeField) {
-      const sizeValue = finiteNumber(row[sizeField]);
-      if (sizeValue === undefined) continue;
-      if (sizeScale) radius = sizeScale(sizeValue);
-    }
-    if (!Number.isFinite(radius) || radius < 0) continue;
+    const radius = radiusOf(row);
+    if (radius === undefined) continue;
 
     dots.push({ row: row as Record<string, unknown>, value, position, radius, lane, laneCenter });
   }

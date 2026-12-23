@@ -11,12 +11,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Aggregates `variancep`, `stdevp`, `sampleVariance` and `sampleStdev` name their divisor. The sample forms are null below two values. `variance` and `stdev` keep their population values ([#225](https://github.com/tryopendata/openchart/issues/225)).
 - `timeUnit` takes `week: 'iso' | 'sunday'`, and the channel shorthand accepts `{ unit, week, utc, output }`. Omitting `week` changes nothing ([#226](https://github.com/tryopendata/openchart/issues/226)).
 - Layered specs can use `facet`, `row` or `column`. Every layer draws in each panel, and `resolve.scale.x` and `resolve.scale.y` control sharing between panels ([#224](https://github.com/tryopendata/openchart/issues/224)).
+- `migrateRaceTiming` moves a saved race's timing options from `race` to `playback` on a copy ([#230](https://github.com/tryopendata/openchart/issues/230)).
+- `sizeUnit: 'area'` on point and beeswarm marks and on `encoding.size` takes sizes in px², including Vega-Lite's numbers ([#227](https://github.com/tryopendata/openchart/issues/227)).
+- `migrateCircleMarks` rewrites saved `circle` marks as `lollipop` on a copy and adds the axis and legend settings that keep the drawing the same ([#229](https://github.com/tryopendata/openchart/issues/229)).
+- `lollipop` accepts `encoding.time`, as `circle` does ([#229](https://github.com/tryopendata/openchart/issues/229)).
 
 ### Changed
 
 - `legend.orient` is accepted as Vega-Lite's name for `legend.position` on figures and on color and size channels, for `top`, `right` and `bottom`. Other directions, and an `orient` that contradicts `position`, are errors ([#237](https://github.com/tryopendata/openchart/issues/237)).
 - Facet panels sort numbers by size, and rows without a facet value sit under a "No value" header.
 - Annotations on a later layer warn that they are not drawn.
+- Map errors for `points.encoding`, `lines.encoding` and overlay coordinates in `encoding` list the channels to paste onto the layer ([#231](https://github.com/tryopendata/openchart/issues/231)).
+- Negative constant point sizes fail validation. They drew nothing before.
+
+### Deprecated
+
+- The timing options in `race` still work. Write them in `playback` instead ([#230](https://github.com/tryopendata/openchart/issues/230)).
 
 ### Fixed
 
@@ -25,6 +35,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - A table column written with `field` and `title` gets an error that carries the corrected column, with `key` and `label` ([#232](https://github.com/tryopendata/openchart/issues/232)).
 - Stack totals in facet tooltips cover one panel instead of all of them.
 - Marks removed on an update fade out in their own facet panel.
+- Edit mode: a highlight queued during a drag on a sequence-bound chart survives a later theme change, the chart fits a host whose height changed and returned during a drag, and a press after a lost release no longer emits a stale edit.
+- The map's accessible table lists point sizes when points have no color field.
+- Conditional `encoding.size` draws on point and beeswarm marks, a breakpoint `size.field` replaces a base condition, and beeswarms use `mark.size` and constant sizes.
+- Timed `circle` charts play when color is categorical or `encoding.key` differs from the y field. They stayed on the last period.
 
 ## [10.0.0-rc.3] - 2026-12-21
 

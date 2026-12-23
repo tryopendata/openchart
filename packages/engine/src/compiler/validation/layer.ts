@@ -10,6 +10,7 @@ import { validateFrame } from './frame';
 import { type PanelModes, panelModes, validateLayerFacets } from './layer-facet';
 import { type ResolutionLeaf, validateSharedPositions } from './layer-resolution';
 import { validateLayerLeaf } from './layer-scope';
+import { validateSharedSizeUnits } from './layer-size';
 import { validateLayerLegends } from './legend';
 
 /** Validate the authored layer hierarchy and inherited inputs before flattening. */
@@ -191,4 +192,5 @@ function validateLayerResolution(
   }
   if (leaves.length < 2 || errors.length) return;
   validateSharedPositions(leaves, independent, errors);
+  validateSharedSizeUnits(leaves, errors);
 }

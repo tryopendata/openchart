@@ -41,10 +41,13 @@ import {
   formatNumber,
 } from '@opendata-ai/openchart-core';
 
-import { scaleLinear, scaleSqrt } from 'd3-scale';
-
 import { hasSizeKey } from '../compile/channel-legend';
-import { buildSizeScale, type SizeCurve, sizeScaleDefaultsFor } from '../compile/size-scale';
+import {
+  buildSizeScale,
+  type SizeCurve,
+  sizeCurveScale,
+  sizeScaleDefaultsFor,
+} from '../compile/size-scale';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -111,22 +114,6 @@ export interface SizeLegendContent {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/**
- * A radius scale over an explicit range, bypassing the encoding's own
- * `scale.range` (which `buildSizeScale` honours, and which is exactly the
- * too-small range the legible floor exists to escape). Same curve and clamping
- * as the mark scale, so the circles stay proportional to each other.
- */
-function buildRadiusScale(
-  curve: SizeCurve,
-  domain: [number, number],
-  range: readonly [number, number],
-): (value: number) => number {
-  const build = curve === 'linear' ? scaleLinear : scaleSqrt;
-  const scale = build().domain(domain).range([range[0], range[1]]).clamp(true);
-  return (value: number) => scale(value);
-}
 
 /** Format a legend value: channel format wins, then the house number style. */
 export function formatValue(value: number, formatStr?: string, locale?: string): string {
@@ -302,7 +289,7 @@ export function computeSizeLegendContent(
   const [markMin, markMax] = resolved.range;
   const needsFloor = markMax - markMin < MIN_LEGIBLE_RANGE[1] - MIN_LEGIBLE_RANGE[0];
   const drawScale = needsFloor
-    ? buildRadiusScale(options.curve, resolved.domain, MIN_LEGIBLE_RANGE)
+    ? sizeCurveScale(resolved.curve, resolved.domain, MIN_LEGIBLE_RANGE)
     : resolved.scale;
 
   const maxRadius = drawScale(resolved.domain[1]);

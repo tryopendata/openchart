@@ -3,7 +3,8 @@
 Choropleth, symbol and flow maps compiled from TopoJSON or GeoJSON boundaries.
 This page covers boundary sources, projection inference, the class scale shared
 between fills and the legend, continuous ramps, legend anatomy, hover semantics,
-point layers and flow lines.
+point layers and flow lines. If you know the chart grammar, start with
+[Overlay channels](#overlay-channels) for points and flows.
 For US state tile grids (not geographic projections), see the tilemap
 section at the end of this page.
 
@@ -327,6 +328,111 @@ meaning ("show me where this range appears"): hovering a legend swatch sets
 doesn't match dims to `--oc-map-hover-dim` (0.75 — lighter than the chart
 default of 0.3, since dimming thousands of regions at 0.3 reads as a
 blackout rather than a highlight).
+
+## Overlay channels
+
+Points and flows take their channels directly on the layer, beside its `data`:
+`points.longitude`, `lines.feature2`. They have no `encoding` object. The map's
+own `encoding` only describes regions.
+
+### Moving from a chart encoding
+
+On a chart, rows go in `data` and channels go in `encoding`. On a map overlay,
+both go in `points` or `lines`.
+
+| You want | On a chart | On a map overlay |
+| --- | --- | --- |
+| Rows | `data` | `points.data` or `lines.data`, separate from the map's `data` |
+| A position | `encoding.x`, `encoding.y` | `longitude` and `latitude`, together |
+| A position from a region id | no equivalent | `feature`, matched through `geo.idField`, in place of the pair |
+| The other end of a flow | `encoding.x2`, `encoding.y2` | `lines.longitude2` and `lines.latitude2`, or `lines.feature2` |
+| Color from a field | `encoding.color` | `color: { field, type }`, with its own scale and key |
+| One fixed color | `mark.fill` | `color: { value: '#c0392b' }`, which draws no key |
+| Size from a field | `encoding.size` | `size`, which sets symbol area, spike height or flow width and draws a size key |
+| No size key | `encoding.size.legend: null` | `legend: null` on the layer's `size` |
+| One shape | circles only | `points.shape: 'square'` |
+| A shape per category | circles only | `points.shape: { field, type: 'nominal' }` |
+| A label on each mark | a text layer | `text`. On points it also needs `key` |
+
+Each end of a flow is placed on its own, so a flow can start at a coordinate and
+end in a region. Within one end, use the coordinate pair or the region, never
+both. An error for half a pair names the missing channel: `lines.longitude2`
+without `lines.latitude2` fails at `/lines/latitude2`.
+
+A point label must belong to the same place after every update, so `points.text`
+requires a `points.key` whose values are present and unique. Flows build a key
+from their two ends. Set `lines.key` when several rows join the same two places
+and you want to follow each one through updates.
+
+This spec is written like a chart, and it is invalid:
+
+```ts
+{
+  type: 'map',
+  geo: { features: usStates, projection: 'albersUsa' },
+  data: [],
+  encoding: {},
+  points: {
+    data: cities,
+    encoding: {
+      longitude: { field: 'lon', type: 'quantitative' },
+      latitude: { field: 'lat', type: 'quantitative' },
+      size: { field: 'population', type: 'quantitative' },
+      text: { field: 'city', type: 'nominal' },
+      key: { field: 'id', type: 'nominal' },
+    },
+  },
+}
+```
+
+`validateSpec` reports one error at `/points/encoding`. Its suggestion lists the
+same channels, ready to paste into `points`. The corrected spec:
+
+```ts
+{
+  type: 'map',
+  geo: { features: usStates, projection: 'albersUsa' },
+  data: [],
+  encoding: {},
+  points: {
+    data: cities,
+    longitude: { field: 'lon', type: 'quantitative' },
+    latitude: { field: 'lat', type: 'quantitative' },
+    size: { field: 'population', type: 'quantitative' },
+    text: { field: 'city', type: 'nominal' },
+    key: { field: 'id', type: 'nominal' },
+  },
+}
+```
+
+`lines.encoding` gets the same report at `/lines/encoding`. Coordinates in the
+map's own `encoding` are reported where they sit, such as `/encoding/longitude`,
+with the layer they belong on. When a misplaced channel differs from one already
+on the layer, the error shows both values and asks you to keep one.
+
+### Why the layers stay flat
+
+We compared the current form with a nested one that puts `longitude`, `latitude`
+and `size` in `points.encoding`, and kept the current one.
+
+The nested form can't express anything new. It would need a second accepted
+syntax or a migration for every published map, along with rules for a channel
+written in both places. Existing error paths, such as `/points/longitude/field`,
+would also have to change for anyone who reads them.
+
+The cost of the flat form is that field channels share an object with settings.
+This is how they divide:
+
+| Role | `points` | `lines` |
+| --- | --- | --- |
+| Rows | `data` | `data` |
+| Channels: a field from each row | `longitude`, `latitude`, `feature`, `size`, `color`, `shape`, `text`, `textPriority`, `tooltip`, `time` | `longitude`, `latitude`, `feature`, `longitude2`, `latitude2`, `feature2`, `size`, `color`, `text`, `textPriority`, `tooltip` |
+| Constants: one value in place of a field | `color: { value }`, `shape: 'square'` | `color: { value }` |
+| Appearance: settings for the whole layer | `opacity` | `opacity`, `curve`, `arrow`, `bundle` |
+| Identity: matches a mark across updates and events | `key` | `key` |
+
+A map takes one `points` layer and one `lines` layer. Several point layers with
+separate encodings would be a reason to look at a nested form again.
 
 ## Points
 

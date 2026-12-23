@@ -63,7 +63,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | Bar, column, line, area, pie and other marks | `packages/engine/src/charts/*`, `packages/engine/src/data` | `packages/vanilla/src/__tests__` (`stack-reveal`, `total-label*`) | `e2e/invariants` (`pie-labels`, `rendered-invariants`) | |
 | Axes and ticks | `packages/engine/src/__tests__` (`axes`, `axis-*`, `scales`), `packages/engine/src/layout` | `packages/vanilla/src/__tests__` (`svg-renderer-axes`) | `e2e/invariants` | |
 | Legends | `packages/engine/src/legend`, `packages/engine/src/__tests__` (`legend`, `dimensions-legend`), `packages/engine/src/geo` (`legend-*`) | `packages/vanilla/src/__tests__` (`continuous-legend`, `known-bugs-render`) | `e2e/invariants` (`known-bugs`) | |
-| Annotations and edit mode | `packages/engine/src/annotations`, `packages/engine/src/__tests__` (`annotation-*`) | `packages/vanilla/src/__tests__` (`annotation-*`, `edit-*`, `placement*`) | `e2e/annotation-invariants`, `e2e/a11y` (`placement-click`) | |
+| Annotations and edit mode | `packages/engine/src/annotations`, `packages/engine/src/__tests__` (`annotation-*`) | `packages/vanilla/src/__tests__` (`annotation-*`, `edit-*`, `placement*`, `deferred-*`) | `e2e/annotation-invariants`, `e2e/a11y` (`placement-click`) | |
 | Endpoint labels | `packages/engine/src/endpoint-labels` | `packages/vanilla/src/__tests__` (`endpoint-*`) | | |
 | Chrome: titles, notes, logos | `packages/core/src/layout`, `packages/engine/src/__tests__` (`chrome-economy`, `compile-footnotes`) | `packages/vanilla/src/__tests__` (`chrome-*`, `svg-renderer-chrome`) | `e2e/invariants` (`chrome-*`) | |
 | Themes, palettes and tokens | `packages/core/src/theme`, `packages/core/src/colors`, `packages/core/src/styles`, `packages/engine/src/__tests__` (`theme-*`) | `packages/vanilla/src/theme`, `packages/vanilla/src/__tests__` (`set-theme*`, `theme-*`, `publisher-*`) | `e2e/invariants` (`publisher-*`, `set-theme`) | `scripts/__tests__` (`theme-*`, `token-payload`) |
@@ -141,7 +141,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | `packages/engine/src/graphs/__tests__` | Graph compile, encoding, communities, resolvers and publication edges. |
 | `packages/engine/src/layout/__tests__` | Scales and domains, axis defaults, category fit, tick steps, budgets, metrics and the locale and chrome theme sweeps. |
 | `packages/engine/src/legend/__tests__` | Legend kinds: continuous, size, line size, quantize classes, redundancy and suppression. |
-| `packages/engine/src/migration/__tests__` | Spec migration: area order, curve arrows and v8 styling. |
+| `packages/engine/src/migration/__tests__` | Spec migration: area order, curve arrows, v8 styling, race timing and circle marks. |
 | `packages/engine/src/paint/__tests__` | Paint normalization. |
 | `packages/engine/src/playback/__tests__` | Chart and map playback: frames, periods, interpolation, trails, overlays, tooltips, validation and errors. |
 | `packages/engine/src/race/__tests__` | Race preparation, normalization, layouts (bar, line, table), timing, ranks, ticks, colors and accessibility. |
@@ -185,6 +185,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | --- | --- |
 | `examples/src/__tests__` | Authored example contracts: dashboard theme, migration parity and v9 editorial examples. |
 | `examples/src/components/__tests__` | Copy buttons. |
+| `examples/src/custom-marks/__tests__` | The box plot recipe in `docs/custom-marks.md`: expansion, statistics, errors, live host, exports, and the guide's code and stated limits. |
 | `examples/src/gallery/__tests__` | The gallery's agents player and replay, and themes. |
 
 ### site

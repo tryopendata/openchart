@@ -32,6 +32,8 @@ export interface ChartSizer {
   restore(): void;
   /** Container size to compile against. Latches auto-height on first real measure. */
   dimensions(candidate: MountSpec): { width: number; height: number };
+  /** The width `dimensions` would return, without recording a host height no render will use. */
+  peekWidth(candidate: MountSpec): number;
   /**
    * Compile at the container size, growing auto-height figures by their chrome.
    * `compileSpec` replaces `compileChart` for charts (the playback mount compiles
@@ -94,6 +96,8 @@ export function createChartSizer(
   let isAutoHeight: boolean | null = null;
   let lastRenderedWidth: number | null = null;
   let lastRenderedSvgHeight: number | null = null;
+  // Whether that render was auto-height. A host back at its height is auto-height again.
+  let lastRenderedAuto = false;
   let lastHostHeight = FALLBACK_HEIGHT;
   // Strip height reserved at the last measure; the mount's output is SVG plus this.
   let lastReserved = 0;
@@ -130,7 +134,8 @@ export function createChartSizer(
     // (display:none / detached) stays "unknown" — keep re-checking until the
     // container produces a real measurement.
     if (isAutoHeight === null && (rect.width > 0 || rect.height > 0)) {
-      isAutoHeight = rect.height === 0 && rect.width > 0;
+      isAutoHeight =
+        (rect.height === 0 && rect.width > 0) || (lastRenderedAuto && isOwnHeight(rect.height));
     }
     // A min-height host can start with a nonzero box and then grow with its
     // SVG. Do not feed that output height back into chromeLayout: 'grow'.
@@ -167,6 +172,15 @@ export function createChartSizer(
           ? FALLBACK_HEIGHT
           : Math.max(hostHeight ? hostHeight - lastReserved : FALLBACK_HEIGHT, 100),
     };
+  }
+
+  function peekWidth(candidate: MountSpec): number {
+    const [auto, hostHeight, reserved] = [isAutoHeight, lastHostHeight, lastReserved];
+    const { width } = dimensions(candidate);
+    isAutoHeight = auto;
+    lastHostHeight = hostHeight;
+    lastReserved = reserved;
+    return width;
   }
 
   function compileAt(
@@ -237,6 +251,7 @@ export function createChartSizer(
     };
     lastRenderedWidth = layout.dimensions.width;
     lastRenderedSvgHeight = layout.dimensions.height;
+    lastRenderedAuto = auto === true;
   }
 
   function shouldResize(width: number, height: number): boolean {
@@ -264,6 +279,7 @@ export function createChartSizer(
 
   return {
     dimensions,
+    peekWidth,
     compile,
     rendered,
     report,
