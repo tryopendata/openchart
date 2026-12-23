@@ -1,7 +1,8 @@
-import type { ChartLayout } from '@opendata-ai/openchart-core';
+import type { ChartLayout, Mark } from '@opendata-ai/openchart-core';
 import { makeGhost } from '../motion/element-tween';
 import { createSVGElement } from '../renderers/svg-dom';
 import { transitionProgress } from './apply';
+import type { MarkScope } from './mark-scopes';
 import type { GeometrySnapshot, TransitionClock, Tween } from './types';
 
 /** A waiting label's fade once its mark has landed; the entrance's label fade. */
@@ -85,6 +86,7 @@ export function buildLabelMotion(
   svg: SVGSVGElement,
   previous: ChartLayout,
   next: ChartLayout,
+  scopes: readonly MarkScope[],
   snapshot?: GeometrySnapshot,
 ) {
   const attributes: Array<{
@@ -150,39 +152,44 @@ export function buildLabelMotion(
       }
     });
   }
-  const beforeMarks = new Map(
-    previous.marks.filter((mark) => mark.key).map((mark) => [mark.key, mark]),
-  );
-  const afterMarks = new Map(next.marks.filter((mark) => mark.key).map((mark) => [mark.key, mark]));
   // Labels held back until the transition's marks have landed.
   const waiting: Array<{ element: SVGElement; key: string }> = [];
-  for (const label of svg.querySelectorAll<SVGElement>('[data-label-key]')) {
-    const key = label.getAttribute('data-label-key')!;
-    const before = beforeMarks.get(key);
-    const after = afterMarks.get(key);
-    const opacityKey = `label:${key}:opacity`;
-    if (!before && after) {
-      waiting.push({ element: label, key: opacityKey });
-      continue;
+  for (const scope of scopes) {
+    const keyed = (marks: Mark[]) =>
+      new Map(marks.filter((mark) => mark.key).map((mark) => [mark.key, mark]));
+    const beforeMarks = keyed(scope.prev.marks);
+    const afterMarks = keyed(scope.next.marks);
+    for (const label of scope.root.querySelectorAll<SVGElement>('[data-label-key]')) {
+      const key = label.getAttribute('data-label-key')!;
+      const before = beforeMarks.get(key);
+      const after = afterMarks.get(key);
+      const id = scope.facetKey === undefined ? key : JSON.stringify([scope.facetKey, key]);
+      const opacityKey = `label:${id}:opacity`;
+      if (!before && after) {
+        waiting.push({ element: label, key: opacityKey });
+        continue;
+      }
+      // Interrupted while still waiting: the mark is a survivor now, retargeting
+      // from where it was, so its label keeps waiting.
+      if (snapshot?.has(opacityKey)) waiting.push({ element: label, key: opacityKey });
+      if (
+        !before ||
+        !after ||
+        !('label' in before) ||
+        !('label' in after) ||
+        !before.label ||
+        !after.label
+      )
+        continue;
+      // Arc labels are local to a translated mark group. Its center already
+      // follows the arc tween, so only the local label offset belongs here.
+      const dx =
+        before.type === 'arc' && after.type === 'arc' ? before.center.x - after.center.x : 0;
+      const dy =
+        before.type === 'arc' && after.type === 'arc' ? before.center.y - after.center.y : 0;
+      add(label, 'x', before.label.x - after.label.x - dx, `label:${id}:x`);
+      add(label, 'y', before.label.y - after.label.y - dy, `label:${id}:y`);
     }
-    // Interrupted while still waiting: the mark is a survivor now, retargeting
-    // from where it was, so its label keeps waiting.
-    if (snapshot?.has(opacityKey)) waiting.push({ element: label, key: opacityKey });
-    if (
-      !before ||
-      !after ||
-      !('label' in before) ||
-      !('label' in after) ||
-      !before.label ||
-      !after.label
-    )
-      continue;
-    // Arc labels are local to a translated mark group. Its center already
-    // follows the arc tween, so only the local label offset belongs here.
-    const dx = before.type === 'arc' && after.type === 'arc' ? before.center.x - after.center.x : 0;
-    const dy = before.type === 'arc' && after.type === 'arc' ? before.center.y - after.center.y : 0;
-    add(label, 'x', before.label.x - after.label.x - dx, `label:${key}:x`);
-    add(label, 'y', before.label.y - after.label.y - dy, `label:${key}:y`);
   }
   let progress = 0;
   let waitingOpacity = 0;

@@ -151,7 +151,7 @@ function normalize(value: string | null): string | null {
 }
 
 /** Keyed mark elements and what the tween owns on them and their shapes. */
-function markState(container: HTMLElement): Map<string, Record<string, string | null>> {
+function markState(container: ParentNode): Map<string, Record<string, string | null>> {
   const out = new Map<string, Record<string, string | null>>();
   for (const el of container.querySelectorAll('.oc-marks [data-key]:not(.oc-ghost)')) {
     if (el.closest('.oc-ghost')) continue;
@@ -213,6 +213,70 @@ describe('transitionable marks', () => {
     handle!.cancel();
     expect(container.querySelector('.oc-ghost')).toBeNull();
     expect(markState(container)).toEqual(want);
+    chart.destroy();
+  });
+
+  const value = { field: 'value', type: 'quantitative', scale: { domain: [0, 100] } };
+  const category = { field: 'category', type: 'nominal' };
+  const series = { field: 'series', type: 'nominal' };
+  const rows = (k: number) =>
+    ['A', 'B', 'C'].map((name, i) => ({
+      category: name,
+      day: `2024-01-0${i + 1}`,
+      series: 'S',
+      value: 20 + i * k,
+    }));
+  const xy = (mark: string, x: object = category): [ChartSpec, ChartSpec] => [
+    spec(mark, rows(10), { x, y: value, color: series }),
+    spec(mark, rows(25), { x, y: value, color: series }),
+  ];
+  const day = { field: 'day', type: 'temporal' };
+  // A calendar takes one row per day, so its panels cannot repeat a key.
+  const { calendar: _calendar, ...shared } = CASES;
+  const PANEL_CASES: Record<string, [ChartSpec, ChartSpec]> = {
+    ...shared,
+    bar: xy('bar'),
+    line: xy('line', day),
+    area: xy('area', day),
+    point: xy('point'),
+    arc: [
+      spec('arc', rows(10), { theta: value, color: category }),
+      spec('arc', rows(25), { theta: value, color: category }),
+    ],
+  };
+  /** Panel p keeps `still` while panel q shows `moving`, under the same keys. */
+  const faceted = (still: ChartSpec, moving: ChartSpec) =>
+    ({
+      ...still,
+      data: [
+        ...(still.data as Rows).map((row) => ({ ...row, panel: 'p' })),
+        ...(moving.data as Rows).map((row) => ({ ...row, panel: 'q' })),
+      ],
+      encoding: { ...still.encoding, facet: { field: 'panel', type: 'nominal' } },
+    }) as unknown as ChartSpec;
+
+  it.each(Object.keys(PANEL_CASES))('%s: faceted panels tween apart', (mark) => {
+    const [a, b] = PANEL_CASES[mark];
+    const read = (host: ParentNode) =>
+      ['p', 'q'].map((key) => markState(host.querySelector(`[data-facet="${key}"]`)!));
+    const expected = createContainer();
+    const reference = createChart(expected, faceted(a, a));
+    const want = read(expected);
+    reference.destroy();
+    expect(want[0].size).toBeGreaterThan(0);
+
+    const container = createContainer();
+    const chart = createChart(container, faceted(a, b));
+    const before = read(container);
+    const handle = chart.beginManualUpdate(faceted(a, a))!;
+    handle.step(handle.totalMs / 2);
+    const mid = read(container);
+    expect(mid[1]).not.toEqual(want[1]);
+    // A shared axis can still move the panel whose rows did not change.
+    const still = JSON.stringify([...before[0]]) === JSON.stringify([...want[0]]);
+    if (still) expect(mid[0]).toEqual(before[0]);
+    handle.step(handle.totalMs);
+    expect(read(container)).toEqual(want);
     chart.destroy();
   });
 });
