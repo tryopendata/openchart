@@ -36,6 +36,15 @@ describe('sizes in a unit', () => {
       'a range from zero',
       chart('point', { ...POP, scale: { range: [0, 7853] }, sizeUnit: 'area' }),
     ],
+    ['zero on the mark', chart({ type: 'point', size: 0, sizeUnit: 'area' })],
+    [
+      'zero in a condition and its default',
+      chart('point', { condition: { test: TEST, value: 0 }, value: 0, sizeUnit: 'area' }),
+    ],
+    [
+      'an override of a constant that sets a range in its own unit',
+      patched({ value: 5 }, { scale: { range: [50, 900] }, sizeUnit: 'area' }),
+    ],
     ['an explicit radius', chart('point', { value: 6, sizeUnit: 'radius' })],
     ['an override', patched(POP, { scale: { range: [50, 900] }, sizeUnit: 'area' })],
     ['an override that only sets the unit', patched(POP, { sizeUnit: 'area' })],
@@ -43,12 +52,12 @@ describe('sizes in a unit', () => {
     expect(errorsOf(spec)).toEqual([]);
   });
 
-  it.each(['radius', 'area'])('report each constant that is not a positive %s', (sizeUnit) => {
-    const condition = [0, -3, Number.POSITIVE_INFINITY, 'big', 9000].map((value) => ({
+  it.each(['radius', 'area'])('report each constant that is not a nonnegative %s', (sizeUnit) => {
+    const condition = [-1, -3, Number.POSITIVE_INFINITY, 'big', 9000].map((value) => ({
       test: TEST,
       value,
     }));
-    const found = errorsOf(chart('point', { condition, value: 0, sizeUnit }));
+    const found = errorsOf(chart('point', { condition, value: -2, sizeUnit }));
     expect(found.map(({ code, path }) => [code, path])).toEqual([
       ['INVALID_VALUE', '/encoding/size/condition/0/value'],
       ['INVALID_VALUE', '/encoding/size/condition/1/value'],
@@ -59,7 +68,8 @@ describe('sizes in a unit', () => {
     ]);
     for (const { suggestion } of found.filter(({ path }) => !path.includes('/4/')))
       expect(suggestion).toContain('113');
-    expect(paths(chart({ type: 'point', size: 0, sizeUnit }))).toEqual(['/mark/size']);
+    expect(found[0].message).toContain('must be a nonnegative');
+    expect(paths(chart({ type: 'point', size: -1, sizeUnit }))).toEqual(['/mark/size']);
     expect(paths(chart({ type: 'point', size: 9000, sizeUnit }))).toEqual(['/mark/size']);
   });
 
@@ -112,6 +122,7 @@ describe('a sizeUnit that cannot apply', () => {
       chart('point', undefined, { encoding: { ...XY, color: { ...POP, sizeUnit: 'area' } } }),
       '/encoding/color/sizeUnit',
     ],
+    ['a mark with no size anywhere', chart({ type: 'point', sizeUnit: 'area' }), '/mark/sizeUnit'],
     [
       'a mark with no size of its own',
       chart({ type: 'point', sizeUnit: 'area' }, POP),
@@ -128,6 +139,7 @@ describe('a sizeUnit that cannot apply', () => {
     for (const { suggestion } of found) expect(suggestion).toBeTruthy();
   });
 
+  const REMOVE = 'Remove it. sizeUnit applies only to the size of point and beeswarm marks.';
   const measure = (field: string) => ({ field, type: 'quantitative' });
   const map = (layer: object) => ({
     type: 'map',
@@ -162,40 +174,160 @@ describe('a sizeUnit that cannot apply', () => {
     ['lines', lineLayer, '/lines/size/sizeUnit'],
   ])('is the only error on map %s', (_name, layer, path) => {
     expect(errorsOf(map(layer(measure('v'))))).toEqual([]);
-    expect(paths(map(layer({ ...measure('v'), sizeUnit: 'area' })))).toEqual([path]);
+    const found = errorsOf(map(layer({ ...measure('v'), sizeUnit: 'area' })));
+    expect(found.map((error) => error.path)).toEqual([path]);
+    expect(found[0].suggestion).toBe(REMOVE);
+  });
+
+  it('is removed, not renamed, on a color channel', () => {
+    const color = { ...POP, sizeUnit: 'area' };
+    const [error] = errorsOf(chart('point', undefined, { encoding: { ...XY, color } }));
+    expect(error).toMatchObject({ path: '/encoding/color/sizeUnit', suggestion: REMOVE });
   });
 });
 
 describe('layers that share a size scale', () => {
-  const layered = (first: object, second: object, extra: object = {}) => ({
-    data: DATA,
-    encoding: XY,
-    layer: [
-      { mark: 'point', encoding: { size: { ...POP, ...first } } },
-      { mark: 'point', encoding: { size: { ...POP, ...second } }, ...extra },
-    ],
+  const RANGE = { scale: { range: [30, 900] }, sizeUnit: 'area' };
+  const layer = (size: object, extra: object = {}) => ({
+    mark: 'point',
+    encoding: { size: { ...POP, ...size } },
+    ...extra,
   });
+  const layered = (...layers: object[]) => ({ data: DATA, encoding: XY, layer: layers });
+  const at = (breakpoint: string, size: object) => ({
+    overrides: { [breakpoint]: { encoding: { size } } },
+  });
+
+  /** Replace the object the suggestion names with the one it gives, as an author would. */
+  const paste = <T extends object>(spec: T, suggestion = ''): T => {
+    const [, pointer, json] = suggestion.match(/^Set (\S+) to (\{.*\}), /) ?? [];
+    if (!pointer) throw new Error(`Nothing to paste in: ${suggestion}`);
+    const copy = structuredClone(spec);
+    const keys = pointer.slice(1).split('/');
+    const last = keys.pop() as string;
+    let holder = copy as Record<string, unknown>;
+    for (const key of keys) holder = holder[key] as Record<string, unknown>;
+    expect(holder[last]).toBeDefined();
+    holder[last] = JSON.parse(json);
+    return copy;
+  };
 
   it('accept one interpolation', () => {
-    expect(errorsOf(layered({ sizeUnit: 'area' }, { sizeUnit: 'area' }))).toEqual([]);
-    expect(errorsOf(layered({}, { sizeUnit: 'radius' }))).toEqual([]);
+    expect(errorsOf(layered(layer(RANGE), layer({ sizeUnit: 'area' })))).toEqual([]);
+    expect(errorsOf(layered(layer({}), layer({ sizeUnit: 'radius' })))).toEqual([]);
   });
 
-  it('reject a mix at the later layer', () => {
-    expect(paths(layered({}, { sizeUnit: 'area' }))).toEqual(['/layer/1/encoding/size/sizeUnit']);
-    expect(paths(layered({ sizeUnit: 'area' }, {}))).toEqual(['/layer/1/encoding/size']);
+  it('convert the later layer to area with its own field', () => {
+    const later = { ...POP, field: 'y', scale: { range: [3, 20] } };
+    const spec = layered(layer(RANGE), layer(later));
+    const [error, ...rest] = errorsOf(spec);
+    expect(rest).toEqual([]);
+    expect(error).toMatchObject({
+      path: '/layer/1/encoding/size',
+      suggestion:
+        'Set /layer/1/encoding/size to {"field":"y","type":"quantitative","scale":{"range":[28.3,1260]},"sizeUnit":"area"}, which interpolates in area like the other layers (area = pi * r^2).',
+    });
+    expect(errorsOf(paste(spec, error.suggestion))).toEqual([]);
   });
 
-  it('reject a mix that only a breakpoint creates', () => {
-    const extra = { overrides: { compact: { encoding: { size: { sizeUnit: 'area' } } } } };
-    expect(paths(layered({}, {}, extra))).toEqual([
+  it('convert the later layer to radii', () => {
+    const spec = layered(layer({}), layer(RANGE));
+    const [error, ...rest] = errorsOf(spec);
+    expect(rest).toEqual([]);
+    expect(error).toMatchObject({
+      path: '/layer/1/encoding/size/sizeUnit',
+      suggestion:
+        'Set /layer/1/encoding/size to {"field":"pop","type":"quantitative","scale":{"range":[3.09,16.9]},"sizeUnit":"radius"}, which interpolates in radius like the other layers (r = sqrt(area / pi)).',
+    });
+    expect(errorsOf(paste(spec, error.suggestion))).toEqual([]);
+  });
+
+  it('change the unit alone when the layer has no range', () => {
+    const spec = layered(layer({}), layer({ sizeUnit: 'area' }));
+    const [error] = errorsOf(spec);
+    expect(error.path).toBe('/layer/1/encoding/size/sizeUnit');
+    expect(error.suggestion).not.toContain('sqrt');
+    expect(errorsOf(paste(spec, error.suggestion))).toEqual([]);
+  });
+
+  it('name the override of the earlier layer that switched the unit', () => {
+    const spec = layered(layer(RANGE, at('full', { scale: { range: [2, 9] } })), layer(RANGE));
+    const [error, ...rest] = errorsOf(spec);
+    expect(rest).toEqual([]);
+    expect(error).toMatchObject({
+      path: '/layer/1/encoding/size/sizeUnit',
+      message:
+        'Layers share one size scale, and at the full breakpoint this layer interpolates in area while /layer/0/overrides/full/encoding/size switches an earlier one to radius.',
+      suggestion:
+        'Set /layer/0/overrides/full/encoding/size to {"scale":{"range":[12.6,254]},"sizeUnit":"area"}, which interpolates in area like the other layers (area = pi * r^2).',
+    });
+    expect(errorsOf(paste(spec, error.suggestion))).toEqual([]);
+  });
+
+  it('name each override that switches the unit', () => {
+    const patch = { encoding: { size: { scale: { range: [2, 9] } } } };
+    const overrides = { full: patch, compact: patch };
+    const spec = layered(layer(RANGE, { overrides }), layer(RANGE));
+    const found = errorsOf(spec);
+    expect(found.map(({ path }) => path)).toEqual([
+      '/layer/1/encoding/size/sizeUnit',
+      '/layer/1/encoding/size/sizeUnit',
+    ]);
+    expect(errorsOf(found.reduce((now, e) => paste(now, e.suggestion), spec))).toEqual([]);
+  });
+
+  it('reject a mix that an override of the later layer creates', () => {
+    const spec = layered(layer({}), layer({}, at('compact', { sizeUnit: 'area' })));
+    const [error, ...rest] = errorsOf(spec);
+    expect(rest).toEqual([]);
+    expect(error.path).toBe('/layer/1/overrides/compact/encoding/size/sizeUnit');
+    expect(errorsOf(paste(spec, error.suggestion))).toEqual([]);
+  });
+
+  it('repair the base when an override only repeats its unit', () => {
+    const first = layer({}, at('full', { scale: { range: [2, 9] } }));
+    const spec = layered(first, layer(RANGE));
+    const [error, ...rest] = errorsOf(spec);
+    expect(rest).toEqual([]);
+    expect(error.suggestion).toMatch(/^Set \/layer\/1\/encoding\/size to /);
+    expect(errorsOf(paste(spec, error.suggestion))).toEqual([]);
+  });
+
+  it('point at the ancestor that owns an inherited channel', () => {
+    const inherited = { encoding: { size: { ...POP, ...RANGE } }, layer: [{ mark: 'point' }] };
+    const spec = layered(layer({}), inherited);
+    const [error, ...rest] = errorsOf(spec);
+    expect(rest).toEqual([]);
+    expect(error.path).toBe('/layer/1/encoding/size/sizeUnit');
+    expect(errorsOf(paste(spec, error.suggestion))).toEqual([]);
+  });
+
+  it('infer the type of a size field before comparing', () => {
+    const untyped = { mark: 'point', encoding: { size: { field: 'pop', sizeUnit: 'area' } } };
+    expect(paths(layered(layer({}), untyped))).toEqual(['/layer/1/encoding/size/sizeUnit']);
+  });
+
+  it('compare a layer with a fixed width at the breakpoint of that width', () => {
+    const patch = at('compact', { sizeUnit: 'area' });
+    expect(errorsOf(layered(layer({}), layer({}, { ...patch, width: 900 })))).toEqual([]);
+    expect(paths(layered(layer({}), layer({}, { ...patch, width: 300 })))).toEqual([
       '/layer/1/overrides/compact/encoding/size/sizeUnit',
     ]);
   });
 
-  it('leave constants out of the comparison', () => {
-    const spec = layered({}, {});
+  it('compare an override that turns a constant into a field', () => {
+    const constant = { mark: 'point', encoding: { size: { value: 25, sizeUnit: 'area' } } };
+    const spec = layered(layer(RANGE), { ...constant, ...at('full', POP) });
+    const [error, ...rest] = errorsOf(spec);
+    expect(rest).toEqual([]);
+    expect(error.path).toBe('/layer/1/overrides/full/encoding/size');
+    expect(errorsOf(paste(spec, error.suggestion))).toEqual([]);
+  });
+
+  it('leave constants and other marks out of the comparison', () => {
     const constant = { mark: { type: 'point', size: 80, sizeUnit: 'area' } };
-    expect(errorsOf({ ...spec, layer: [spec.layer[0], constant] })).toEqual([]);
+    expect(errorsOf(layered(layer({}), constant))).toEqual([]);
+    const text = { mark: 'text', encoding: { size: POP, text: { field: 'name' } } };
+    expect(errorsOf(layered(text, layer(RANGE)))).toEqual([]);
   });
 });

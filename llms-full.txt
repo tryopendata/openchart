@@ -2335,11 +2335,11 @@ A condition picks a size per row, and every number in the object shares the unit
 }
 ```
 
-A breakpoint override can use its own unit. A `scale.range` in an override without `sizeUnit` is in px of radius, whatever the base uses. An override that changes only the domain or format keeps the base range and its unit.
+A breakpoint override can use its own unit. A `scale.range` in an override without `sizeUnit` is in px of radius, whatever the base uses. An override that changes only the domain keeps the base range and its unit.
 
 Layers share one size scale, so every layer that sizes a field must interpolate the same way. Mixing `"area"` with radii fails at the later layer. Constants can differ per layer.
 
-Constants must be positive, and a radius above 50 px (an area above 7853) fails validation. `sizeUnit` is an error on other marks and on map points, spikes and lines.
+Constants must be nonnegative, and a radius above 50 px (an area above 7853) fails validation. `sizeUnit` is an error on other marks and on map points, spikes and lines.
 
 #### Translate a Vega-Lite size
 

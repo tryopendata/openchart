@@ -82,6 +82,14 @@ describe('point size validation', () => {
     expect(validateSpec(spec).valid).toBe(true);
   });
 
+  it('leaves beeswarm ranges in plain radii without a ceiling', () => {
+    const encoding = {
+      x: { field: 'spend', type: 'quantitative' },
+      size: { field: 'score', type: 'quantitative', scale: { range: [2, 60] } },
+    };
+    expect(validateSpec(scatter({ mark: 'beeswarm', encoding })).errors).toEqual([]);
+  });
+
   it('leaves bar mark.size (thickness px) alone', () => {
     const result = validateSpec({
       mark: { type: 'bar', size: 60 },
@@ -114,11 +122,11 @@ describe('conditional point size validation', () => {
   });
 
   it('reports every number that cannot be a radius where it was written', () => {
-    const condition = [0, -3, Number.POSITIVE_INFINITY, 'big', 400].map((value) => ({
+    const condition = [-1, -3, Number.POSITIVE_INFINITY, 'big', 400].map((value) => ({
       test,
       value,
     }));
-    expect(problems({ condition, value: 0 })).toEqual([
+    expect(problems({ condition, value: -2 })).toEqual([
       ['INVALID_VALUE', '/encoding/size/condition/0/value'],
       ['INVALID_VALUE', '/encoding/size/condition/1/value'],
       ['INVALID_VALUE', '/encoding/size/condition/2/value'],
@@ -126,6 +134,13 @@ describe('conditional point size validation', () => {
       ['INVALID_VALUE', '/encoding/size/condition/4/value'],
       ['INVALID_VALUE', '/encoding/size/value'],
     ]);
+  });
+
+  it.each(['point', 'beeswarm'] as const)('accepts zero on a %s mark', (mark) => {
+    expect(problems({ condition: { test, value: 0 }, value: 6 }, mark)).toEqual([]);
+    expect(problems({ condition: { test, value: 6 }, value: 0 }, mark)).toEqual([]);
+    expect(problems({ value: 0 }, mark)).toEqual([]);
+    expect(validateSpec(scatter({ mark: { type: 'point', size: 0 } })).errors).toEqual([]);
   });
 
   it('rejects a condition field, whose raw values have no scale', () => {

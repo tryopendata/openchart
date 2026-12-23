@@ -55,11 +55,11 @@ function oversizeError(size: AuthoredSize): ValidationError {
   };
 }
 
-/** Check one constant: a positive finite number whose radius stays under the ceiling. */
+/** Check one constant: a nonnegative finite number whose radius stays under the ceiling. */
 function checkConstant(size: AuthoredSize, errors: ValidationError[]): void {
   const { value, name, path, unit } = size;
   if (value === undefined) return;
-  if (typeof value === 'number' && value > 0 && Number.isFinite(value)) {
+  if (typeof value === 'number' && value >= 0 && Number.isFinite(value)) {
     if (radiusOf(size) > MAX_PLAUSIBLE_POINT_RADIUS) errors.push(oversizeError(size));
     return;
   }
@@ -71,10 +71,10 @@ function checkConstant(size: AuthoredSize, errors: ValidationError[]): void {
           'Use a radius in px, e.g. 6, or an area with sizeUnit: "area", e.g. 113',
         ];
   errors.push({
-    message: `Spec error: ${name} must be a positive ${noun}, got ${typeof value === 'number' ? value : JSON.stringify(value)}`,
+    message: `Spec error: ${name} must be a nonnegative ${noun}, got ${typeof value === 'number' ? value : JSON.stringify(value)}`,
     path,
     code: typeof value === 'number' ? 'INVALID_VALUE' : 'INVALID_TYPE',
-    suggestion: `${example} (r = sqrt(area / pi)). To leave points out, filter the data.`,
+    suggestion: `${example} (r = sqrt(area / pi)).`,
   });
 }
 
@@ -157,12 +157,15 @@ function checkUnitHasNumber(
   channels: ReturnType<typeof authoredChannels>,
   errors: ValidationError[],
 ): void {
-  if (mark?.sizeUnit !== undefined && mark.size === undefined && channels.length > 0)
+  if (mark?.sizeUnit !== undefined && mark.size === undefined)
     errors.push({
       message: 'Spec error: mark.sizeUnit describes mark.size only, and this mark has no size.',
       path: '/mark/sizeUnit',
       code: 'INVALID_VALUE',
-      suggestion: `Move it to the channel: size: { ..., sizeUnit: "${mark.sizeUnit}" }.`,
+      suggestion:
+        channels.length > 0
+          ? `Move it to the channel: size: { ..., sizeUnit: "${mark.sizeUnit}" }.`
+          : `Write mark.size beside it, e.g. ${mark.sizeUnit === 'area' ? 113 : 6}, or remove it.`,
     });
   const base = channels.find(({ prefix }) => prefix === '')?.size;
   if (!base || base.field !== undefined) return;

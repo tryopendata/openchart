@@ -94,6 +94,20 @@ describe.each(CASES)('%s', (_name, spec, expected) => {
   });
 });
 
+it('keeps a zero size at r=0 in live SVG, static SVG and the canvas', () => {
+  const spec = conditional(0, 4);
+  const container = createContainer();
+  const chart = createChart(container, { ...spec, animation: false });
+  expect(drawnRadii(container)).toEqual([4, 0, 0]);
+  chart.destroy();
+  const svg = renderStaticSVG(spec, { width: 600, height: 400 });
+  expect(drawnRadii(new DOMParser().parseFromString(svg, 'image/svg+xml'))).toEqual([4, 0, 0]);
+  const layer = createScatterCanvasLayer(createContainer(), compile(spec));
+  const { marks } = layer.state;
+  expect([...marks.r].slice(0, marks.n)).toEqual([4, 0, 0]);
+  layer.destroy();
+});
+
 it('tweens a conditional radius from its last size to its next one', () => {
   setupRafMock();
   const prev = compile({ ...conditional(20, 4), animation: true });
