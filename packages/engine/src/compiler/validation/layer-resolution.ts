@@ -130,6 +130,7 @@ function checkMapping(
   axis: Axis,
   errors: ValidationError[],
   check: ReturnType<typeof scaleChoices>,
+  shared: boolean,
 ) {
   const categorical = type === 'nominal' || type === 'ordinal';
   const typePath = path(channel.type ? 'type' : 'field');
@@ -141,7 +142,7 @@ function checkMapping(
     errors.push({
       code: 'INVALID_VALUE',
       path: path('scale/type'),
-      message: `The ${kind} scale cannot share a ${family} ${axis} position.`,
+      message: `The ${kind} scale cannot ${shared ? 'share' : 'draw'} a ${family} ${axis} position.`,
       suggestion: 'Use a compatible position scale or omit scale.type.',
     });
     return false;
@@ -165,11 +166,17 @@ function checkMapping(
   return true;
 }
 
-function checkPositions(positions: Position[], axis: Axis, errors: ValidationError[]) {
+/** With `shared` false, `positions` is one layer's own scale. */
+function checkPositions(
+  positions: Position[],
+  axis: Axis,
+  errors: ValidationError[],
+  shared = true,
+) {
   const check = scaleChoices(axis, errors);
   const explicit = positions.some((p) => p.channel.scale?.domain !== undefined);
   for (const position of positions) {
-    if (!checkMapping(position, axis, errors, check)) continue;
+    if (!checkMapping(position, axis, errors, check, shared)) continue;
     const { channel, type, path } = position;
     const categorical = type === 'nominal' || type === 'ordinal';
     const scale = channel.scale ?? {};
@@ -185,7 +192,7 @@ function checkPositions(positions: Position[], axis: Axis, errors: ValidationErr
         errors.push({
           code: 'INVALID_VALUE',
           path: path('scale/domain'),
-          message: `Invalid domain for the shared ${axis} scale.`,
+          message: `Invalid domain for ${shared ? 'the shared' : 'this'} ${axis} scale.`,
           suggestion:
             type === 'temporal' ? 'Supply two valid dates.' : 'Supply two finite numbers.',
         });
@@ -217,7 +224,7 @@ export function validateSharedPositions(
   if (fixed) for (const name of ['compact', 'medium', 'full'] as const) widths.add(name);
   for (const width of widths) {
     for (const axis of ['x', 'y'] as const) {
-      if (axis === independent) continue;
+      if (axis === independent && axis === 'y') continue;
       const collect = (active: boolean) =>
         leaves.flatMap((leaf) => {
           const breakpoint =
@@ -225,8 +232,12 @@ export function validateSharedPositions(
           const candidate = resolvePosition(leaf, axis, breakpoint);
           return candidate ? [candidate] : [];
         });
-      checkPositions(collect(false), axis, errors);
-      if (fixed && width) checkPositions(collect(true), axis, errors);
+      const check = (positions: Position[]) => {
+        if (axis !== independent) checkPositions(positions, axis, errors);
+        else for (const position of positions) checkPositions([position], axis, errors, false);
+      };
+      check(collect(false));
+      if (fixed && width) check(collect(true));
     }
   }
 }

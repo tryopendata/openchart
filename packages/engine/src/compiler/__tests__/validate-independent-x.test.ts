@@ -185,6 +185,48 @@ describe('annotations with independent x', () => {
   });
 });
 
+describe('the scale of each independent x', () => {
+  const x = (channel: object) => ({ mark: 'point', encoding: { x: channel } });
+  const number = (scale: object) => ({ field: 'speed', type: 'quantitative', scale });
+  const message = (list: ReturnType<typeof errors>) => list.map((e) => [e.path, e.message]);
+
+  it.each([
+    ['one number', number({ domain: [0] })],
+    ['three numbers', number({ domain: [0, 5, 9] })],
+    ['a date it cannot read', { field: 'day', type: 'temporal', scale: { domain: ['x', 'y'] } }],
+  ])('rejects a domain of %s in either layer', (_name, channel) => {
+    const data = [{ speed: 4, price: 200, score: 1, day: '2020-01-01' }];
+    for (const [index, layer] of [
+      [x(channel), price],
+      [speed, x(channel)],
+    ].entries())
+      expect(message(errors({ data, layer }))).toEqual([
+        [`/layer/${index}/encoding/x/scale/domain`, 'Invalid domain for this x scale.'],
+      ]);
+  });
+
+  it('checks the domain a breakpoint sets', () => {
+    const overrides = { compact: { encoding: { x: { scale: { domain: [0] } } } } };
+    expect(message(errors({ layer: [{ ...speed, overrides }, price] }))).toEqual([
+      ['/layer/0/overrides/compact/encoding/x/scale/domain', 'Invalid domain for this x scale.'],
+    ]);
+  });
+
+  it('rejects a scale type that cannot draw the field', () => {
+    expect(message(errors({ layer: [x(number({ type: 'band' })), price] }))).toEqual([
+      ['/layer/0/encoding/x/scale/type', 'The band scale cannot draw a quantitative x position.'],
+    ]);
+  });
+
+  it('accepts two valid domains and scale types that differ', () => {
+    const layer = [
+      x(number({ domain: [7, 1], type: 'log' })),
+      x({ field: 'price', type: 'quantitative', scale: { domain: [0, 900], reverse: true } }),
+    ];
+    expect(errors({ layer })).toEqual([]);
+  });
+});
+
 describe('independent x in a faceted layer', () => {
   const encoding = { y: q('score'), facet: { field: 'region', type: 'nominal' } };
 
