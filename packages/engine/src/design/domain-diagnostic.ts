@@ -4,7 +4,7 @@ import type {
   DesignDiagnostic,
   EncodingChannel,
 } from '@opendata-ai/openchart-core';
-import { columnStackMode } from '../charts/column/compute';
+import { resolveBarArrangement } from '../charts/bar/arrangement';
 import { computeAreaStack } from '../data/area-stack';
 import { highlightOf, resolveAreaStackOrder } from '../data/area-stack-order';
 import { finiteNumber } from '../data/finite-number';
@@ -17,7 +17,7 @@ function zeroStack(spec: ChartSpec, channel: EncodingChannel): boolean {
   if (mark === 'area') return stack !== false && stack !== null;
   const vertical =
     mark === 'bar' && ['nominal', 'ordinal', 'temporal'].includes(spec.encoding.x?.type ?? '');
-  return vertical && columnStackMode(stack) === 'zero';
+  return vertical && resolveBarArrangement(spec.encoding).mode === 'zero';
 }
 
 function stackedValues(spec: ChartSpec, channel: EncodingChannel): number[] {

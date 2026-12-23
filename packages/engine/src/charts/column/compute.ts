@@ -15,7 +15,6 @@ import type {
   ConditionalValueDef,
   DataRow,
   Encoding,
-  EncodingChannel,
   GradientDef,
   LayoutStrategy,
   MarkAria,
@@ -33,6 +32,7 @@ import type { ResolvedScales } from '../../layout/scales';
 import { isConditionalValueDef, resolveConditionalValue } from '../../transforms/conditional';
 import { formatLabelValue } from '../_shared/format-label-value';
 import { type TemporalGrouping, temporalBands, temporalGrouping } from '../_shared/temporal-bands';
+import { isStackMode, resolveBarArrangement } from '../bar/arrangement';
 import { applyBarPaint } from '../bar/paint';
 import {
   BAR_CORNER_RADIUS,
@@ -47,14 +47,6 @@ import {
 // ---------------------------------------------------------------------------
 
 const MIN_COLUMN_HEIGHT = 1;
-
-/** Resolve the column renderer's default zero stack; null and false request grouped columns. */
-export function columnStackMode(
-  stack: EncodingChannel['stack'],
-): 'zero' | 'normalize' | 'center' | null {
-  if (stack === null || stack === false) return null;
-  return stack === 'normalize' || stack === 'center' ? stack : 'zero';
-}
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -134,17 +126,15 @@ export function computeColumnMarks(
   if (colorField && !isSequentialColor) {
     // Check if any category has multiple rows (actual stacking needed)
     const categoryGroups = groupByField(spec.data, xChannel.field);
+    const { mode } = resolveBarArrangement(encoding);
     const needsStacking =
       grouping?.multipleRows ||
-      yChannel.stack === 'normalize' ||
-      yChannel.stack === 'center' ||
+      mode === 'normalize' ||
+      mode === 'center' ||
       Array.from(categoryGroups.values()).some((rows) => rows.length > 1);
 
     if (needsStacking) {
-      // stack: undefined/true/'zero'/'normalize'/'center' -> stacked (default); null/false -> grouped
-      const stackMode = columnStackMode(yChannel.stack);
-
-      if (stackMode === null) {
+      if (!isStackMode(mode)) {
         marks = computeGroupedColumns(
           measuredData,
           xChannel.field,
@@ -168,7 +158,7 @@ export function computeColumnMarks(
           bandwidth,
           baseline,
           scales,
-          stackMode,
+          mode,
         );
       }
     } else {

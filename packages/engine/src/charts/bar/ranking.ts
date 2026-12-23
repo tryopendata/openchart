@@ -2,6 +2,7 @@
 import type { NormalizedChartSpec } from '../../compiler/types';
 import { finiteNumber } from '../../data/finite-number';
 import { estimateBandStep } from '../../layout/scales';
+import { isAuthoredStack, resolveBarArrangement } from './arrangement';
 import type { BarLabelPlan, BarLabelPlanOptions } from './label-plan';
 
 const MIN_PLOT_WIDTH = 140;
@@ -22,7 +23,7 @@ export function rankingRows(spec: NormalizedChartSpec): number {
     color ||
     x2 ||
     x?.type !== 'quantitative' ||
-    x.stack ||
+    isAuthoredStack(resolveBarArrangement(spec.encoding)) ||
     (y?.type !== 'nominal' && y?.type !== 'ordinal') ||
     (y.scale?.type && y.scale.type !== 'band' && y.scale.type !== 'ordinal') ||
     spec.frame?.right !== undefined

@@ -45,12 +45,18 @@ import {
   scaleUtc,
 } from 'd3-scale';
 
+import {
+  type BarStackMode,
+  isAuthoredStack,
+  isStackMode,
+  resolveBarArrangement,
+} from '../charts/bar/arrangement';
 import { isBinnedBarEncoding } from '../charts/post-process';
 import { groupByField } from '../charts/utils';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { computeAreaStack } from '../data/area-stack';
 import { resolveAreaStackOrder } from '../data/area-stack-order';
-import { barStackExtent, isExplicitStack } from '../data/bar-stack';
+import { barStackExtent } from '../data/bar-stack';
 import { isDateOnlyField } from '../data/date-only';
 import { finiteNumber } from '../data/finite-number';
 import { DEFAULT_BIN_COUNT, numericDomain, sampleRampColors } from '../legend/continuous';
@@ -945,18 +951,16 @@ function stackGroups(data: DataRow[], band: string, partition?: string): DataRow
 }
 
 /**
- * Whether a bar stacks its categorical color with no `stack` set. The bar and
+ * Whether a bar with no `stack` set has a band to stack by categorical color. The bar and
  * column renderers stack any band holding more than one row of a categorical
  * color by default, so the value domain has to reach those stacked totals.
  */
 function stacksByDefault(
   band: EncodingChannel | undefined,
-  value: EncodingChannel,
   color: Encoding['color'],
   data: DataRow[],
   partition?: string,
 ): boolean {
-  if (value.stack !== undefined) return false;
   if (band?.type !== 'nominal' && band?.type !== 'ordinal') return false;
   if (!color || !('field' in color) || color.type === 'quantitative') return false;
   return stackGroups(data, band.field, partition).some((rows) => rows.length > 1);
@@ -965,13 +969,14 @@ function stacksByDefault(
 /** Measure a stack within each band or bin and each facet or playback frame. */
 function stackedBarScale(
   value: EncodingChannel,
+  mode: BarStackMode,
   category: string | undefined,
   data: DataRow[],
   domainData: DataRow[],
   partition?: string,
 ): [EncodingChannel, DataRow[]] {
-  const { stack, scale, axis } = value;
-  if (stack === 'normalize') {
+  const { scale, axis } = value;
+  if (mode === 'normalize') {
     return [
       {
         ...value,
@@ -992,7 +997,7 @@ function stackedBarScale(
     min = Math.min(min, low);
     max = Math.max(max, high);
   }
-  if (stack === 'center') {
+  if (mode === 'center') {
     const half = max / 2;
     const domain = scale?.domain ?? applyDomainEnds([-half, half], scale);
     return [{ ...value, scale: { ...scale, domain, zero: true } }, domainData];
@@ -1009,6 +1014,8 @@ export function computeScales(
   const result: ResolvedScales = {};
   const encoding = withPositionZeroDefaults(spec.markType, spec.encoding as Encoding);
   const partition = spec.stackPartition;
+  const bars = spec.markType === 'bar' ? resolveBarArrangement(encoding) : undefined;
+  const barStack = bars && isStackMode(bars.mode) ? bars.mode : undefined;
 
   if (encoding.x) {
     // For stacked bars, the x-domain needs the max category sum, not max individual value.
@@ -1028,18 +1035,23 @@ export function computeScales(
       const x2Field = encoding.x2.field;
       xData = [...data, ...data.map((row) => ({ [xField]: row[x2Field] }) as DataRow)];
     }
-    const xStackEnabled =
-      (encoding.y?.type === 'temporal' && encoding.x.stack === undefined) ||
-      isExplicitStack(encoding.x.stack) ||
-      (spec.markType === 'bar' &&
-        stacksByDefault(encoding.y, encoding.x, encoding.color, data, partition));
     if (
-      spec.markType === 'bar' &&
+      barStack &&
+      bars?.axis === 'x' &&
       encoding.color &&
       encoding.x.type === 'quantitative' &&
-      xStackEnabled
+      (!bars.implicit ||
+        encoding.y?.type === 'temporal' ||
+        stacksByDefault(encoding.y, encoding.color, data, partition))
     ) {
-      [xChannel, xData] = stackedBarScale(encoding.x, encoding.y?.field, data, xData, partition);
+      [xChannel, xData] = stackedBarScale(
+        encoding.x,
+        barStack,
+        encoding.y?.field,
+        data,
+        xData,
+        partition,
+      );
     }
 
     result.x = buildPositionalScale(
@@ -1085,7 +1097,7 @@ export function computeScales(
     // Multi-series areas stack by default, and so do bars splitting a band by color.
     // Match the area renderer so omission cannot clip accumulated bands.
     const stackProp = encoding.y.stack;
-    const isExplicitlyStacked = isExplicitStack(stackProp);
+    const isExplicitlyStacked = bars !== undefined && isAuthoredStack(bars);
     const isAreaStacked =
       spec.markType === 'area' &&
       !!encoding.color &&
@@ -1104,8 +1116,9 @@ export function computeScales(
       isBinnedStack ||
       (isVerticalBar &&
         (isExplicitlyStacked ||
-          (encoding.x?.type === 'temporal' && stackProp === undefined && !!encoding.color) ||
-          stacksByDefault(encoding.x, encoding.y, encoding.color, data, partition)));
+          (!!barStack &&
+            ((encoding.x?.type === 'temporal' && !!encoding.color) ||
+              stacksByDefault(encoding.x, encoding.color, data, partition)))));
 
     // Sparkline tightening: drop the default `zero: true` baseline so the
     // y-domain hugs the actual data range. Without this, a series with
@@ -1182,8 +1195,15 @@ export function computeScales(
             : {}),
         };
       }
-    } else if (isBarStacked && encoding.color && encoding.y.type === 'quantitative') {
-      [yChannel, yData] = stackedBarScale(encoding.y, encoding.x?.field, data, yData, partition);
+    } else if (barStack && isBarStacked && encoding.color && encoding.y.type === 'quantitative') {
+      [yChannel, yData] = stackedBarScale(
+        encoding.y,
+        barStack,
+        encoding.x?.field,
+        data,
+        yData,
+        partition,
+      );
     }
 
     // Continuous y runs bottom to top (SVG y goes down); categorical y runs top to bottom so domain[0] is first.

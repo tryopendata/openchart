@@ -9,6 +9,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import type { NormalizedChartSpec } from '../../compiler/types';
 import { filterByDensity } from '../_shared/density-filter';
+import { isAuthoredStack, resolveBarArrangement } from '../bar/arrangement';
 import { barLabelInk } from '../bar/label-ink';
 import type { BarLabelPlacement } from '../bar/label-plan';
 import { measureValue, placeValues } from '../bar/value-box';
@@ -139,11 +140,11 @@ function fittedSize(
 
 /** Only categorical columns with a single value per band can use the larger type. */
 export function simpleColumns(spec: NormalizedChartSpec): boolean {
-  const { x, y, color, y2 } = spec.encoding;
+  const { x, color, y2 } = spec.encoding;
   return (
     !color &&
     !y2 &&
-    !y?.stack &&
+    !isAuthoredStack(resolveBarArrangement(spec.encoding)) &&
     (x?.type === 'nominal' || x?.type === 'ordinal') &&
     (!spec.labels.content || spec.labels.content === 'value') &&
     spec.display !== 'sparkline'

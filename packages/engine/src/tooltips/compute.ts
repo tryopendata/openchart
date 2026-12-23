@@ -27,6 +27,7 @@ import {
   formatPercent,
   getRepresentativeColor,
 } from '@opendata-ai/openchart-core';
+import { resolveBarArrangement } from '../charts/bar/arrangement';
 import { isBinnedBarEncoding } from '../charts/post-process';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { resolveFieldFormatter } from '../format/field-format';
@@ -527,11 +528,6 @@ function stackValueChannel(encoding: Encoding): EncodingChannel | undefined {
   return undefined;
 }
 
-/** True when the stack is normalized to 100%, where a sum row means nothing. */
-function isNormalizedStack(encoding: Encoding): boolean {
-  return encoding.y?.stack === 'normalize' || encoding.x?.stack === 'normalize';
-}
-
 /**
  * Sum each stacked bar/column group so every segment's tooltip can end with the
  * whole bar's value -- the number the reader is actually comparing across
@@ -545,7 +541,8 @@ function computeRectStackTotals(
   encoding: Encoding,
   formatters: FormatterCache,
 ): Map<string, TooltipField> | undefined {
-  if (isNormalizedStack(encoding)) return undefined;
+  // A sum row means nothing once the stack is normalized to 100%.
+  if (resolveBarArrangement(encoding).mode === 'normalize') return undefined;
   const valueCh = stackValueChannel(encoding);
   if (!valueCh) return undefined;
 
