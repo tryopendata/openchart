@@ -49,14 +49,19 @@ import { isSpecObject } from './compiler/validation/collect';
 import { validateTableSpec } from './compiler/validation/table';
 import { tableColumnDiagnostics } from './compiler/validation/table-columns';
 import { noteCapacityDiagnostic } from './design/diagnostics';
-import { compileGeoMap as compileGeoMapImpl } from './geo/compile-geo-map';
+import { compileGeoMapFrame } from './geo/compile-geo-map';
 import { compileGraph as compileGraphImpl } from './graphs/compile-graph';
 import type { GraphCompilation } from './graphs/types';
 import { isNoteOverflowDiagnostic } from './layout/budget';
-import { hasTimeEncoding } from './playback/time-spec';
+import {
+  compileGeoMapAtPlayhead,
+  compileTileMapAtPlayhead,
+  hasMapTimeEncoding,
+} from './playback/map-playback';
+import { hasTimeEncoding, playbackWithoutTimeWarning } from './playback/time-spec';
 import { compileSankey as compileSankeyImpl } from './sankey/compile-sankey';
 import { compileTableLayout } from './tables/compile-table';
-import { compileTileMap as compileTileMapImpl } from './tilemap/compile-tilemap';
+import { compileTileMapFrame } from './tilemap/compile-tilemap';
 
 // Spec sugar implementation lives in ./compile/spec-sugar; re-exported here so
 // existing deep imports (`import { expandEncodingSugar } from '.../compile'`)
@@ -291,7 +296,8 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
  *
  * Takes a raw tilemap spec, validates, normalizes, resolves theme and chrome,
  * computes tile positions, builds tile marks with colors and labels, and
- * returns a TileMapLayout ready for rendering.
+ * returns a TileMapLayout ready for rendering. A spec with `encoding.time` compiles one
+ * frame of its playback: `options.playbackT`, else the final period.
  *
  * @param spec - Raw tilemap spec (validated and normalized internally).
  * @param options - Compile options (width, height, theme, darkMode).
@@ -299,7 +305,16 @@ export function compileSankey(spec: unknown, options: CompileOptions): SankeyLay
  * @throws Error if spec is invalid or not a tilemap type.
  */
 export function compileTileMap(spec: unknown, options: CompileOptions): TileMapLayout {
-  return reportThemeSources(options, (checked) => compileTileMapImpl(spec, checked), mapViewport);
+  return reportThemeSources(
+    options,
+    (checked) => {
+      if (hasTimeEncoding(spec)) return compileTileMapAtPlayhead(spec, checked);
+      const ignored = playbackWithoutTimeWarning(spec, 'encoding.time');
+      if (ignored) emitSpecWarnings([ignored], checked.onWarn);
+      return compileTileMapFrame(spec, checked);
+    },
+    mapViewport,
+  );
 }
 
 function mapViewport(layout: { width: number; height: number }) {
@@ -315,15 +330,26 @@ function mapViewport(layout: { width: number; height: number }) {
  *
  * Takes a raw map spec, validates, normalizes, resolves theme and chrome,
  * projects geo features, joins data, builds feature marks with color fills,
- * and returns a GeoMapLayout ready for rendering.
+ * and returns a GeoMapLayout ready for rendering. A spec with `encoding.time` or
+ * `points.time` compiles one frame of its playback: `options.playbackT`, else the final period.
  *
  * @param spec - Raw map spec (validated and normalized internally).
  * @param options - Compile options (width, height, theme, darkMode).
  * @returns GeoMapLayout with computed positions and visual properties.
- * @throws Error if spec is invalid or not a map type.
+ * @throws Error if spec is invalid or not a map type, and `GeoViewGeometryError` when the
+ *   authored views have no positive frame.
  */
 export function compileGeoMap(spec: unknown, options: CompileOptions): GeoMapLayout {
-  return reportThemeSources(options, (checked) => compileGeoMapImpl(spec, checked), mapViewport);
+  return reportThemeSources(
+    options,
+    (checked) => {
+      if (hasMapTimeEncoding(spec)) return compileGeoMapAtPlayhead(spec, checked);
+      const ignored = playbackWithoutTimeWarning(spec, 'encoding.time or points.time');
+      if (ignored) emitSpecWarnings([ignored], checked.onWarn);
+      return compileGeoMapFrame(spec, checked);
+    },
+    mapViewport,
+  );
 }
 
 // ---------------------------------------------------------------------------

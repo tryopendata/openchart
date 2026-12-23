@@ -50,7 +50,7 @@ import { resolveKnockoutColor } from '../charts/utils';
 import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { applySpecSize } from '../compile/prepare';
 import { buildSizeScale, SIZE_SCALE_DEFAULTS } from '../compile/size-scale';
-import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
+import { expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveCompileTheme } from '../compile/theme-sources';
 import { layoutWarnings, WARNINGS, type WarningScope } from '../compile/warnings';
 import { resolveAnimation } from '../compiler/animation';
@@ -69,9 +69,7 @@ import {
   SIZE_LEGEND_STACK_GAP,
   sizeLegendTitleStyle,
 } from '../legend/size';
-import { compileGeoMapAtPlayhead, hasMapTimeEncoding } from '../playback/map-playback';
 import type { GeoMapPlaybackScope } from '../playback/map-types';
-import { playbackWithoutTimeWarning } from '../playback/time-spec';
 import { buildGeoColorKey, geoColorKeyReserve, mapColorKeyClampDomain } from './color-key';
 import {
   type MapColorScale,
@@ -420,20 +418,6 @@ export const GEO_MAP_KIND = {
 
 export const GEO_MAP_WRONG_TYPE =
   'compileGeoMap received a non-map spec. Use compileChart, compileTileMap, compileSankey, or compileBarList instead.';
-
-/**
- * Compile a map spec into a GeoMapLayout. A spec with `encoding.time` or `points.time`
- * compiles one frame of its playback: `options.playbackT`, else the final period.
- *
- * @throws The validation error for an invalid spec, and `GeoViewGeometryError` when the
- * authored views have no positive frame.
- */
-export function compileGeoMap(spec: unknown, options: CompileOptions): GeoMapLayout {
-  if (hasMapTimeEncoding(spec)) return compileGeoMapAtPlayhead(spec, options);
-  const ignored = playbackWithoutTimeWarning(spec, 'encoding.time or points.time');
-  if (ignored) emitSpecWarnings([ignored], options.onWarn);
-  return compileGeoMapFrame(spec, options);
-}
 
 type GeoMapFrameScope = GeoMapPlaybackScope & {
   reservePeriodLabel?(frame: Pick<GeoMapLayout, 'area' | 'features' | 'theme'>): Rect | undefined;
