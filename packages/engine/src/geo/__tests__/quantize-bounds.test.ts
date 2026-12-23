@@ -1,8 +1,8 @@
 import { resolveTheme, type ScaleConfig } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
+import { compileGeoMap } from '../../compile';
 import { compileGeoMapPlayback } from '../../playback/map-playback';
 import { resolveMapColorScale } from '../color-scale';
-import { compileGeoMap } from '../compile-geo-map';
 import { colorRegions, MAP_OPTIONS, pointRegions, RAMP_COLORS } from './fixtures/color-regions';
 
 const [low, mid, high] = RAMP_COLORS;

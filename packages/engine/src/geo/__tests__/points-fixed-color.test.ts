@@ -1,8 +1,8 @@
 import atlas from 'us-atlas/states-10m.json';
 import { describe, expect, it } from 'vitest';
+import { compileGeoMap } from '../../compile';
 import { validateSpec } from '../../compiler/validate';
 import { compileGeoMapPlayback } from '../../playback/map-playback';
-import { compileGeoMap } from '../compile-geo-map';
 import { buildGeoReaderIndex } from '../reader-index';
 
 const OPTIONS = { width: 600, height: 400 };

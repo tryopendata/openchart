@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compileGeoMap } from '../compile-geo-map';
+import { compileGeoMap } from '../../compile';
 import { joinDataToFeatures } from '../join';
 
 const square = (x: number) => ({

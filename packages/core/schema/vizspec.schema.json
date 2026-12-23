@@ -3123,7 +3123,16 @@
       "properties": {
         "position": {
           "$ref": "#/definitions/LegendPosition",
-          "description": "Override the legend position. If omitted, the responsive strategy decides."
+          "description": "Where the legend goes. If omitted, the responsive strategy decides. On a figure this places the color key; a size key is always on the right."
+        },
+        "orient": {
+          "type": "string",
+          "enum": [
+            "top",
+            "right",
+            "bottom"
+          ],
+          "description": "Vega-Lite's name for `position`, accepted for the three placements that mean the same thing. Prefer `position`. Setting both is valid only when they agree. Never shows a hidden legend."
         },
         "offset": {
           "$ref": "#/definitions/AnnotationOffset",
@@ -9137,11 +9146,11 @@
       "properties": {
         "key": {
           "type": "string",
-          "description": "Data field key (must match a key in the data rows)."
+          "description": "The row property this column shows (must match a key in the data rows). This is the table counterpart of an encoding's `field`."
         },
         "label": {
           "type": "string",
-          "description": "Display label for the column header. Defaults to the key if omitted."
+          "description": "Header text for the column. Defaults to the key if omitted. This is the table counterpart of an axis `title`; changing it does not rename the data."
         },
         "sortable": {
           "type": "boolean",

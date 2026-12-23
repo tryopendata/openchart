@@ -21,6 +21,7 @@ import { transformedFieldType } from '../transforms/columns';
 import { timeUnitParams } from '../transforms/timeunit';
 import { expandChannelLegends } from './channel-legend';
 import { expandInlineMeasures } from './inline-measures';
+import { expandLegendOrient } from './legend-orient';
 import { SOURCE_MARK_TYPE, type SourceMarkSpec } from './source-mark';
 import { advise, chartWarnings, type WarningTarget, type WarnSink } from './warnings';
 
@@ -671,11 +672,13 @@ export function expandLayerDocument(
   warnings: WarningTarget,
   path = '',
 ): Record<string, unknown> {
-  const root = stripIgnoredKeys(expandTopLevelTitle(unwrapDataValues(spec)), warnings, path);
+  const root = expandLegendOrient(
+    stripIgnoredKeys(expandTopLevelTitle(unwrapDataValues(spec)), warnings, path),
+  );
   const layer = (root.layer as Record<string, unknown>[]).map((child, i) =>
     Array.isArray(child.layer)
       ? expandLayerDocument(child, warnings, `${path}/layer/${i}`)
-      : unwrapDataValues(child),
+      : expandLegendOrient(unwrapDataValues(child)),
   );
   return { ...root, layer };
 }
@@ -811,7 +814,7 @@ export function expandCheckedSpecSugar(
   if (!('mark' in spec)) {
     return expandValueFormatSugar(spec, warnings);
   }
-  return planChart(spec, warnings).expandedSpec;
+  return planChart(expandLegendOrient(spec), warnings).expandedSpec;
 }
 
 export type { WarnSink } from './warnings';

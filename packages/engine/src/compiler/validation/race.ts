@@ -2,6 +2,7 @@ import { jsonPointer, type RaceMarkType, type RaceTableColumn } from '@opendata-
 import type { ValidationError } from '../types';
 import { validateSpecDimensions } from './dimensions';
 import { didYouMean } from './helpers';
+import { validateFamilyOrients } from './legend-orient';
 import { validateOptions, validateRacePlayback } from './race-options';
 
 const MARK_OPTIONS: Record<RaceMarkType, string> = {
@@ -248,6 +249,7 @@ function validateData(data: unknown, errors: ValidationError[]): data is Record<
  */
 export function validateRaceSpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
   validateSpecDimensions(spec, errors);
+  validateFamilyOrients(spec, errors, { placements: [] });
   const { data, encoding } = spec;
   const validData = validateData(data, errors);
   validateEncoding(encoding, errors);

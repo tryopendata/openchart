@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Added
+
+- Aggregates `variancep`, `stdevp`, `sampleVariance` and `sampleStdev` name their divisor. The sample forms are null below two values. `variance` and `stdev` keep their population values ([#225](https://github.com/tryopendata/openchart/issues/225)).
+- `timeUnit` takes `week: 'iso' | 'sunday'`, and the channel shorthand accepts `{ unit, week, utc, output }`. Omitting `week` changes nothing ([#226](https://github.com/tryopendata/openchart/issues/226)).
+
+### Changed
+
+- `legend.orient` is accepted as Vega-Lite's name for `legend.position` on figures and on color and size channels, for `top`, `right` and `bottom`. Other directions, and an `orient` that contradicts `position`, are errors ([#237](https://github.com/tryopendata/openchart/issues/237)).
+
+### Fixed
+
+- The calendar color key, sized text marks and the sparkline trend color skip missing values instead of reading them as 0.
+- `timeUnit` on a channel in a tooltip list is applied. It was accepted and ignored.
+- A table column written with `field` and `title` gets an error that carries the corrected column, with `key` and `label` ([#232](https://github.com/tryopendata/openchart/issues/232)).
+
 ## [10.0.0-rc.3] - 2026-12-21
 
 ### Breaking changes

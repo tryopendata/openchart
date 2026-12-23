@@ -1,6 +1,7 @@
 import type { GeoMapLayout } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { compileGeoMap, compileGeoMapFrame } from '../compile-geo-map';
+import { compileGeoMap } from '../../compile';
+import { compileGeoMapFrame } from '../compile-geo-map';
 import { keysNamingFeatures } from '../join';
 
 const OPTIONS = { width: 600, height: 400 };

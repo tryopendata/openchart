@@ -115,15 +115,14 @@ const HOST_ONLY = ['readHostTheme', 'readPaint', 'watchAppearance'];
  * Charts need every chart renderer and only the chart validator. Shaped map size
  * keys belong only to geographic maps. The chart and static entry limits
  * include ordered column checks, shared scales, aggregate planning and scoped
- * warnings, automatic annotation placement, hatch fills, edit previews, sample
- * statistics and week conventions.
+ * warnings, automatic annotation placement, hatch fills and edit previews.
  */
 const IMPORT_BUDGETS = [
   {
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/sequence`,
     name: 'chartSequence',
-    maxBytes: kB(695),
+    maxBytes: kB(699),
     forbid: NON_CHART_VALIDATORS,
   },
   {
@@ -137,7 +136,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderStaticSVG',
-    maxBytes: kB(1055),
+    maxBytes: kB(1062),
     forbid: [
       ...HOST_ONLY,
       'loadStaticFonts',
@@ -152,7 +151,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static-png`,
     name: 'renderStaticPNG',
-    maxBytes: kB(1065),
+    maxBytes: kB(1072),
     forbid: HOST_ONLY,
   },
   {
@@ -162,19 +161,19 @@ const IMPORT_BUDGETS = [
     maxBytes: kB(4.5),
     forbid: ['compileChart', 'renderChartSVG', 'outlineText'],
   },
-  vanilla('createSankey', kB(252), [...CHART_ONLY, ...allBut('sankey')]),
-  vanilla('createTable', kB(232), [...CHART_ONLY, ...allBut('table')]),
-  vanilla('createBarList', kB(246), [...CHART_ONLY, ...allBut('barlist')]),
+  vanilla('createSankey', kB(253), [...CHART_ONLY, ...allBut('sankey')]),
+  vanilla('createTable', kB(233), [...CHART_ONLY, ...allBut('table')]),
+  vanilla('createBarList', kB(247), [...CHART_ONLY, ...allBut('barlist')]),
   vanilla('createGraph', kB(279), [...CHART_ONLY, ...allBut('graph')]),
-  vanilla('createTileMap', kB(307), [...CHART_ONLY, ...allBut('tilemap')]),
-  vanilla('createGeoMap', kB(590), [...CHART_ONLY, ...allBut('map')]),
-  vanilla('createChart', kB(919), NON_CHART_VALIDATORS),
-  wrapper('react', 'Sankey', kB(260), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('react', 'DataTable', kB(241), [...CHART_ONLY, ...allBut('table')]),
-  wrapper('react', 'Chart', kB(971), NON_CHART_VALIDATORS),
-  wrapper('vue', 'Sankey', kB(260), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('vue', 'Chart', kB(972), NON_CHART_VALIDATORS),
-  wrapper('svelte', 'Chart', kB(970), NON_CHART_VALIDATORS),
+  vanilla('createTileMap', kB(309), [...CHART_ONLY, ...allBut('tilemap')]),
+  vanilla('createGeoMap', kB(592), [...CHART_ONLY, ...allBut('map')]),
+  vanilla('createChart', kB(923), NON_CHART_VALIDATORS),
+  wrapper('react', 'Sankey', kB(262), [...CHART_ONLY, ...allBut('sankey')]),
+  wrapper('react', 'DataTable', kB(243), [...CHART_ONLY, ...allBut('table')]),
+  wrapper('react', 'Chart', kB(976), NON_CHART_VALIDATORS),
+  wrapper('vue', 'Sankey', kB(261), [...CHART_ONLY, ...allBut('sankey')]),
+  wrapper('vue', 'Chart', kB(976), NON_CHART_VALIDATORS),
+  wrapper('svelte', 'Chart', kB(974), NON_CHART_VALIDATORS),
 ];
 
 function packageOf(inputPath) {

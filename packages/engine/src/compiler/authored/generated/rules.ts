@@ -349,6 +349,7 @@ const r16: Rule = {
 };
 const r17: Rule = /* @__PURE__ */ closedObject({
   position: { e: ['top', 'top-left', 'right', 'bottom', 'bottom-right', 'inline'] },
+  orient: { e: ['top', 'right', 'bottom'] },
   offset: rs,
   show: r9,
   columns: r1,

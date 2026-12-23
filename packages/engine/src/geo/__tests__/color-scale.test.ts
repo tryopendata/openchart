@@ -1,11 +1,11 @@
 import { type EncodingChannel, resolveTheme, type ScaleConfig } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { compileGeoMap } from '../../compile';
 import type { ValidationError } from '../../compiler/types';
 import { validateGeoMapSpec } from '../../compiler/validation/geo-map';
 import { classScaleForChannel, resolveRampColors } from '../../legend/continuous';
 import { compileGeoMapPlayback } from '../../playback/map-playback';
 import { resolveMapColorScale } from '../color-scale';
-import { compileGeoMap } from '../compile-geo-map';
 import { mapColorLegendContent } from '../legend-semantics';
 import {
   colorRegions,

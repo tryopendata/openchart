@@ -1669,8 +1669,16 @@ export type LabelSpec = boolean | LabelConfig;
 
 /** Legend display configuration. Overrides the responsive-default position. */
 export interface LegendConfig {
-  /** Override the legend position. If omitted, the responsive strategy decides. */
+  /**
+   * Where the legend goes. If omitted, the responsive strategy decides. On a figure this places
+   * the color key; a size key is always on the right.
+   */
   position?: LegendPosition;
+  /**
+   * Vega-Lite's name for `position`, accepted for the three placements that mean the same thing.
+   * Prefer `position`. Setting both is valid only when they agree. Never shows a hidden legend.
+   */
+  orient?: 'top' | 'right' | 'bottom';
   /** Pixel offset for fine-tuning legend position. */
   offset?: AnnotationOffset;
   /** Whether to show the legend. Defaults to true. Set to false to hide. */
