@@ -20,11 +20,14 @@ Run from the repo root. `bun install` first in a fresh worktree.
 | --- | --- |
 | `bun run build` | Build every package in dependency order; adapters and examples need it |
 | `bun run test` | Vitest across packages; `bun run test -- <path>` for one file |
+| `bun run remote "<command>"` | Run a command on another machine through rr, or here when rr isn't set up |
 | `bun run lint` | Biome over packages and examples |
 | `bun run typecheck` | Every package (svelte uses svelte-check) and the examples |
 | `bun run check:generated` | Schema, llms, token and motion CSS outputs match their generators |
 | `bun run test:visual` | Playwright screenshot baselines, for rendering changes (see `visual-regression.md`) |
 | `bun run test:invariants` | Playwright layout invariants across viewports |
+
+Run full suites and browser tests through rr with `bun run remote "<command>"`. It uses the hosts in `.rr.yaml`, or this machine when rr isn't set up. `.claude/rules/verification.md` says what stays local.
 
 A change is done when test, lint, typecheck and build pass (`.claude/rules/verification.md`), plus the checks CI runs after the build: `bun run check:boundaries`, `check:library-bundle`, `check:tree-shaking` (per-entry size budgets), `check:generated`, `test:static`, `test:scripts` (including the test layout check against `docs/test-map.md`), and the Playwright invariant and a11y projects.
 

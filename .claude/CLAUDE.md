@@ -34,7 +34,10 @@ bun run test              # Run all tests (vitest)
 bun run lint              # Biome across all packages
 bun run typecheck         # TypeScript --noEmit across all packages
 bun run dev               # Ladle dev server (examples)
+bun run remote "<cmd>"    # Run a command on another machine through rr
 ```
+
+Run full suites and browser tests through rr with `bun run remote "<command>"`. It uses the hosts in `.rr.yaml`, or this machine when rr isn't set up. `.claude/rules/verification.md` says what stays local.
 
 Per-package:
 
