@@ -156,6 +156,40 @@ describe('renderStaticPNG without a DOM', () => {
           }
       });
     }
+  it('paints every layer of a faceted figure in each panel', async () => {
+    const position = (field: string) => ({ field, type: 'quantitative' });
+    const spec = {
+      data: ['North', 'South'].flatMap((region, i) => [
+        { region, x: 0, v: 10 + i * 20 },
+        { region, x: 10, v: 20 + i * 20 },
+      ]),
+      encoding: {
+        x: { ...position('x'), scale: { domain: [-5, 15] } },
+        y: { ...position('v'), scale: { domain: [0, 50] } },
+        facet: { field: 'region', type: 'nominal' },
+      },
+      layer: [
+        { mark: { type: 'line', stroke: '#ff0000', strokeWidth: 6 } },
+        { mark: { type: 'point', fill: '#0000ff', size: 9, opacity: 1 } },
+      ],
+      theme: { fonts: { family } },
+    } as never;
+    const svg = renderStaticSVG(spec, options);
+    const image = decode(await renderStaticPNG(spec, options));
+    const pixel = ([x, y]: number[]) => {
+      const start = (Math.round(y) * image.width + Math.round(x)) * 4;
+      return [...image.data.subarray(start, start + 3)];
+    };
+    const centers = [...svg.matchAll(/<circle[^>]*oc-mark-point[^>]*>/g)].map(([tag]) =>
+      ['cx', 'cy'].map((name) => Number(tag.match(new RegExp(` ${name}="([^"]+)"`))![1])),
+    );
+    expect(centers).toHaveLength(4);
+    expect(centers.map(pixel)).toEqual(Array(4).fill([0, 0, 255]));
+    const between = [0, 2].map((i) =>
+      centers[i].map((value, k) => (value + centers[i + 1][k]) / 2),
+    );
+    expect(between.map(pixel)).toEqual(Array(2).fill([255, 0, 0]));
+  });
   it('draws a supplied distinctive face and variable weights rather than the default outlines', async () => {
     // Keep geometry and title placement fixed: only the requested outlines vary.
     const spec = {

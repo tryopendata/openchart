@@ -26,6 +26,7 @@ import type {
   AreaMark,
   ChartLayout,
   LineMark,
+  Mark,
   ResolvedAnimation,
 } from '@opendata-ai/openchart-core';
 import { isGradientDef, sampleMotion, updateTimeline } from '@opendata-ai/openchart-core';
@@ -74,6 +75,19 @@ import type {
 /** Set on the SVG root while the rAF driver owns per-frame inline opacity. */
 const TRANSITIONING_CLASS = 'oc-transitioning';
 
+/**
+ * Panels clip their marks, so a mark can only fade out inside its own panel. When an update
+ * removes the whole panel, its marks go with it instead of fading over another panel's data.
+ */
+function withoutRemovedPanels(prev: ChartLayout, next: ChartLayout): ChartLayout {
+  if (!prev.facet || !next.facet) return prev;
+  const kept = new Set(next.facet.panels.map(({ key }) => key));
+  const removed = new Set(
+    prev.facet.panels.flatMap(({ key, marks }) => (kept.has(key) ? [] : marks)),
+  );
+  return removed.size ? { ...prev, marks: prev.marks.filter((mark) => !removed.has(mark)) } : prev;
+}
+
 export function runTransition(args: {
   svg: SVGSVGElement;
   prevLayout: ChartLayout;
@@ -101,7 +115,8 @@ export function runTransition(args: {
   /** Annotation spec indices whose committed geometry a gesture already previewed; they snap. */
   settledAnnotations?: ReadonlySet<number>;
 }): TransitionHandle {
-  const { svg, prevLayout, nextLayout, animation, onComplete, fromSnapshot, manual, canvas } = args;
+  const { svg, nextLayout, animation, onComplete, fromSnapshot, manual, canvas } = args;
+  const prevLayout = withoutRemovedPanels(args.prevLayout, nextLayout);
   const update = animation.update!;
   const exit = animation.exit ?? { ...EXIT_DEFAULTS };
 
@@ -183,11 +198,24 @@ export function runTransition(args: {
     prevLayout.marks.some((m) => m.type === 'textMark') ||
     nextLayout.marks.some((m) => m.type === 'textMark');
 
+  const panelGroups = new Map(
+    Array.from(svg.querySelectorAll<SVGElement>('.oc-facet-panel'), (panel) => [
+      panel.getAttribute('data-facet'),
+      panel.querySelector<SVGElement>('.oc-marks'),
+    ]),
+  );
+  // Panels clip their marks, so an exiting mark only shows inside its own panel.
+  const panelByMark = new Map(
+    prevLayout.facet?.panels.flatMap((panel) => panel.marks.map((mark) => [mark, panel.key])),
+  );
+  const ghostContainer = (mark: Mark) =>
+    panelGroups.get(panelByMark.get(mark) ?? null) ?? marksContainer;
+
   if (hasRects) {
     buildRectTweens(
       prevLayout,
       nextLayout,
-      marksContainer,
+      ghostContainer,
       dom,
       tweens,
       ghosts,
@@ -226,12 +254,6 @@ export function runTransition(args: {
     };
     if (nextLayout.facet) {
       const previousPanels = new Map(prevLayout.facet?.panels.map((panel) => [panel.key, panel]));
-      const panelGroups = new Map(
-        Array.from(svg.querySelectorAll<SVGElement>('.oc-facet-panel'), (panel) => [
-          panel.getAttribute('data-facet'),
-          panel.querySelector<SVGElement>('.oc-marks'),
-        ]),
-      );
       // Each panel can use the same series keys. Keep both paints inside its clip.
       let markIndexOffset = 0;
       for (const panel of nextLayout.facet.panels) {
@@ -267,7 +289,7 @@ export function runTransition(args: {
     buildLineTweens(
       prevLayout,
       nextLayout,
-      marksContainer,
+      ghostContainer,
       otherMarks,
       tweens,
       ghosts,
@@ -278,7 +300,7 @@ export function runTransition(args: {
     buildArcTweens(
       prevLayout,
       nextLayout,
-      marksContainer,
+      ghostContainer,
       dom,
       tweens,
       ghosts,
@@ -296,7 +318,7 @@ export function runTransition(args: {
       buildPointTweens(
         prevLayout,
         nextLayout,
-        marksContainer,
+        ghostContainer,
         otherMarks,
         tweens,
         ghosts,
@@ -306,13 +328,13 @@ export function runTransition(args: {
     }
   }
   if (hasRules) {
-    buildRuleTweens(prevLayout, nextLayout, marksContainer, dom, tweens, ghosts, fromSnapshot);
+    buildRuleTweens(prevLayout, nextLayout, ghostContainer, dom, tweens, ghosts, fromSnapshot);
   }
   if (hasTicks) {
-    buildTickTweens(prevLayout, nextLayout, marksContainer, dom, tweens, ghosts, fromSnapshot);
+    buildTickTweens(prevLayout, nextLayout, ghostContainer, dom, tweens, ghosts, fromSnapshot);
   }
   if (hasTextMarks) {
-    buildTextMarkTweens(prevLayout, nextLayout, marksContainer, dom, tweens, ghosts, fromSnapshot);
+    buildTextMarkTweens(prevLayout, nextLayout, ghostContainer, dom, tweens, ghosts, fromSnapshot);
   }
 
   // Axis tick/gridline transitions. In canvas mode the SVG axes carry tick
