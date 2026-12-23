@@ -140,7 +140,15 @@ function moveTiming(spec: Block, race: Block, fields: TimingField[], changes: Ch
 function migrateRace(spec: unknown, changes: Changes): unknown {
   if (!isPlainRecord(spec) || specFamily(spec) !== 'race') return spec;
   const { race } = spec;
-  if (!isPlainRecord(race)) return spec;
+  if (!isPlainRecord(race)) {
+    if (race && typeof race === 'object' && TIMING_FIELDS.some((field) => isSet(race as Block, field)))
+      changes.notices.push({
+        path: '/race',
+        message:
+          'The race timing was not moved because race is not a plain object. Correct race, then migrate again.',
+      });
+    return spec;
+  }
   const fields = TIMING_FIELDS.filter((field) => isSet(race, field));
   return fields.length ? moveTiming(spec, race, fields, changes) : spec;
 }

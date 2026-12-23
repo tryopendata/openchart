@@ -357,6 +357,28 @@ describe('migrateRaceTiming', () => {
     expect(report).not.toHaveProperty('notices');
   });
 
+  it('keeps the repairs apart from the returned document', () => {
+    const report = migrateRaceTiming({ ...base, race: { period: { format: '%Y' } } });
+    const spec = report.spec as { playback: { period: { format: string } } };
+    spec.playback.period.format = 'edited';
+    expect(report.repairs).toEqual([created, ...move('period', { format: '%Y' }), emptied]);
+  });
+
+  it('explains timing left in a race block that is a class instance', () => {
+    class Timing {
+      loop = true;
+    }
+    const report = migrateRaceTiming({ ...base, race: new Timing() });
+    expect(report.repairs).toEqual([]);
+    expect(report.notices).toEqual([
+      {
+        path: '/race',
+        message:
+          'The race timing was not moved because race is not a plain object. Correct race, then migrate again.',
+      },
+    ]);
+  });
+
   it('checks a sequence companion as a companion and never edits it', () => {
     const step = { id: 'first', atMs: 500, durationMs: 300, spec: { annotations: [{ ref: 'a' }] } };
     const companion = { version: 1, steps: [step] };

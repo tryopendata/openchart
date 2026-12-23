@@ -3588,7 +3588,7 @@ export type PlaybackPeriodPosition = 'auto' | 'center' | 'top-right' | 'bottom-l
 
 /**
  * Playback options for races, and for charts and maps with a `time` channel. A race
- * accepts every field except `labels` and `trails`.
+ * accepts every field except `labels` and `trails`, and ignores `period.position`.
  */
 export interface PlaybackConfig {
   /** Total playback duration in milliseconds at 1× speed. Defaults to 700ms per period, clamped to 8000–90000ms. Mutually exclusive with `step`. */
