@@ -1,0 +1,141 @@
+/** Opens every app of the mixed consumer in Chromium and compares what happened with its graph. */
+import { isDeepStrictEqual } from 'node:util';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { drawingProblems, serveApp, settle, transferProblems } from './browser.mjs';
+import { BAD_DOCUMENT, DOCUMENTS, OLD_DOCUMENT } from './documents.mjs';
+import { staticClosure } from './graph.mjs';
+import { familiesOf } from './inspect.mjs';
+
+/** Exports that load their encoder on first use, with the module that proves it. */
+const EXPORTS = { table: ['svg', 'table-export'], chart: ['gif', 'export-gif'] };
+
+const chunkNamed = (chunks, part) => [...chunks.values()].find(({ fileName }) => fileName.includes(part)).fileName;
+
+/** Runs `visit` with the app served to a fresh browser profile, so nothing is cached from another visit. */
+async function withPage(browser, app, documents, options, visit) {
+  const server = await serveApp(app, documents, options);
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  try {
+    return await visit(await context.newPage(), server);
+  } finally {
+    await context.close();
+    await server.close();
+  }
+}
+
+const urlOf = (app, origin, family) => {
+  const page = [...app.assets.keys()].find((file) => file.startsWith(`${family}-`) && file.endsWith('.html')) ?? 'lazy.html';
+  return `${origin}/${page}?document=${family}`;
+};
+
+/** Files a family's page transfers by the time it settles: its graph, plus the step text of a sequence. */
+function expectedFiles({ chunks, closures }, family) {
+  if (family !== 'sequence') return closures[family];
+  return new Set([...closures.sequence, ...staticClosure(chunks, [chunkNamed(chunks, 'describe')])]);
+}
+
+/** Loads each family on its own, then exports from the ones whose encoder is a separate chunk. */
+async function visitFamilies(browser, name, app) {
+  const problems = [];
+  const outcomes = {};
+  for (const family of familiesOf(name)) {
+    const label = `${name}: ${family}`;
+    await withPage(browser, app, DOCUMENTS, {}, async (page, server) => {
+      await page.goto(urlOf(app, server.origin, family));
+      outcomes[family] = await settle(page);
+      problems.push(...drawingProblems(label, outcomes[family]));
+      problems.push(...transferProblems(label, server.takeScripts(), app.chunks, expectedFiles(app, family)));
+      if (!EXPORTS[family] || outcomes[family].state !== 'drawn') return;
+      const [format, module] = EXPORTS[family];
+      const size = await page.evaluate(async (kind) => {
+        const file = await window.outcome.view.export(kind, kind === 'gif' ? { width: 160, fps: 4 } : undefined);
+        return file.size ?? file.length;
+      }, format);
+      const loaded = server.takeScripts().map(({ file }) => file);
+      if (!(size > 0)) problems.push(`${label} exported an empty ${format}`);
+      if (!loaded.some((file) => file.includes(module))) problems.push(`${label} exported ${format} without loading ${module}`);
+    });
+  }
+  return { problems, outcomes };
+}
+
+/** Loads one of each family in frames on one page, where shared files should transfer once. */
+async function visitArticle(browser, name, app) {
+  const families = familiesOf(name);
+  const documents = Object.fromEntries(families.map((family) => [family, DOCUMENTS[family]]));
+  return withPage(browser, app, documents, {}, async (page, server) => {
+    await page.goto(`${server.origin}/article`);
+    const problems = [];
+    for (const family of families) problems.push(...drawingProblems(`${name}: mixed ${family}`, await settle(page.frame(family))));
+    const expected = new Set(families.flatMap((family) => [...expectedFiles(app, family)]));
+    return [...problems, ...transferProblems(`${name}: mixed`, server.takeScripts(), app.chunks, expected)];
+  });
+}
+
+/** Loads one document in the runtime reader and returns its outcome and the scripts it transferred. */
+function readDocument(browser, app, document, options = {}) {
+  return withPage(browser, app, { saved: document }, options, async (page, server) => {
+    await page.goto(`${server.origin}/lazy.html?document=saved`);
+    return { outcome: await settle(page), scripts: server.takeScripts().map(({ file }) => file) };
+  });
+}
+
+/** Checks refusal, repair and a chunk lost in a deploy, none of which may lose the fallback silently. */
+async function visitFaults(browser, install, inspected) {
+  const problems = [];
+  const engine = await import(pathToFileURL(join(install.consumerRoot, 'node_modules/@opendata-ai/openchart-engine/dist/index.js')).href);
+  const reader = inspected.reader;
+
+  const refuses = async (name, document) => {
+    const { outcome, scripts } = await readDocument(browser, inspected[name], document);
+    const { errors } = engine.validateSpec(document.spec);
+    if (errors.length === 0) problems.push(`${name}: the document it should refuse is valid`);
+    if (outcome.state !== 'refused' || !outcome.fallback) problems.push(`${name}: a refused document ended ${outcome.state}`);
+    if (!isDeepStrictEqual(outcome.errors, JSON.parse(JSON.stringify(errors))))
+      problems.push(`${name}: reported ${JSON.stringify(outcome.errors)}, the engine reports ${JSON.stringify(errors)}`);
+    const adapters = scripts.filter((file) => /\/(?:chart|table|map|sequence)-/.test(file));
+    if (adapters.length > 0) problems.push(`${name}: loaded ${adapters.join(', ')} for a refused document`);
+  };
+  await refuses('reader', BAD_DOCUMENT);
+  await refuses('reader without migrations', OLD_DOCUMENT);
+  const repaired = await readDocument(browser, reader, OLD_DOCUMENT);
+  problems.push(...drawingProblems('reader: repaired v8 chart', repaired.outcome));
+
+  const missing = chunkNamed(reader.chunks, 'table-');
+  const { outcome } = await readDocument(browser, reader, DOCUMENTS.table, { missing });
+  if (outcome.state !== 'failed' || !outcome.fallback || !outcome.cause?.includes(missing))
+    problems.push(`reader: losing ${missing} ended ${outcome.state} (${outcome.cause}), expected a failure that names it and keeps the fallback`);
+  return problems;
+}
+
+/** Lists the families whose drawing differs from the page that imports that factory alone. */
+function markupProblems(drawn) {
+  const control = { ...drawn['chart only'], ...drawn['table only'], ...drawn['map only'], sequence: drawn.pages.sequence };
+  return Object.entries(drawn).flatMap(([name, outcomes]) =>
+    Object.entries(outcomes).flatMap(([family, { markup, steps }]) =>
+      markup === control[family].markup && isDeepStrictEqual(steps, control[family].steps)
+        ? []
+        : [`${name}: ${family} drew something other than its single-import control`],
+    ),
+  );
+}
+
+/**
+ * Runs every app through its families, a mixed article and the reader's failure paths.
+ *
+ * @param inspected - `inspectApp` results by app name.
+ * @returns One line per problem.
+ * @throws {Error} When a page never settles or the browser fails.
+ */
+export async function visitApps(browser, install, inspected) {
+  const problems = [];
+  const drawn = {};
+  for (const [name, app] of Object.entries(inspected)) {
+    const visit = await visitFamilies(browser, name, app);
+    problems.push(...visit.problems);
+    drawn[name] = visit.outcomes;
+    if (familiesOf(name).length > 1) problems.push(...(await visitArticle(browser, name, app)));
+  }
+  return [...problems, ...markupProblems(drawn), ...(await visitFaults(browser, install, inspected))];
+}

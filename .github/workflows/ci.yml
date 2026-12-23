@@ -92,6 +92,12 @@ jobs:
       - name: Run invariants
         run: bunx playwright test --project=invariants --project=invariants-chromium-mobile --project=invariants-chromium-mobile-narrow --project=a11y
 
+      # Draws each family of an app built from the packed release. Its size limits also run in test:scripts.
+      - name: Check a packed app with several families
+        run: |
+          bun run build
+          bun run check:mixed-consumer
+
       - name: Upload report on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
