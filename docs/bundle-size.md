@@ -15,21 +15,21 @@ import { Sankey } from '@opendata-ai/openchart-react';
 
 ## What each import costs
 
-Sizes are for one named import, minified, with gzip in the second column, measured at 9.2.2. They include OpenChart's own dependencies (the d3 modules it uses) and exclude your framework. The React column's sizes are shown; the vanilla mounts are 2 to 3 kB smaller and the Vue components match React.
+Sizes are for one named import, bundled and minified with esbuild 0.27.3, then gzipped. They were measured in December 2026 on the code after 10.0.0-rc.3, and 1 kB is 1,024 bytes. They include OpenChart's own dependencies (the d3 modules it uses) and exclude your framework. The React sizes are shown. The vanilla mounts are 9 to 11 kB smaller, except the geo map (37 kB) and the chart (52 kB), and the Vue components match React.
 
 | Import | Vanilla | React | Minified | Gzip |
 | --- | --- | --- | --- | --- |
-| Table | `createTable` | `DataTable` | 160 kB | 53 kB |
-| Bar list | `createBarList` | `BarList` | 172 kB | 58 kB |
-| Race | `createRace` | `Race` | 177 kB | 63 kB |
-| Sankey | `createSankey` | `Sankey` | 178 kB | 60 kB |
-| Graph | `createGraph` | `Graph` | 214 kB | 73 kB |
-| Tile map | `createTileMap` | `TileMap` | 229 kB | 79 kB |
-| Geo map | `createGeoMap` | `GeoMap` | 430 kB | 147 kB |
-| Chart | `createChart` | `Chart` | 823 kB | 267 kB |
-| Everything | `import *` | `Visualization` | 1,267 kB | 419 kB |
+| Table | `createTable` | `DataTable` | 242 kB | 83 kB |
+| Bar list | `createBarList` | `BarList` | 255 kB | 89 kB |
+| Sankey | `createSankey` | `Sankey` | 262 kB | 92 kB |
+| Race | `createRace` | `Race` | 269 kB | 96 kB |
+| Graph | `createGraph` | `Graph` | 289 kB | 101 kB |
+| Tile map | `createTileMap` | `TileMap` | 318 kB | 112 kB |
+| Geo map | `createGeoMap` | `GeoMap` | 634 kB | 225 kB |
+| Chart | `createChart` | `Chart` | 1,011 kB | 346 kB |
+| Any type | | `Visualization` | 1,663 kB | 569 kB |
 
-About 100 kB of each row is shared: themes, text measurement, chrome, tooltips, the entrance animation system and export. Two types on one page cost less than the sum of their rows; `Sankey` and `DataTable` together are 235 kB, where the rows add up to 338 kB.
+About 170 kB of each row is shared: themes, text measurement, chrome, tooltips, the entrance animation system and export. Two types in one bundle cost less than the sum of their rows; `Sankey` and `DataTable` together are 332 kB, where the rows add up to 504 kB.
 
 `Chart` is the large one because a chart's `mark` is data. The spec can say `bar`, `line`, `arc` or any other mark at runtime, so the bundle has to carry every chart mark, its layout and its renderer. There is no way to import only the bar chart.
 
@@ -38,10 +38,10 @@ About 100 kB of each row is shared: themes, text measurement, chrome, tooltips, 
 `Visualization` accepts any spec and picks the renderer from `spec.type`, so it depends on all of them. Use it when the spec type really does vary at runtime, such as rendering specs an agent or a CMS produces. When you know the type, import that type's component.
 
 ```tsx
-// 1,267 kB: every renderer
+// 1,663 kB: every renderer
 import { Visualization } from '@opendata-ai/openchart-react';
 
-// 178 kB: the Sankey renderer
+// 262 kB: the Sankey renderer
 import { Sankey } from '@opendata-ai/openchart-react';
 ```
 
@@ -71,7 +71,31 @@ export function Coverage({ spec }) {
 
 Give the fallback the height of the finished visualization so the page doesn't shift when it arrives.
 
-The same split works for a page that takes any spec type: switch on `spec.type` and dynamically import the matching component, and each reader downloads only the types they see.
+This keeps the map out of the first load. It doesn't always make the map's own download as small as its row in the table above, as the next section explains.
+
+## Pages that choose a type at runtime
+
+A page that takes any spec can switch on `spec.type` and dynamically import the matching component. Each reader then skips some of the code for other types, but not all of it.
+
+A bundler splits code by file. When two dynamic branches use different functions from the same published file, that file goes into one chunk that both branches download. Your adapter modules end up in separate chunks, while the library code behind them can stay together. Code you import up front, such as `validateSpec`, adds to every branch, because it checks every type.
+
+These are gzip sizes for a small application built with Vite 8.4.4 from the packed vanilla packages. It checks each document with `validateSpec`, repairs older ones with the migrations, and loads a chart, table, map or chart sequence on demand.
+
+| Drawn | That factory alone | In the application | Files |
+| --- | --- | --- | --- |
+| Chart | 321 kB | 440 kB | 7 |
+| Table | 79 kB | 365 kB | 4 |
+| Geo map | 209 kB | 408 kB | 8 |
+| Chart sequence | 342 kB | 451 kB | 7 |
+| One of each on a page | | 492 kB | 12 |
+
+A page with one of each downloads the shared files once, so it costs about 50 kB more than a chart alone. A page that only ever shows a table pays for code it doesn't use. Three things reduce that:
+
+- If you know the type when you build or publish the page, import that one component in its own build. Entries for several types in the same build still share chunks: built as four entries, this application still sends 364 kB for a table.
+- Leave out what your documents don't need. Without the migrations each type is about 5 kB smaller, and without sequence playback and its step descriptions 7 to 8 kB.
+- Measure the files a page requests, not the size of its adapter chunk.
+
+This is separate from what `Chart` itself carries. Every mark ships with `Chart` because the spec picks the mark at runtime, however you split the page.
 
 ## What is already loaded on demand
 
@@ -93,6 +117,6 @@ Development builds don't tree-shake. Measure a production build.
 
 ## Check your own bundle
 
-Build for production and look at what landed. With Vite or Rollup, `rollup-plugin-visualizer` draws the bundle by module; with webpack or Next.js, use the bundle analyzer. An app that renders only a Sankey should show OpenChart at roughly the size in the table; if it shows over a megabyte, one of the imports above is in play.
+Build for production and look at what landed. With Vite or Rollup, `rollup-plugin-visualizer` draws the bundle by module; with webpack or Next.js, use the bundle analyzer. An app that renders only a Sankey should show OpenChart at roughly the size in the table; if it shows over a megabyte, one of the imports above is in play. For a page with dynamic imports, load it with the network panel open and add up the scripts, since chunk names don't say which types share them.
 
-OpenChart holds itself to these numbers in CI. `bun run check:tree-shaking` bundles each import above, fails if one grows past its budget, and fails if a non-chart bundle contains chart code.
+OpenChart checks these numbers in CI. `bun run check:tree-shaking` bundles single imports, fails if one grows past its budget, and fails if a non-chart bundle contains chart code. `bun run check:mixed-consumer` builds the application above, holds each type's first load under a limit, and draws every type in Chromium.

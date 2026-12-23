@@ -29,7 +29,7 @@ Run from the repo root. `bun install` first in a fresh worktree.
 
 Run full suites and browser tests through rr with `bun run remote "<command>"`. It uses the hosts in `.rr.yaml`, or this machine when rr isn't set up. `.claude/rules/verification.md` says what stays local.
 
-A change is done when test, lint, typecheck and build pass (`.claude/rules/verification.md`), plus the checks CI runs after the build: `bun run check:boundaries`, `check:library-bundle`, `check:tree-shaking` (per-entry size budgets), `check:generated`, `test:static`, `test:scripts` (including the test layout check against `docs/test-map.md`), and the Playwright invariant and a11y projects.
+A change is done when test, lint, typecheck and build pass (`.claude/rules/verification.md`), plus the checks CI runs after the build: `bun run check:boundaries`, `check:library-bundle`, `check:tree-shaking` (per-entry size budgets), `check:mixed-consumer` (an app with several families, in Chromium), `check:generated`, `test:static`, `test:scripts` (including the test layout check against `docs/test-map.md`), and the Playwright invariant and a11y projects.
 
 ## Invariants
 

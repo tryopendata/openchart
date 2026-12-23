@@ -47,7 +47,8 @@
     "test:parity:capture": "node scripts/capture-v8-parity.mjs",
     "check:boundaries": "node scripts/check-product-boundary.mjs",
     "check:library-bundle": "node scripts/check-library-bundle.mjs",
-    "check:tree-shaking": "node scripts/check-tree-shaking.mjs"
+    "check:tree-shaking": "node scripts/check-tree-shaking.mjs",
+    "check:mixed-consumer": "node scripts/verification/consumers/mixed.mjs"
   },
   "overrides": {
     "strip-ansi": "6.0.1",

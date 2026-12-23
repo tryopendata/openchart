@@ -80,7 +80,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | Locale and number formats | `packages/core/src/locale`, `packages/engine/src/format`, `packages/engine/src/__tests__` (`locale-*`) | `packages/vanilla/src/__tests__` (`locale-*`) | | |
 | Migration from earlier majors | `packages/engine/src/migration`, `packages/engine/src/__tests__` (`migrate-spec-*`) | `examples/src/__tests__` (`migration-*`) | `e2e/invariants` (`migration-recipe`) | `scripts/__tests__` (`migration-v9`, `import-migration`) |
 | Visual baselines | | | `e2e/visual` | |
-| Public API, bundles and release | | | | `scripts/__tests__` (`public-api`, `subpaths`, `*-boundaries`, `import-graph`, `release`) |
+| Public API, bundles and release | | | | `scripts/__tests__` (`public-api`, `subpaths`, `*-boundaries`, `import-graph`, `mixed-consumer`, `release`) |
 | Site pages, demos and playground | `site/src/lib`, `site/src/scripts`, `site/src/scripts/playground` | `site/src/components/*`, `site/src/demos/*` | `site/e2e` | `site/tests` |
 
 ## Every folder
@@ -245,4 +245,4 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | `e2e/motion` | Entrance choreography, defaults, exits and sequences in Chromium and WebKit. |
 | `e2e/perf` | Canvas scatter frame pacing and canvas export. |
 | `e2e/visual` | Screenshot baselines for desktop and mobile stories. |
-| `scripts/__tests__` | Repo checks: public API and subpaths, packed consumers, bundle and renderer boundaries, schema and rule generation, migrations, payloads, the release script, site workflow and shards, the inspection guide example (`inspect-guide`), and this layout check. |
+| `scripts/__tests__` | Repo checks: public API and subpaths, packed consumers (`packed-consumers`, and `mixed-consumer` for an app with several families), bundle and renderer boundaries, schema and rule generation, migrations, payloads, the release script, site workflow and shards, the inspection guide example (`inspect-guide`), and this layout check. |
