@@ -10,9 +10,9 @@ export function facetPanelKey(value: unknown): string {
   return String(value ?? MISSING_PANEL);
 }
 
-/** The header a reader sees. Rows without a facet value read "No data", as on a map key. */
+/** The header a reader sees. Rows without a facet value read "No value". */
 export function facetPanelLabel(key: string): string {
-  return key === MISSING_PANEL ? 'No data' : key;
+  return key === MISSING_PANEL ? 'No value' : key;
 }
 
 /**

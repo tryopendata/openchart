@@ -195,9 +195,9 @@ describe('compileChart with facet', () => {
       ]);
     });
 
-    it('labels rows without a facet value "No data" and puts them last when sorted', () => {
+    it('labels rows without a facet value "No value" and puts them last when sorted', () => {
       const values = [null, 'North', undefined, 'South'];
-      const missing = ['No data', [1, 3]];
+      const missing = ['No value', [1, 3]];
       expect(panelsOf(values, layered)).toEqual([['North', [2]], ['South', [4]], missing]);
       expect(panelsOf(values, layered, 'descending')).toEqual([
         ['South', [4]],

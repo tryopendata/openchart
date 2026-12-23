@@ -2341,7 +2341,7 @@ Unlike positional channels, a facet channel carries no scale or axis config -- i
 | `field`   | `string`                                | (required)    | Data field to partition by. Each unique value produces one panel. Must exist in the data.          |
 | `type`    | `'nominal' \| 'ordinal'`                | (required)    | Must be categorical. Other field types fail validation.                                            |
 | `columns` | `number`                                | auto          | Panels per row. On `facet` it sets the wrap grid width; auto picks `min(ceil(sqrt(n)), what fits at the 200px panel minimum)`. On `column` it caps the row (default: one panel per value). `row` ignores it and always uses 1 column. Must be a positive integer. Panels that would fall under 200px wrap to fewer columns. |
-| `sort`    | `'ascending' \| 'descending' \| null`   | `'ascending'` | Panel order, with numbers by size. `null` keeps data order (first appearance). Rows without a value share a "No data" panel, last when sorted. |
+| `sort`    | `'ascending' \| 'descending' \| null`   | `'ascending'` | Panel order, with numbers by size. `null` keeps data order (first appearance). Rows without a value share a "No value" panel, last when sorted. |
 
 ### resolve
 
