@@ -51,6 +51,9 @@ const LINE_CHANNELS: readonly string[] = [
 /** Coordinate channels, which only overlays take. */
 export const COORDINATES: readonly string[] = ['longitude', 'latitude', 'longitude2', 'latitude2'];
 
+/** Every channel that places one end of a mark. */
+const PLACES: readonly string[] = [...COORDINATES, 'feature', 'feature2'];
+
 /** The value as a plain object, or undefined for anything else. */
 export function object(value: unknown): Channels | undefined {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -76,23 +79,29 @@ function sameValue(a: unknown, b: unknown): boolean {
   );
 }
 
-/** Object members that paste into JSON or JavaScript. */
+/** A value as JSON, or undefined when it has none. */
+function json(value: unknown): string | undefined {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Object members that paste into JSON or JavaScript, without places that name no field. */
 export function members(channels: Channels): string {
   return Object.entries(channels)
-    .map(([name, value]) => `${JSON.stringify(name)}: ${JSON.stringify(value)}`)
+    .filter(([name, value]) => !PLACES.includes(name) || object(value))
+    .flatMap(([name, value]) => {
+      const text = json(value);
+      return text === undefined || text === 'null' ? [] : [`${JSON.stringify(name)}: ${text}`];
+    })
     .join(', ');
 }
 
 /** An INVALID_VALUE error with the validator's message prefix. */
 export function invalid(path: string, message: string, suggestion: string): ValidationError {
   return { code: 'INVALID_VALUE', path, message: `Spec error: ${message}`, suggestion };
-}
-
-/** The channels that place the same end of a mark another way: region instead of coordinates. */
-function rivalAnchors(name: string): string[] {
-  const end = name.endsWith('2') ? '2' : '';
-  if (name === `feature${end}`) return [`longitude${end}`, `latitude${end}`];
-  return COORDINATES.includes(name) ? [`feature${end}`] : [];
 }
 
 /** The error for a misplaced channel the layer already sets differently, naming both choices. */
@@ -105,24 +114,13 @@ export function conflictError(
 ): ValidationError | undefined {
   const authored = `${from.join('.')}.${name}`;
   const path = jsonPointer(...from, name);
-  if (flat[name] !== undefined)
-    return sameValue(flat[name], source[name])
-      ? undefined
-      : invalid(
-          path,
-          `${authored} is ${JSON.stringify(source[name])}, but ${layer}.${name} is ${JSON.stringify(flat[name])}`,
-          `Keep one. For the ${layer}.${name} value, delete ${authored}. For the other, delete ${authored} and set on ${layer}: ${members({ [name]: source[name] })}`,
-        );
-  const rivals = rivalAnchors(name).filter((rival) => flat[rival] !== undefined);
-  if (!rivals.length) return undefined;
-  const kept = rivals.map((rival) => `${layer}.${rival}`).join(' and ');
-  // Both halves of a coordinate pair, so either error's suggestion replaces the region.
-  const placement = Object.fromEntries(
-    Object.entries(source).filter(([key]) => rivalAnchors(key).includes(rivals[0])),
-  );
+  if (flat[name] == null || sameValue(flat[name], source[name])) return undefined;
+  const paste = members({ [name]: source[name] });
   return invalid(
     path,
-    `${authored} cannot be combined with ${kept}`,
-    `Keep one way to place this end. For ${kept}, delete ${authored}. For the other, delete ${kept} and set on ${layer}: ${members(placement)}`,
+    `${authored} is ${json(source[name])}, but ${layer}.${name} is ${json(flat[name])}`,
+    paste
+      ? `Keep one. For the ${layer}.${name} value, delete ${authored}. For the other, delete ${authored} and set on ${layer}: ${paste}`
+      : `Delete ${authored}.`,
   );
 }

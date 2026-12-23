@@ -3,6 +3,7 @@
  * or coordinates in the map's own `encoding`. Each is one error at the authored pointer, and the
  * channels its suggestion lists paste into a map that draws what the author described.
  */
+import { readFileSync } from 'node:fs';
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileGeoMap } from '../../compile';
@@ -122,29 +123,44 @@ describe('channels nested in an overlay encoding', () => {
     ).toEqual([['/points/encoding', expect.any(String), 'Delete points.encoding.']]);
   });
 
-  it('asks how to place the end when nested coordinates contradict a flat region', () => {
-    const conflict = (name: string) => [
-      `/lines/encoding/${name}`,
-      `Spec error: lines.encoding.${name} cannot be combined with lines.feature2`,
-      `Keep one way to place this end. For lines.feature2, delete lines.encoding.${name}. For the other, delete lines.feature2 and set on lines: ${END}`,
-    ];
+  it('reports a nested place that contradicts a flat one beside the paste', () => {
     expect(reported(withLines({ ...start, feature2: nominal('to'), encoding: end }))).toEqual([
+      ['/lines/encoding', expect.any(String), `Delete lines.encoding and set on lines: ${END}`],
       [
-        '/lines/encoding',
-        expect.any(String),
-        'Choose a value for each channel lines also sets. Delete lines.encoding.',
+        '/lines/feature2',
+        'Spec error: lines.feature2 cannot be combined with longitude2 or latitude2',
+        'Use lines.feature2 alone, or provide both lines.longitude2 and lines.latitude2.',
       ],
-      conflict('longitude2'),
-      conflict('latitude2'),
     ]);
   });
 
-  it('asks how to place the point when a nested region contradicts flat coordinates', () => {
-    expect(reported(withPoints({ ...start, encoding: { feature: nominal('from') } }))[1]).toEqual([
-      '/points/encoding/feature',
-      'Spec error: points.encoding.feature cannot be combined with points.longitude and points.latitude',
-      'Keep one way to place this end. For points.longitude and points.latitude, delete points.encoding.feature. For the other, delete points.longitude and points.latitude and set on points: "feature": {"field":"from","type":"nominal"}',
+  it('moves rows nested with the channels without printing them', () => {
+    const { data: _data, ...points } = withPoints({}).points as Spec;
+    const spec = { ...basemap, points: { ...points, encoding: { data: FLOW_ROWS, ...start } } };
+    expect(reported(spec).map(([path, , suggestion]) => [path, suggestion])).toEqual([
+      [
+        '/points/encoding',
+        `Move points.encoding.data to points.data. Delete points.encoding and set on points: ${START}`,
+      ],
+      ['/points/data', 'Add "data".'],
     ]);
+  });
+
+  it('pastes over a null channel and leaves out a place that is not an object', () => {
+    const [replaced, ...others] = reported(withPoints({ longitude: null, encoding: start }));
+    expect(replaced[2]).toBe(`Delete points.encoding and set on points: ${START}`);
+    expect(others.map(([path]) => path)).toEqual(['/points/longitude']);
+    const [nested, ...rest] = reported(withPoints({ encoding: { longitude: 'lon', size } }));
+    expect(nested[2]).toBe(`Delete points.encoding and set on points: ${SIZE}`);
+    expect(rest.map(([path]) => path)).toContain('/points/encoding/longitude');
+  });
+
+  it('reports a channel that cannot be printed', () => {
+    const toJSON = () => {
+      throw new Error('not printable');
+    };
+    const { errors } = validateSpec(withPoints({ encoding: { ...start, color: { toJSON } } }));
+    expect(errors[0].suggestion).toBe(`Delete points.encoding and set on points: ${START}`);
   });
 
   it('names chart channels that points does not take and the coordinates still missing', () => {
@@ -219,6 +235,64 @@ describe('overlay coordinates in the map encoding', () => {
     });
   });
 
+  it('offers a lines layer when a region ends the flow', () => {
+    const spec = chartForm({ ...start, feature2: nominal('to') });
+    expect(reported(spec).map(([path, message]) => [path, message])).toEqual(
+      ['longitude', 'latitude', 'feature2'].map((name) => [
+        `/encoding/${name}`,
+        only(name, 'lines'),
+      ]),
+    );
+  });
+
+  it('moves the shared channels of a map without region rows', () => {
+    const spec = {
+      ...withPoints({}),
+      data: [],
+      encoding: { key: nominal('id'), color: nominal('corridor'), ...start },
+    };
+    expect(pasted(spec, '/encoding/longitude', 'set on points: ')).toEqual({
+      key: nominal('id'),
+      color: nominal('corridor'),
+      ...start,
+    });
+  });
+
+  it('leaves encoding.shape to its own error', () => {
+    const paths = reported(chartForm({ ...start, shape: nominal('corridor') })).map(([p]) => p);
+    expect(paths.sort()).toEqual(['/encoding/latitude', '/encoding/longitude', '/encoding/shape']);
+  });
+
+  it('gives a coordinate to the layer without a region of its own', () => {
+    const spec = {
+      ...withLines({ feature: nominal('from'), ...end }),
+      points: { data: FLOW_ROWS, size },
+      encoding: start,
+    };
+    expect(reported(spec).map(([path, message]) => [path, message])).toEqual(
+      ['longitude', 'latitude'].map((name) => [`/encoding/${name}`, only(name, 'points')]),
+    );
+  });
+
+  it('does not call either layer incomplete when a coordinate could belong to both', () => {
+    const spec = {
+      ...withLines({ feature2: nominal('to') }),
+      points: { data: FLOW_ROWS, size },
+      encoding: start,
+    };
+    expect(reported(spec).map(([path]) => path)).toEqual([
+      '/encoding/longitude',
+      '/encoding/latitude',
+    ]);
+  });
+
+  it('points at the rows the author wrote when they are not a list', () => {
+    const spec = { ...basemap, data: 'rows', encoding: start };
+    const paths = reported(spec).map(([path]) => path);
+    expect(paths).toContain('/data');
+    expect(paths).not.toContain('/points/data');
+  });
+
   it('completes the layer that lacks the coordinate', () => {
     const lines = { data: FLOW_ROWS, ...start, ...end };
     const points = { data: FLOW_ROWS, size };
@@ -234,7 +308,7 @@ describe('overlay coordinates in the map encoding', () => {
     expect(reported(chartForm(encoding)).map(([path, , suggestion]) => [path, suggestion])).toEqual(
       ['longitude', 'latitude'].map((name) => [
         `/encoding/${name}`,
-        `Delete encoding.longitude, encoding.latitude, put the rows holding these fields in points.data, and add to the map: "points": {"data":[],"longitude":{"field":"lon","type":"quantitative"},"latitude":{"field":"lat","type":"quantitative"}}`,
+        `Move encoding.key, encoding.color too if meant for points. Delete encoding.longitude, encoding.latitude, put the rows holding these fields in points.data, and add to the map: "points": {"data":[],"longitude":{"field":"lon","type":"quantitative"},"latitude":{"field":"lat","type":"quantitative"}}`,
       ]),
     );
   });
@@ -301,4 +375,22 @@ it('keeps the ordinary report for an encoding that is not an object', () => {
   expect(errors.map(({ path, message }) => [path, message])).toEqual([
     ['/points/encoding', 'Unknown field "encoding" at /points'],
   ]);
+});
+
+it('corrects the chart form in docs/maps.md into a map with labeled points', () => {
+  const guide = readFileSync(new URL('../../../../../docs/maps.md', import.meta.url), 'utf8');
+  const section = guide.slice(
+    guide.indexOf('### Moving from a chart encoding'),
+    guide.indexOf('### Why the layers stay flat'),
+  );
+  const cities = [{ id: 'a', city: 'Aville', population: 9, lon: 7, lat: 2 }];
+  const [invalid, corrected] = [...section.matchAll(/```ts\n([\s\S]*?)```/g)].map(([, code]) =>
+    new Function('usStates', 'cities', `return (${code})`)(REGIONS, cities),
+  );
+  const [error, ...others] = validateSpec(invalid).errors;
+  expect([error.path, others]).toEqual(['/points/encoding', []]);
+  const { data: _data, ...channels } = corrected.points;
+  expect(pasted(invalid, '/points/encoding', 'set on points: ')).toEqual(channels);
+  const geo = { features: REGIONS, projection: 'mercator' };
+  expect(layoutOf({ ...corrected, geo }).pointMarks?.map(({ key }) => key)).toEqual(['a']);
 });

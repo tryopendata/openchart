@@ -35,27 +35,33 @@ function liftNested(
 ): Channels {
   const nested = encoding as Channels;
   const lifted: Channels = {};
+  const rows: Channels = {};
   const unknown: string[] = [];
   const conflicts: ValidationError[] = [];
   for (const name of Object.keys(nested)) {
     if (nested[name] === undefined) continue;
+    if (name === 'data' && flat.data === undefined) {
+      rows.data = nested.data;
+      moved.set(jsonPointer(layer, 'data'), jsonPointer(layer, 'encoding', 'data'));
+      continue;
+    }
     if (!layerChannels(layer).includes(name)) {
       unknown.push(name);
       continue;
     }
     const conflict = conflictError(layer, flat, [layer, 'encoding'], name, nested);
     if (conflict) conflicts.push(conflict);
-    else if (flat[name] === undefined) {
+    else if (flat[name] == null) {
       lifted[name] = nested[name];
       moved.set(jsonPointer(layer, name), jsonPointer(layer, 'encoding', name));
     }
   }
+  const paste = members(lifted);
   const notes = [
+    ...('data' in rows ? [`Move ${layer}.encoding.data to ${layer}.data.`] : []),
     ...(unknown.length ? [`Drop ${unknown.join(', ')}: ${layer} has no such channel.`] : []),
     ...(conflicts.length ? [`Choose a value for each channel ${layer} also sets.`] : []),
-    Object.keys(lifted).length
-      ? `Delete ${layer}.encoding and set on ${layer}: ${members(lifted)}`
-      : `Delete ${layer}.encoding.`,
+    paste ? `Delete ${layer}.encoding and set on ${layer}: ${paste}` : `Delete ${layer}.encoding.`,
   ];
   errors.push(
     invalid(
@@ -65,7 +71,7 @@ function liftNested(
     ),
     ...conflicts,
   );
-  return { ...flat, ...lifted };
+  return { ...flat, ...rows, ...lifted };
 }
 
 /**
