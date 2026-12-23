@@ -5545,7 +5545,7 @@
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:chart.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> b0d2b0ce5cb1",
+      "change": "~ declaration core:chart.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> c4c8e8318427",
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
@@ -5673,7 +5673,7 @@
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> b0d2b0ce5cb1",
+      "change": "~ declaration core:vizspec.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> c4c8e8318427",
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
@@ -6047,14 +6047,6 @@
     {
       "change": "~ declaration core:vizspec.schema.json#TimeUnitTransform 5429434ab035 -> ca96e7de7761",
       "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
-    },
-    {
-      "change": "~ declaration core:chart.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> 09950d4bd43f",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. Lollipop charts also accept a playback time channel."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> 09950d4bd43f",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. Lollipop charts also accept a playback time channel."
     }
   ]
 }

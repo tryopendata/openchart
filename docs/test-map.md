@@ -141,7 +141,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | `packages/engine/src/graphs/__tests__` | Graph compile, encoding, communities, resolvers and publication edges. |
 | `packages/engine/src/layout/__tests__` | Scales and domains, axis defaults, category fit, tick steps, budgets, metrics and the locale and chrome theme sweeps. |
 | `packages/engine/src/legend/__tests__` | Legend kinds: continuous, size, line size, quantize classes, redundancy and suppression. |
-| `packages/engine/src/migration/__tests__` | Spec migration: area order, curve arrows and v8 styling. |
+| `packages/engine/src/migration/__tests__` | Spec migration: area order, curve arrows, v8 styling, race timing and circle marks. |
 | `packages/engine/src/paint/__tests__` | Paint normalization. |
 | `packages/engine/src/playback/__tests__` | Chart and map playback: frames, periods, interpolation, trails, overlays, tooltips, validation and errors. |
 | `packages/engine/src/race/__tests__` | Race preparation, normalization, layouts (bar, line, table), timing, ranks, ticks, colors and accessibility. |
