@@ -164,15 +164,17 @@ export function compileLayer(
     return prepareCheckedChart(input, layerOptions);
   });
   if (faceted) {
-    if (spec.resolve?.scale?.y === 'independent')
-      warnSharedPanelMeasures(
-        leaves.map((leaf, index) => {
-          const input = leaf as unknown as Record<string, unknown>;
-          const { effective } = effectiveChannels(input, prepared[index].breakpoint);
-          return effective as unknown as ChartSpec;
-        }),
-        warnings,
-      );
+    const separated = (['x', 'y'] as const).filter(
+      (axis) => spec.resolve?.scale?.[axis] === 'independent',
+    );
+    if (separated.length) {
+      const effectiveLeaves = leaves.map((leaf, index) => {
+        const input = leaf as unknown as Record<string, unknown>;
+        const { effective } = effectiveChannels(input, prepared[index].breakpoint);
+        return effective as unknown as ChartSpec;
+      });
+      for (const axis of separated) warnSharedPanelMeasures(effectiveLeaves, axis, warnings);
+    }
     return compileFacetedLayer(
       prepared.map((leaf, index) => ({
         prepared: leaf,

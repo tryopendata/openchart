@@ -49,7 +49,7 @@ import { computeEndpointLabels } from '../endpoint-labels/compute';
 import { createEndpointRowsLookup } from '../endpoint-labels/source';
 import { computeAxes } from '../layout/axes';
 import { fitAxisLabels } from '../layout/axes/fit-labels';
-import { placeAroundTopAxis } from '../layout/axes/top-axis';
+import { omitsXTitle, placeAroundTopAxis } from '../layout/axes/top-axis';
 import { isYAxisHeader } from '../layout/axis-title-plan';
 import {
   annotationMeasureFn,
@@ -469,6 +469,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
         suppressGrid: !economy.gridlines,
         maxXTicks: economy.maxXTicks,
         xOnTop: options.topAxis?.draws,
+        omitXTitle: omitsXTitle(options.topAxis),
         markType: chartSpec.markType,
         totalWidth: options.width,
         // If the guardrail stripped chrome, the plan's y-ticks were sized
@@ -644,6 +645,7 @@ function layoutSingleChart(input: SingleChartInput): ChartLayout {
     hiddenNotes: options.observationWindow?.hiddenNotes,
     scales,
     chartArea,
+    containInPlot: options.topAxis !== undefined,
     strategy,
     isDark: theme.isDark,
     obstacles,

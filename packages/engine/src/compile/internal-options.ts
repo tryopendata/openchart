@@ -32,6 +32,10 @@ export interface TopAxisBand {
   reserve: number;
   /** Gap between the plot and the axis, for labels drawn above the top of the plot. */
   lift: number;
+  /** Height of the bottom axis, which both leaves leave below the plot. */
+  bottom: number;
+  /** The x axis titles still drawn. A short figure drops the top one, then the bottom one. */
+  titles: 'both' | 'bottom' | 'none';
   /** This leaf's x axis is the one on top. */
   draws: boolean;
 }

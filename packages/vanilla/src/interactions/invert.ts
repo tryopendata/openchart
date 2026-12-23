@@ -5,7 +5,7 @@ import type { ChartLayout, ScaleInvert } from '@opendata-ai/openchart-core';
  * annotation has no way to say which one it means.
  */
 export function annotationXInvert(layout: ChartLayout): ScaleInvert | undefined {
-  return layout.x2Invert ? undefined : layout.xInvert;
+  return layout.independentX ? undefined : layout.xInvert;
 }
 
 /**

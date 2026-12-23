@@ -1,13 +1,11 @@
 /** Validate a two-layer figure whose layers each have their own x axis. */
-import { type Breakpoint, type ChartSpec, jsonPointer } from '@opendata-ai/openchart-core';
-import { layerMeasures } from '../../compile/layer-measures';
+import { type Breakpoint, jsonPointer } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
 import { isSpecObject } from './collect';
 import { type ResolutionLeaf, resolvePosition } from './layer-resolution';
 
 type Input = Record<string, unknown>;
 
-const SCALE_PATH = '/resolve/scale/x';
 const SIDES = ['bottom', 'top'] as const;
 const X_FIELDS = ['x', 'x1', 'x2'] as const;
 
@@ -93,27 +91,4 @@ export function validateIndependentX(
   }
   checkSides(leaves, errors);
   checkAnnotations(root, leaves[0], errors);
-}
-
-/**
- * In a faceted layer `resolve.scale.x` separates panels, never the layers inside one. Reject it
- * when the layers measure different x fields, since both would share each panel's axis.
- */
-export function validatePanelX(leaves: ResolutionLeaf[], errors: ValidationError[]): void {
-  const quantitative = leaves.filter((leaf) => resolvePosition(leaf, 'x')?.type === 'quantitative');
-  const names = layerMeasures(
-    quantitative.map(({ scope }) => ({
-      encoding: scope.encoding as ChartSpec['encoding'],
-      transform: scope.transforms as ChartSpec['transform'],
-    })),
-    'x',
-  );
-  if (names.length < 2) return;
-  errors.push({
-    code: 'INVALID_VALUE',
-    path: SCALE_PATH,
-    message: `Faceted layers cannot have two x axes in a panel. ${names.map((name) => `"${name}"`).join(' and ')} would share each panel's x axis.`,
-    suggestion:
-      'Remove the facet channel to draw two x axes, or facet each measure in its own chart.',
-  });
 }

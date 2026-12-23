@@ -1642,8 +1642,13 @@ export interface ChartLayout {
   /** Scale inversion anchors for the x axis. Used by anchor drag to convert pixel to data-space. */
   xInvert?: ScaleInvert;
   /**
-   * Scale inversion anchors for the top x axis. Present only when two layers have independent x
-   * scales, where `xInvert` describes the first layer alone.
+   * Two layers have independent x scales, so an x pixel is a different value in each. `xInvert` then
+   * describes the first layer alone.
+   */
+  independentX?: true;
+  /**
+   * Scale inversion anchors for the second layer's x scale, with `independentX`. Absent when that
+   * scale has no domain, such as a date axis whose layer has no rows.
    */
   x2Invert?: ScaleInvert;
   /** Scale inversion anchors for the y axis. Used by anchor drag to convert pixel to data-space. */

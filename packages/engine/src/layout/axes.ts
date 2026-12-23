@@ -520,6 +520,8 @@ export interface AxesDataContext {
   mirrorXTicks?: AxisTick[];
   /** The x axis is drawn above the plot, so rotated labels run away from the pivot the other way. */
   xOnTop?: boolean;
+  /** Leave the x axis title out of the drawing. */
+  omitXTitle?: boolean;
 }
 
 /**
@@ -800,7 +802,7 @@ export function computeAxes(
       });
     }
 
-    const axisTitle = axisConfig?.title;
+    const axisTitle = dataContext?.omitXTitle ? undefined : axisConfig?.title;
     const xLabelColor = axisConfig?.labelColor;
     // X-axis defaults to gutter (no inline mode is sensible for the x axis
     // because tick labels need horizontal room around their x position).

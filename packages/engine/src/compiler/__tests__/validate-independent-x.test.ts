@@ -188,19 +188,8 @@ describe('annotations with independent x', () => {
 describe('independent x in a faceted layer', () => {
   const encoding = { y: q('score'), facet: { field: 'region', type: 'nominal' } };
 
-  it('separates the panels when the layers share one x measure', () => {
+  it('separates the panels, whether the layers share an x measure or not', () => {
     expect(errors({ encoding, layer: [speed, speed] })).toEqual([]);
-  });
-
-  it('rejects two x measures, which would share each panel', () => {
-    expect(errors({ encoding })).toEqual([
-      {
-        path: '/resolve/scale/x',
-        message:
-          'Faceted layers cannot have two x axes in a panel. "speed" and "price" would share each panel\'s x axis.',
-        suggestion:
-          'Remove the facet channel to draw two x axes, or facet each measure in its own chart.',
-      },
-    ]);
+    expect(errors({ encoding })).toEqual([]);
   });
 });

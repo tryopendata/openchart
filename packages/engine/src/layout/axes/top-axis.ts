@@ -6,6 +6,11 @@ import type { TopAxisBand } from '../../compile/internal-options';
 const FLAT_TITLE_SHIFT = 5;
 const ROTATED_TITLE_SHIFT = 6;
 
+/** Whether a short figure leaves out this leaf's x axis title. Tooltips and tables keep the name. */
+export function omitsXTitle(band?: TopAxisBand): boolean {
+  return band?.titles === 'none' || (band?.titles === 'bottom' && band.draws);
+}
+
 /**
  * Place the axes of one leaf around a top x axis. The leaf that draws it gets its own x axis
  * mirrored over the plot, and a y title set as a header moves above the band.

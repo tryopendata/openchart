@@ -2225,13 +2225,15 @@ const spec = {
 
 Title both axes, and match each `axis.labelColor` to its marks. The top axis draws no gridlines, since they would cross the bottom axis's at unrelated values. Y tick labels sit in the gutter unless you set `axis.tickPosition`. When neither linear x axis sets a domain or `reverse` and both ranges contain zero, the two zeros line up.
 
-Tooltips, keyboard labels and the reader's table use the x field of the mark's own layer. On two line layers, the crosshair follows the line nearest the pointer and lists that layer's values only. The left and right arrow keys move along one layer, and up and down switch layers.
+In a chart too short for both titles, the top axis title is dropped first, then the bottom one. Tooltips still name the fields.
+
+Tooltips, keyboard labels and the reader's table use the x field of the mark's own layer. On two line layers, the crosshair follows the line nearest the pointer and lists that layer's values only, skipping a layer with no point near the pointer's x. The left and right arrow keys move along one layer, and up and down switch layers.
 
 These fail validation, with the error at the setting to change:
 
 - `x` and `y` both independent, or a third leaf.
 - `axis.orient: "top"` on the first leaf's x, or `"bottom"` on the second's. Reorder `layer` to swap the axes.
-- Any annotation with an x position. It has no field to say which axis it means. A `refline` or `range` that sets only y values is fine.
+- Any annotation with an x position. It has no field to say which axis it means. A `refline` or `range` that sets only y values is fine. Because the top axis sits right above the plot, a range is trimmed to the plot, a line outside the y domain isn't drawn, and their labels stay inside.
 
 Use it for one measure over two periods, or two readings taken at the same depths or for the same categories. Where the two sets of marks cross depends on the domains, so it says nothing about the data. If readers would compare the two measures with each other, split them into [panels](#facets) instead: put the measure name in a `column` channel and set `resolve.scale.x` to `"independent"`. The [Two axes page](https://openchart.steamfield.io/docs/composition/two-axes/) shows both.
 
@@ -2241,7 +2243,7 @@ A quantitative color key covers the visible observations across layers. Size use
 
 Put `facet`, `row` or `column` in the root `encoding` to draw every layer in each panel. Layers can have their own data as long as it carries the facet field. A panel appears for each value found in any layer, and a layer with no rows for a panel draws nothing there. Panels sort by value. With `sort: null` they follow the first layer's data, then values found only in later layers.
 
-`resolve.scale.x` and `resolve.scale.y` set sharing between panels, with the [defaults for each facet channel](encoding.md#faceting). Layers inside a panel always share both scales, so `resolve.scale.y: "independent"` warns when the layers measure different fields, and `resolve.scale.x: "independent"` fails validation when they do. An independent axis is left out of a panel with no values for it. The first layer supplies the axes and annotations.
+`resolve.scale.x` and `resolve.scale.y` set sharing between panels, with the [defaults for each facet channel](encoding.md#faceting). Layers inside a panel always share both scales, so setting either to `"independent"` warns when the layers measure different fields on that axis. An independent axis is left out of a panel with no values for it. The first layer supplies the axes and annotations.
 
 These fail validation, with the error at the setting to change:
 
@@ -5468,11 +5470,11 @@ In select and edit modes, clicking an axis or a data mark selects its axis or se
 The axis and series variants are:
 
 ```ts
-type AxisRef = { type: 'axis'; axis: 'x' | 'y' | 'y2'; path?: string };
+type AxisRef = { type: 'axis'; axis: 'x' | 'y' | 'y2' | 'x2'; path?: string };
 type SeriesRef = { type: 'series'; series: string | null; path?: string };
 ```
 
-An x or y axis emits `/encoding/x/axis` or `/encoding/y/axis`; y2 has no path. A series emits `/encoding/color` when color is encoded, otherwise `/mark`. `series` is `null` for one unnamed series. The other variants identify annotations, chrome, legends, legend entries and table columns.
+An x or y axis emits `/encoding/x/axis` or `/encoding/y/axis`; y2 and x2, the right and top axes of a layered chart, have no path. A series emits `/encoding/color` when color is encoded, otherwise `/mark`. `series` is `null` for one unnamed series. The other variants identify annotations, chrome, legends, legend entries and table columns.
 
 Use `elementRef.axis(axis, path?)` and `elementRef.series(series, path?)` to construct refs for `chart.select(ref, options?)`. Selection focuses the SVG without scrolling by default; `{ focus: false }` preserves the current focus. Only literal `false` opts out at runtime. Axes follow chrome, annotations and the legend in Tab order; series are selected by click or `select()`. Enter and Delete do not edit axes or series. [`selectionColor`](./vanilla.md#mountoptions) sets their outline color.
 

@@ -125,6 +125,40 @@ describe('updating a chart with two x axes', () => {
   });
 });
 
+describe('turning independent x on and off by an update', () => {
+  // The layers match in all but the policy, so nothing else can rule the transition out.
+  const layer = ['speed', 'price'].map((field) => ({ mark: 'point', encoding: { x: q(field) } }));
+  const independent = spec('point', [], { layer });
+  const shared = spec('point', [], { layer, resolve: undefined });
+  /** The drawing without the ids each mount makes up. */
+  const drawing = (container: Element) => {
+    const svg = container.querySelector('svg')!.cloneNode(true) as Element;
+    const ids = [...svg.querySelectorAll('[id]')].map(({ id }) => id);
+    return ids
+      .sort((a, b) => b.length - a.length)
+      .reduce((html, id, index) => html.replaceAll(id, `id-${ids.length - index}`), svg.outerHTML);
+  };
+
+  it.each([
+    ['on', shared, independent, 1],
+    ['off', independent, shared, 0],
+  ])('draws a fresh chart when it goes %s', (_name, from, to, topAxes) => {
+    const fresh = drawing(mount(to).container);
+    const data = rows.map((row) => ({ ...row, score: row.score ** 2 }));
+    for (const interrupted of [false, true]) {
+      const { container, chart } = mount(from);
+      if (interrupted) {
+        const handle = chart.beginManualUpdate({ ...from, data } as LayerSpec)!;
+        handle.step(handle.totalMs / 2);
+      }
+      expect(chart.beginManualUpdate(to)).toBeNull();
+      expect(container.querySelectorAll('.oc-axis-x2')).toHaveLength(topAxes);
+      expect(container.querySelectorAll('.oc-ghost')).toHaveLength(0);
+      expect(drawing(container)).toBe(fresh);
+    }
+  });
+});
+
 describe('inspecting two x scales', () => {
   it('shows each point with its own measure', () => {
     const { container } = mount();
@@ -184,6 +218,79 @@ describe('inspecting two x scales', () => {
   });
 });
 
+describe('inspecting lines on two x scales', () => {
+  const overlayMove = (
+    container: Element,
+    { area }: ChartInstance['layout'],
+    x: number,
+    y: number,
+  ) => {
+    container
+      .querySelector('[data-voronoi-overlay]')!
+      .dispatchEvent(
+        createMouseEvent('mousemove', area.x + area.width * x, area.y + area.height * y),
+      );
+    const tip = container.querySelector('[role="tooltip"]');
+    return (
+      tip &&
+      [...tip.querySelectorAll('.oc-tooltip-header, .oc-tooltip-row')].map((el) => el.textContent)
+    );
+  };
+
+  it('names the axis under a title taken from a name column', () => {
+    const data = [
+      { model: 'A', speed: 4, price: 160, score: 10 },
+      { model: 'B', speed: 7, price: 400, score: 30 },
+    ];
+    const { container, chart } = mount(spec('line', [160, 400], { data }));
+    const speed = overlayMove(container, chart.layout, 0, 1);
+    expect(speed).toEqual(['A', 'Speed4', 'score10']);
+    container.dispatchEvent(new FocusEvent('focus'));
+    const read = (key: string) => {
+      container.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      return tooltip(container);
+    };
+    expect(read('ArrowDown')).toMatch(/A.*Price160.*score10/);
+    expect(read('ArrowRight')).toMatch(/B.*Price400.*score30/);
+  });
+
+  it('does not repeat a date the title already shows', () => {
+    const data = [2020, 2021].map((year, i) => ({
+      day: `${year}-01-01`,
+      late: `${year + 9}-01-01`,
+      score: i,
+    }));
+    const day = (field: string) => ({ mark: 'line', encoding: { x: { field, type: 'temporal' } } });
+    const { container, chart } = mount(
+      spec('line', [], { data, layer: [day('day'), day('late')] }),
+    );
+    const rowsShown = overlayMove(container, chart.layout, 0, 1)!;
+    expect(rowsShown).toHaveLength(2);
+    expect(rowsShown[1]).toBe('score0');
+  });
+
+  it('ignores a layer whose points are all far from the pointer', () => {
+    const long = Array.from({ length: 11 }, (_, i) => ({ a: i * 10, score: i % 2 }));
+    const { container, chart } = mount(
+      spec('line', [], {
+        layer: [
+          { mark: 'line', data: long, encoding: { x: pinned('a', [0, 100], 'Long') } },
+          {
+            mark: 'line',
+            data: [
+              { b: 0, score: 0.2 },
+              { b: 5, score: 0.3 },
+            ],
+            encoding: { x: pinned('b', [0, 100], 'Short') },
+          },
+        ],
+      }),
+    );
+    expect(overlayMove(container, chart.layout, 1, 0.7)).toEqual(['Long100', 'score0']);
+    expect(overlayMove(container, chart.layout, 0.05, 0.7)).toEqual(['Short5', 'score0.30']);
+  });
+});
+
 describe('editing a chart with two x scales', () => {
   it('selects the top axis under its own name', async () => {
     const onSelect = vi.fn();
@@ -218,6 +325,28 @@ describe('editing a chart with two x scales', () => {
     expect(place({ type: 'refline', axis: 'x' })).toBeUndefined();
   });
 
+  it('leaves a dragged line label where it was dropped', () => {
+    const onEdit = vi.fn();
+    const input = spec('point', [200, 400], {
+      encoding: { y: q('score', { scale: { domain: [0, 3] } }) },
+      annotations: [{ type: 'refline', y: 3, label: 'Goal' }],
+    });
+    const { container, chart } = mount(input, { interaction: 'edit', onEdit });
+    const before = chart.layout.annotations[0].bounds!;
+    const label = container.querySelector('.oc-annotation-refline .oc-annotation-label')!;
+    label.dispatchEvent(createMouseEvent('mousedown', 300, 100));
+    document.dispatchEvent(createMouseEvent('mousemove', 240, 130));
+    document.dispatchEvent(createMouseEvent('mouseup', 240, 130));
+    const labelOffset = onEdit.mock.calls[0][0].ops[0].value;
+    const [goal] = input.annotations!;
+    chart.update({ ...input, annotations: [{ ...goal, labelOffset }] } as LayerSpec);
+    const after = chart.layout.annotations[0].bounds!;
+    expect([after.x - before.x, after.y - before.y]).toEqual([
+      expect.closeTo(-60, 6),
+      expect.closeTo(30, 6),
+    ]);
+  });
+
   it('opens no note editor on a double-click in the plot', () => {
     const open = (input: LayerSpec) => {
       const { container, chart, svg } = mount(input, { interaction: 'edit', onEdit: vi.fn() });
@@ -228,6 +357,24 @@ describe('editing a chart with two x scales', () => {
       return container.querySelector('textarea') !== null;
     };
     const shared = { resolve: undefined, layer: [spec().layer[0]] };
-    expect([open(spec()), open(spec('point', [], shared))]).toEqual([false, true]);
+    // A date axis with no rows left has no scale to read, and the figure still has two of them.
+    const day = { field: 'day', type: 'temporal' };
+    const empty = spec('point', [], {
+      layer: [
+        spec().layer[0],
+        {
+          mark: 'point',
+          data: [{ day: '2020-01-01', score: 1 }],
+          transform: [{ filter: { field: 'score', gt: 9 } }],
+          encoding: { x: day },
+        },
+      ],
+    });
+    expect(mount(empty).chart.layout.x2Invert).toBeUndefined();
+    expect([open(spec()), open(empty), open(spec('point', [], shared))]).toEqual([
+      false,
+      false,
+      true,
+    ]);
   });
 });

@@ -136,7 +136,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderStaticSVG',
-    maxBytes: kB(1099),
+    maxBytes: kB(1100),
     forbid: [
       ...HOST_ONLY,
       'loadStaticFonts',
@@ -151,7 +151,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static-png`,
     name: 'renderStaticPNG',
-    maxBytes: kB(1109),
+    maxBytes: kB(1110),
     forbid: HOST_ONLY,
   },
   {
@@ -167,13 +167,13 @@ const IMPORT_BUDGETS = [
   vanilla('createGraph', kB(279), [...CHART_ONLY, ...allBut('graph')]),
   vanilla('createTileMap', kB(309), [...CHART_ONLY, ...allBut('tilemap')]),
   vanilla('createGeoMap', kB(598), [...CHART_ONLY, ...allBut('map')]),
-  vanilla('createChart', kB(957), NON_CHART_VALIDATORS),
+  vanilla('createChart', kB(959), NON_CHART_VALIDATORS),
   wrapper('react', 'Sankey', kB(262), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(243), [...CHART_ONLY, ...allBut('table')]),
-  wrapper('react', 'Chart', kB(1010), NON_CHART_VALIDATORS),
+  wrapper('react', 'Chart', kB(1011), NON_CHART_VALIDATORS),
   wrapper('vue', 'Sankey', kB(262), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('vue', 'Chart', kB(1010), NON_CHART_VALIDATORS),
-  wrapper('svelte', 'Chart', kB(1009), NON_CHART_VALIDATORS),
+  wrapper('vue', 'Chart', kB(1012), NON_CHART_VALIDATORS),
+  wrapper('svelte', 'Chart', kB(1010), NON_CHART_VALIDATORS),
 ];
 
 function packageOf(inputPath) {

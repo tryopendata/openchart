@@ -33,6 +33,13 @@ interface SeriesGroup {
  */
 const EMPHASIS_PROXIMITY_PX = 18;
 
+/**
+ * How much farther from the pointer a layer's nearest x may be than the closest layer's, with
+ * independent x. Past this the pointer is off the end of a short layer or in a gap between its
+ * points, and another layer has a value here.
+ */
+const LAYER_SNAP_SLACK_PX = 40;
+
 /** Snap dot radius. */
 const SNAP_DOT_RADIUS = 4.5;
 
@@ -169,7 +176,7 @@ function collectSnapXs(groups: SeriesGroup[]): number[] {
  * on each x axis, so a slice covers the series of a single chart layer.
  */
 function sliceLayers(layout: ChartLayout, groups: SeriesGroup[]): SliceLayer[] {
-  if (!layout.x2Invert) return [{ groups, snapXs: collectSnapXs(groups) }];
+  if (!layout.independentX) return [{ groups, snapXs: collectSnapXs(groups) }];
   const byLeaf = new Map<string, SeriesGroup[]>();
   for (const group of groups) {
     const leaf = group.key.match(/^layer:\d+:/)?.[0] ?? '';
@@ -206,9 +213,11 @@ function buildSliceTooltip(
 
   const title = hits[0].point.tooltip?.title;
   const fields: TooltipField[] = [];
-  // With two x axes the pointer's position no longer says which value this is.
-  const x = independentX && !title && hits[0].point.tooltip?.fields.find((f) => f.role === 'x');
-  if (x) fields.push({ ...x, color: undefined });
+  // With two x axes the pointer's position no longer says which value this is. A title taken from x
+  // removes the automatic field, but not one the author listed.
+  const x = independentX && hits[0].point.tooltip?.fields.find((f) => f.role === 'x');
+  if (x && (x.source?.tooltipIndex === undefined || x.value !== title))
+    fields.push({ ...x, color: undefined });
 
   const isMulti = hits.length > 1;
   const seriesCounts = new Map<string, number>();
@@ -353,7 +362,7 @@ export function wireVoronoiTooltipEvents(
       );
     } else emphasis?.clear();
 
-    const tooltip = buildSliceTooltip(hits, emphasisKey, layout.x2Invert !== undefined);
+    const tooltip = buildSliceTooltip(hits, emphasisKey, layout.independentX === true);
     if (!tooltip) return false;
 
     const containerAnchorX = geometry.x + snappedX * geometry.scaleX;
@@ -397,9 +406,13 @@ export function wireVoronoiTooltipEvents(
   ): boolean => {
     let snappedX: number | null = null;
     let nearest = { key: null as string | null, distance: Number.POSITIVE_INFINITY };
-    for (const layer of layers) {
-      const x = findNearestX(layer.snapXs, svgX);
-      if (x === null) continue;
+    const snaps = layers.map((layer) => findNearestX(layer.snapXs, svgX));
+    const reach =
+      Math.min(...snaps.map((x) => (x === null ? Number.POSITIVE_INFINITY : Math.abs(x - svgX)))) +
+      LAYER_SNAP_SLACK_PX;
+    for (const [index, layer] of layers.entries()) {
+      const x = snaps[index];
+      if (x === null || Math.abs(x - svgX) > reach) continue;
       const series = nearestSeries(layer, x, svgY);
       if (snappedX !== null && series.distance >= nearest.distance) continue;
       active = layer;

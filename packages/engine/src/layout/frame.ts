@@ -269,6 +269,8 @@ export interface FigureFrame {
   spacing: FrameSpacing;
   /** Height the plot-area math derives from (grows past the authored height outside the budget). */
   effectiveHeight: number;
+  /** Height a top x axis takes from the axis gap. */
+  topAxisBand: number;
   reference: ReferenceReserve;
   /** Top reference-lane rows, packed against the final plot x-range. */
   lane: ReturnType<typeof referenceLaneFor>;
@@ -347,7 +349,9 @@ export function createFrame(
    */
   const bandsFor = (block: ResolvedChrome): VerticalBands => {
     // Radial charts have no axes: the axis margin only separates real chrome.
-    const topAxisGap = isRadial && block.topHeight === 0 ? 0 : axisMargin + inlineTickOverhang;
+    const tight = options.topAxis && options.topAxis.titles !== 'both';
+    const margin = tight ? 0 : axisMargin;
+    const topAxisGap = isRadial && block.topHeight === 0 ? 0 : margin + inlineTickOverhang;
     return {
       topPad,
       chromeTop: block.topHeight,
@@ -365,7 +369,7 @@ export function createFrame(
         bottomMargin(
           block.bottomHeight,
           padding,
-          options.topAxis?.draws ? 0 : measures.xAxisExtent,
+          options.topAxis?.draws ? options.topAxis.bottom : measures.xAxisExtent,
         ) +
         noteBand +
         (measures.valueLabelPlan?.reserveBottom ?? 0),
@@ -447,5 +451,5 @@ export function createFrame(
     };
   };
 
-  return { spacing, effectiveHeight, reference, lane, place };
+  return { spacing, effectiveHeight, topAxisBand, reference, lane, place };
 }

@@ -22,10 +22,16 @@ import { yTickPositionIsInline } from '../layout/axes';
 import { authoredTitleFootprint, isYAxisHeader } from '../layout/axis-title-plan';
 import type { MeasureFn } from '../layout/plan';
 import { createMeasureFn } from '../layout/plan';
-import type { InternalCompileOptions } from './internal-options';
+import { MIN_CHART_HEIGHT } from '../layout/stack';
+import type { InternalCompileOptions, TopAxisBand } from './internal-options';
 
 /** Space horizontal tick labels already keep from the plot, from their padding and descent. */
 const TICK_LABEL_CLEARANCE = 6;
+/** Line height of tick labels, as a multiple of their size. */
+const TICK_LINE_HEIGHT = 1.2;
+
+/** The space a top axis takes, before either layer is measured. */
+const NO_BAND: Omit<TopAxisBand, 'draws'> = { reserve: 0, lift: 0, bottom: 0, titles: 'both' };
 
 /** What the layer assembly needs to know about the second leaf's own axis. */
 export interface SecondaryAxis {
@@ -42,7 +48,10 @@ export interface SecondaryAxis {
   /** Names the scale the second leaf's marks were placed on. */
   tag: { yScale: 'y2' } | { xScale: 'x2' };
   /** The assembled axes, given both leaves drawn in the same plot. */
-  place(primary: ChartLayout, secondary: ChartLayout): Pick<ChartLayout, 'axes' | 'x2Invert'>;
+  place(
+    primary: ChartLayout,
+    secondary: ChartLayout,
+  ): Pick<ChartLayout, 'axes' | 'independentX' | 'x2Invert'>;
   /** A copy with a larger band, when the drawn axis does not fit this one. */
   grow?(primary: ChartLayout, secondary: ChartLayout): SecondaryAxis | undefined;
 }
@@ -218,8 +227,9 @@ function plotOverhang({ area, marks }: ChartLayout): number {
 export function topAxis(
   first: NormalizedChartSpec,
   second: NormalizedChartSpec,
-  band = { reserve: 0, lift: 0 },
+  band = NO_BAND,
 ): SecondaryAxis {
+  const { titles } = band;
   const primary = gutterLabels(first);
   const secondary = gutterLabels(second);
   return {
@@ -232,14 +242,20 @@ export function topAxis(
     tag: { xScale: 'x2' },
     place: ({ axes }, { axes: { x: x2 }, xInvert }) => ({
       axes: { x: axes.x, y: axes.y, x2 },
+      independentX: true,
       ...(xInvert ? { x2Invert: xInvert } : {}),
     }),
     grow(...layouts) {
-      const [, { axes }] = layouts;
+      const [{ axes: below }, { axes }] = layouts;
       if (!axes.x) return undefined;
-      const reserve = Math.ceil(axes.x.extent ?? 0);
-      // The band sits above whatever either layer draws past the top of the plot.
+      const bottom = below.x?.extent ?? 0;
       const rotated = Math.abs(axes.x.tickAngle ?? 0) > 10;
+      const reserve = Math.ceil(
+        titles !== 'both' && !rotated
+          ? TICK_LABEL_CLEARANCE + TICK_LINE_HEIGHT * axes.x.tickLabelStyle.fontSize
+          : (axes.x.extent ?? 0),
+      );
+      // The band sits above whatever either layer draws past the top of the plot.
       const clearance = rotated ? 0 : TICK_LABEL_CLEARANCE;
       const lift = Math.ceil(
         Math.max(
@@ -252,11 +268,18 @@ export function topAxis(
           ),
         ),
       );
-      if (reserve <= band.reserve && lift <= band.lift) return undefined;
-      return topAxis(first, second, {
-        reserve: Math.max(reserve, band.reserve),
-        lift: Math.max(lift, band.lift),
-      });
+      if (reserve > band.reserve || lift > band.lift || bottom > band.bottom)
+        return topAxis(first, second, {
+          reserve: Math.max(reserve, band.reserve),
+          lift: Math.max(lift, band.lift),
+          bottom: Math.max(bottom, band.bottom),
+          titles,
+        });
+      // Measured again from nothing, since the axes are smaller without their titles.
+      const short = layouts.some(({ area }) => area.height < MIN_CHART_HEIGHT);
+      return short && titles !== 'none'
+        ? topAxis(first, second, { ...NO_BAND, titles: titles === 'both' ? 'bottom' : 'none' })
+        : undefined;
     },
   };
 }

@@ -88,7 +88,7 @@ export function wirePlacementKeyboard(
     }
     state.move({ ...point });
     const y = `y ${spoken(yInvert, point.y)}`;
-    state.live.textContent = state.layout.x2Invert ? y : `x ${spoken(xInvert, point.x)}, ${y}`;
+    state.live.textContent = state.layout.independentX ? y : `x ${spoken(xInvert, point.x)}, ${y}`;
   };
   surface.addEventListener('keydown', keydown);
   return () => surface.removeEventListener('keydown', keydown);

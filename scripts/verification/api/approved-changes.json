@@ -6057,8 +6057,8 @@
       "reason": "Name the x axis a mark reads against, for layers with independent x scales."
     },
     {
-      "change": "~ declaration core:ChartLayout 70cea476fa96 -> 1e817ba09a78",
-      "reason": "Expose the top x axis and its pointer inverse for two layers with independent x scales."
+      "change": "~ declaration core:ChartLayout 70cea476fa96 -> 7a6c233ba00e",
+      "reason": "Expose the top x axis, the independent-x mode and the second pointer inverse for two layers with independent x scales."
     },
     {
       "change": "~ declaration core:ElementRef 585f4659a2ea -> 446f591bd91c",

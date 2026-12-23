@@ -6,17 +6,27 @@ import { layerMeasures } from './layer-measures';
 import { advise, type WarningTarget } from './warnings';
 
 /**
- * Warn when `resolve.scale.y: 'independent'` meets layers with different measures in a faceted
- * layer. The setting separates the panels, and both measures still share each panel's scale.
+ * Warn when `resolve.scale.x` or `resolve.scale.y` is `'independent'` and a faceted layer draws
+ * different measures on that axis. The setting separates the panels, and the measures still share
+ * each panel's scale.
  */
-export function warnSharedPanelMeasures(leaves: ChartSpec[], target: WarningTarget): void {
-  const names = layerMeasures(leaves, 'y');
+export function warnSharedPanelMeasures(
+  leaves: ChartSpec[],
+  axis: 'x' | 'y',
+  target: WarningTarget,
+): void {
+  // Layers may mix a category or date with a number on x, so only numbers compare as measures.
+  const measured =
+    axis === 'x' ? leaves.filter(({ encoding }) => encoding.x?.type === 'quantitative') : leaves;
+  const names = layerMeasures(measured, axis);
   if (names.length < 2) return;
+  const path = `/resolve/scale/${axis}`;
+  const effect = axis === 'x' ? 'bunch up' : 'look flat';
   advise(
     target,
     'panel-measures',
-    '/resolve/scale/y',
-    `[openchart] /resolve/scale/y: "independent" applies between panels in a faceted layer. Inside each panel ${names.map((name) => `"${name}"`).join(' and ')} share one y scale, so a much smaller measure can look flat. Facet each measure in its own chart to give it a scale.`,
+    path,
+    `[openchart] ${path}: "independent" applies between panels in a faceted layer. Inside each panel ${names.map((name) => `"${name}"`).join(' and ')} share one ${axis} scale, so a much smaller measure can ${effect}. Facet each measure in its own chart to give it a scale.`,
   );
 }
 

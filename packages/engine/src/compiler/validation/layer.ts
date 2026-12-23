@@ -8,7 +8,7 @@ import { isSpecObject } from './collect';
 import { validateSpecDimensions } from './dimensions';
 import { validateFrame } from './frame';
 import { type PanelModes, panelModes, validateLayerFacets } from './layer-facet';
-import { validateIndependentX, validatePanelX } from './layer-independent-x';
+import { validateIndependentX } from './layer-independent-x';
 import { type ResolutionLeaf, validateSharedPositions } from './layer-resolution';
 import { validateLayerLeaf } from './layer-scope';
 import { validateSharedSizeUnits } from './layer-size';
@@ -210,7 +210,6 @@ function validateLayerResolution(
   }
   if (leaves.length < 2 || errors.length) return;
   if (independent === 'x') validateIndependentX(root, leaves, errors);
-  if (panels && requested.x) validatePanelX(leaves, errors);
   validateSharedPositions(leaves, independent, errors);
   validateSharedSizeUnits(leaves, errors);
 }

@@ -72,6 +72,7 @@ import {
   scaleSupportsTickCount,
   targetTickCount,
 } from './axes/ticks';
+import { omitsXTitle } from './axes/top-axis';
 import {
   type AxisTitleHeader,
   authoredTitleFootprint,
@@ -464,7 +465,7 @@ export function resolveLayoutPlan(
   // -----------------------------------------------------------------------
   const xAxisSuppressed = encoding.x?.axis === false;
   const xAxis = (!xAxisSuppressed && encoding.x?.axis) as Record<string, unknown> | undefined;
-  const hasXAxisTitle = !!xAxis?.title;
+  const hasXAxisTitle = !!xAxis?.title && !omitsXTitle(options.topAxis);
   const xTickAngle = xAxis?.labelAngle as number | undefined;
 
   // Only band x-axes auto-rotate (computeAxes); point-scale labels stay flat.
@@ -625,7 +626,8 @@ export function resolveLayoutPlan(
         }) +
         Math.max(
           0,
-          (authoredTitleFootprint(encoding.x, theme, options.measureText)?.height ??
+          ((hasXAxisTitle &&
+            authoredTitleFootprint(encoding.x, theme, options.measureText)?.height) ||
             theme.fonts.sizes.body) - theme.fonts.sizes.body,
         )
       );

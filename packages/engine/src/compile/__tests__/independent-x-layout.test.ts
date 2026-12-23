@@ -177,6 +177,63 @@ describe('the top x axis band', () => {
   });
 });
 
+describe('short figures with a top x axis', () => {
+  const figure = (axisTick: number, width: number, height: number, independent = true) =>
+    compile(
+      twoMeasures({
+        theme: themed(axisTick),
+        chrome: { title: 'Faster cars cost more', subtitle: 'Two measures per model' },
+        ...(independent
+          ? {}
+          : {
+              resolve: undefined,
+              layer: [0, 1].map(() => ({ mark: 'point', encoding: { x: SPEED } })),
+            }),
+      }),
+      { width, height },
+    );
+  const titles = ({ axes }: ChartLayout) => [axes.x?.label, axes.x2?.label];
+
+  it.each(
+    [...sweep, [12, 400] as const, [14, 400] as const].flatMap(([size, width]) =>
+      [140, 160, 200, 220, 260].map((height) => [size, width, height] as const),
+    ),
+  )('keep a readable plot and the chart title at axisTick %i, %i by %i px', (size, width, height) => {
+    const layout = figure(size, width, height);
+    const shared = figure(size, width, height, false);
+    expect(layout.area.height).toBeGreaterThanOrEqual(Math.min(40, shared.area.height));
+    if (shared.chrome.title) expect(layout.chrome.title?.text).toBe(shared.chrome.title.text);
+    const { x2 } = layout.axes;
+    expect(x2!.ticks.length).toBeGreaterThanOrEqual(2);
+    // The labels stand 6 px off the axis and still clear the chrome.
+    expect(x2!.start.y - 6 - size).toBeGreaterThanOrEqual(chromeBottom(layout));
+  });
+
+  it('drop the top axis title first, then the bottom one, and only when they must', () => {
+    expect([420, 220, 160].map((height) => titles(figure(13, 400, height)))).toEqual([
+      ['Speed (m/s)', 'Price ($)'],
+      ['Speed (m/s)', undefined],
+      [undefined, undefined],
+    ]);
+  });
+
+  it('set the top labels right under the chrome once the title is gone', () => {
+    for (const size of [12, 14]) {
+      const layout = figure(size, 400, 220);
+      expect(layout.axes.x2!.start.y - 6 - size - chromeBottom(layout)).toBeLessThan(17);
+    }
+  });
+
+  it('name both measures in the tooltips and the data table without the titles', () => {
+    const { tooltipDescriptors, a11y } = figure(13, 400, 160);
+    const names = [...tooltipDescriptors.values()].flatMap(({ fields }) =>
+      fields.map(({ label }) => label),
+    );
+    expect(new Set(names)).toEqual(new Set(['score', 'Speed (m/s)', 'Price ($)']));
+    expect(a11y.dataTableFallback[0]).toEqual(figure(13, 400, 420).a11y.dataTableFallback[0]);
+  });
+});
+
 describe('figures with a top x axis', () => {
   it('keeps relative positions when the figure is resized', () => {
     const fractions = [360, 680, 1000].map((width) => {

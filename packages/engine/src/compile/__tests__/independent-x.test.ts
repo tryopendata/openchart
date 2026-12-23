@@ -62,6 +62,12 @@ describe('independent x axes', () => {
     ]);
     expect(layout.xInvert).toMatchObject({ topData: 4, bottomData: 7 });
     expect(layout.x2Invert).toMatchObject({ topData: 200, bottomData: 400 });
+    expect(layout.independentX).toBe(true);
+    expect(
+      compile(
+        twoMeasures({ resolve: undefined, layer: [{ mark: 'point', encoding: { x: SPEED } }] }),
+      ).independentX,
+    ).toBeUndefined();
     expect(new Set(points(layout, 1).map((mark) => mark.xScale))).toEqual(new Set(['x2']));
     expect(new Set(points(layout, 0).map((mark) => mark.xScale))).toEqual(new Set([undefined]));
   });
