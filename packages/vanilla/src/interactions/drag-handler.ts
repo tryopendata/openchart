@@ -11,12 +11,22 @@ export interface DragConfig {
   animationFrame?: boolean;
 }
 
+/**
+ * How to cancel the drag in progress on each chart. Pages listen for `oc-cancel-drag`, so a press
+ * dispatches nothing when there is no drag to end.
+ */
+const activeDrags = /* @__PURE__ */ new WeakMap<SVGSVGElement, () => void>();
+
 export function createDragHandler(config: DragConfig): () => void {
   const { element, svg, onMove, onEnd, setDragging, threshold = 3 } = config;
   let cancelActive: (() => void) | undefined;
+  let disposed = false;
 
   function startDrag(startX: number, startY: number): void {
-    cancelActive?.();
+    // A drag that lost its release can belong to another element of this chart.
+    activeDrags.get(svg)?.();
+    // Ending the last drag can render, which replaces this handler.
+    if (disposed) return;
     config.onStart?.();
     setDragging(true);
     const viewBox = svg.viewBox?.baseVal;
@@ -54,6 +64,7 @@ export function createDragHandler(config: DragConfig): () => void {
       element.style.cursor = 'grab';
       svg.style.userSelect = '';
       cancelActive = undefined;
+      activeDrags.delete(svg);
     };
     const cancel = () => {
       if (!active) return;
@@ -101,6 +112,7 @@ export function createDragHandler(config: DragConfig): () => void {
     document.addEventListener('keydown', keyDown, true);
     svg.addEventListener('oc-cancel-drag', cancel);
     cancelActive = cancel;
+    activeDrags.set(svg, cancel);
   }
 
   const mouseDown = (event: MouseEvent) => {
@@ -116,6 +128,7 @@ export function createDragHandler(config: DragConfig): () => void {
   element.addEventListener('mousedown', mouseDown);
   element.addEventListener('touchstart', touchStart, { passive: false });
   return () => {
+    disposed = true;
     element.removeEventListener('mousedown', mouseDown);
     element.removeEventListener('touchstart', touchStart);
     cancelActive?.();
