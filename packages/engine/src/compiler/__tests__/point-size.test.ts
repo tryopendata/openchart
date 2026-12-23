@@ -97,3 +97,40 @@ describe('point size validation', () => {
     expect(result.valid).toBe(true);
   });
 });
+
+describe('conditional point size validation', () => {
+  const problems = (size: unknown, mark: 'point' | 'beeswarm' = 'point') => {
+    const spec = scatter({ mark });
+    const encoding = spec.encoding as Record<string, unknown>;
+    encoding.size = size;
+    if (mark === 'beeswarm') delete encoding.y;
+    return validateSpec(spec).errors.map(({ code, path }) => [code, path]);
+  };
+  const test = { field: 'score', gt: 215 };
+
+  it.each(['point', 'beeswarm'] as const)('accepts radii on a %s mark', (mark) => {
+    expect(problems({ condition: { test, value: 20 }, value: 4 }, mark)).toEqual([]);
+    expect(problems({ condition: [{ test, value: 50 }] }, mark)).toEqual([]);
+  });
+
+  it('reports every number that cannot be a radius where it was written', () => {
+    const condition = [0, -3, Number.POSITIVE_INFINITY, 'big', 400].map((value) => ({
+      test,
+      value,
+    }));
+    expect(problems({ condition, value: 0 })).toEqual([
+      ['INVALID_VALUE', '/encoding/size/condition/0/value'],
+      ['INVALID_VALUE', '/encoding/size/condition/1/value'],
+      ['INVALID_VALUE', '/encoding/size/condition/2/value'],
+      ['INVALID_TYPE', '/encoding/size/condition/3/value'],
+      ['INVALID_VALUE', '/encoding/size/condition/4/value'],
+      ['INVALID_VALUE', '/encoding/size/value'],
+    ]);
+  });
+
+  it('rejects a condition field, whose raw values have no scale', () => {
+    expect(problems({ condition: { test, field: 'spend' }, value: 4 })).toEqual([
+      ['INVALID_VALUE', '/encoding/size/condition/field'],
+    ]);
+  });
+});

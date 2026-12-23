@@ -109,7 +109,7 @@ function pivotSpecRows(
     playbackIdentity(markType, encoding, prepared.chartSpec.data),
     source,
   );
-  const channels = playbackChannels(markType, encoding);
+  const channels = playbackChannels(markType, encoding, prepared.chartSpec.data);
   const staticFields = playbackStaticFields(encoding, channels);
   const noun = markType === 'bar' ? 'bars' : 'points';
   const warnings = prepared.options[WARNINGS] ?? warn;

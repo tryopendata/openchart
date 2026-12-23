@@ -4,8 +4,16 @@
  * field identifies a mark from one period to the next. Point charts are the first consumer;
  * bars read the same mapping with their derived `color|category` identity.
  */
-import type { DataRow, Encoding, EncodingChannel, MarkType } from '@opendata-ai/openchart-core';
+import {
+  type DataRow,
+  type Encoding,
+  type EncodingChannel,
+  inferFieldType,
+  type MarkType,
+} from '@opendata-ai/openchart-core';
 import { barIdentityKey } from '../charts/bar/identity-key';
+import { conditionFields } from '../compiler/measure-fields';
+import { isConditionalValueDef } from '../transforms/conditional';
 import type { PlaybackChannel } from './matrix';
 
 /** Encoding channels whose quantitative values position or size a point. */
@@ -33,7 +41,14 @@ function fieldChannel(channel: unknown): EncodingChannel | undefined {
     : undefined;
 }
 
-function encodedChannels(encoding: Encoding): Array<[string, EncodingChannel]> {
+/**
+ * Every field the encoding reads, by the path of its reader. A conditional size contributes
+ * the fields it tests, typed from `rows` when given, so each frame can evaluate it.
+ */
+function encodedChannels(
+  encoding: Encoding,
+  rows: DataRow[] = [],
+): Array<[string, EncodingChannel]> {
   const entries: Array<[string, EncodingChannel]> = [];
   for (const [name, value] of Object.entries(encoding)) {
     if (IDENTITY_CHANNELS.has(name)) continue;
@@ -46,6 +61,12 @@ function encodedChannels(encoding: Encoding): Array<[string, EncodingChannel]> {
       const channel = fieldChannel(value);
       if (channel) entries.push([name, channel]);
     }
+  }
+  if (isConditionalValueDef(encoding.size)) {
+    conditionFields(encoding.size.condition, 'size/condition', (field, pointer) => {
+      const reader = pointer.slice(0, -'/field'.length);
+      entries.push([reader, { field, type: inferFieldType(rows, field) }]);
+    });
   }
   return entries;
 }
@@ -77,9 +98,9 @@ export function matrixChannelEncoding(
  * The matrix channels a chart's frames read. Drawn channels are named after the encoding
  * channel (x, y, size and color for points; the value axis for bars) when quantitative,
  * and are log when their scale is. Every other quantitative field becomes a carried
- * channel, so tooltips read each period's own value.
+ * channel, so tooltips and conditional sizes read each period's own value.
  */
-export function playbackChannels(markType: MarkType, encoding: Encoding) {
+export function playbackChannels(markType: MarkType, encoding: Encoding, rows: DataRow[] = []) {
   const drawnNames = markType === 'bar' ? BAR_DRAWN_CHANNELS : POINT_DRAWN_CHANNELS;
   const channels: (PlaybackChannel & { sources: string[] })[] = [];
   for (const name of drawnNames) {
@@ -94,7 +115,7 @@ export function playbackChannels(markType: MarkType, encoding: Encoding) {
   }
   // Share the values, but keep a diagnostic location for every authored reader.
   const byField = new Map(channels.map((channel) => [channel.field, channel]));
-  for (const [source, channel] of encodedChannels(encoding)) {
+  for (const [source, channel] of encodedChannels(encoding, rows)) {
     if (channel.type !== 'quantitative' || drawnNames.some((name) => name === source)) continue;
     const existing = byField.get(channel.field);
     if (existing) {
@@ -114,7 +135,7 @@ export function playbackChannels(markType: MarkType, encoding: Encoding) {
 
 /**
  * Every non-numeric field the encoding reads (nominal color, category, detail, tooltip
- * labels), carried per key as its last non-null value.
+ * labels, a tested category), carried per key as its last non-null value.
  */
 export function playbackStaticFields(encoding: Encoding, channels: PlaybackChannel[]): string[] {
   const numeric = new Set(channels.map(({ field }) => field));

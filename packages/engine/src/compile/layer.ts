@@ -151,7 +151,11 @@ export function compileLayer(
               isTrend && !leaf.encoding.color && !('point' in markDef)
                 ? { ...markDef, point: 'last' as const }
                 : markDef;
-            const reserve = getSparklinePad({ markDef: defaults, markType: markDef.type });
+            const reserve = getSparklinePad({
+              markDef: defaults,
+              markType: markDef.type,
+              encoding: leaf.encoding,
+            });
             return {
               left: Math.max(pad.left, reserve.left),
               right: Math.max(pad.right, reserve.right),
