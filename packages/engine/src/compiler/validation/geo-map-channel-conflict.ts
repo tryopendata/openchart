@@ -52,7 +52,14 @@ const LINE_CHANNELS: readonly string[] = [
 export const COORDINATES: readonly string[] = ['longitude', 'latitude', 'longitude2', 'latitude2'];
 
 /** Every channel that places one end of a mark. */
-const PLACES: readonly string[] = [...COORDINATES, 'feature', 'feature2'];
+const PLACES: readonly string[] = [
+  'longitude',
+  'latitude',
+  'feature',
+  'longitude2',
+  'latitude2',
+  'feature2',
+];
 
 /** The value as a plain object, or undefined for anything else. */
 export function object(value: unknown): Channels | undefined {
