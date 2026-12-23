@@ -56,7 +56,7 @@ function checkUnknownRaceKeys(race: Record<string, unknown>, errors: ValidationE
       message: `Spec error: Unknown race option "${option}"`,
       suggestion: hint
         ? `Check the option name and keep its value.${hint}`
-        : `Remove "${option}". Supported race options are ${RACE_OPTIONS.join(', ')}.`,
+        : `Remove "${option}". Use top, swap, rescale or summary. Timing goes in playback.`,
     });
   }
 }
@@ -139,8 +139,7 @@ function checkTimingAcrossBlocks(
       code: 'INVALID_VALUE',
       path: jsonPointer('playback', playbackField),
       message: `Spec error: duration and step are mutually exclusive across race and playback (race.${raceField}, playback.${playbackField})`,
-      suggestion:
-        'Keep duration for the whole race or step for each period, in one block. Remove the other option.',
+      suggestion: `Keep duration for the whole race or step for each period, in playback. Remove race.${raceField}.`,
     });
   }
 }
@@ -164,7 +163,7 @@ function checkPlaybackAgainstRace(
         code: 'INVALID_VALUE',
         path: jsonPointer('playback', field),
         message: `Spec error: ${field} is set in both race and playback`,
-        suggestion: `Keep ${field} in one block. Remove it from race or from playback.`,
+        suggestion: `Keep the value you want in playback.${field} and remove race.${field}.`,
       });
     }
   }

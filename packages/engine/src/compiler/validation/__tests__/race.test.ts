@@ -417,7 +417,7 @@ describe('race spec validation', () => {
       '/race/pace~1~0',
       'INVALID_VALUE',
       '"pace/~"',
-      'Remove "pace/~"',
+      'Remove "pace/~". Use top, swap, rescale or summary. Timing goes in playback.',
     );
   });
 

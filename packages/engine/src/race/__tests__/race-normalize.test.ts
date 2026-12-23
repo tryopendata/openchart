@@ -181,7 +181,7 @@ describe('race spec normalization', () => {
     expect(result.race.controls).toBe(false);
     expect(warnings).toEqual([
       'An earlier warning.',
-      expect.stringContaining('Set race.controls to true or race.autoplay to false'),
+      'Race autoplay is enabled with controls disabled. In playback, set controls to true or autoplay to false so viewers can pause motion (WCAG 2.2.2). Then remove that option from race.',
     ]);
   });
 });

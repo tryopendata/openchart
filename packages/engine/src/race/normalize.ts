@@ -74,7 +74,7 @@ export function normalizeRaceSpec(spec: RaceSpec, warnings: string[]): Normalize
 
   if (!controls && autoplay !== false) {
     warnings.push(
-      'Race autoplay is enabled with controls disabled. Set race.controls to true or race.autoplay to false so viewers can pause motion (WCAG 2.2.2).',
+      'Race autoplay is enabled with controls disabled. In playback, set controls to true or autoplay to false so viewers can pause motion (WCAG 2.2.2). Then remove that option from race.',
     );
   }
 
