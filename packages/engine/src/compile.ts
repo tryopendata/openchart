@@ -47,6 +47,7 @@ import { normalizeTableSpec } from './compiler/normalize';
 import { specFamily } from './compiler/spec-family';
 import { isSpecObject } from './compiler/validation/collect';
 import { validateTableSpec } from './compiler/validation/table';
+import { tableColumnDiagnostics } from './compiler/validation/table-columns';
 import { noteCapacityDiagnostic } from './design/diagnostics';
 import { compileGeoMapFrame } from './geo/compile-geo-map';
 import { compileGraph as compileGraphImpl } from './graphs/compile-graph';
@@ -199,6 +200,7 @@ export const TABLE_KIND = {
   type: 'table',
   validate: validateTableSpec,
   normalize: normalizeTableSpec,
+  repairs: tableColumnDiagnostics,
 };
 
 /**

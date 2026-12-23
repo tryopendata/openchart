@@ -222,7 +222,7 @@ Use \`compileChart\` for the complete figure. A root \`resolve.scale.y: "indepen
 
 ### Legends
 
-Categorical colors use swatches. Quantitative color can use a gradient or a stepped key with \`encoding.color.bin: true\`. Set \`legend.position\` on the figure. Use \`encoding.color.legend: null\` or \`encoding.size.legend: null\` to hide just that key while keeping the scale. Figure \`legend.show: false\` hides both. Setting it to true still respects channel nulls.
+Categorical colors use swatches. Quantitative color can use a gradient or a stepped key with \`encoding.color.bin: true\`. Set \`legend.position\` on the figure; Vega-Lite's \`legend.orient\` is accepted for \`top\`, \`right\` and \`bottom\`, and corners, \`left\` and \`right\` with a quantitative color are errors. Use \`encoding.color.legend: null\` or \`encoding.size.legend: null\` to hide just that key while keeping the scale. Figure \`legend.show: false\` hides both. Setting it to true still respects channel nulls.
 
 ### Play across periods
 
@@ -286,6 +286,8 @@ Live mounts read publisher \`--oc-*\` variables from the host. Pass equivalent d
   theme?: ThemeConfig,
 }
 \`\`\`
+
+\`key\` names a data row property and \`label\` is the header text, which defaults to the key. They are the table counterparts of an encoding's \`field\` and axis \`title\`: \`{ key: "revenue", label: "Sales" }\`.
 
 ## GraphSpec
 

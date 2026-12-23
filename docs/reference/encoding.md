@@ -43,7 +43,7 @@ Which channels are required depends on the chart type. See [Encoding by chart ty
 | `type`      | `FieldType`   | inferred on chart fields | How to interpret values: `'quantitative'`, `'temporal'`, `'nominal'`, `'ordinal'`.             |
 | `interval` | `'day' \| 'week' \| 'month' \| 'quarter' \| 'year' \| number` | inferred | Temporal position interval; see below. |
 | `aggregate` | `AggregateOp` | `undefined` | See [Inline measures](#aggregateop) for supported positions and grouping. |
-| `legend` | `LegendConfig` or `null` | automatic | On color or size, `null` hides that key while preserving the scale. Top-level `legend.show: false` hides all keys. Set `legend.position` on the figure for combined keys. |
+| `legend` | `LegendConfig` or `null` | automatic | On color or size, `null` hides that key while preserving the scale. Top-level `legend.show: false` hides all keys. Set `legend.position` on the figure for combined keys. [`orient`](./chrome.md#legend) is accepted as its Vega-Lite name. |
 | `axis`      | `AxisConfig`  | `undefined` | Axis configuration. Only relevant for `x` and `y` channels.                                    |
 | `scale`     | `ScaleConfig` | `undefined` | Scale configuration (domain, type, nice, zero).                                                |
 | `sort` | `'ascending' \| 'descending' \| null \| 'x' \| '-x' \| 'y' \| '-y' \| string[] \| SortByField` | data order | Order of a categorical scale domain. See [Sort order](#sort-order). |
