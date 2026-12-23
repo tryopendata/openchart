@@ -106,6 +106,19 @@ function readImports(file, code, verbatim) {
 /** TypeScript's "the 'files' list in config file is empty". */
 const EMPTY_FILES_LIST = 18002;
 
+/**
+ * Refuse a path alias that leaves its package. Imports through one can look like an allowed package
+ * name, or resolve to a component TypeScript does not read, so the mapping itself is the error.
+ */
+function checkAliases(path, folder, { paths = {}, pathsBasePath = folder, baseUrl }) {
+  for (const [alias, targets] of Object.entries(paths))
+    for (const target of targets)
+      if (!resolve(baseUrl ?? pathsBasePath, target).startsWith(folder + sep))
+        throw new Error(
+          `${path} maps '${alias}' to '${target}', outside the package. Remove the alias and import the sibling package by name.`,
+        );
+}
+
 /** Compiler options of a package, with the defaults the repo uses when it has no tsconfig. */
 function compilerOptions(folder) {
   const path = join(folder, 'tsconfig.json');
@@ -120,6 +133,7 @@ function compilerOptions(folder) {
   const failure = error ?? parsed.errors.find(({ code }) => code !== EMPTY_FILES_LIST);
   if (failure)
     throw new Error(`Cannot read ${path}: ${ts.flattenDiagnosticMessageText(failure.messageText, ' ')}`);
+  checkAliases(path, folder, parsed.options);
   return parsed.options;
 }
 
@@ -129,7 +143,7 @@ function compilerOptions(folder) {
  * @param {string} root Workspace root.
  * @param {string[]} packages Package folder names.
  * @returns {{ files: string[], edges: ImportEdge[] }} Scanned files and their imports.
- * @throws {Error} When a package tsconfig cannot be read.
+ * @throws {Error} When a package tsconfig cannot be read or maps an alias outside the package.
  */
 export function scanImports(root, packages) {
   const portable = (path) => relative(root, path).split(sep).join('/');

@@ -67,7 +67,8 @@ function cycleProblem({ path, modules }) {
  * @param {string} root Workspace root.
  * @returns {{ problems: string[], notices: string[], files: number }} Printable diagnostics and
  *   the number of files read. No problems means the check passes.
- * @throws {Error} When `packages/` holds a package without a rule, or a tsconfig cannot be read.
+ * @throws {Error} When `packages/` holds a package without a rule, or a tsconfig cannot be read
+ *   or maps an alias outside its package.
  */
 export function checkImportGraph(root) {
   const packages = readdirSync(join(root, 'packages'), { withFileTypes: true })

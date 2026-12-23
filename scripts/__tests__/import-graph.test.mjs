@@ -135,23 +135,6 @@ const violations = [
     ],
   },
   {
-    name: 'a tsconfig path alias into another package',
-    sources: {
-      'engine/tsconfig.json': JSON.stringify({
-        extends: '../../tsconfig.base.json',
-        compilerOptions: { paths: { '#draw/*': ['../vanilla/src/*'] } },
-      }),
-      'engine/src/draw.ts': "import { draw } from '#draw/draw';",
-      'vanilla/src/draw.ts': 'export const draw = 1;',
-    },
-    problem: [
-      'package-crossing: engine must not reach outside packages/engine by path',
-      "  packages/engine/src/draw.ts:1 imports '#draw/draw'",
-      '    -> packages/vanilla/src/draw.ts',
-      ENGINE_ADVICE,
-    ],
-  },
-  {
     name: 'a package importing itself by name',
     sources: { 'core/src/self.ts': "import { ink } from '@opendata-ai/openchart-core';" },
     problem: [
@@ -333,3 +316,32 @@ for (const order of [
     assert.equal(run.status, 0, run.stderr);
     assert.deepEqual(JSON.parse(run.stdout), [[3], ['3']]);
   });
+
+for (const [name, alias, target] of [
+  ['another package', '#draw/*', '../vanilla/src/*'],
+  ['a component of another package', '#chart', '../vue/src/Chart.vue'],
+  ['another package under an allowed name', '@opendata-ai/openchart-core', '../vue/src/index.ts'],
+])
+  test(`refuses a tsconfig alias into ${name}`, (t) => {
+    const root = workspace(t, {
+      'engine/tsconfig.json': JSON.stringify({
+        extends: '../../tsconfig.base.json',
+        compilerOptions: { paths: { [alias]: [target] } },
+      }),
+    });
+    assert.throws(() => checkImportGraph(root), {
+      message: `${join(root, 'packages/engine/tsconfig.json')} maps '${alias}' to '${target}', outside the package. Remove the alias and import the sibling package by name.`,
+    });
+  });
+
+test('accepts a tsconfig alias inside the package', (t) => {
+  const root = workspace(t, {
+    'engine/tsconfig.json': JSON.stringify({
+      extends: '../../tsconfig.base.json',
+      compilerOptions: { paths: { '#data/*': ['./src/data/*'] } },
+    }),
+    'engine/src/data/rows.ts': 'export const rows = 1;',
+    'engine/src/chart.ts': "import { rows } from '#data/rows';",
+  });
+  assert.deepEqual(checkImportGraph(root).problems, []);
+});
