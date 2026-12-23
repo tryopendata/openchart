@@ -20,10 +20,37 @@
 import type { DataRow, EncodingChannel } from '@opendata-ai/openchart-core';
 import { max, min } from 'd3-array';
 import { scaleLinear, scaleSqrt } from 'd3-scale';
+import type { NormalizedChartSpec } from '../compiler/types';
 import { finiteNumber } from '../data/finite-number';
+import { interpolatesInArea } from './size-units';
 
-/** How a size value maps onto its visual magnitude. */
-export type SizeCurve = 'sqrt' | 'linear';
+/**
+ * How a size value maps onto its visual magnitude. `sqrt` interpolates the radius along the
+ * square root of the value. `area` interpolates the circle's area along the value.
+ */
+export type SizeCurve = 'sqrt' | 'linear' | 'area';
+
+/**
+ * A clamped scale from a domain to magnitudes along a curve. `range` is in magnitudes
+ * (radii or font sizes) for every curve, `area` included.
+ */
+export function sizeCurveScale(
+  curve: SizeCurve,
+  domain: readonly [number, number],
+  range: readonly [number, number],
+): (value: number) => number {
+  if (curve === 'area') {
+    // Areas divide by pi at both ends, so squared radii interpolate the same way.
+    const squared = scaleLinear()
+      .domain(domain)
+      .range(range.map((radius) => radius * radius))
+      .clamp(true);
+    return (value) => Math.sqrt(squared(value));
+  }
+  const build = curve === 'linear' ? scaleLinear : scaleSqrt;
+  const scale = build().domain(domain).range(range).clamp(true);
+  return (value) => scale(value);
+}
 
 /**
  * Per-mark size-scale defaults.
@@ -77,6 +104,8 @@ export interface ResolvedSizeScale {
   range: [number, number];
   /** The field the scale reads. */
   field: string;
+  /** The curve actually used: `area` when the channel asks a circle to interpolate in area. */
+  curve: SizeCurve;
 }
 
 /**
@@ -132,15 +161,27 @@ export function buildSizeScale(
   const explicitRange = sizeEncoding.scale?.range as [number, number] | undefined;
   const range: [number, number] = explicitRange ?? [options.range[0], options.range[1]];
   if (options.zeroBased && !explicitDomain && domain[1] === 0) {
-    return { scale: () => range[0], domain, range, field };
+    return { scale: () => range[0], domain, range, field, curve: options.curve };
   }
 
   if (!Number.isFinite(domain[0]) || !Number.isFinite(domain[1]) || domain[0] >= domain[1]) {
     return null;
   }
 
-  const build = options.curve === 'linear' ? scaleLinear : scaleSqrt;
-  const scale = build().domain(domain).range(range).clamp(true);
+  const curve =
+    options.curve === 'sqrt' && interpolatesInArea(sizeEncoding) ? 'area' : options.curve;
+  return { scale: sizeCurveScale(curve, domain, range), domain, range, field, curve };
+}
 
-  return { scale: (value: number) => scale(value), domain, range, field };
+/** Fix a fitted size domain to the spec's own rows, so a radius means the same in every panel. */
+export function pinSizeDomain(spec: NormalizedChartSpec): NormalizedChartSpec {
+  const size = spec.encoding.size as EncodingChannel | undefined;
+  const defaults = sizeScaleDefaultsFor(spec.markType);
+  if (!size || !('field' in size) || size.scale?.domain || !defaults) return spec;
+  const domain = buildSizeScale(size, spec.data, defaults)?.domain;
+  if (!domain) return spec;
+  return {
+    ...spec,
+    encoding: { ...spec.encoding, size: { ...size, scale: { ...size.scale, domain } } },
+  };
 }

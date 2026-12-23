@@ -97,7 +97,7 @@ All builders accept field names as strings (auto-infer type from data) or full `
 | `columnChart`  | `(data, x, y, options?)`            | `ChartSpec` with `mark: 'bar'`. x nominal, y quantitative            |
 | `pieChart`     | `(data, category, value, options?)` | `ChartSpec` with `mark: 'arc'`. category -> color, value -> y        |
 | `donutChart`   | `(data, category, value, options?)` | `ChartSpec` with `mark: { type: 'arc', innerRadius: 40 }`. category -> color, value -> y |
-| `dotChart`     | `(data, x, y, options?)`            | `ChartSpec` with `mark: 'circle'`                                    |
+| `dotChart`     | `(data, x, y, options?)`            | `ChartSpec` with `mark: 'circle'`, which draws stems. In your own spec, use [`point` or `lollipop`](reference/marks.md#point-lollipop-or-circle). |
 | `scatterChart` | `(data, x, y, options?)`            | `ChartSpec` with `mark: 'point'`                                     |
 | `dataTable`    | `(data, options?)`                  | `TableSpec`. Auto-generates columns from data keys if none provided. |
 

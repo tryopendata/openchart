@@ -84,7 +84,7 @@ Common MarkDef options:
 - **bar**: put a category on y for horizontal bars or x for columns. Swap channels to change orientation. A conflicting `orient` fails. Use `{ type: "range", style: "bar" }` for a floating interval by category. Bar fill alpha multiplies color alpha, `fillOpacity` and `opacity`.
 - **arc**: `innerRadius` (>0 -> donut), `outerRadius`, `startAngle` / `endAngle` (radians; e.g. `startAngle: -Math.PI/2, endAngle: Math.PI/2` for a half-donut).
 - **point**: use a categorical axis for a strip plot. Size is a radius in pixels. For scatter plots, `trendline: true` or a styling object requests a least-squares fit in screen coordinates. Omitted or false means no fit. Omit it during playback.
-- **lollipop**: dots on stems. Neither `lollipop` nor `circle` accepts `mark.size` or `encoding.size`.
+- **lollipop**: dots on stems. Use it for new charts instead of `circle`, which draws the same stems, and use `point` for dots alone. `migrateCircleMarks(spec)` from the engine rewrites saved circles. Neither `lollipop` nor `circle` accepts `mark.size` or `encoding.size`.
 - **range**: `style` ("dumbbell" | "arrow" | "bar").
 - **filled marks (bar/area/arc)**: `fillPattern` ("auto" | "none"). "auto" layers a per-series SVG pattern for color-vision-safe distinction.
 
@@ -166,7 +166,7 @@ Categorical colors use swatches. Quantitative color can use a gradient or a step
 
 ### Play across periods
 
-Use `encoding.time` on a point, circle or bar. Points and circles need a stable `encoding.key`. Keep one observation per identity and period. Use `playback` for timing, for example `playback: { step: 1000, autoplay: false }`. For timed aggregates use an explicit transform grouped by period and identity.
+Use `encoding.time` on a point, circle, lollipop or bar. All but bars need a stable `encoding.key`. Keep one observation per identity and period. Use `playback` for timing, for example `playback: { step: 1000, autoplay: false }`. For timed aggregates use an explicit transform grouped by period and identity.
 
 ## Transforms
 
@@ -175,7 +175,7 @@ Use `encoding.time` on a point, circle or bar. Points and circles need a stable 
 - `{ filter: FieldPredicate | LogicalExpr }` - keep matching rows.
 - `{ bin: true | { maxbins, step, ... }, field, as }` - bucket a quantitative field.
 - `{ calculate: { op, field, field2?, value? }, as }` - derive a field.
-- `{ timeUnit, field, as, utc?, output? }` - extract temporal components (including yearquarter and ISO yearweek); date-only ISO text defaults to UTC, output: "start" returns period-start dates for year, yearquarter, yearmonth, yearweek and yearmonthdate.
+- `{ timeUnit, field, as, week?, utc?, output? }` - extract temporal components (including yearquarter and ISO yearweek); date-only ISO text defaults to UTC, output: "start" returns period-start dates for year, yearquarter, yearmonth, yearweek and yearmonthdate; week: "iso" | "sunday" fixes the week convention for week and yearweek. On a channel: timeUnit: "yearmonth" or { unit, week?, utc?, output? }.
 - `{ aggregate: [{ op, field, as }], groupby }` - group and summarize (sum, mean, count, median, ...).
 - `{ joinaggregate: [{ op, field, as }], groupby }` - same ops, joined back onto every row (group totals, shares).
 - `{ downsample: { points, x, y, groupby? } }` - LTTB thinning per series (y is a field or field list; points is an integer >= 3); keeps endpoints and unreadable rows in input order.
@@ -373,8 +373,8 @@ A race plays a ranked leaderboard over a sequence of periods. Supply one row per
   mark: "bar" | "line" | "table" | RaceMarkDef,
   data: Array<Record<string, unknown>>,
   encoding: { time, key, value, color?, label? },
-  race?: { top?, swap?, rescale?, gaps?, period?, summary? },
-  playback?: { duration?, step?, holdEnd?, loop?, autoplay?, controls? },
+  race?: { top?, swap?, rescale?, summary? },
+  playback?: { duration?, step?, gaps?, holdEnd?, loop?, autoplay?, controls?, period? },
   chrome?, theme?, a11y?, watermark?, width?, height?, labels?, animation?,
 }
 ```
@@ -382,10 +382,10 @@ A race plays a ranked leaderboard over a sequence of periods. Supply one row per
 - Required encodings are `time` (period field), `key` (stable series identity), and `value` (numeric ranking field). Quantitative and temporal periods sort by value. Ordinal periods use first-seen order. Pass an explicit array of period labels to `encoding.time.sort` to put those periods first in the given order. `encoding.value.format` formats displayed values.
 - Optional `color` maps a field or sets a constant CSS color with `{ value: "#357" }`. By default each key gets a stable color. Optional `label` uses the last non-null label per key, with the key as the fallback.
 - Mark objects take `{ type: "bar", cornerRadius? }`, `{ type: "line", window? }`, or `{ type: "table", columns? }`. The line window defaults to `"reveal"` and grows with the playhead. Use `"all"` to show the full time axis. Table columns are `rank`, `change`, `name`, `bar`, `value`, and `share` by default. The inline bar hides when the table area is narrower than 520px, unless it is the only requested column. Below 520px, a compact Change heading leaves more room for names.
-- `race.top` defaults to 10. For bars and the table's inline bar column, `rescale: "frame"` (default) adapts the value domain as the race plays. `"fixed"` uses the full run, and `{ min }` sets a floor on the frame maximum. The line's value domain uses the series history through the playhead. Interior gaps use `"interpolate"` by default, with `"hold"` and `"drop"` as alternatives.
-- Set timing in `playback` in milliseconds. Race also accepts the older timing fields in `race`. Avoid conflicting settings. `duration` sets total playback time, or `step` sets the time between consecutive periods. Use one at most. The default duration is 700ms per period, clamped to 8000–90000ms. `swap` defaults to 400ms, `holdEnd` to 1500ms, and `loop` to false.
+- `race.top` defaults to 10. For bars and the table's inline bar column, `rescale: "frame"` (default) adapts the value domain as the race plays. `"fixed"` uses the full run, and `{ min }` sets a floor on the frame maximum. The line's value domain uses the series history through the playhead. Interior gaps (`playback.gaps`) use `"interpolate"` by default, with `"hold"` and `"drop"` as alternatives.
+- Set timing in `playback` in milliseconds. The same fields in `race` are deprecated but still work. Setting one in both blocks is an error, and so is `duration` in one with `step` in the other. For saved specs, `migrateRaceTiming(spec)` from `@opendata-ai/openchart-engine` moves them on a copy. `duration` sets total playback time, or `step` sets the time between consecutive periods. Use one at most. The default duration is 700ms per period, clamped to 8000–90000ms. `holdEnd` defaults to 1500ms and `loop` to false. `race.swap`, the time a bar takes to change rank, defaults to 400ms.
 - `autoplay: "visible"` (default) starts at 25% visibility. Use `true` to start immediately or `false` to wait for input. `controls` defaults to true. Keep controls visible when autoplay is enabled so viewers can pause. Reduced motion and `animation: false` open on the final frame without autoplay. With reduced motion, Play advances one whole period at a time.
-- Bar races show a large period label by default. Use `period: false` to hide it or `period: { format }` to override the time formatter. Use `summary: "sum"` to display the sum of the top N values on the bar mark.
+- Bar races show a large period label by default. Use `playback.period: false` to hide it or `playback.period: { format }` to override the time formatter. Use `race.summary: "sum"` to display the sum of the top N values on the bar mark.
 
 Mount with `createRace(container, spec, options?)` from `@opendata-ai/openchart-vanilla` or use the `Race` or `Visualization` component in React, Vue, and Svelte. For a standalone picture of the final period, use either `renderStaticSVG(spec, options?)` or `renderRaceStaticSVG(spec, options?)` from `@opendata-ai/openchart-vanilla/static`. The supplied height includes the space reserved for the control strip.
 
@@ -1189,7 +1189,7 @@ These changes follow rc.2. A successful validation checks the authored input. It
 - **Row identity.** When switching to a histogram or density curve, remove any inherited `encoding.key` that identifies a source row. A bin can contain many rows, and a density sample represents a position on a fitted curve. The compiler reports `/encoding/key/field` if a key disappears during aggregation. Keep the original IDs in your source data.
 - **Order and derived columns.** Authored transforms run in order, then encoding bins and time units, then inline grouping. If your transform needs a bin edge, declare a bin transform first. Calculate fields that read wide columns such as sales before a fold replaces those columns. When combining a recipe with your own transforms, keep only the fold you intend to run. Sorting by another channel uses its reducer on the transformed observations before series splits. A filtered-out category disappears unless the scale has an explicit domain. Verify both wide and narrow views when a breakpoint changes a field or scale.
 - **Inspecting sorted charts.** A derived sort such as `x.sort: "-y"` no longer writes the ordered categories into `compile(spec).spec.encoding.x.scale.domain`. Read `compileChart(spec, options).axes.x?.ticks.map(tick => tick.label)` for the labels shown in the rendered order. In a chart with A = 1 and B = 6, that order is B, A. An explicit scale domain stays in the authored spec.
-- **Layers.** Use `compileChart` for the entire figure. The inspection API `compile` warns and returns the first normalized leaf. Check that shared categories and dates align. Resolve conflicting domains and sort directions. Independent y axes require exactly two leaves. Split a multi-mark faceted layer into separate figures or use one faceted mark.
+- **Layers.** Use `compileChart` for the entire figure. The inspection API `compile` warns and returns the first normalized leaf. Check that shared categories and dates align. Resolve conflicting domains and sort directions. Independent y axes require exactly two leaves. In a layer with `facet`, `row` or `column`, every layer now draws in each panel, all layers need the same facet definition, and `resolve.scale` controls sharing between panels.
 - **Marks and keys.** Use `mark: {type: "range", style: "bar"}` for an interval between two quantitative endpoints on a category. Check both endpoints. A channel's `legend: null` hides only its own key. Set `legend.show: false` to hide every key. Inspect bars with translucent fills because color alpha, fill opacity and overall opacity now multiply.
 - **Shared keys.** Quantitative color and size now use values across layers. Check any explicit color domain against your data. Give a size range two nonnegative pixel values, such as `[3, 20]`, or omit it. Facets with independent color or size no longer display a single key for that channel.
 - **Regression.** For an ordinary scatter plot whose fitted line you want to retain, use `mark: {type: "point", trendline: true}` or add `trendline: true` to its mark object. Check layers, facets and sequence steps individually. Leave categorical points, time charts and explicit opt-outs alone. The fit is over rendered points in screen coordinates.
@@ -1283,6 +1283,54 @@ Both helpers leave your input untouched. Inspect `repairs` for each changed path
 - **Sequences** use `migrateSpecV9(companion, { kind: 'sequence' })`. Check the base chart separately, then prepare the sequence with that chart to catch problems that depend on its data.
 
 The published schema checks structure. A valid structure can still fail `validateSpec` if a field references a column absent from the data.
+
+## Race timing
+
+Set a race's timing in the top-level `playback` block, the same block that times charts and maps with a `time` channel. That covers `duration`, `step`, `gaps`, `holdEnd`, `loop`, `autoplay`, `controls` and `period`. Keep `top`, `swap`, `rescale` and `summary` in `race`. The timing options in `race` are deprecated. They still work in v10, and an unchanged saved race plays as it did.
+
+`migrateRaceTiming` moves them on a copy. It was added after rc.3, so it needs a later version of `@opendata-ai/openchart-engine`.
+
+```ts
+import { migrateRaceTiming } from '@opendata-ai/openchart-engine';
+
+const savedRace = {
+  type: 'race',
+  mark: 'bar',
+  data: [
+    { year: 2023, country: 'Japan', gdp: 4213 },
+    { year: 2024, country: 'Japan', gdp: 4026 },
+  ],
+  encoding: {
+    time: { field: 'year', type: 'temporal' },
+    key: { field: 'country' },
+    value: { field: 'gdp' },
+  },
+  race: { top: 8, duration: 12000, swap: 400, controls: true },
+};
+
+const report = migrateRaceTiming(savedRace);
+for (const notice of report.notices ?? []) console.log(notice.path, notice.message);
+if (!report.valid) throw new Error(JSON.stringify(report.errors));
+console.log(report.spec, report.repairs);
+```
+
+The `race` block in this example
+
+```json
+{ "race": { "top": 8, "duration": 12000, "swap": 400, "controls": true } }
+```
+
+becomes
+
+```json
+{ "race": { "top": 8, "swap": 400 }, "playback": { "duration": 12000, "controls": true } }
+```
+
+Rankings, timing, period labels and controls stay the same. Explicit `false` and `0` values move too. If nothing is left in `race`, the empty block is removed. `repairs` records both ends of each move, so writing each `from` value back in reverse order restores the original. Running the helper again changes nothing, and other chart families come back unchanged.
+
+Some combinations need your decision. If one option is set in both blocks, even to the same value, or `duration` is in one block and `step` in the other, the helper leaves those options alone. The report has `valid: false`, an error at the `playback` option, and a notice with the `race` option's path and value. Keep the value you want in `playback`, delete the one in `race`, and run the helper again. Options outside the conflict still move.
+
+A `period` moves when it is `false` or an object with only a `format`. `playback.period.position` has no effect on a race.
 
 ## Annotations
 
@@ -1869,7 +1917,7 @@ All builders accept field names as strings (auto-infer type from data) or full `
 | `columnChart`  | `(data, x, y, options?)`            | `ChartSpec` with `mark: 'bar'`. x nominal, y quantitative            |
 | `pieChart`     | `(data, category, value, options?)` | `ChartSpec` with `mark: 'arc'`. category -> color, value -> y        |
 | `donutChart`   | `(data, category, value, options?)` | `ChartSpec` with `mark: { type: 'arc', innerRadius: 40 }`. category -> color, value -> y |
-| `dotChart`     | `(data, x, y, options?)`            | `ChartSpec` with `mark: 'circle'`                                    |
+| `dotChart`     | `(data, x, y, options?)`            | `ChartSpec` with `mark: 'circle'`, which draws stems. In your own spec, use [`point` or `lollipop`](reference/marks.md#point-lollipop-or-circle). |
 | `scatterChart` | `(data, x, y, options?)`            | `ChartSpec` with `mark: 'point'`                                     |
 | `dataTable`    | `(data, options?)`                  | `TableSpec`. Auto-generates columns from data keys if none provided. |
 
@@ -2115,7 +2163,7 @@ Use `compileChart(input, options)` or `compileLayer(input, options)` to draw eve
 | `encoding`     | `Encoding`                   | `undefined` | Shared encoding inherited by children. Child channels override parent channels.               |
 | `transform`    | `Transform[]`                | `undefined` | Shared transforms. Parent transforms run before child transforms.                             |
 | `chrome`       | `Chrome`                     | `undefined` | Editorial text (title, subtitle, source, etc.) for the layered view.                          |
-| `annotations`  | `Annotation[]`               | `undefined` | Annotations on the layered view.                                                              |
+| `annotations`  | `Annotation[]`               | `undefined` | Annotations on the layered view. When omitted, the first layer's apply. A later layer's annotations aren't drawn, and the compiler warns about them. |
 | `labels` | `LabelSpec` | `undefined` | Figure label configuration; explicit composed `content` propagates to bar/range leaves without child labels. |
 | `display` | `'full' \| 'sparkline'` | first leaf, then `'full'` | Shared display defaults, including layered compact cells. |
 | `a11y` | `A11yConfig` | first leaf | Figure name, live table and visibility. |
@@ -2141,7 +2189,19 @@ OpenChart supports a subset of [Vega-Lite resolution](https://vega.github.io/veg
 
 A quantitative color key covers the visible observations across layers. Size uses a shared scale for marks with the same size mapping. For example, two point layers compare areas on the same scale, even with independent y axes. For each shared color or size setting, the first explicit value in layer order wins. Use the same units across layers.
 
-Use a single faceted mark or separate figures for small multiples. A layer with multiple leaves rejects `facet`, `row` and `column`.
+### Facets
+
+Put `facet`, `row` or `column` in the root `encoding` to draw every layer in each panel. Layers can have their own data as long as it carries the facet field. A panel appears for each value found in any layer, and a layer with no rows for a panel draws nothing there. Panels sort by value. With `sort: null` they follow the first layer's data, then values found only in later layers.
+
+`resolve.scale.x` and `resolve.scale.y` set sharing between panels, with the [defaults for each facet channel](encoding.md#faceting). Layers inside a panel always share both scales, so `resolve.scale.y: "independent"` warns when the layers measure different fields. An independent axis is left out of a panel with no values for it. The first layer supplies the axes and annotations.
+
+These fail validation, with the error at the setting to change:
+
+- A layer without the facet, or with a different field, channel, `sort` or `columns`.
+- A second y axis inside the panels, including `axis.orient` on one layer.
+- The `arc`, `waffle`, `calendar` and `parliament` marks, `mark.mirror`, `labels.placement`, `youDrawIt` and `display: "sparkline"`.
+
+Points always draw as SVG in panels.
 
 **Encoding inheritance:** Parent `encoding` channels are merged into child layers. A child channel overrides the parent on the same key, so you can share `x` across layers while varying `y` and `mark`.
 
@@ -2190,7 +2250,7 @@ interface Encoding {
   x2?: EncodingChannel;
   y2?: EncodingChannel;
   color?: EncodingChannel | { value: string };
-  size?: EncodingChannel;
+  size?: SizeChannel | ConditionalValueDef | { value: number }; // sizeUnit -- see Point sizes and units
   theta?: EncodingChannel; // arc/waffle/parliament quantitative value
   detail?: EncodingChannel;
   order?: OrderEncoding; // area stack order only
@@ -2262,7 +2322,7 @@ Static output writes a direct `<title>` on the data shape; live keyboard marks u
 
 ### AggregateOp
 
-Use `count`, `sum`, `mean`, `median`, `min`, `max`, `variance`, `stdev`, `distinct`, `q1` or `q3`. The variance and standard deviation describe the population. Count includes rows with null measurements. You can omit the field for a count. If supplied, it must exist.
+Use `count`, `sum`, `mean`, `median`, `min`, `max`, `variancep`, `stdevp`, `sampleVariance`, `sampleStdev`, `distinct`, `q1` or `q3`. `variance` and `stdev` are also accepted and mean the population statistics, unlike in Vega-Lite. See [population and sample spread](transforms.md#population-and-sample-spread). Count includes rows with null measurements. You can omit the field for a count. If supplied, it must exist.
 
 OpenChart supports a subset of [Vega-Lite aggregation](https://vega.github.io/vega-lite/docs/aggregate.html). Put a measure on quantitative x or y for categorical bars, lines and points. Points can summarize both axes in one step. Histograms count rows per bin. Repeated categories alone do not request aggregation.
 
@@ -2309,9 +2369,61 @@ and validation rejects it there with the mechanism that family actually uses
 
 ---
 
+### Point sizes and units
+
+`size` on `point` and `beeswarm` marks takes a field, a `condition` or a constant. Its numbers are radii in px. Set `sizeUnit: "area"` to write them in px² instead: an area draws the circle with radius `sqrt(area / pi)`, so 25 draws a radius of 2.82 px. Chart points are always circles, so an area is always a circle's area.
+
+| Numbers | Without `sizeUnit` | With `sizeUnit: "area"` |
+| --- | --- | --- |
+| `mark.size`, `size.value`, `condition.value` | radius in px | area in px² |
+| `size.scale.range` | radii in px, square-root curve between them | areas in px², linear in area between them |
+| no range | 3 to 30 px on points, 2 to 10 px on beeswarms | the same end radii, linear in area between them |
+| `size.scale.domain` | data values | data values |
+
+`sizeUnit` describes the numbers in its own object. A unit on `encoding.size` doesn't change `mark.size`, and `mark.sizeUnit` doesn't change the channel:
+
+```json
+{ "mark": { "type": "point", "size": 113, "sizeUnit": "area" } }
+```
+
+A condition picks a size per row, and every number in the object shares the unit. Without a default `value`, rows that match nothing draw at the mark's size. Conditions take a `value`, not a `field`, and a conditional size draws no size legend.
+
+```json
+{
+  "size": {
+    "condition": { "test": { "field": "population", "gte": 300 }, "value": 600 },
+    "value": 150,
+    "sizeUnit": "area"
+  }
+}
+```
+
+A breakpoint override can use its own unit. A `scale.range` in an override without `sizeUnit` is in px of radius, whatever the base uses. An override that changes only the domain keeps the base range and its unit.
+
+Layers share one size scale, so every layer that sizes a field must interpolate the same way. Mixing `"area"` with radii fails at the later layer. Constants can differ per layer.
+
+Constants must be nonnegative, and a radius above 50 px (an area above 7853) fails validation. `sizeUnit` is an error on other marks and on map points, spikes and lines.
+
+#### Translate a Vega-Lite size
+
+Vega-Lite point sizes are areas in px², on a scale that starts at zero. Keep the numbers, add `sizeUnit: "area"`, and write the domain from zero:
+
+```json
+{
+  "size": {
+    "field": "population",
+    "type": "quantitative",
+    "scale": { "domain": [0, 1500], "range": [0, 900] },
+    "sizeUnit": "area"
+  }
+}
+```
+
+This is `"size": { "field": "population", "type": "quantitative", "scale": { "domain": [0, 1500], "range": [0, 900] } }` in Vega-Lite. A constant `"mark": { "type": "point", "size": 60 }` becomes `"mark": { "type": "point", "size": 60, "sizeUnit": "area" }`.
+
 ## Faceting
 
-Small multiples: partition data into a grid of panels, one panel per unique value of a categorical field. Each panel compiles as a regular chart with a header showing its facet value. Source: `core/src/types/spec.ts` (`FacetChannel`), `engine/src/compile.ts` (`compileFaceted`).
+Small multiples: partition data into a grid of panels, one panel per unique value of a categorical field. Each panel compiles as a regular chart with a header showing its facet value. A [layered spec](layer-spec.md#facets) draws all its marks in each panel. Source: `core/src/types/spec.ts` (`FacetChannel`), `engine/src/compile.ts` (`compileFaceted`).
 
 Three encoding channels drive faceting. They are mutually exclusive: `row` and `column` together fail validation (cross-product faceting is not yet supported), as does combining either with `facet`.
 
@@ -2330,11 +2442,11 @@ Unlike positional channels, a facet channel carries no scale or axis config -- i
 | `field`   | `string`                                | (required)    | Data field to partition by. Each unique value produces one panel. Must exist in the data.          |
 | `type`    | `'nominal' \| 'ordinal'`                | (required)    | Must be categorical. Other field types fail validation.                                            |
 | `columns` | `number`                                | auto          | Panels per row. On `facet` it sets the wrap grid width; auto picks `min(ceil(sqrt(n)), what fits at the 200px panel minimum)`. On `column` it caps the row (default: one panel per value). `row` ignores it and always uses 1 column. Must be a positive integer. Panels that would fall under 200px wrap to fewer columns. |
-| `sort`    | `'ascending' \| 'descending' \| null`   | `'ascending'` | Panel order. `null` keeps data order (first appearance).                                           |
+| `sort`    | `'ascending' \| 'descending' \| null`   | `'ascending'` | Panel order, with numbers by size. `null` keeps data order (first appearance). Rows without a value share a "No value" panel, last when sorted. |
 
 ### resolve
 
-The top-level `resolve` field on the chart spec overrides the per-direction scale defaults. Layers have [separate resolution rules](layer-spec.md#resolution).
+The top-level `resolve` field on the chart spec overrides the per-direction scale defaults. It works the same way for a [layer split into panels](layer-spec.md#facets). Layers without a facet channel have [separate resolution rules](layer-spec.md#resolution).
 
 ```ts
 interface ResolveConfig {
@@ -2394,7 +2506,7 @@ Use the values in the first column for `mark`. These are the position and groupi
 | `bar` | nominal, ordinal or temporal | quantitative | Vertical columns. A binned quantitative x can also give both bin edges. |
 | `point` | quantitative | quantitative | Scatter plot. Add quantitative size for bubbles. |
 | `point` | quantitative | nominal or ordinal | Strip plot. Swap x and y for a vertical strip. |
-| `lollipop`, `circle` | quantitative | nominal or ordinal | Dots on stems. Categorical color can connect dots in a category. Neither accepts `mark.size` or `encoding.size`. |
+| `lollipop`, `circle` | quantitative | nominal or ordinal | Dots on stems. Use [`point`](#point-lollipop-or-circle) for dots alone. Categorical color can connect dots in a category. Neither accepts `mark.size` or `encoding.size`. |
 | `beeswarm` | quantitative or categorical | quantitative or categorical | Supply a quantitative axis. The other axis can split the swarm into lanes. |
 | `range` | quantitative or categorical | quantitative or categorical | Add x2 or y2 on the quantitative axis. Choose dumbbells, arrows or floating bars. |
 | `errorbar` | quantitative, categorical or temporal | quantitative, categorical or temporal | Supply quantitative bounds on x and x2 or y and y2. The other axis must be categorical or temporal. |
@@ -2413,9 +2525,86 @@ OpenChart supports a subset of [Vega-Lite bars](https://vega.github.io/vega-lite
 
 Point charts omit the fitted line by default. Use `mark: { type: "point", trendline: true }` or a `trendline` styling object to request a least-squares fit over the rendered points in screen coordinates. Omit it on playback charts.
 
-**size channel**: Mark size. Creates bubble charts when applied to scatter. Maps a quantitative field to the dot **radius in pixels**, area-proportionally (sqrt curve); the default range is [3, 30] and `scale.range` overrides it in radius px. A constant lives at `mark.size`, also a radius (default 5, typical 2-12). Note this differs from Vega-Lite, where point `size` is an **area** in px²: a VL size of 110 is `mark.size: 6` here (r = √(area/π)); validation rejects radii above 50 with the conversion.
+**size channel**: Sizes the dots of `point` and `beeswarm` marks. A quantitative field makes a bubble chart: values map to radii along a square-root curve, from 3 to 30 px on points and 2 to 10 px on beeswarms, and `scale.range` replaces those ends. Write a constant as `mark.size` or `size: { value }` (default 5 on points, 4 on beeswarms, typical 2-12). A `condition` picks between constants. These numbers are radii in px unless `sizeUnit: "area"` sits beside them. See [Point sizes and units](./encoding.md#point-sizes-and-units).
 
 For [separate lines of the same color](../agent-patterns.md#9-grouped-lines-without-color), map the series to `color` with a one-color range.
+
+## Point, lollipop or circle
+
+| Mark | Draws | Use it for |
+| --- | --- | --- |
+| `point` | Dots alone | Strip plots, scatter plots, and any axis that starts away from zero. You control the radius. |
+| `lollipop` | Dots on stems from zero, or dots joined by a line when a categorical color splits each category | Comparing amounts by distance from zero, and pairs of values per category. |
+| `circle` | The same drawing as `lollipop` | Saved charts. New charts should name `point` or `lollipop`. |
+
+In Vega-Lite, `circle` is a filled dot without a stem. In OpenChart that drawing is `point`. The `dotChart()` builder returns `mark: "circle"`, so it draws stems.
+
+`lollipop` and `circle` differ in two defaults. A lollipop draws the x axis line and hides a legend that repeats the y categories. A circle does the opposite.
+
+Both accept `encoding.time`. Playback draws their dots without stems or connecting lines.
+
+### Migrate circle to lollipop
+
+`migrateCircleMarks` rewrites the stemmed `circle` marks in a chart or layer to `lollipop`. It works on a copy and adds the axis and legend settings that keep the drawing the same.
+
+```ts
+import { migrateCircleMarks } from "@opendata-ai/openchart-engine";
+
+const saved = {
+  mark: "circle",
+  data: [{ team: "Blue", wins: 8 }, { team: "Gold", wins: 5 }],
+  encoding: {
+    x: { field: "wins", type: "quantitative" },
+    y: { field: "team", type: "nominal" },
+  },
+};
+
+const { spec, valid, repairs, errors, notices } = migrateCircleMarks(saved);
+// spec.mark is "lollipop" and spec.encoding.x.axis is { domain: false }
+```
+
+Read `notices` before you store the result. There are three kinds:
+
+- A chart shown in a container under 200px tall hides an x axis that has no settings. The added setting makes the axis appear there. If the chart is always that short, delete `encoding.x.axis` from the migrated copy. If it is shown at both heights, keep the original: without the setting, a lollipop draws an x axis line at 200px and taller.
+- Some marks stay a `circle`. The migration doesn't convert a chart that switches between full and sparkline display at different widths, but you can [convert it by hand](#convert-a-chart-that-switches-display). A faceted sparkline can't keep its spacing as a lollipop.
+- Every circle stays as it is when the document has errors. Fix `errors` and run the migration again.
+
+The mark's name changes with the mark. Generated alt text starts with "Lollipop chart" instead of "Dot plot", and dots carry `data-mark="lollipop"`. Update any CSS or tests that select `data-mark="circle"`. Dot keys, values and labels stay the same.
+
+#### Convert a chart that switches display
+
+Change the mark to `lollipop`, then add the axis and legend settings only to the breakpoints with full display. This chart is a sparkline at compact widths:
+
+```json
+{
+  "mark": "lollipop",
+  "overrides": {
+    "compact": { "display": "sparkline" },
+    "medium": { "encoding": { "x": { "axis": { "domain": false } } }, "legend": { "show": true } },
+    "full": { "encoding": { "x": { "axis": { "domain": false } } }, "legend": { "show": true } }
+  }
+}
+```
+
+Leave out `legend` unless `color` repeats the `y` categories and the chart has no legend settings. If the chart already has `encoding.x.axis` settings, add `domain: false` there instead of in the overrides. The note about containers under 200px tall applies here too.
+
+If the chart was meant to show dots alone, change the mark to `point` yourself. The migration can't tell which drawing the author wanted.
+
+You can run the migration again without further changes. To undo it, store `repairs` with the chart and apply them in reverse:
+
+```js
+function rollBack(spec, repairs) {
+  const copy = structuredClone(spec);
+  for (const { path, from } of [...repairs].reverse()) {
+    const keys = path.slice(1).split("/");
+    const last = keys.pop();
+    const owner = keys.reduce((node, key) => node[key], copy);
+    if (from === undefined) delete owner[last];
+    else owner[last] = from;
+  }
+  return copy;
+}
+```
 
 ---
 
@@ -2965,8 +3154,8 @@ OpenChart supports the following subset of [Vega-Lite transforms](https://vega.g
 | `filter` | `{ filter: Predicate }` | Keeps rows matching a predicate (field/op/value, or a relative time reference). |
 | `bin` | `{ bin: true \| BinParams, field, as }` | Buckets a quantitative field. `BinParams` is `{ maxbins, step, nice, extent }`. `as` takes a string for the bin start, or `[start, end]` for both edges. |
 | `calculate` | `{ calculate: { op, field, field2? \| value? }, as }` | Arithmetic between two fields or a field and a constant. |
-| `timeUnit` | `{ timeUnit, field, as }` | Truncates a temporal field to a unit (year, month, week, day...). |
-| `aggregate` | `{ aggregate: [{ op, field, as }], groupby }` | Collapses each group to one row. Ops: `count`, `sum`, `mean`, `median`, `min`, `max`, `variance`, `stdev`, `distinct`, `q1`, `q3`. |
+| `timeUnit` | `{ timeUnit, field, as, week?, utc?, output? }` | Truncates a temporal field to a unit (year, month, week, day...). See [weeks](#weeks) for `week`. |
+| `aggregate` | `{ aggregate: [{ op, field, as }], groupby }` | Collapses each group to one row. Ops: `count`, `sum`, `mean`, `median`, `min`, `max`, `variancep`, `stdevp`, `sampleVariance`, `sampleStdev`, `variance`, `stdev`, `distinct`, `q1`, `q3`. |
 | `joinaggregate` | `{ joinaggregate: [{ op, field, as }], groupby }` | Same ops, but keeps every row and writes the group's summary onto each. This is what expresses "this row's share of its group's total". |
 | `fold` | `{ fold: [fields], as }` | Wide to long: one row per (row, field) pair. |
 | `window` | `{ window: [{ op, field, as }], groupby, sort, frame }` | Running/ordered computations over a moving frame. |
@@ -2977,7 +3166,7 @@ For `lag`, `lead`, `diff` and `pct_change`, `offset` must be a nonnegative safe 
 
 Encoding bins and time units run after the transform array. A histogram can use a calculated column. If a transform needs the bin edges, add an earlier explicit bin and name both outputs. The compiler chooses unused names for automatic outputs, so avoid referring to generated aliases.
 
-For `aggregate` and `joinaggregate`, `variance` and `stdev` describe the population of valid values in each group. The variance divides the sum of squared deviations by the number of valid values. For 100 and 200, the variance is 2,500 and the standard deviation is 50. Both operations return zero for one valid value and `null` for a group with none.
+For `aggregate` and `joinaggregate`, choose a [population or sample statistic](#population-and-sample-spread) by name. All ops except `count` and `distinct` skip missing and nonnumeric values and return `null` for a group with no valid values.
 
 For `timeUnit`, an unset `utc` defaults to true when every usable value of the field is date-only ISO text (`2024`, `2024-03`, or `2024-03-15`), matching the temporal axis. Null, blank and unparseable text values are ignored for this test. Datetimes, Date objects and numbers use local time by default. Set `utc: false` for local time or `utc: true` for UTC explicitly.
 
@@ -2993,6 +3182,95 @@ transform: [
 ```
 
 Carrying both bin edges matters: the end edge goes to `x2`, which is what puts the bars on a continuous axis instead of one equal-width slot per bin.
+
+## Weeks
+
+A weekly total depends on which day starts the week, so choose the convention before you group. Changing a tick label afterwards leaves rows in the wrong week. Set `week` on a `timeUnit` step whose unit is `week` or `yearweek`:
+
+| `week` | Weeks start on | Week 1 | Early January |
+| ------ | -------------- | ------ | ------------- |
+| `"iso"` | Monday | Holds the year's first Thursday | Can belong to week 52 or 53 of the previous year |
+| `"sunday"` | Sunday | Starts on the first Sunday of the calendar year | Days before that Sunday are week 0 |
+
+The same dates land in different weeks. `start` is the value with `output: "start"`:
+
+| Date | `iso` | `iso` start | `sunday` | `sunday` start |
+| ---- | ----- | ----------- | -------- | -------------- |
+| 2020-12-28 | `2020-W53` | 2020-12-28 | `2020-W52` | 2020-12-27 |
+| 2021-01-01 | `2020-W53` | 2020-12-28 | `2021-W00` | 2020-12-27 |
+| 2021-01-03 | `2020-W53` | 2020-12-28 | `2021-W01` | 2021-01-03 |
+| 2021-01-04 | `2021-W01` | 2021-01-04 | `2021-W01` | 2021-01-03 |
+
+Under `"sunday"`, a label and a start can group rows differently at New Year. The first two dates above share the start 2020-12-27, but their labels split the week between `2020-W52` and `2021-W00`. Group by the start for seven-day totals.
+
+To total revenue by week, extract the week first and aggregate second:
+
+```ts
+transform: [
+  { timeUnit: "yearweek", field: "date", as: "week_start", week: "sunday", output: "start" },
+  { aggregate: [{ op: "sum", field: "revenue", as: "total" }], groupby: ["week_start"] },
+],
+encoding: {
+  x: { field: "week_start", type: "temporal" },
+  y: { field: "total", type: "quantitative" },
+}
+```
+
+The object form of the channel shorthand draws the same bars:
+
+```ts
+encoding: {
+  x: { field: "date", type: "temporal", timeUnit: { unit: "yearweek", week: "sunday", output: "start" } },
+  y: { field: "revenue", type: "quantitative", aggregate: "sum" },
+}
+```
+
+Weekly ticks on a time axis always fall on Sundays. For ISO weeks, use the labels, or list the Mondays in `axis.values`.
+
+`week` doesn't affect how a date is read. `utc` still decides which calendar day a timestamp falls on, and the convention then applies to that day.
+
+Without `week`, weeks are ISO weeks, with one exception kept for existing charts: the `week` unit in local time can be one higher than the ISO number where the clocks change during the year, as in Sydney in winter 2021. Set `week: "iso"` for ISO numbers everywhere. Vega-Lite's `week` unit counts from the first Sunday, which is `week: "sunday"` here.
+
+## Population and sample spread
+
+Use `variancep` and `stdevp` when the rows are the whole population: every state, every month of the year. Use `sampleVariance` and `sampleStdev` when the rows are a sample of something larger. The population forms divide the squared deviations by the number of valid values n, and the sample forms divide by n − 1.
+
+| Op | Divides by | For 100 and 200 | One valid value |
+| -- | ---------- | --------------- | --------------- |
+| `variancep` | n | 2,500 | 0 |
+| `stdevp` | n | 50 | 0 |
+| `sampleVariance` | n − 1 | 5,000 | `null` |
+| `sampleStdev` | n − 1 | about 70.71 | `null` |
+
+The same names work in a transform, in `encoding.y.aggregate` and in a sort:
+
+```ts
+transform: [
+  { aggregate: [{ op: "sampleStdev", field: "score", as: "spread" }], groupby: ["team"] },
+];
+```
+
+```ts
+x: { field: "team", type: "nominal", sort: { field: "score", op: "sampleStdev", order: "descending" } }
+```
+
+The choice can change a ranking when group sizes differ, because dividing by n − 1 raises a small group more than a large one.
+
+A sample statistic needs two values, so a group with one is `null`. It draws no mark. A sort places it after every measured group in both directions, and several of them keep the order of the data. Later steps treat it as unknown: a `calculate` on it gives `null`, a window `sum` or `cumsum` is `null` until a measured value enters it, and `lt`, `lte`, `gt`, `gte` and `range` tests leave it out, inside `not` as well. A measured zero, from equal values, still draws and sorts as zero.
+
+### Rewrite variance and stdev
+
+`variance` and `stdev` are the population statistics and keep that meaning. In [Vega-Lite](https://vega.github.io/vega-lite/docs/aggregate.html#ops) the same two names mean the sample statistics, so check where a spec came from before choosing a replacement.
+
+| Spec written for | Replace | With |
+| ---------------- | ------- | ---- |
+| OpenChart | `variance` | `variancep` |
+| OpenChart | `stdev` | `stdevp` |
+| Vega-Lite | `variance` | `sampleVariance` |
+| Vega-Lite | `stdev` | `sampleStdev` |
+| Vega-Lite | `variancep`, `stdevp` | No change |
+
+The two OpenChart rows keep the chart's values, order and generated labels ("Variance of score", "Stdev of score"). The sample ops are labeled "Sample variance of score" and "Sample stdev of score".
 
 ---
 
@@ -4229,7 +4507,7 @@ Symbol overlay projected through the same geo projection as the features. Indepe
 | `shape`     | `GeoMapPointShape \| EncodingChannel`  | `'circle'`  | One shape for all points or a shape per category. See [Point shapes](../maps.md#point-shapes). |
 | `tooltip`   | `EncodingChannel \| EncodingChannel[]` | `undefined` | Tooltip field(s) for point hover.                                                 |
 | `key`       | `EncodingChannel`                      | `undefined` | Stable id for event callbacks and for matching points across updates, so points tween, enter and exit on `.update()`. |
-| `opacity`   | `number`                               | `0.65`      | Fill opacity for point symbols (0-1).                                             |
+| `opacity`   | `number`                               | `0.85`      | Fill opacity for point symbols (0-1).                                             |
 
 `feature` requires a string `field` and cannot be combined with `longitude` or `latitude`, which are both required when `feature` is omitted.
 
@@ -4323,7 +4601,7 @@ Reader gestures and the imperative camera API (`zoomTo`, `panTo`, `resetView`, `
 
 A quantitative choropleth shows its color key above the map by default. Set `legend: { position: 'bottom' }` to move it below, or `position: 'right'` for a column beside the map. `legend.orient` is accepted as another name for those three ([details](./chrome.md#legend)).
 
-A points-layer color legend renders below the map by default; `legend: { position: 'top-left' }` floats it inside the map area's top-left corner on its own backdrop (useful when vertical space is tight). Other `LegendPosition` values fall back to the default. `legend: { show: false }` hides legends.
+A points-layer color legend renders above the map by default. `'bottom'` moves it below, and `'right'` and `'bottom-right'` give it a column beside the map. A column that doesn't fit moves above the map with a `MAP_SIDE_LEGEND_FALLBACK` warning. `legend: { position: 'top-left' }` floats it inside the map area's top-left corner on its own backdrop (useful when vertical space is tight). `legend: { show: false }` hides legends.
 
 ### Map events and updates
 
@@ -6277,11 +6555,11 @@ const spec = {
 
 ## Dot plot
 
-Comparing values across categories with emphasis on individual data points rather than bar length. `mark: "circle"` draws a thin stem from zero to each dot, so keep the axis at zero. For dots alone on an axis that starts above zero, use `mark: "point"` with a nominal `y` (no trend line is drawn on a category axis by default).
+Comparing values across categories with emphasis on individual data points rather than bar length. Use `mark: "point"` with a nominal `y` for dots alone, including on an axis that starts above zero (no trend line is drawn on a category axis by default). For a thin stem from zero to each dot, use [`lollipop`](#lollipop). The older `circle` mark draws those stems too. [Point, lollipop or circle](reference/marks.md#point-lollipop-or-circle) compares the three and shows how to migrate saved charts.
 
 ```ts
 const spec = {
-  mark: "circle",
+  mark: "point",
   data: [
     { city: "New York", minutes: 40.6 },
     { city: "Chicago", minutes: 33.5 },
@@ -6296,7 +6574,7 @@ const spec = {
 };
 ```
 
-Add a `color` encoding to group dots by category. Use diverging data (positive and negative values) for lollipop-style charts.
+Add a `color` encoding to group dots by category.
 
 **Live examples**: [Simple dot plot](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#dot-plot) | [Colored dots](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#dot-plot) | [Diverging lollipop](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#lollipop) | [Dumbbell chart](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#dumbbell)
 
@@ -6304,7 +6582,7 @@ Add a `color` encoding to group dots by category. Use diverging data (positive a
 
 ## Lollipop
 
-Dots connected to a zero baseline by thin stems. It uses less ink than bars, which helps on a long list; the stems are lengths, so keep the axis at zero. Uses `mark: "lollipop"`, a semantic alias for the dot renderer.
+Dots connected to a zero baseline by thin stems. It uses less ink than bars, which helps on a long list; the stems are lengths, so keep the axis at zero. Uses `mark: "lollipop"`.
 
 ```ts
 const spec = {
@@ -6594,7 +6872,7 @@ One positional channel is the quantitative value axis (`x` for a horizontal swar
 - `x` or `y` (quantitative, required) -- the value axis
 - the other position (nominal/ordinal, optional) -- grouped lanes, one per category
 - `color` (optional) -- categorical grouping, or quantitative for a sequential gradient on dots
-- `size` (optional, quantitative) -- scales dot radius; pass `size.scale.range` to cap the radius so tall stacks stay inside the chart area
+- `size` (optional, quantitative) -- scales dot radius; pass `size.scale.range` to cap the radius so tall stacks stay inside the chart area. Add `sizeUnit: "area"` to write the range in px²
 
 The cross axis has no scale. The dodge layout computes pixel offsets around each lane center, so lane order and dot packing come from the data, not a positional encoding.
 

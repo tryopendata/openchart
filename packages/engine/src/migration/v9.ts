@@ -4,9 +4,8 @@ import { visualizationChecks } from '../compiler/authored/visualization';
 import { specFamily } from '../compiler/spec-family';
 import type { ValidationError } from '../compiler/types';
 import { validateSpec } from '../compiler/validate';
-import { validateSequence } from '../sequence/validate';
 import { copyDocument, isPlainRecord } from './document';
-import { sequenceError } from './sequence-errors';
+import { companionErrors } from './sequence-errors';
 import type { SpecRepair } from './v8';
 import { moveChartSource, removeUnknownFields, repairGraphStagger } from './v9-repairs';
 
@@ -28,7 +27,7 @@ export interface MigrationResult {
   repairs: SpecRepair[];
   /** Remaining structural and semantic problems in the copy. */
   errors: ValidationError[];
-  /** Authored positions to check visually. These do not affect validity. */
+  /** Places to review by hand. A notice on its own does not make the document invalid. */
   notices?: Array<{ path: string; message: string }>;
 }
 
@@ -58,11 +57,7 @@ function migrateSequence(companion: unknown, stripUnknown: boolean): MigrationRe
   const repairs = stripUnknown
     ? removeUnknownFields(companion, checkSequence(companion).unknownPaths)
     : [];
-  const checked = validateSequence(companion);
-  const errors = checked.ok
-    ? []
-    : checked.diagnostics.map((diagnostic) => sequenceError(diagnostic, companion));
-  return report(companion, repairs, errors);
+  return report(companion, repairs, companionErrors(companion));
 }
 
 /**

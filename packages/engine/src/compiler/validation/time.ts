@@ -15,8 +15,8 @@ export interface TimeValidationContext {
   inLayer?: boolean;
 }
 
-const SUPPORTED_MARKS = ['point', 'circle', 'bar'];
-const KEYED_MARKS = ['point', 'circle'];
+const SUPPORTED_MARKS = ['point', 'circle', 'lollipop', 'bar'];
+const KEYED_MARKS = ['point', 'circle', 'lollipop'];
 const TIME_PATH = '/encoding/time';
 
 type Record_ = Record<string, unknown>;
@@ -229,7 +229,7 @@ function checkUniqueRows(
 
 /**
  * Append errors for a chart spec that sets `encoding.time`: an unsupported mark (naming
- * point, circle and bar), missing `encoding.key` on point and circle, two rows with the same
+ * those that work), missing `encoding.key` on a mark other than bar, two rows with the same
  * identity and period (the derived `color|category` key for bars), `facet` or the `row` and
  * `column` facet channels, a layer leaf, `youDrawIt`, an authored `trendline`,
  * `playback.trails`/`labels` on a non-point mark, `playback.trails` with a non-quantitative

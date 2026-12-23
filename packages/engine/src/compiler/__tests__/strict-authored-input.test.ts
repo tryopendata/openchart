@@ -172,7 +172,8 @@ const invalid: [string, Record<string, unknown>, ValidationError[]][] = [
         code: 'INVALID_TYPE',
         path: '/encoding/size/value',
         message: 'Spec error: encoding.size.value must be a number',
-        suggestion: 'Use a radius in px, e.g. size: { value: 5 }.',
+        suggestion:
+          'Use a radius in px, e.g. size: { value: 5 }, or an area in px^2, e.g. size: { value: 79, sizeUnit: "area" }.',
       },
     ],
   ],

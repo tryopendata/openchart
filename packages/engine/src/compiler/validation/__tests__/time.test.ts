@@ -32,6 +32,8 @@ const dots = {
   },
 };
 
+const stems = { ...dots, mark: 'lollipop' };
+
 const barRows = [
   { age: '0-4', sex: 'Male', year: 1950, pop: 5 },
   { age: '0-4', sex: 'Female', year: 1950, pop: 4 },
@@ -61,9 +63,10 @@ function messages(spec: unknown): string {
 }
 
 describe('validateTimeEncoding through validateSpec', () => {
-  it('accepts a keyed point or circle chart and an unkeyed bar chart', () => {
+  it('accepts a keyed point, circle or lollipop chart and an unkeyed bar chart', () => {
     expect(errorsOf(scatter)).toEqual([]);
     expect(errorsOf(dots)).toEqual([]);
+    expect(errorsOf(stems)).toEqual([]);
     expect(errorsOf(bars)).toEqual([]);
   });
 
@@ -87,12 +90,14 @@ describe('validateTimeEncoding through validateSpec', () => {
     expect(timeError).toBeDefined();
     expect(timeError?.message).toMatch(/point/);
     expect(timeError?.message).toMatch(/circle/);
+    expect(timeError?.message).toMatch(/lollipop/);
     expect(timeError?.message).toMatch(/bar/);
   });
 
   it.each([
     ['point', scatter],
     ['circle', dots],
+    ['lollipop', stems],
   ])('requires encoding.key on a %s chart with time', (_mark, spec) => {
     const { key: _key, ...encoding } = spec.encoding;
     const errors = errorsOf({ ...spec, encoding });

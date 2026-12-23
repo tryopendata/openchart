@@ -24,7 +24,7 @@ Use `compileChart(input, options)` or `compileLayer(input, options)` to draw eve
 | `encoding`     | `Encoding`                   | `undefined` | Shared encoding inherited by children. Child channels override parent channels.               |
 | `transform`    | `Transform[]`                | `undefined` | Shared transforms. Parent transforms run before child transforms.                             |
 | `chrome`       | `Chrome`                     | `undefined` | Editorial text (title, subtitle, source, etc.) for the layered view.                          |
-| `annotations`  | `Annotation[]`               | `undefined` | Annotations on the layered view.                                                              |
+| `annotations`  | `Annotation[]`               | `undefined` | Annotations on the layered view. When omitted, the first layer's apply. A later layer's annotations aren't drawn, and the compiler warns about them. |
 | `labels` | `LabelSpec` | `undefined` | Figure label configuration; explicit composed `content` propagates to bar/range leaves without child labels. |
 | `display` | `'full' \| 'sparkline'` | first leaf, then `'full'` | Shared display defaults, including layered compact cells. |
 | `a11y` | `A11yConfig` | first leaf | Figure name, live table and visibility. |
@@ -50,7 +50,19 @@ OpenChart supports a subset of [Vega-Lite resolution](https://vega.github.io/veg
 
 A quantitative color key covers the visible observations across layers. Size uses a shared scale for marks with the same size mapping. For example, two point layers compare areas on the same scale, even with independent y axes. For each shared color or size setting, the first explicit value in layer order wins. Use the same units across layers.
 
-Use a single faceted mark or separate figures for small multiples. A layer with multiple leaves rejects `facet`, `row` and `column`.
+### Facets
+
+Put `facet`, `row` or `column` in the root `encoding` to draw every layer in each panel. Layers can have their own data as long as it carries the facet field. A panel appears for each value found in any layer, and a layer with no rows for a panel draws nothing there. Panels sort by value. With `sort: null` they follow the first layer's data, then values found only in later layers.
+
+`resolve.scale.x` and `resolve.scale.y` set sharing between panels, with the [defaults for each facet channel](encoding.md#faceting). Layers inside a panel always share both scales, so `resolve.scale.y: "independent"` warns when the layers measure different fields. An independent axis is left out of a panel with no values for it. The first layer supplies the axes and annotations.
+
+These fail validation, with the error at the setting to change:
+
+- A layer without the facet, or with a different field, channel, `sort` or `columns`.
+- A second y axis inside the panels, including `axis.orient` on one layer.
+- The `arc`, `waffle`, `calendar` and `parliament` marks, `mark.mirror`, `labels.placement`, `youDrawIt` and `display: "sparkline"`.
+
+Points always draw as SVG in panels.
 
 **Encoding inheritance:** Parent `encoding` channels are merged into child layers. A child channel overrides the parent on the same key, so you can share `x` across layers while varying `y` and `mark`.
 

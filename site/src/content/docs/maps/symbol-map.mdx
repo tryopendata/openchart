@@ -83,6 +83,38 @@ Set `points.shape: "spike"` to draw a narrow triangle whose height carries the v
 
 `points.time` plays the points layer through periods, resizing and recoloring each symbol from scales fixed for the whole run. `points.key` is required with it, so each symbol can be followed from one period to the next. The [time-lapse map](/docs/maps/time-lapse/#symbols-over-time) page has an example.
 
+## Moving from a chart encoding
+
+A chart keeps its channels in `encoding`. A points layer takes them directly, beside its own `data`. The map's `encoding` only describes regions.
+
+This layer nests its channels as a chart would, so the map rejects it:
+
+```json title="invalid-nested-points"
+{
+  "points": {
+    "encoding": {
+      "longitude": { "field": "lon", "type": "quantitative" },
+      "latitude": { "field": "lat", "type": "quantitative" },
+      "size": { "field": "amplitudeRatio", "type": "quantitative" }
+    }
+  }
+}
+```
+
+The error at `/points/encoding` lists the same channels, ready to paste into `points`:
+
+```json title="corrected-points"
+{
+  "points": {
+    "longitude": { "field": "lon", "type": "quantitative" },
+    "latitude": { "field": "lat", "type": "quantitative" },
+    "size": { "field": "amplitudeRatio", "type": "quantitative" }
+  }
+}
+```
+
+The `lines` layer of a [flow map](/docs/maps/flow-map/) works the same way, with `longitude2` and `latitude2` or `feature2` for the second end.
+
 ## Fields that matter
 
 | Field | What it does |

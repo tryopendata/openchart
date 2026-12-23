@@ -1,4 +1,5 @@
 import type { RaceFrame, RaceSpec } from '@opendata-ai/openchart-core';
+import { migrateRaceTiming } from '@opendata-ai/openchart-engine';
 import * as vanilla from '@opendata-ai/openchart-vanilla';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { createRef, StrictMode } from 'react';
@@ -80,6 +81,25 @@ it('replays from the start after a completed race remounts', () => {
   clock.pump(300);
   clock.pump(400);
   expect(current?.getState().t).toBe(1);
+});
+
+it('keeps the playhead and speed when a recreated race moves to a migrated spec', () => {
+  const ref = createRef<RaceHandle>();
+  const { rerender } = render(<Race spec={playbackSpec} ref={ref} />);
+  const previous = ref.current?.instance;
+  previous?.seek(1.25);
+  previous?.setSpeed(2);
+  const migrated = migrateRaceTiming(playbackSpec).spec as RaceSpec;
+  expect(migrated).toMatchObject({
+    race: { top: 1 },
+    playback: { duration: 400, holdEnd: 0, autoplay: false },
+  });
+
+  rerender(<Race spec={migrated} ref={ref} watermark={false} />);
+
+  expect(ref.current?.instance).not.toBe(previous);
+  expect(ref.current?.instance?.getState()).toMatchObject({ t: 1.25, playing: false, speed: 2 });
+  expect(screen.getByRole('slider', { name: 'Time' })).toHaveAttribute('aria-valuetext', '2021');
 });
 
 it('reuses the chart, controls and Play focus for an equal inline spec', () => {

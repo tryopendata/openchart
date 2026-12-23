@@ -68,7 +68,7 @@ const CHANNEL_INVENTORY: Record<MarkType, { required: string[]; optional: string
   errorbar: { required: ['x', 'y'], optional: [...COMMON, 'color', 'size', 'x2', 'y2'] },
   histogram: { required: ['x'], optional: [...COMMON, 'color', 'size', 'y'] },
   line: { required: ['x', 'y'], optional: [...COMMON, 'color', 'size', 'strokeDash'] },
-  lollipop: { required: ['x', 'y'], optional: [...COMMON, 'color', 'size'] },
+  lollipop: { required: ['x', 'y'], optional: [...COMMON, 'color', 'size', 'time'] },
   parliament: { required: ['color', 'y'], optional: [...COMMON, 'size', 'theta', 'x'] },
   point: { required: ['x', 'y'], optional: [...COMMON, 'color', 'size', 'time'] },
   range: { required: ['x', 'y'], optional: [...COMMON, 'color', 'size', 'x2', 'y2'] },
@@ -263,10 +263,8 @@ describe('rect encoding rules', () => {
 });
 
 describe('lollipop encoding rules', () => {
-  it('has the same rules as circle (semantic alias), except the circle-only time channel', () => {
-    const lollipopRules = MARK_ENCODING_RULES.lollipop;
-    const { time: _time, ...circleRules } = MARK_ENCODING_RULES.circle;
-    expect(lollipopRules).toEqual(circleRules);
+  it('has the same rules as circle, including the playback time channel', () => {
+    expect(MARK_ENCODING_RULES.lollipop).toEqual(MARK_ENCODING_RULES.circle);
   });
 
   it('requires x (quantitative) and y (nominal/ordinal)', () => {
