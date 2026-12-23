@@ -4,6 +4,7 @@ import type { ValidationError } from '../types';
 import { validateSpecDimensions } from './dimensions';
 import { validateTileMapTime } from './geo-time';
 import { checkSchemeUnused, didYouMean, MAP_PALETTE_NAMES } from './helpers';
+import { validateFamilyOrients } from './legend-orient';
 
 // ---------------------------------------------------------------------------
 // TileMap validation
@@ -15,6 +16,10 @@ export function validateTileMapSpec(
 ): void {
   validateSpecDimensions(spec, errors);
   validateTileMapTime(spec, errors);
+  validateFamilyOrients(spec, errors, {
+    placements: ['bottom'],
+    fixed: 'A tile map legend is always below the tiles.',
+  });
   // Validate data (can be record or array)
   if (!spec.data || typeof spec.data !== 'object') {
     errors.push({

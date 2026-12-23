@@ -21,7 +21,7 @@ import {
   isSpecObject,
   nonObjectSpecError,
 } from './validation/collect';
-import { assertStructure } from './validation/structural';
+import { assertStructure, type ExplainTargeted } from './validation/structural';
 
 export interface SpecKind<Authored, Normalized> {
   /** The spec's `type` discriminator, e.g. 'sankey'. */
@@ -30,6 +30,8 @@ export interface SpecKind<Authored, Normalized> {
   readonly check: AuthoredCheck;
   /** The type's validator, as called by validateSpec. */
   readonly validate: (spec: Record<string, unknown>, errors: ValidationError[]) => void;
+  /** Targeted diagnostics for names the type's grammar rejects. */
+  readonly repairs?: ExplainTargeted;
   /** The type's normalizer, as called by normalizeSpec. */
   readonly normalize: (spec: Authored, warnings: string[]) => Normalized;
 }
@@ -90,7 +92,7 @@ export function assertAuthoredKind<Authored, Normalized>(
   wrongTypeMessage: string,
 ): asserts spec is Record<string, unknown> {
   assertKindType(spec, kind.type, wrongTypeMessage);
-  assertStructure(spec, kind.check, (raw) => semanticErrors(raw, kind));
+  assertStructure(spec, kind.check, (raw) => semanticErrors(raw, kind), kind.repairs);
 }
 
 /**

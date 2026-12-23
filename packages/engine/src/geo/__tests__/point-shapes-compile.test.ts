@@ -5,9 +5,9 @@ import type {
   GeoMapSpec,
 } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { compileGeoMap } from '../../compile';
 import { validateSpec } from '../../compiler/validate';
 import { compileGeoMapPlayback } from '../../playback/map-playback';
-import { compileGeoMap } from '../compile-geo-map';
 import { resolveGeoOverlay } from '../overlay-layout';
 import { pointShapeBounds, pointShapePath } from '../point-shapes';
 import { buildGeoReaderIndex } from '../reader-index';

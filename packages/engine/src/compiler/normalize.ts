@@ -1,3 +1,4 @@
+import { legendPosition } from '../compile/legend-orient';
 import { SOURCE_MARK_TYPE, type SourceMarkSpec } from '../compile/source-mark';
 import { advise, chartWarnings, type WarningTarget } from '../compile/warnings';
 import type { NormalizedMarkDef } from './types';
@@ -557,7 +558,7 @@ export function normalizeSankeySpec(spec: SankeySpec, _warnings: string[]): Norm
     nodeLabelAlign: spec.nodeLabelAlign ?? 'auto',
     nodeSort: spec.nodeSort,
     chrome: normalizeChrome(spec.chrome),
-    legend: spec.legend,
+    legend: legendPosition(spec.legend),
     theme: spec.theme ?? {},
     locale: spec.locale,
     animation: spec.animation,
@@ -670,7 +671,7 @@ export function normalizeTileMapSpec(spec: TileMapSpec, warnings: string[]): Nor
     colors: spec.colors,
     chrome: normalizeChrome(spec.chrome),
     chromeLayout: spec.chromeLayout ?? 'notes',
-    legend: spec.legend,
+    legend: legendPosition(spec.legend),
     theme: spec.theme ?? {},
     locale: spec.locale,
     watermark: spec.watermark ?? true,
@@ -702,7 +703,7 @@ export function normalizeGeoMapSpec(spec: GeoMapSpec, _warnings: string[]): Norm
     encoding: spec.encoding,
     chrome: normalizeChrome(spec.chrome),
     chromeLayout: spec.chromeLayout ?? 'notes',
-    legend: spec.legend,
+    legend: legendPosition(spec.legend),
     theme: spec.theme ?? {},
     locale: spec.locale,
     watermark: spec.watermark ?? true,

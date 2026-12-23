@@ -1,6 +1,6 @@
 /** Read the errors a public map compile rejects an authored spec with. */
 import type { CompileOptions } from '@opendata-ai/openchart-core';
-import { compileGeoMap } from '../../compile-geo-map';
+import { compileGeoMap } from '../../../compile';
 
 /**
  * The lines of the "Invalid spec" error `compileGeoMap` throws for `spec`.

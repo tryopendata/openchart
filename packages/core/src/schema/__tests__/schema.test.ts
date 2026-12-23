@@ -192,6 +192,38 @@ describe('chart.schema.json', () => {
   });
 });
 
+describe('timeUnit in the published schemas', () => {
+  const onChannel = (timeUnit: unknown) => ({
+    mark: 'bar',
+    data: [{ date: '2021-01-01', v: 1 }],
+    encoding: {
+      x: { field: 'date', type: 'ordinal', timeUnit },
+      y: { field: 'v', type: 'quantitative', aggregate: 'sampleStdev' },
+    },
+  });
+  const onTransform = (week: unknown) => ({
+    ...onChannel(undefined),
+    transform: [{ timeUnit: 'yearweek', field: 'date', as: 'period', week }],
+  });
+
+  it('accepts a bare unit, the object form and both week conventions', () => {
+    const units = ['yearweek', { unit: 'yearweek' }, { unit: 'week', week: 'iso' }];
+    const full = { unit: 'yearweek', week: 'sunday', utc: true, output: 'start' };
+    for (const validate of [validateChart, validateViz]) {
+      for (const unit of [...units, full]) expect(validate(onChannel(unit))).toBe(true);
+      for (const week of ['iso', 'sunday']) expect(validate(onTransform(week))).toBe(true);
+    }
+  });
+
+  it('rejects an unknown convention, a missing unit and an unknown option', () => {
+    const forms = [{ unit: 'week', week: 'monday' }, { week: 'iso' }, { unit: 'week', from: 1 }];
+    for (const validate of [validateChart, validateViz]) {
+      for (const form of forms) expect(validate(onChannel(form))).toBe(false);
+      expect(validate(onTransform('monday'))).toBe(false);
+    }
+  });
+});
+
 describe('vizspec.schema.json', () => {
   it('marks race timing as deprecated with a boolean and names the playback option to use', () => {
     const viz = JSON.parse(readFileSync(join(schemaDir, 'vizspec.schema.json'), 'utf8'));
