@@ -51,6 +51,16 @@ describe('drag cancellation', () => {
     expect(drag.element.style.cursor).toBe('grab');
     expect(drag.setDragging).toHaveBeenLastCalledWith(false);
   });
+  it('announces no cancelled drag when a press starts one', () => {
+    const drag = setup();
+    document.dispatchEvent(new MouseEvent('mouseup', { clientX: 30, clientY: 20 }));
+    const cancelled = vi.fn();
+    drag.svg.addEventListener('oc-cancel-drag', cancelled);
+    drag.element.dispatchEvent(new MouseEvent('mousedown', { clientX: 10, clientY: 10 }));
+    document.dispatchEvent(new MouseEvent('mouseup', { clientX: 40, clientY: 40 }));
+    expect(cancelled).not.toHaveBeenCalled();
+    expect(drag.onEnd).toHaveBeenCalledTimes(2);
+  });
   it('coalesces previews into one animation frame and commits the final pointer coordinates', () => {
     let frame: FrameRequestCallback | undefined;
     vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
