@@ -95,6 +95,28 @@ describe('xOffset and yOffset suggestions', () => {
     }
   });
 
+  it.each<[string, Input]>([
+    ['wrapped rows', { data: { values: rows } }],
+    [
+      'a folded field',
+      {
+        data: [
+          { c: 'a', A: 4, B: 7 },
+          { c: 'b', A: 5, B: 3 },
+        ],
+        transform: [{ fold: ['A', 'B'], as: ['s', 'v'] }],
+      },
+    ],
+  ])('keep an untyped color whose names come from %s', (_, source) => {
+    const encoding = { x: { field: 'c' }, y: { field: 'v' }, xOffset: { field: 's' } };
+    const spec = { mark: 'bar', ...source, encoding: { ...encoding, color: { field: 's' } } };
+    const { suggestion, fixed } = paste(spec);
+    expect(suggestion).toBe(
+      'Remove xOffset and use "y": {"field":"v","stack":"group"}. Each color gets its own slot.',
+    );
+    expect(arrangement(fixed)).toEqual(GROUPED);
+  });
+
   it('name a type when the rows do not show one', () => {
     const spec = { mark: 'bar', encoding: { ...byYear, color: { field: 'yr' } } };
     const found = validateSpec(spec).errors.find(({ path }) => path === '/encoding/xOffset');
@@ -143,6 +165,15 @@ describe('xOffset and yOffset suggestions', () => {
     const encoding = { x, y, color, xOffset: { field: 's' }, text: { field: 'v' } };
     expect(paste({ data: rows, encoding, layer }).suggestion).toBe(
       'Remove xOffset. Only bars sit side by side, with mark: "bar" and stack: "group" on the quantitative channel.',
+    );
+  });
+
+  it('explain the bar before the other marks when neither can group', () => {
+    const encoding = { x, y, color, xOffset: { value: 4 }, text: { field: 'v' } };
+    expect(
+      paste({ data: rows, encoding, layer: [{ mark: 'text' }, { mark: 'bar' }] }).suggestion,
+    ).toBe(
+      'Remove xOffset. Bars are centered in their category, and stack: "group" spaces series evenly.',
     );
   });
 

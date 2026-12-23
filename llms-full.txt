@@ -6300,7 +6300,7 @@ const spec = {
 };
 ```
 
-Every series gets a slot in every category, so a missing value leaves its slot empty. Slots follow the order the series first appear in the data; add a `sort` transform to change it. `stack: null` and `stack: false` draw the same chart.
+Every series gets a slot in every category, so a missing value leaves its slot empty. Slots follow the order the series first appear in the data; reorder the rows to change it. `stack: null` and `stack: false` draw the same chart.
 
 ### Overlaid bars
 
@@ -6331,7 +6331,7 @@ Overlays need a nominal or ordinal `color`. They cannot be combined with `mark.m
 
 ### From a Vega-Lite grouped bar
 
-Vega-Lite places grouped bars with `xOffset` or `yOffset`. OpenChart has neither channel and reports an error with the translation. Remove the offset, put its field on `color`, and set `stack: 'group'` on the value channel:
+Vega-Lite places grouped bars with `xOffset` or `yOffset`. OpenChart has neither channel and reports an error with the translation. Remove the offset, put its field on `color`, and set `stack: 'group'` on the value channel. In a layered chart, set it in the bar layer's own `encoding`, because other marks reject it. An offset's `sort` or `scale.domain` has no equivalent, so put the rows in that order:
 
 ```jsonc
 // Vega-Lite

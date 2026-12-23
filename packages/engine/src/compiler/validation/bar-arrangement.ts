@@ -127,7 +127,7 @@ export function explainSharedArrangement(
     for (const leaf of leaves) {
       const channel = leaf.scope.encoding?.[axis];
       const owner = leaf.scope.channels.get(axis);
-      if (markOf(leaf) !== 'bar' || !isSpecObject(channel) || owner === leaf.path) continue;
+      if (markOf(leaf) !== 'bar' || !isSpecObject(channel)) continue;
       if (!isArrangement(channel.stack)) continue;
       const path = owner + jsonPointer('encoding', axis, 'stack');
       const move = ` In ${leaf.path}/encoding use "${axis}": ${JSON.stringify(channel)}.`;
