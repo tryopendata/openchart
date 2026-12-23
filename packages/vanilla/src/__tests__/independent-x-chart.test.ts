@@ -88,14 +88,26 @@ describe('drawing the top x axis', () => {
     const page = document.createElement('div');
     // happy-dom stops parsing an SVG at its style element.
     page.innerHTML = chart.export('svg').replace(/<style[\s\S]*?<\/style>/g, '');
-    expect([labels(page, 'x').length, labels(page, 'x2').length]).toEqual([4, 5]);
+    expect([labels(page, 'x'), labels(page, 'x2')]).toEqual([
+      ['4', '5', '6', '7'],
+      ['200', '250', '300', '350', '400'],
+    ]);
   });
 
   it('lists both measures in the screen reader table', () => {
     const { container } = mount();
-    const cells = [...container.querySelectorAll('table th')].map(({ textContent }) => textContent);
-    expect(cells).toEqual(expect.arrayContaining(['Speed', 'score', 'Price']));
-    expect(container.querySelectorAll('table tbody tr')).toHaveLength(6);
+    const table = [...container.querySelectorAll('table tr')].map((row) =>
+      [...row.children].map(({ textContent }) => textContent),
+    );
+    expect(table).toEqual([
+      ['Speed', 'score', 'Price'],
+      ['4', '1', ''],
+      ['5', '2', ''],
+      ['7', '3', ''],
+      ['', '1', '200'],
+      ['', '2', '400'],
+      ['', '3', '300'],
+    ]);
   });
 });
 
@@ -186,15 +198,16 @@ describe('inspecting two x scales', () => {
       const dots = [...svg.querySelectorAll<SVGElement>('[data-snap-dots] circle')];
       return [
         tooltip(container),
-        dots.filter((dot) => dot.style.display !== 'none').length,
-      ] as const;
+        dots
+          .filter((dot) => dot.style.display !== 'none')
+          .map((dot) => ['cx', 'cy'].map((name) => Number(dot.getAttribute(name)))),
+      ];
     };
-    const right = at(1, 0);
-    expect(right).toEqual([expect.stringContaining('Speed'), 1]);
-    expect(right[0]).not.toContain('Price');
-    const middle = at(0.5, 0);
-    expect(middle).toEqual([expect.stringContaining('Price'), 1]);
-    expect(middle[0]).not.toContain('Speed');
+    // Both points have the highest score, so their dots sit on the top edge of the plot.
+    const dot = (x: number) => [[expect.closeTo(area.x + area.width * x, 0), top]];
+    const top = expect.closeTo(area.y, 0);
+    expect(at(1, 0)).toEqual(['Speed7score3', dot(1)]);
+    expect(at(0.5, 0)).toEqual(['Price300score3', dot(0.5)]);
   });
 
   it('steps along one layer by keyboard and moves to the other with ArrowDown', () => {
@@ -205,16 +218,12 @@ describe('inspecting two x scales', () => {
     };
     container.dispatchEvent(new FocusEvent('focus'));
     const speeds = [tooltip(container), press('ArrowRight'), press('ArrowRight')];
-    for (const text of speeds) {
-      expect(text).toContain('Speed');
-      expect(text).not.toContain('Price');
-    }
-    expect(new Set(speeds).size).toBe(3);
-    const other = press('ArrowDown');
-    expect(other).toContain('Price');
-    expect(other).not.toContain('Speed');
-    expect(press('ArrowLeft')).toContain('Price');
-    expect(press('ArrowUp')).toContain('Speed');
+    expect(speeds).toEqual(['Speed4score1', 'Speed5score2', 'Speed7score3']);
+    expect([press('ArrowDown'), press('ArrowLeft'), press('ArrowUp')]).toEqual([
+      'Price400score2',
+      'Price300score3',
+      'Speed5score2',
+    ]);
   });
 });
 
@@ -264,9 +273,23 @@ describe('inspecting lines on two x scales', () => {
     const { container, chart } = mount(
       spec('line', [], { data, layer: [day('day'), day('late')] }),
     );
-    const rowsShown = overlayMove(container, chart.layout, 0, 1)!;
-    expect(rowsShown).toHaveLength(2);
-    expect(rowsShown[1]).toBe('score0');
+    expect(overlayMove(container, chart.layout, 0, 1)).toEqual(['2020', 'score0']);
+  });
+
+  it('shows an x field the author listed, even when the title is the same date', () => {
+    const data = [0, 1].map((i) => ({
+      day: `${2020 + i}-01-01`,
+      late: `${2029 + i}-01-01`,
+      score: i,
+    }));
+    const day = (field: string) => ({ field, type: 'temporal', title: `On ${field}` });
+    const layer = ['day', 'late'].map((field) => ({
+      mark: 'line',
+      encoding: { x: day(field), tooltip: [day(field), q('score')] },
+    }));
+    const { container, chart } = mount(spec('line', [], { data, layer }));
+    const [title, ...rest] = overlayMove(container, chart.layout, 0, 1)!;
+    expect(rest).toEqual([`On day${title}`, 'score0']);
   });
 
   it('ignores a layer whose points are all far from the pointer', () => {
@@ -320,9 +343,39 @@ describe('editing a chart with two x scales', () => {
       return added && Object.keys(added).sort();
     };
     expect(place({ type: 'refline' })).toEqual(['type', 'y']);
-    expect(place({ type: 'range', axis: 'x' })).toEqual(['type', 'y1', 'y2']);
+    expect(place({ type: 'range' })).toEqual(['type', 'y1', 'y2']);
+    expect(place({ type: 'range', axis: 'y' })).toEqual(['type', 'y1', 'y2']);
+    expect(place({ type: 'range', axis: 'x' })).toBeUndefined();
     expect(place({ type: 'text' })).toBeUndefined();
     expect(place({ type: 'refline', axis: 'x' })).toBeUndefined();
+  });
+
+  it('keeps an x range tool armed, by pointer and keyboard, once an update splits the x axes', () => {
+    const onEdit = vi.fn();
+    const onPlacementToolChange = vi.fn();
+    const shared = spec('point', [], { resolve: undefined, layer: [spec().layer[0]] });
+    const { container, chart } = mount(shared, {
+      interaction: 'edit',
+      onEdit,
+      onPlacementToolChange,
+    });
+    const tool = { type: 'range', axis: 'x' } as const;
+    chart.setPlacementTool(tool);
+    chart.update(spec());
+    const { area } = chart.layout;
+    const surface = () => container.querySelector('.oc-placement-surface')!;
+    const [x, y] = [area.x + area.width / 4, area.y + area.height / 4];
+    surface().dispatchEvent(createMouseEvent('mousedown', x, y));
+    document.dispatchEvent(createMouseEvent('mousemove', x + 80, y + 30));
+    expect(container.querySelector('.oc-placement-preview')).toBeNull();
+    document.dispatchEvent(createMouseEvent('mouseup', x + 80, y + 30));
+    for (const key of ['Enter', 'ArrowRight', 'ArrowDown', 'Enter'])
+      surface().dispatchEvent(
+        new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
+      );
+    expect(container.querySelector('.oc-placement-preview, textarea')).toBeNull();
+    expect([onEdit.mock.calls, onPlacementToolChange.mock.calls]).toEqual([[], []]);
+    expect(chart.getPlacementTool()).toEqual(tool);
   });
 
   it('leaves a dragged line label where it was dropped', () => {

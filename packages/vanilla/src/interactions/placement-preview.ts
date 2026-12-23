@@ -59,13 +59,17 @@ export function drawPlacementCursor(svg: SVGSVGElement, x: number, y: number): S
   return group;
 }
 
-/** Resolve the requested or dragged axis, falling back to an available inversion. */
+/**
+ * Resolve the requested or dragged axis, falling back to an available inversion. With independent
+ * x, a requested x names no single scale, so it is refused rather than placed on y.
+ */
 export function placementRangeAxis(
   layout: ChartLayout,
   tool: AnnotationPlacementTool,
   start: PlacementPoint,
   to: PlacementPoint,
 ): 'x' | 'y' | undefined {
+  if (tool.axis === 'x' && layout.independentX) return undefined;
   const axis = tool.axis ?? (Math.abs(to.x - start.x) >= Math.abs(to.y - start.y) ? 'x' : 'y');
   const xInvert = annotationXInvert(layout);
   if (axis === 'x') return xInvert ? 'x' : layout.yInvert ? 'y' : undefined;

@@ -76,6 +76,8 @@ export interface CrosshairController {
 /** The series one slice can cover, and the x positions it stops at. */
 interface SliceLayer {
   groups: SeriesGroup[];
+  /** The same groups, for the lookup each pointer move makes per series. */
+  members: ReadonlySet<SeriesGroup>;
   snapXs: number[];
 }
 
@@ -171,20 +173,22 @@ function collectSnapXs(groups: SeriesGroup[]): number[] {
   return Array.from(seen).sort((a, b) => a - b);
 }
 
+function sliceLayer(groups: SeriesGroup[]): SliceLayer {
+  return { groups, members: new Set(groups), snapXs: collectSnapXs(groups) };
+}
+
 /**
  * One layer holds every series, unless x is independent. Then the same pixel is a different value
  * on each x axis, so a slice covers the series of a single chart layer.
  */
 function sliceLayers(layout: ChartLayout, groups: SeriesGroup[]): SliceLayer[] {
-  if (!layout.independentX) return [{ groups, snapXs: collectSnapXs(groups) }];
+  if (!layout.independentX) return [sliceLayer(groups)];
   const byLeaf = new Map<string, SeriesGroup[]>();
   for (const group of groups) {
     const leaf = group.key.match(/^layer:\d+:/)?.[0] ?? '';
     byLeaf.set(leaf, [...(byLeaf.get(leaf) ?? []), group]);
   }
-  return [...byLeaf]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([, own]) => ({ groups: own, snapXs: collectSnapXs(own) }));
+  return [...byLeaf].sort(([a], [b]) => a.localeCompare(b)).map(([, own]) => sliceLayer(own));
 }
 
 function findNearestX(sortedXs: number[], x: number): number | null {
@@ -213,11 +217,10 @@ function buildSliceTooltip(
 
   const title = hits[0].point.tooltip?.title;
   const fields: TooltipField[] = [];
-  // With two x axes the pointer's position no longer says which value this is. A title taken from x
-  // removes the automatic field, but not one the author listed.
+  // With two x axes the pointer's position no longer says which value this is. The field is absent
+  // when the title already shows x, unless the author listed it.
   const x = independentX && hits[0].point.tooltip?.fields.find((f) => f.role === 'x');
-  if (x && (x.source?.tooltipIndex === undefined || x.value !== title))
-    fields.push({ ...x, color: undefined });
+  if (x) fields.push({ ...x, color: undefined });
 
   const isMulti = hits.length > 1;
   const seriesCounts = new Map<string, number>();
@@ -330,7 +333,7 @@ export function wireVoronoiTooltipEvents(
     let anchorCount = 0;
     for (let i = 0; i < groups.length; i++) {
       const group = groups[i];
-      const point = active.groups.includes(group) ? group.pointsByX.get(snappedX) : undefined;
+      const point = active.members.has(group) ? group.pointsByX.get(snappedX) : undefined;
       const dot = dots[i];
       if (point) {
         hits.push({ group, point });
