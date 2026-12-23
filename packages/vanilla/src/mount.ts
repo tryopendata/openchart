@@ -49,6 +49,7 @@ type AppearanceCandidate = Appearance<ChartInput | LayerInput> & {
 import { createEditSession } from './chart-editing';
 import { createChartExporter } from './chart-export';
 import { createChartSizer } from './chart-sizing';
+import { createDeferredRenders } from './deferred-renders';
 import { createEntranceLifecycle } from './entrance-lifecycle';
 import {
   type CrosshairController,
@@ -220,15 +221,9 @@ export function createChart<TData extends DataRow = DataRow>(
   let warnedCanvasEditMode = false;
   let srTableWrapper: HTMLElement | null = null;
   let destroyed = false;
-  let isDragging = false;
-  let pendingRender = false;
-  let pendingThemeRender = false;
-  // A restyle or publisher sample that the next compile applies and commits. It waits here
-  // while a drag defers the render, and a sequence-bound chart takes it on its next reflow.
-  let pendingAppearance: AppearanceCandidate | undefined;
-  let pendingHighlight: ChartInput | undefined;
+  // Renders a drag holds back, and the restyle or highlight the next compile applies and commits.
+  const deferred = createDeferredRenders<AppearanceCandidate>();
   let activeSlice: CrosshairController | null = null;
-  let gestureWidth = 0;
 
   // Animation state
   // The entrance is owed until a render has marks to show (entrance.claim): a
@@ -333,8 +328,9 @@ export function createChart<TData extends DataRow = DataRow>(
   );
   let input = capture(accepted);
   let reportedSample: HostSample | undefined;
-  /** The explicit options the next action applies: a queued restyle wins over the committed one. */
-  const effectiveStyle = () => (pendingAppearance ?? accepted).options;
+  /** The appearance the next action applies: a queued restyle wins over the committed one. */
+  const nextLook = () => deferred.look ?? accepted;
+  const effectiveStyle = () => nextLook().options;
   const sample = (
     style: AppearanceOptions = effectiveStyle(),
     source = currentSpec,
@@ -465,17 +461,14 @@ export function createChart<TData extends DataRow = DataRow>(
   ): void {
     const retainedSVG = retainScene ? svgElement : null;
     const focusedMark = svgElement?.querySelector('.oc-mark-focused')?.getAttribute('data-mark-id');
-    if (isDragging) {
-      pendingRender = true;
-      return;
-    }
+    if (deferred.holdRender()) return;
 
     if (!prepared && sequenceMode) {
       doUpdate(currentSpec, undefined, false, true);
       return;
     }
     const moving = sequenceMode === 'moving';
-    const look = prepared ? undefined : (pendingAppearance ?? accepted);
+    const look = prepared ? undefined : nextLook();
     const nextLayout = prepared ?? compile(currentSpec, look);
 
     // Cancel any in-progress data-update transition
@@ -495,7 +488,7 @@ export function createChart<TData extends DataRow = DataRow>(
     currentLayout = nextLayout;
     if (look) {
       accepted = look;
-      pendingAppearance = undefined;
+      deferred.clearLook();
     }
     // Recorded for the ResizeObserver's self-induced-resize guard.
     sizer.rendered(currentLayout);
@@ -705,16 +698,13 @@ export function createChart<TData extends DataRow = DataRow>(
     // Shared setDragging callback for all drag handlers
     const setDragging = (dragging: boolean) => {
       if (dragging) {
-        gestureWidth = sizer.dimensions(currentSpec).width;
+        const { width } = sizer.dimensions(currentSpec);
         playback.pause();
+        deferred.startDrag(width);
+        return;
       }
-      isDragging = dragging;
-      if (!dragging && pendingRender && !destroyed) {
-        pendingRender = false;
-        const themeRender = pendingThemeRender;
-        pendingThemeRender = false;
-        render(themeRender, undefined, themeRender);
-      }
+      const held = deferred.endDrag();
+      if (held) render(held.restyle, undefined, held.restyle);
     };
 
     const dragAnnotations = authoredAnnotations.annotations;
@@ -904,9 +894,8 @@ export function createChart<TData extends DataRow = DataRow>(
   // ---------------------------------------------------------------------------
 
   function cancelDrag() {
-    if (!isDragging) return;
-    pendingRender = false;
-    pendingThemeRender = false;
+    if (!deferred.dragging) return;
+    deferred.dropRenders();
     svgElement?.dispatchEvent(new Event('oc-cancel-drag'));
   }
 
@@ -989,24 +978,19 @@ export function createChart<TData extends DataRow = DataRow>(
     edits.flush();
     if (destroyed) return null;
     // A controlled host may commit the flushed nudge synchronously.
-    if (layoutOnly) newSpec = pendingHighlight ?? currentSpec;
+    if (layoutOnly) newSpec = deferred.highlight ?? currentSpec;
     if (!newSpec || typeof newSpec !== 'object') assertChartInput(newSpec);
-    if (isDragging && layoutOnly && sizer.dimensions(currentSpec).width === gestureWidth) {
-      pendingRender = true;
+    if (deferred.dragging && layoutOnly && deferred.holdReflow(sizer.dimensions(currentSpec).width))
       return null;
-    }
     const look = layoutOnly
-      ? (pendingAppearance ?? accepted)
+      ? nextLook()
       : sample(
           appearanceOptions(updateOpts?.appearance, effectiveStyle()),
           newSpec,
           updateOpts?.sequence,
         );
     // A refused edit leaves any work queued by the active drag intact.
-    if (layoutOnly) {
-      pendingAppearance = undefined;
-      pendingHighlight = undefined;
-    }
+    if (layoutOnly) deferred.clearLook();
     const binding = updateOpts?.sequence;
     const bound = binding !== null && (!!sequenceMode || binding !== undefined);
     const draft = layoutOnly ? undefined : capture(look);
@@ -1029,8 +1013,7 @@ export function createChart<TData extends DataRow = DataRow>(
       detachEditedRows();
       return false;
     }
-    pendingAppearance = undefined;
-    pendingHighlight = undefined;
+    deferred.clearLook();
     cancelDrag();
 
     const prevSpec = currentSpec;
@@ -1170,8 +1153,8 @@ export function createChart<TData extends DataRow = DataRow>(
 
   /** Queue a newer publisher sample for the next compile. Returns false when nothing changed. */
   function queueHostSample(next: AppearanceCandidate): boolean {
-    if (sameAppearance(next, pendingAppearance ?? accepted)) return false;
-    pendingAppearance = next;
+    if (sameAppearance(next, nextLook())) return false;
+    deferred.queueLook(next);
     return true;
   }
 
@@ -1190,15 +1173,15 @@ export function createChart<TData extends DataRow = DataRow>(
       return;
     }
     playback.invalidate();
-    if (isDragging) pendingThemeRender = true;
+    deferred.markRestyle();
     try {
       render(true, undefined, true);
     } catch (error) {
       // The previous view stays; drop the restyle so a later render cannot commit it.
-      pendingAppearance = undefined;
+      deferred.clearLook();
       throw error;
     }
-    if (!isDragging) restoreHover();
+    if (!deferred.dragging) restoreHover();
   }
 
   /** Apply a publisher sample from an explicit refresh or the host subscription. */
@@ -1248,7 +1231,7 @@ export function createChart<TData extends DataRow = DataRow>(
 
   function setHighlight(values: readonly string[] | null): void {
     if (destroyed) return;
-    const spec = pendingHighlight ?? currentSpec;
+    const spec = deferred.highlight ?? currentSpec;
     const next = withHighlight(spec, values);
     if (next === spec || isLayerSpec(next)) return;
     // This action edits only highlight. Keep the settled colors, including any
@@ -1258,12 +1241,12 @@ export function createChart<TData extends DataRow = DataRow>(
       source: next,
       spec: withHighlight(look.spec, values),
     });
-    if (pendingAppearance) pendingAppearance = highlighted(pendingAppearance);
     if (sequenceMode) {
-      pendingAppearance ??= highlighted(accepted);
-      pendingHighlight = next;
+      deferred.queueLook(highlighted(nextLook()));
+      deferred.queueHighlight(next);
       doUpdate(next, undefined, false, true);
     } else {
+      deferred.editLook(highlighted);
       currentSpec = next;
       accepted = highlighted(accepted);
       render();
@@ -1290,6 +1273,7 @@ export function createChart<TData extends DataRow = DataRow>(
     edits.flush();
     if (destroyed) return;
     destroyed = true;
+    deferred.destroy();
     sequence.destroy();
     sequenceMode = undefined;
     readerEvent('destroy');
@@ -1387,7 +1371,7 @@ export function createChart<TData extends DataRow = DataRow>(
     },
     setTheme(next: Pick<MountOptions, 'theme' | 'darkMode'>): void {
       if (destroyed) return;
-      pendingAppearance = sample(appearanceOptions(next, effectiveStyle()));
+      deferred.queueLook(sample(appearanceOptions(next, effectiveStyle())));
       restyle();
       hostSubscription?.rebind();
     },
