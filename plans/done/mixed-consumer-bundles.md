@@ -2,7 +2,7 @@
 
 Skill: deliver. Profile: deliver. On resume, re-read shared/lane-dag.md before anything else.
 plan_graph: /Users/riley/.claude/plugins/cache/claude-essentials/ce/6.3.2/shared/scripts/plan_graph.py
-Started: 2026-12-23. Timebox: none. Landing branch: deliver/mixed-bundles.
+Status: done, merged to main 2026-12-23 and released in 10.0.0-rc.4. Started: 2026-12-23. Timebox: none. Landing branch: deliver/mixed-bundles.
 Gate: `bun run lint && bun run build && bun run typecheck && bun run test && bun run test:static && bun run test:scripts && bun run check:generated && bun run check:boundaries && bun run check:library-bundle && bun run check:tree-shaking && bun run check:mixed-consumer` plus the Playwright invariant and a11y projects and the site gate. Filtered tests: `node --test scripts/__tests__/mixed-consumer.test.mjs`. Typecheck: `bun run typecheck`.
 Runner: `bun run remote "<command>"` for full suites and browser runs; checks that need git stay local.
 Worktree setup: `bun install --frozen-lockfile && bun run build`.

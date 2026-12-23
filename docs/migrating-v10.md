@@ -60,10 +60,10 @@ Keep the disposer returned by registration and call it in `finally` or when the 
 Keep your v9 lockfile and original saved documents so you can roll back. For a React app that imports the migration helper from the engine, run
 
 ```sh
-npm install --save-exact @opendata-ai/openchart-react@10.0.0-rc.3 @opendata-ai/openchart-engine@10.0.0-rc.3
+npm install --save-exact @opendata-ai/openchart-react@10.0.0-rc.4 @opendata-ai/openchart-engine@10.0.0-rc.4
 ```
 
-Use the same version for `@opendata-ai/openchart-core`, `@opendata-ai/openchart-vanilla`, `@opendata-ai/openchart-vue` and `@opendata-ai/openchart-svelte` if you import them. The `next` tag moves with each prerelease. An unversioned install still selects v9. For editors, use the [matching v10 JSON schema](https://unpkg.com/@opendata-ai/openchart-core@10.0.0-rc.3/schema/vizspec.schema.json).
+Use the same version for `@opendata-ai/openchart-core`, `@opendata-ai/openchart-vanilla`, `@opendata-ai/openchart-vue` and `@opendata-ai/openchart-svelte` if you import them. The `next` tag moves with each prerelease. An unversioned install still selects v9. For editors, use the [matching v10 JSON schema](https://unpkg.com/@opendata-ai/openchart-core@10.0.0-rc.4/schema/vizspec.schema.json).
 
 ## Check saved charts before upgrading
 
@@ -121,7 +121,7 @@ The published schema checks structure. A valid structure can still fail `validat
 
 Set a race's timing in the top-level `playback` block, the same block that times charts and maps with a `time` channel. That covers `duration`, `step`, `gaps`, `holdEnd`, `loop`, `autoplay`, `controls` and `period`. Keep `top`, `swap`, `rescale` and `summary` in `race`. The timing options in `race` are deprecated. They still work in v10, and an unchanged saved race plays as it did.
 
-`migrateRaceTiming` moves them on a copy. It was added after rc.3, so it needs a later version of `@opendata-ai/openchart-engine`.
+`migrateRaceTiming` moves them on a copy. It needs `@opendata-ai/openchart-engine` 10.0.0-rc.4 or later.
 
 ```ts
 import { migrateRaceTiming } from '@opendata-ai/openchart-engine';

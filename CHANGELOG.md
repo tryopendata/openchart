@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [10.0.0-rc.4] - 2026-12-23
+
 ### Added
 
 - Aggregates `variancep`, `stdevp`, `sampleVariance` and `sampleStdev` name their divisor. The sample forms are null below two values. `variance` and `stdev` keep their population values ([#225](https://github.com/tryopendata/openchart/issues/225)).
@@ -27,6 +29,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Annotations on a later layer warn that they are not drawn.
 - Map errors for `points.encoding`, `lines.encoding` and overlay coordinates in `encoding` list the channels to paste onto the layer ([#231](https://github.com/tryopendata/openchart/issues/231)).
 - Negative constant point sizes fail validation. They drew nothing before.
+- Pages that load charts, tables and maps on demand share less JavaScript between them. In one application, a table's first load fell 25% (gzip), a map's 12% and a chart's 5%. Those loads can request more files, and chunk file names change.
 
 ### Deprecated
 
@@ -46,6 +49,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Updating a faceted chart moves each panel's marks and labels from their own last position. Panels that shared mark keys could settle on another panel's values.
 - Category bars with `stack: 'normalize'` on the category channel show a Total tooltip row, because they stack from zero.
 - `stack` on the binned axis of a bar chart no longer stretches that axis.
+
+See the [v10 migration guide](https://github.com/tryopendata/openchart/blob/core-v10.0.0-rc.4/docs/migrating-v10.md) before upgrading saved figures.
 
 ## [10.0.0-rc.3] - 2026-12-21
 
