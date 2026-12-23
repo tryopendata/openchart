@@ -185,9 +185,7 @@ describe('race spec normalization', () => {
     const period = { format: '%Y', position: 'bottom-left' } as const;
     const result = normalizeRaceSpec({ ...spec, race: undefined, playback: { period } }, warnings);
     expect(result.race.period).toEqual({ format: '%Y' });
-    expect(warnings).toEqual([
-      'playback.period.position has no effect on a race. Remove it.',
-    ]);
+    expect(warnings).toEqual(['playback.period.position has no effect on a race. Remove it.']);
   });
 
   it.each([undefined, true, 'visible'] satisfies Array<

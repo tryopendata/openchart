@@ -141,7 +141,11 @@ function migrateRace(spec: unknown, changes: Changes): unknown {
   if (!isPlainRecord(spec) || specFamily(spec) !== 'race') return spec;
   const { race } = spec;
   if (!isPlainRecord(race)) {
-    if (race && typeof race === 'object' && TIMING_FIELDS.some((field) => isSet(race as Block, field)))
+    if (
+      race &&
+      typeof race === 'object' &&
+      TIMING_FIELDS.some((field) => isSet(race as Block, field))
+    )
       changes.notices.push({
         path: '/race',
         message:
