@@ -2,7 +2,7 @@ import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { topology as buildTopology } from 'topojson-server';
 import type { Topology } from 'topojson-specification';
 import { describe, expect, it } from 'vitest';
-import { compileGeoMap } from '../compile-geo-map';
+import { compileGeoMap } from '../../compile';
 import { resolveMapTopology } from '../feature-source';
 import { boxPolygon } from './fixtures/region-topologies';
 

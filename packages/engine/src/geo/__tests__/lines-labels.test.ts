@@ -5,8 +5,8 @@
 import type { GeoMapSpec } from '@opendata-ai/openchart-core';
 import { estimateTextWidth } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
+import { compileGeoMap } from '../../compile';
 import { compileGeoMapPlayback } from '../../playback/map-playback';
-import { compileGeoMap } from '../compile-geo-map';
 import { resolveGeoOverlay } from '../overlay-layout';
 import { mapCompileErrors } from './fixtures/rejection';
 import {
