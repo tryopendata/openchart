@@ -24,20 +24,26 @@ export function staticClosure(chunks, roots) {
 }
 
 /**
+ * The chunk that holds one of the app's own modules.
+ *
+ * @throws {Error} When the module is missing from the build.
+ */
+export function chunkOf(chunks, module) {
+  const found = [...chunks.values()].find(({ moduleIds }) => moduleIds.some((id) => id.endsWith(`/src/${module}.js`)));
+  if (!found) throw new Error(`No chunk contains src/${module}.js`);
+  return found.fileName;
+}
+
+/**
  * The files each family loads before it draws, in a build of `pages` as named by `APPS`.
  *
  * @throws {Error} When a page or a family's adapter is missing from the build.
  */
 export function familyClosures(chunks, pages, families) {
-  const chunkOf = (module) => {
-    const found = [...chunks.values()].find(({ moduleIds }) => moduleIds.some((id) => id.endsWith(`/src/${module}.js`)));
-    if (!found) throw new Error(`No chunk contains src/${module}.js`);
-    return found.fileName;
-  };
   const closures = {};
   for (const family of families) {
     const page = pages.find((name) => name.startsWith(`${family}-`)) ?? pages[0];
-    closures[family] = staticClosure(chunks, [chunkOf(page), chunkOf(family)]);
+    closures[family] = staticClosure(chunks, [chunkOf(chunks, page), chunkOf(chunks, family)]);
   }
   return closures;
 }

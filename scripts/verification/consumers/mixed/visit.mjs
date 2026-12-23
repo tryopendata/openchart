@@ -4,13 +4,11 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { drawingProblems, serveApp, settle, transferProblems } from './browser.mjs';
 import { BAD_DOCUMENT, DOCUMENTS, OLD_DOCUMENT } from './documents.mjs';
-import { staticClosure } from './graph.mjs';
+import { chunkOf, staticClosure } from './graph.mjs';
 import { familiesOf } from './inspect.mjs';
 
-/** Exports that load their encoder on first use, with the module that proves it. */
-const EXPORTS = { table: ['svg', 'table-export'], chart: ['gif', 'export-gif'] };
-
-const chunkNamed = (chunks, part) => [...chunks.values()].find(({ fileName }) => fileName.includes(part)).fileName;
+/** Exports that load their code on first use, with the chunk that proves it. */
+const EXPORTS = { table: ['svg', /\/table-export-/], chart: ['gif', /\/export-gif-/] };
 
 /** Runs `visit` with the app served to a fresh browser profile, so nothing is cached from another visit. */
 async function withPage(browser, app, documents, options, visit) {
@@ -30,9 +28,21 @@ const urlOf = (app, origin, family) => {
 };
 
 /** Files a family's page transfers by the time it settles: its graph, plus the step text of a sequence. */
-function expectedFiles({ chunks, closures }, family) {
-  if (family !== 'sequence') return closures[family];
-  return new Set([...closures.sequence, ...staticClosure(chunks, [chunkNamed(chunks, 'describe')])]);
+function expectedFiles(name, { chunks, closures }, family) {
+  if (family !== 'sequence' || name === 'sequence only') return closures[family];
+  return new Set([...closures.sequence, ...staticClosure(chunks, [chunkOf(chunks, 'describe')])]);
+}
+
+/** Whether moving the mounted player to its second step redraws the chart. */
+function playerMoves(page) {
+  const { atMs, durationMs } = DOCUMENTS.sequence.sequence.steps[1];
+  return page.evaluate(async (ms) => {
+    const stage = document.querySelector('#stage');
+    const before = stage.innerHTML;
+    window.outcome.view.sequence?.seek(ms);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return stage.innerHTML !== before;
+  }, atMs + durationMs);
 }
 
 /** Loads each family on its own, then exports from the ones whose encoder is a separate chunk. */
@@ -45,16 +55,18 @@ async function visitFamilies(browser, name, app) {
       await page.goto(urlOf(app, server.origin, family));
       outcomes[family] = await settle(page);
       problems.push(...drawingProblems(label, outcomes[family]));
-      problems.push(...transferProblems(label, server.takeScripts(), app.chunks, expectedFiles(app, family)));
+      problems.push(...transferProblems(label, server.takeScripts(), app.chunks, expectedFiles(name, app, family)));
+      if (family === 'sequence' && outcomes[family].state === 'drawn' && !(await playerMoves(page)))
+        problems.push(`${label} didn't change when its player moved to another step`);
       if (!EXPORTS[family] || outcomes[family].state !== 'drawn') return;
-      const [format, module] = EXPORTS[family];
+      const [format, chunk] = EXPORTS[family];
       const size = await page.evaluate(async (kind) => {
         const file = await window.outcome.view.export(kind, kind === 'gif' ? { width: 160, fps: 4 } : undefined);
         return file.size ?? file.length;
       }, format);
       const loaded = server.takeScripts().map(({ file }) => file);
       if (!(size > 0)) problems.push(`${label} exported an empty ${format}`);
-      if (!loaded.some((file) => file.includes(module))) problems.push(`${label} exported ${format} without loading ${module}`);
+      if (!loaded.some((file) => chunk.test(file))) problems.push(`${label} exported ${format} without loading ${chunk}`);
     });
   }
   return { problems, outcomes };
@@ -68,7 +80,7 @@ async function visitArticle(browser, name, app) {
     await page.goto(`${server.origin}/article`);
     const problems = [];
     for (const family of families) problems.push(...drawingProblems(`${name}: mixed ${family}`, await settle(page.frame(family))));
-    const expected = new Set(families.flatMap((family) => [...expectedFiles(app, family)]));
+    const expected = new Set(families.flatMap((family) => [...expectedFiles(name, app, family)]));
     return [...problems, ...transferProblems(`${name}: mixed`, server.takeScripts(), app.chunks, expected)];
   });
 }
@@ -102,23 +114,32 @@ async function visitFaults(browser, install, inspected) {
   const repaired = await readDocument(browser, reader, OLD_DOCUMENT);
   problems.push(...drawingProblems('reader: repaired v8 chart', repaired.outcome));
 
-  const missing = chunkNamed(reader.chunks, 'table-');
+  const missing = chunkOf(reader.chunks, 'table');
   const { outcome } = await readDocument(browser, reader, DOCUMENTS.table, { missing });
   if (outcome.state !== 'failed' || !outcome.fallback || !outcome.cause?.includes(missing))
     problems.push(`reader: losing ${missing} ended ${outcome.state} (${outcome.cause}), expected a failure that names it and keeps the fallback`);
   return problems;
 }
 
-/** Lists the families whose drawing differs from the page that imports that factory alone. */
-function markupProblems(drawn) {
-  const control = { ...drawn['chart only'], ...drawn['table only'], ...drawn['map only'], sequence: drawn.pages.sequence };
-  return Object.entries(drawn).flatMap(([name, outcomes]) =>
-    Object.entries(outcomes).flatMap(([family, { markup, steps }]) =>
-      markup === control[family].markup && isDeepStrictEqual(steps, control[family].steps)
-        ? []
-        : [`${name}: ${family} drew something other than its single-import control`],
-    ),
-  );
+/**
+ * Lists the families whose drawing differs from the page that imports that factory alone, and the
+ * sequences whose step text differs from the engine's. A page that never drew is reported elsewhere.
+ */
+async function drawnProblems(install, drawn) {
+  const { describeSteps } = await import(pathToFileURL(join(install.consumerRoot, 'src/describe.js')).href);
+  const expected = describeSteps(DOCUMENTS.sequence.spec, DOCUMENTS.sequence.sequence);
+  const problems = [];
+  for (const [name, outcomes] of Object.entries(drawn)) {
+    if (name.endsWith(' only')) continue;
+    for (const [family, { state, markup, steps }] of Object.entries(outcomes)) {
+      const control = drawn[`${family} only`][family];
+      if (state !== 'drawn' || control.state !== 'drawn') continue;
+      if (markup !== control.markup) problems.push(`${name}: ${family} drew something other than its single-import control`);
+      if (family === 'sequence' && !isDeepStrictEqual(steps, expected))
+        problems.push(`${name}: described its steps as ${JSON.stringify(steps)}, the engine gives ${JSON.stringify(expected)}`);
+    }
+  }
+  return problems;
 }
 
 /**
@@ -126,7 +147,7 @@ function markupProblems(drawn) {
  *
  * @param inspected - `inspectApp` results by app name.
  * @returns One line per problem.
- * @throws {Error} When a page never settles or the browser fails.
+ * @throws {Error} When the browser fails.
  */
 export async function visitApps(browser, install, inspected) {
   const problems = [];
@@ -137,5 +158,5 @@ export async function visitApps(browser, install, inspected) {
     drawn[name] = visit.outcomes;
     if (familiesOf(name).length > 1) problems.push(...(await visitArticle(browser, name, app)));
   }
-  return [...problems, ...markupProblems(drawn), ...(await visitFaults(browser, install, inspected))];
+  return [...problems, ...(await drawnProblems(install, drawn)), ...(await visitFaults(browser, install, inspected))];
 }

@@ -1,11 +1,13 @@
 /** Packs the built release and installs it, with the mixed app and its Vite, outside the repository. */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { installPackedRelease } from '../install.mjs';
 import { packStagedPackages } from '../pack.mjs';
 import { rewriteForRelease, stagePackages } from '../stage.mjs';
-import { installMixedApp } from './build.mjs';
+
+const FIXTURE = join(import.meta.dirname, '../fixtures/mixed-app');
 
 /**
  * Needs `bun run build` first. Call `remove` when done.
@@ -29,4 +31,19 @@ export function installMixedConsumer(repoRoot) {
     remove();
     throw error;
   }
+}
+
+/**
+ * Copies the app into a consumer that already holds the packed release and installs its Vite.
+ *
+ * @throws {Error} When the frozen install fails, for example offline with a cold Bun cache.
+ */
+function installMixedApp(consumerRoot, toolsRoot) {
+  cpSync(join(FIXTURE, 'src'), join(consumerRoot, 'src'), { recursive: true });
+  cpSync(join(FIXTURE, 'page.html'), join(consumerRoot, 'page.html'));
+  // The tools sit outside the consumer, so Vite's dependencies can't satisfy a missing one of ours.
+  for (const file of ['package.json', 'bun.lock']) cpSync(join(FIXTURE, file), join(toolsRoot, file));
+  const run = spawnSync('bun', ['install', '--frozen-lockfile'], { cwd: toolsRoot, encoding: 'utf8' });
+  if (run.error) throw new Error('Could not start bun for the mixed consumer', { cause: run.error });
+  if (run.status !== 0) throw new Error(`Installing the mixed consumer's Vite exited ${run.status}:\n${run.stderr}`);
 }

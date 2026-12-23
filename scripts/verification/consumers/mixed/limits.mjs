@@ -15,6 +15,7 @@ const LIMITS = {
   'chart only': { chart: kB(325) },
   'table only': { table: kB(85) },
   'map only': { map: kB(210) },
+  'sequence only': { sequence: kB(345) },
 };
 
 const PLAYER = 'vanilla/src/sequence/player.ts';
@@ -29,7 +30,15 @@ const REQUIRED = {
 };
 
 /** Code that loads on use, so no family may carry it up front. */
-const ON_DEMAND = ['src/describe.js', 'vanilla/src/table-export.ts', 'vanilla/src/export-gif.ts'];
+const ON_DEMAND = [
+  'src/describe.js',
+  'vanilla/src/table-export.ts',
+  'vanilla/src/export-gif.ts',
+  'vanilla/src/playback/chart-export-gif.ts',
+];
+
+/** Code a build without playback must not hold anywhere, not even in a chunk nothing requests. */
+const PLAYBACK = ['src/sequence.js', 'src/describe.js', PLAYER];
 
 const ADAPTERS = Object.keys(REQUIRED).map((family) => `src/${family}.js`);
 
@@ -52,6 +61,15 @@ export function contentProblems(label, family, sources, { reader, migrations }) 
     ...required.filter((source) => !sources.has(source)).map((source) => `${label} is missing ${source}`),
     ...forbidden.filter((source) => sources.has(source)).map((source) => `${label} loads ${source} before drawing`),
   ];
+}
+
+/**
+ * Lists the playback code left in a build that has no player.
+ *
+ * @param sources - Emitted bytes by source module across every chunk of the build.
+ */
+export function playbackProblems(app, sources) {
+  return PLAYBACK.filter((source) => sources.has(source)).map((source) => `${app}: the build still holds ${source}`);
 }
 
 /**

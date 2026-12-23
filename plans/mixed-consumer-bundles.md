@@ -27,11 +27,15 @@ Error model: the check exits 1 and prints one line per problem, naming the app, 
 ## Contracts (scaffold commit)
 
     scripts/verification/consumers/
-      mixed.mjs                 CLI: pack, install, build, browse, report; wiring only
-      mixed/build.mjs           builds one variant of the app with the fixture's Vite
+      mixed.mjs                 CLI: install, build, browse, report; wiring only
+      mixed/install.mjs         packs the release and installs it with the app and its Vite
+      mixed/build.mjs           lists the apps and builds one with the fixture's Vite
       mixed/graph.mjs           static closures, sizes and emitted sources of a build; pure
       mixed/limits.mjs          size limits and required or forbidden sources; pure
-      mixed/browser.mjs         serves a build, loads documents in Chromium, records transfers
+      mixed/inspect.mjs         builds an app and lists its graph problems
+      mixed/documents.mjs       the saved documents the apps draw, repair or refuse
+      mixed/browser.mjs         serves a build and records transfers and drawings
+      mixed/visit.mjs           opens every app in Chromium and lists what went wrong
       fixtures/mixed-app/       the consumer: reader, adapters and pages
 
 ## Phases
@@ -48,7 +52,7 @@ Test cases:
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | M | scripts/verification/consumers/, docs/bundle-size.md, docs/codebase-map.md, docs/test-map.md, .github/workflows/ci.yml, package.json | contracts | scripts/__tests__/mixed-consumer.test.mjs | opus | running | deliver/mixed-bundles | check passes on the built packages and each fault fails |
+| a | M | scripts/verification/consumers/, docs/bundle-size.md, docs/codebase-map.md, docs/test-map.md, .github/workflows/ci.yml, package.json | contracts | scripts/__tests__/mixed-consumer.test.mjs | opus | merged | deliver/mixed-bundles | check passes on the built packages and each fault fails |
 
 Run inline.
 

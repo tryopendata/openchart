@@ -1,7 +1,7 @@
 /** Builds one app of the mixed consumer and checks its chunk graph. */
 import { APPS, buildApp, FAMILIES } from './build.mjs';
 import { emittedSources, familyClosures, sizeOf } from './graph.mjs';
-import { contentProblems, sizeProblems } from './limits.mjs';
+import { contentProblems, playbackProblems, sizeProblems } from './limits.mjs';
 
 /** The families one of the `APPS` can draw. */
 export function familiesOf(name) {
@@ -30,6 +30,7 @@ export async function inspectApp(install, name, options) {
     const reader = !name.endsWith(' only');
     problems.push(...contentProblems(`${name}: ${family}`, family, sources, { reader, migrations: app.migrations }));
   }
+  if (!app.player) problems.push(...playbackProblems(name, await emittedSources(build.chunks, build.chunks.keys())));
   if (families.length > 1) {
     sizes.mixed = sizeOf(build.chunks, new Set(families.flatMap((family) => [...closures[family]])));
   }

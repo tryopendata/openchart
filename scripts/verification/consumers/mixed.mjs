@@ -24,16 +24,19 @@ try {
       console.log(`  ${family.padEnd(9)}${String(files).padStart(3)} files ${size} ${zipped} gzip`);
     }
   }
+  const report = (problems) => {
+    for (const problem of problems) console.error(`FAIL ${problem}`);
+    if (problems.length > 0) process.exitCode = 1;
+  };
+  // Printed before Chromium starts, so a browser failure can't hide what the graph already showed.
+  report(Object.values(inspected).flatMap(({ problems }) => problems));
   const browser = await chromium.launch();
-  let problems;
   try {
-    problems = [...Object.values(inspected).flatMap((app) => app.problems), ...(await visitApps(browser, install, inspected))];
+    report(await visitApps(browser, install, inspected));
   } finally {
     await browser.close();
   }
-  for (const problem of problems) console.error(`FAIL ${problem}`);
-  if (problems.length > 0) process.exitCode = 1;
-  else console.log('Every family draws in Chromium and transfers only the files listed.');
+  if (!process.exitCode) console.log('Every family draws in Chromium and transfers only the files listed.');
 } finally {
   install.remove();
 }

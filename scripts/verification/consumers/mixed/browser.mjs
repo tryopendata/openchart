@@ -58,9 +58,18 @@ export async function serveApp({ chunks, assets }, documents, { missing } = {}) 
   };
 }
 
-/** Waits for a page or frame to finish with its document and returns what happened. */
+/**
+ * Waits for a page or frame to finish with its document and returns what happened. One that never
+ * finishes comes back as `stuck` with the error it threw, so the other pages still get checked.
+ */
 export async function settle(frame) {
-  await frame.waitForFunction(() => window.outcome && window.outcome.state !== 'loading');
+  try {
+    await frame.waitForFunction(() => window.outcome && window.outcome.state !== 'loading');
+  } catch (error) {
+    if (error.name !== 'TimeoutError') throw error;
+    const thrown = await (frame.page?.() ?? frame).pageErrors();
+    return { state: 'stuck', errors: [], cause: thrown.map(String).join('; ') || error.message, steps: [] };
+  }
   return frame.evaluate(() => {
     const { state, errors, cause, steps } = window.outcome;
     return {
@@ -70,6 +79,8 @@ export async function settle(frame) {
       steps,
       fallback: document.querySelector('#fallback') !== null,
       markup: document.querySelector('#stage').outerHTML,
+      // The app's stylesheet is its only linked one. A 404 leaves it with no rules.
+      styled: [...document.styleSheets].some(({ href, cssRules }) => href && cssRules.length > 0),
     };
   });
 }
@@ -78,11 +89,12 @@ export async function settle(frame) {
  * Lists the ways a page that should have drawn didn't. A visible fallback counts as a failure
  * even though the reader still sees something.
  */
-export function drawingProblems(label, { state, cause, errors, fallback, markup }) {
+export function drawingProblems(label, { state, cause, errors, fallback, markup, styled }) {
   if (state !== 'drawn') return [`${label} ended ${state}: ${cause ?? JSON.stringify(errors)}`];
   const problems = [];
   if (fallback) problems.push(`${label} drew but still shows its fallback`);
   if (!/<svg|<table/.test(markup)) problems.push(`${label} reported a drawing but the stage is empty`);
+  if (!styled) problems.push(`${label} drew without its stylesheet`);
   return problems;
 }
 

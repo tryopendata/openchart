@@ -3,13 +3,10 @@
  * packages installed beside it. Output stays in memory so the graph and browser checks read the
  * same bytes.
  */
-import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-
-const FIXTURE = join(import.meta.dirname, '../fixtures/mixed-app');
 
 /** The families the app draws. */
 export const FAMILIES = ['chart', 'table', 'map', 'sequence'];
@@ -27,22 +24,8 @@ export const APPS = {
   'chart only': { pages: ['chart-only'], player: false, migrations: false },
   'table only': { pages: ['table-only'], player: false, migrations: false },
   'map only': { pages: ['map-only'], player: false, migrations: false },
+  'sequence only': { pages: ['sequence-only'], player: true, migrations: false },
 };
-
-/**
- * Copies the app into a consumer that already holds the packed release and installs its Vite.
- *
- * @throws {Error} When the frozen install fails, for example offline with a cold Bun cache.
- */
-export function installMixedApp(consumerRoot, toolsRoot) {
-  cpSync(join(FIXTURE, 'src'), join(consumerRoot, 'src'), { recursive: true });
-  cpSync(join(FIXTURE, 'page.html'), join(consumerRoot, 'page.html'));
-  // The tools sit outside the consumer, so Vite's dependencies can't satisfy a missing one of ours.
-  for (const file of ['package.json', 'bun.lock']) cpSync(join(FIXTURE, file), join(toolsRoot, file));
-  const run = spawnSync('bun', ['install', '--frozen-lockfile'], { cwd: toolsRoot, encoding: 'utf8' });
-  if (run.error) throw new Error('Could not start bun for the mixed consumer', { cause: run.error });
-  if (run.status !== 0) throw new Error(`Installing the mixed consumer's Vite exited ${run.status}:\n${run.stderr}`);
-}
 
 /** Chains the packed packages' own maps, so emitted code traces to a source module, not a dist chunk. */
 const packedSourceMaps = {

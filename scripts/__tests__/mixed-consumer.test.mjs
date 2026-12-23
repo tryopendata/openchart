@@ -5,7 +5,7 @@
  * Chromium. Needs `bun run build` first.
  */
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { drawingProblems, transferProblems } from '../verification/consumers/mixed/browser.mjs';
@@ -60,6 +60,26 @@ describe('a packed application with several families', () => {
     assert.deepEqual(problems, ['pages: sequence is missing vanilla/src/sequence/player.ts']);
   });
 
+  test('playback code left in a build without a player is named, wherever it sits', async () => {
+    const plugins = [edit('lazy.js', '__PLAYER__ ?', 'true ?')];
+    const { problems } = await inspectApp(install, 'reader without playback', { plugins });
+    assert.deepEqual(
+      problems.filter((problem) => !problem.includes('gzip bytes')),
+      ['src/sequence.js', 'vanilla/src/sequence/player.ts'].map((source) => `reader without playback: the build still holds ${source}`),
+    );
+  });
+
+  test('a chart that loads its GIF export up front is reported', async () => {
+    const dist = join(install.consumerRoot, 'node_modules/@opendata-ai/openchart-vanilla/dist');
+    const file = readdirSync(dist).find((name) => /^chart-export-gif-.+\.js$/.test(name));
+    const plugins = [edit('chart.js', 'import { createChart }', `import * as gif from '${join(dist, file)}';\nwindow.gif = gif;\nimport { createChart }`)];
+    const { problems } = await inspectApp(install, 'chart only', { plugins });
+    assert.deepEqual(
+      problems.filter((problem) => problem.includes('chart-export-gif')),
+      ['chart only: chart loads vanilla/src/playback/chart-export-gif.ts before drawing'],
+    );
+  });
+
   test('migrations count only for a reader that opts into them', async () => {
     const { chunks, closures } = await inspectApp(install, 'reader');
     const sources = await emittedSources(chunks, closures.table);
@@ -96,12 +116,13 @@ test('a size at its limit passes, one byte more fails and an unlisted family fai
   ]);
 });
 
-test('a page that failed, stayed empty or kept its fallback did not draw', () => {
-  const drawn = { state: 'drawn', cause: null, errors: [], fallback: false, markup: '<div><svg></svg></div>' };
+test('a page that failed, stayed empty, lost its styles or kept its fallback did not draw', () => {
+  const drawn = { state: 'drawn', cause: null, errors: [], fallback: false, markup: '<div><svg></svg></div>', styled: true };
   assert.deepEqual(drawingProblems('map', drawn), []);
   assert.deepEqual(drawingProblems('map', { ...drawn, markup: '<div></div>' }), [
     'map reported a drawing but the stage is empty',
   ]);
+  assert.deepEqual(drawingProblems('map', { ...drawn, styled: false }), ['map drew without its stylesheet']);
   assert.deepEqual(drawingProblems('map', { ...drawn, fallback: true }), ['map drew but still shows its fallback']);
   assert.deepEqual(drawingProblems('map', { ...drawn, state: 'failed', cause: 'TypeError: gone', fallback: true }), [
     'map ended failed: TypeError: gone',
