@@ -6087,6 +6087,106 @@
     {
       "change": "~ declaration core:elementRef d07a050d1ff3 -> d9725d569852",
       "reason": "Accept 'x2' for the top x axis."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine value inspectSpec",
+      "reason": "Inspect what a chart or layer document resolves to, with a pointer to the authored source of each value."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine type InspectedChannels",
+      "reason": "Inspect what a chart or layer document resolves to, with a pointer to the authored source of each value."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine type InspectedChart",
+      "reason": "Inspect what a chart or layer document resolves to, with a pointer to the authored source of each value."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine type InspectedDefinition",
+      "reason": "Inspect what a chart or layer document resolves to, with a pointer to the authored source of each value."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine type InspectedField",
+      "reason": "Inspect what a chart or layer document resolves to, with a pointer to the authored source of each value."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine type InspectedLayer",
+      "reason": "Inspect what a chart or layer document resolves to, with a pointer to the authored source of each value."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine type InspectedNode",
+      "reason": "Inspect what a chart or layer document resolves to, with a pointer to the authored source of each value."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine type InspectedOrigin",
+      "reason": "Inspect what a chart or layer document resolves to, with a pointer to the authored source of each value."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine type InspectedOverride",
+      "reason": "Inspect what a chart or layer document resolves to, with a pointer to the authored source of each value."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine type InspectedTransform",
+      "reason": "Inspect what a chart or layer document resolves to, with a pointer to the authored source of each value."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine type InspectOptions",
+      "reason": "Inspect what a chart or layer document resolves to, with a pointer to the authored source of each value."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine type InspectResult",
+      "reason": "Inspect what a chart or layer document resolves to, with a pointer to the authored source of each value."
+    },
+    {
+      "change": "+ entry @opendata-ai/openchart-engine/generation",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation value anthropicFormat",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation value openAIFormat",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation value prepareChartGeneration",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type AnthropicFormat",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type ChartGeneration",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type GeneratedChart",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type GenerationField",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type GenerationMark",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type GenerationRequest",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type GenerationResult",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type GenerationSchema",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/generation type OpenAIFormat",
+      "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
     }
   ]
 }

@@ -129,7 +129,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | `packages/engine/src/charts/text/__tests__` | Text marks. |
 | `packages/engine/src/charts/tick/__tests__` | Tick marks. |
 | `packages/engine/src/charts/waffle/__tests__` | Waffle compute. |
-| `packages/engine/src/compile/__tests__` | Compile stages: color and size scales, facets, layered facets, fill patterns, headless paint, shared axis domains, series summaries, playback warnings and unplaced annotations. |
+| `packages/engine/src/compile/__tests__` | Compile stages: color and size scales, facets, layered facets, fill patterns, headless paint, shared axis domains, series summaries, playback warnings, unplaced annotations and document inspection (`inspect*`). |
 | `packages/engine/src/compiler/__tests__` | Normalizing and validating specs (`validate-*`), effective encodings, keys and kinds, mark options, animation resolution and authored-rule parity. |
 | `packages/engine/src/compiler/authored/__tests__` | Authored rule kinds and unions. |
 | `packages/engine/src/compiler/validation/__tests__` | Validation of colors, CSS text, image URLs, time, mirror, race and playback options, theme ramps and map label ids. |
@@ -137,6 +137,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | `packages/engine/src/design/__tests__` | Design diagnostics: annotations, domains, stacked areas and reader slices. |
 | `packages/engine/src/endpoint-labels/__tests__` | Endpoint labels: compute, placement, fit budget, affixes, precision, muted names and sources. |
 | `packages/engine/src/format/__tests__` | Field formats. |
+| `packages/engine/src/generation/__tests__` | Compact schemas for model output: requests, decoding, encoding and provider limits. |
 | `packages/engine/src/geo/__tests__` | Map compile: projections and views, joins, color scales and domains, legends (`legend-*`, `lines-legend*`), labels, flow lines (`lines-*`), points and shapes, insets, territories and GeoJSON. |
 | `packages/engine/src/graphs/__tests__` | Graph compile, encoding, communities, resolvers and publication edges. |
 | `packages/engine/src/layout/__tests__` | Scales and domains, axis defaults, category fit, tick steps, budgets, metrics and the locale and chrome theme sweeps. |
@@ -244,4 +245,4 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | `e2e/motion` | Entrance choreography, defaults, exits and sequences in Chromium and WebKit. |
 | `e2e/perf` | Canvas scatter frame pacing and canvas export. |
 | `e2e/visual` | Screenshot baselines for desktop and mobile stories. |
-| `scripts/__tests__` | Repo checks: public API and subpaths, packed consumers, bundle and renderer boundaries, schema and rule generation, migrations, payloads, the release script, site workflow and shards, and this layout check. |
+| `scripts/__tests__` | Repo checks: public API and subpaths, packed consumers, bundle and renderer boundaries, schema and rule generation, migrations, payloads, the release script, site workflow and shards, the inspection guide example (`inspect-guide`), and this layout check. |

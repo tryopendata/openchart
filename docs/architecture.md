@@ -58,7 +58,7 @@ The engine is the heart of the library. It takes a raw spec (plain JSON object) 
 
 ### Chart compilation
 
-`validateSpec` returns the authored document in `spec` on success and a list of errors with JSON Pointers on failure. A validated chart may wrap rows in `data.values`, and descendants may inherit channels. Discriminator guards identify a family. They cannot validate an unknown payload. Use `compileChart` for the whole chart or layer. The `compile` inspection helper returns a single normalized leaf and warns when a layer contains more.
+`validateSpec` returns the authored document in `spec` on success and a list of errors with JSON Pointers on failure. A validated chart may wrap rows in `data.values`, and descendants may inherit channels. Discriminator guards identify a family. They cannot validate an unknown payload. Use `compileChart` for the whole chart or layer. `inspectSpec` (`compile/inspect.ts`) runs the compiler's own flattening, breakpoint merge and expansion, then returns every leaf with [pointers to its authored sources](reference/layer-spec.md#inspect-a-document). The `compile` inspection helper returns a single normalized leaf and warns when a layer contains more.
 
 ```mermaid
 graph LR

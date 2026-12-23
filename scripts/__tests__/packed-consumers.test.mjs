@@ -153,6 +153,21 @@ describe('packed release consumers', () => {
   test('a Node service validates, compiles and renders static SVG through the packed entries', () => {
     const { result, loadedFiles } = runConsumer(bare, 'headless-static.mjs');
     assert.deepEqual(result, {
+      generated: {
+        mark: 'bar',
+        chrome: { title: 'Packed release check' },
+        data: {
+          values: [
+            { region: 'North', value: 1250 },
+            { region: 'South', value: 830 },
+            { region: 'West', value: 410 },
+          ],
+        },
+        encoding: {
+          x: { field: 'region', type: 'nominal' },
+          y: { field: 'value', type: 'quantitative' },
+        },
+      },
       valid: true,
       formatted: '1,234,567',
       compiledBars: ['North', 'South', 'West'],

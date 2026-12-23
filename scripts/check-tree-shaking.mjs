@@ -56,6 +56,7 @@ const RESIDUE_ENTRIES = [
   ['core', `${SCOPE}core/internal`],
   ['engine', `${SCOPE}engine`],
   ['engine', `${SCOPE}engine/internal`],
+  ['engine', `${SCOPE}engine/generation`],
   ['vanilla', `${SCOPE}vanilla`],
   ['vanilla', `${SCOPE}vanilla/static`],
   // Awaiting optional ESM peers preserves a synchronous Node 18 measurer and
@@ -70,6 +71,8 @@ const RESIDUE_ENTRIES = [
 /** Declarations that belong to charts; no other mount type may carry them. */
 const CHART_ONLY = ['barRenderer', 'lineRenderer', 'pieRenderer', 'validateChartSpec', 'planChart', 'validateSharedPositions', 'validateMeasures'];
 const MAP_SIZE_KEY_ONLY = ['measureGeoShapeSizeKey', 'layoutSizeSymbols'];
+/** The compact model-output schemas, which only their own engine entry may carry. */
+const GENERATION_ONLY = ['prepareChartGeneration', 'buildSchema', 'anthropicFormat', 'openAIFormat'];
 /** Declarations that belong to one non-chart type each. */
 const OTHER_TYPES = {
   sankey: ['compileSankey', 'validateSankeySpec'],
@@ -122,21 +125,21 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/sequence`,
     name: 'chartSequence',
-    maxBytes: kB(724),
+    maxBytes: kB(720),
     forbid: NON_CHART_VALIDATORS,
   },
   {
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderSequenceStepSVG',
-    maxBytes: kB(687),
+    maxBytes: kB(683),
     forbid: [...MAP_SIZE_KEY_ONLY, ...HOST_ONLY],
   },
   {
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderStaticSVG',
-    maxBytes: kB(1100),
+    maxBytes: kB(1094),
     forbid: [
       ...HOST_ONLY,
       'loadStaticFonts',
@@ -151,7 +154,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static-png`,
     name: 'renderStaticPNG',
-    maxBytes: kB(1110),
+    maxBytes: kB(1103),
     forbid: HOST_ONLY,
   },
   {
@@ -167,13 +170,21 @@ const IMPORT_BUDGETS = [
   vanilla('createGraph', kB(279), [...CHART_ONLY, ...allBut('graph')]),
   vanilla('createTileMap', kB(309), [...CHART_ONLY, ...allBut('tilemap')]),
   vanilla('createGeoMap', kB(598), [...CHART_ONLY, ...allBut('map')]),
-  vanilla('createChart', kB(959), NON_CHART_VALIDATORS),
+  // Inspection reuses the chart validator and channel expansion, without layout or marks.
+  {
+    pkg: 'engine',
+    specifier: `${SCOPE}engine`,
+    name: 'inspectSpec',
+    maxBytes: kB(178),
+    forbid: [...NON_CHART_VALIDATORS, 'compileChart', 'barRenderer', 'lineRenderer', 'pieRenderer'],
+  },
+  vanilla('createChart', kB(951), [...NON_CHART_VALIDATORS, 'inspectSpec']),
   wrapper('react', 'Sankey', kB(262), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(243), [...CHART_ONLY, ...allBut('table')]),
-  wrapper('react', 'Chart', kB(1011), NON_CHART_VALIDATORS),
+  wrapper('react', 'Chart', kB(1004), NON_CHART_VALIDATORS),
   wrapper('vue', 'Sankey', kB(262), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('vue', 'Chart', kB(1012), NON_CHART_VALIDATORS),
-  wrapper('svelte', 'Chart', kB(1010), NON_CHART_VALIDATORS),
+  wrapper('vue', 'Chart', kB(1004), NON_CHART_VALIDATORS),
+  wrapper('svelte', 'Chart', kB(1002), NON_CHART_VALIDATORS),
 ];
 
 function packageOf(inputPath) {
@@ -333,7 +344,7 @@ if (!only) {
   console.log('\nSingle named import, minified');
   for (const budget of IMPORT_BUDGETS) {
     const { bytes, gzipBytes } = await measure(budget);
-    const leaked = await survivors(budget, budget.forbid ?? []);
+    const leaked = await survivors(budget, [...(budget.forbid ?? []), ...GENERATION_ONLY]);
     const ok = bytes <= budget.maxBytes && leaked.length === 0;
     console.log(
       `  ${ok ? 'ok  ' : 'FAIL'} ${`${budget.name} from ${budget.specifier.replace(SCOPE, '')}`.padEnd(34)} ${kb(bytes).padStart(10)} (${kb(gzipBytes)} gzip), budget ${kb(budget.maxBytes)}`,

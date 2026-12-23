@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - `migrateCircleMarks` rewrites saved `circle` marks as `lollipop` on a copy and adds the axis and legend settings that keep the drawing the same ([#229](https://github.com/tryopendata/openchart/issues/229)).
 - `lollipop` accepts `encoding.time`, as `circle` does ([#229](https://github.com/tryopendata/openchart/issues/229)).
 - Bars accept `stack: 'group'` and `stack: 'overlay'`. Errors for `xOffset` and `yOffset` give the `stack: 'group'` form, and breakpoint overrides can change `stack` on x and y ([#228](https://github.com/tryopendata/openchart/issues/228)).
+- `@opendata-ai/openchart-engine/generation` builds a compact bar and line schema from the host's field names, decodes a model's response, attaches the rows and runs `validateSpec`. Formats for Anthropic and OpenAI follow their published rules; live checks have not been run ([#233](https://github.com/tryopendata/openchart/issues/233)).
+- `inspectSpec(input, { width } | { breakpoint })` returns every leaf of a chart or layer with its effective channels, mark, transforms and columns, and a JSON Pointer to the authored source of each value ([#236](https://github.com/tryopendata/openchart/issues/236)).
 - Two layers can have separate x axes with `resolve: { scale: { x: 'independent' } }`. The first layer uses the bottom axis and the second the top ([#234](https://github.com/tryopendata/openchart/issues/234)).
 
 ### Changed
