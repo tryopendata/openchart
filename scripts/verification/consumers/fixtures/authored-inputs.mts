@@ -6,7 +6,13 @@ import {
   isRaceSpec,
   isEncodingChannel,
 } from '@opendata-ai/openchart-core';
-import { validateSpec, compileLayer } from '@opendata-ai/openchart-engine';
+import {
+  compileLayer,
+  type InspectedChart,
+  type InspectedNode,
+  inspectSpec,
+  validateSpec,
+} from '@opendata-ai/openchart-engine';
 const rows = [
   { region: 'East', v: 6 },
   { region: 'West', v: 2 },
@@ -79,4 +85,23 @@ export function inspect(input: unknown) {
   }
   if (isRaceSpec(doc)) return doc.data.map((row) => row.v);
   return doc.type;
+}
+
+/** Find the pointer to edit for a chart's y field, and the source of that column. */
+export function yFieldSources(input: unknown) {
+  // @ts-expect-error A width picks its own breakpoint.
+  void inspectSpec(input, { width: 360, breakpoint: 'compact' });
+  const result = inspectSpec(input, { breakpoint: 'compact' });
+  // @ts-expect-error An invalid document has no tree.
+  void result.root.kind;
+  if (!result.valid) return result.errors.map((error) => error.path);
+  const charts = (node: InspectedNode): InspectedChart[] =>
+    node.kind === 'chart' ? [node] : node.children.flatMap(charts);
+  return charts(result.root).map(({ channels, fields, mark }) => {
+    // @ts-expect-error The tree is readonly.
+    mark.authored = 'bar';
+    const y = channels.y;
+    const column = fields.find(({ field }) => field === y?.definition.field);
+    return [y?.origins['/field'].pointer, column?.pointer];
+  });
 }

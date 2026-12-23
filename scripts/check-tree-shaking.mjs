@@ -167,7 +167,15 @@ const IMPORT_BUDGETS = [
   vanilla('createGraph', kB(279), [...CHART_ONLY, ...allBut('graph')]),
   vanilla('createTileMap', kB(309), [...CHART_ONLY, ...allBut('tilemap')]),
   vanilla('createGeoMap', kB(598), [...CHART_ONLY, ...allBut('map')]),
-  vanilla('createChart', kB(951), NON_CHART_VALIDATORS),
+  // Inspection reuses the chart validator and channel expansion, without layout or marks.
+  {
+    pkg: 'engine',
+    specifier: `${SCOPE}engine`,
+    name: 'inspectSpec',
+    maxBytes: kB(177),
+    forbid: [...NON_CHART_VALIDATORS, 'compileChart', 'barRenderer', 'lineRenderer', 'pieRenderer'],
+  },
+  vanilla('createChart', kB(951), [...NON_CHART_VALIDATORS, 'inspectSpec']),
   wrapper('react', 'Sankey', kB(262), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(243), [...CHART_ONLY, ...allBut('table')]),
   wrapper('react', 'Chart', kB(1004), NON_CHART_VALIDATORS),

@@ -29,6 +29,20 @@ export {
   raceFrameAt,
   raceGeometryAt,
 } from './compile';
+export { inspectSpec } from './compile/inspect';
+export type {
+  InspectedChannels,
+  InspectedChart,
+  InspectedDefinition,
+  InspectedField,
+  InspectedLayer,
+  InspectedNode,
+  InspectedOrigin,
+  InspectedOverride,
+  InspectedTransform,
+  InspectOptions,
+  InspectResult,
+} from './compile/inspect-types';
 export { resolveLayerTheme } from './compile/layer';
 // Lazy edge-tooltip builder (graph edge hover content on demand).
 export { buildEdgeTooltip } from './graphs/compile-graph';
