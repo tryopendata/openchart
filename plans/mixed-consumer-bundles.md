@@ -60,6 +60,7 @@ Run inline.
 
 ### Phase 2: Decide on private Vanilla roots
 
+Tag: mixed-consumer-bundles-phase-2
 Depends on: phase 1
 Demo: control and candidate rows side by side, from one commit.
 
