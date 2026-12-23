@@ -9,22 +9,28 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 /** The families the app draws. */
-export const FAMILIES = ['chart', 'table', 'map', 'sequence'];
+const FAMILIES = ['chart', 'table', 'map', 'sequence'];
+const STILL = FAMILIES.filter((family) => family !== 'sequence');
+
+const control = (family) => ({
+  pages: [`${family}-only`],
+  families: [family],
+  player: family === 'sequence',
+  migrations: false,
+  control: true,
+});
 
 /**
- * Each app by name: the pages it builds together and the code its reader opts into. `reader`
- * picks an adapter at runtime, `pages` builds one entry per family in one graph, and each
- * `<family>-only` app is the single import the shared graphs are compared with.
+ * Each app by name: the pages it builds together, the families it draws and the code its reader
+ * opts into. `reader` picks an adapter at runtime and `pages` builds one entry per family in one
+ * graph. Each `control` app is the single import the shared graphs are compared with.
  */
 export const APPS = {
-  reader: { pages: ['lazy'], player: true, migrations: true },
-  'reader without migrations': { pages: ['lazy'], player: true, migrations: false },
-  'reader without playback': { pages: ['lazy'], player: false, migrations: true },
-  pages: { pages: FAMILIES.map((family) => `${family}-page`), player: true, migrations: true },
-  'chart only': { pages: ['chart-only'], player: false, migrations: false },
-  'table only': { pages: ['table-only'], player: false, migrations: false },
-  'map only': { pages: ['map-only'], player: false, migrations: false },
-  'sequence only': { pages: ['sequence-only'], player: true, migrations: false },
+  reader: { pages: ['lazy'], families: FAMILIES, player: true, migrations: true },
+  'reader without migrations': { pages: ['lazy'], families: FAMILIES, player: true, migrations: false },
+  'reader without playback': { pages: ['lazy'], families: STILL, player: false, migrations: true },
+  pages: { pages: FAMILIES.map((family) => `${family}-page`), families: FAMILIES, player: true, migrations: true },
+  ...Object.fromEntries(FAMILIES.map((family) => [`${family} only`, control(family)])),
 };
 
 /** Chains the packed packages' own maps, so emitted code traces to a source module, not a dist chunk. */

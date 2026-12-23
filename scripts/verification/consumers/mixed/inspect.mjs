@@ -1,14 +1,7 @@
 /** Builds one app of the mixed consumer and checks its chunk graph. */
-import { APPS, buildApp, FAMILIES } from './build.mjs';
+import { APPS, buildApp } from './build.mjs';
 import { emittedSources, familyClosures, sizeOf } from './graph.mjs';
 import { contentProblems, playbackProblems, sizeProblems } from './limits.mjs';
-
-/** The families one of the `APPS` can draw. */
-export function familiesOf(name) {
-  const [only, suffix] = name.split(' ');
-  if (suffix === 'only') return [only];
-  return FAMILIES.filter((family) => family !== 'sequence' || APPS[name].player);
-}
 
 /**
  * Builds an app and measures what each family loads before it draws.
@@ -19,7 +12,7 @@ export function familiesOf(name) {
  */
 export async function inspectApp(install, name, options) {
   const app = APPS[name];
-  const families = familiesOf(name);
+  const { families } = app;
   const build = await buildApp(install, app, options);
   const closures = familyClosures(build.chunks, app.pages, families);
   const sizes = {};
@@ -27,8 +20,7 @@ export async function inspectApp(install, name, options) {
   for (const family of families) {
     sizes[family] = sizeOf(build.chunks, closures[family]);
     const sources = await emittedSources(build.chunks, closures[family]);
-    const reader = !name.endsWith(' only');
-    problems.push(...contentProblems(`${name}: ${family}`, family, sources, { reader, migrations: app.migrations }));
+    problems.push(...contentProblems(`${name}: ${family}`, family, sources, { reader: !app.control, migrations: app.migrations }));
   }
   if (!app.player) problems.push(...playbackProblems(name, await emittedSources(build.chunks, build.chunks.keys())));
   if (families.length > 1) {

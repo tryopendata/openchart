@@ -80,12 +80,23 @@ describe('a packed application with several families', () => {
     );
   });
 
-  test('migrations count only for a reader that opts into them', async () => {
-    const { chunks, closures } = await inspectApp(install, 'reader');
-    const sources = await emittedSources(chunks, closures.table);
-    assert.deepEqual(contentProblems('table', 'table', sources, { reader: true, migrations: false }), [
-      'table loads engine/src/migration/v8.ts before drawing',
-    ]);
+  test('either migration left in a reader that opts out is reported', async () => {
+    for (const [kept, version] of [['migrateSpecV8', 'v8'], ['migrateSpecV9', 'v9']]) {
+      const plugins = [edit('reader.js', 'window.outcome = outcome;', `window.outcome = outcome;\nwindow.kept = ${kept};`)];
+      const { problems } = await inspectApp(install, 'reader without migrations', { plugins });
+      const reported = `reader without migrations: table loads engine/src/migration/${version}.ts before drawing`;
+      assert.ok(problems.includes(reported), JSON.stringify(problems));
+    }
+  });
+
+  test('a chart that carries the frame-by-frame GIF encoder is reported', async () => {
+    const { chunks, closures } = await inspectApp(install, 'map only');
+    const sources = await emittedSources(chunks, closures.map);
+    const problems = contentProblems('chart', 'chart', sources, { reader: false, migrations: false });
+    assert.deepEqual(
+      problems.filter((problem) => problem.includes('gif')),
+      ['playback/export-gif', 'gif-frame-encoder', 'gif-encode'].map((file) => `chart loads vanilla/src/${file}.ts before drawing`),
+    );
   });
 });
 

@@ -11,19 +11,14 @@ import { chromium } from '@playwright/test';
 import { APPS } from './mixed/build.mjs';
 import { inspectApp } from './mixed/inspect.mjs';
 import { installMixedConsumer } from './mixed/install.mjs';
+import { ledgerLines } from './mixed/report.mjs';
 import { visitApps } from './mixed/visit.mjs';
 
 const install = installMixedConsumer(join(import.meta.dirname, '../../..'));
 try {
   const inspected = {};
   for (const name of Object.keys(APPS)) inspected[name] = await inspectApp(install, name);
-  for (const [name, { sizes }] of Object.entries(inspected)) {
-    console.log(name);
-    for (const [family, { files, minified, gzip }] of Object.entries(sizes)) {
-      const [size, zipped] = [minified, gzip].map((bytes) => `${(bytes / 1024).toFixed(1)} kB`.padStart(10));
-      console.log(`  ${family.padEnd(9)}${String(files).padStart(3)} files ${size} ${zipped} gzip`);
-    }
-  }
+  for (const line of ledgerLines(inspected)) console.log(line);
   const report = (problems) => {
     for (const problem of problems) console.error(`FAIL ${problem}`);
     if (problems.length > 0) process.exitCode = 1;

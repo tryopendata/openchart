@@ -2,10 +2,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { APPS } from './build.mjs';
 import { drawingProblems, serveApp, settle, transferProblems } from './browser.mjs';
 import { BAD_DOCUMENT, DOCUMENTS, OLD_DOCUMENT } from './documents.mjs';
 import { chunkOf, staticClosure } from './graph.mjs';
-import { familiesOf } from './inspect.mjs';
 
 /** Exports that load their code on first use, with the chunk that proves it. */
 const EXPORTS = { table: ['svg', /\/table-export-/], chart: ['gif', /\/export-gif-/] };
@@ -29,7 +29,7 @@ const urlOf = (app, origin, family) => {
 
 /** Files a family's page transfers by the time it settles: its graph, plus the step text of a sequence. */
 function expectedFiles(name, { chunks, closures }, family) {
-  if (family !== 'sequence' || name === 'sequence only') return closures[family];
+  if (family !== 'sequence' || APPS[name].control) return closures[family];
   return new Set([...closures.sequence, ...staticClosure(chunks, [chunkOf(chunks, 'describe')])]);
 }
 
@@ -49,7 +49,7 @@ function playerMoves(page) {
 async function visitFamilies(browser, name, app) {
   const problems = [];
   const outcomes = {};
-  for (const family of familiesOf(name)) {
+  for (const family of APPS[name].families) {
     const label = `${name}: ${family}`;
     await withPage(browser, app, DOCUMENTS, {}, async (page, server) => {
       await page.goto(urlOf(app, server.origin, family));
@@ -60,11 +60,19 @@ async function visitFamilies(browser, name, app) {
         problems.push(`${label} didn't change when its player moved to another step`);
       if (!EXPORTS[family] || outcomes[family].state !== 'drawn') return;
       const [format, chunk] = EXPORTS[family];
-      const size = await page.evaluate(async (kind) => {
-        const file = await window.outcome.view.export(kind, kind === 'gif' ? { width: 160, fps: 4 } : undefined);
-        return file.size ?? file.length;
+      const { size, cause } = await page.evaluate(async (kind) => {
+        try {
+          const file = await window.outcome.view.export(kind, kind === 'gif' ? { width: 160, fps: 4 } : undefined);
+          return { size: file.size ?? file.length };
+        } catch (error) {
+          return { cause: String(error) };
+        }
       }, format);
       const loaded = server.takeScripts().map(({ file }) => file);
+      if (cause) {
+        problems.push(`${label} failed to export ${format}: ${cause}`);
+        return;
+      }
       if (!(size > 0)) problems.push(`${label} exported an empty ${format}`);
       if (!loaded.some((file) => chunk.test(file))) problems.push(`${label} exported ${format} without loading ${chunk}`);
     });
@@ -74,7 +82,7 @@ async function visitFamilies(browser, name, app) {
 
 /** Loads one of each family in frames on one page, where shared files should transfer once. */
 async function visitArticle(browser, name, app) {
-  const families = familiesOf(name);
+  const { families } = APPS[name];
   const documents = Object.fromEntries(families.map((family) => [family, DOCUMENTS[family]]));
   return withPage(browser, app, documents, {}, async (page, server) => {
     await page.goto(`${server.origin}/article`);
@@ -128,11 +136,12 @@ async function visitFaults(browser, install, inspected) {
 async function drawnProblems(install, drawn) {
   const { describeSteps } = await import(pathToFileURL(join(install.consumerRoot, 'src/describe.js')).href);
   const expected = describeSteps(DOCUMENTS.sequence.spec, DOCUMENTS.sequence.sequence);
+  const controls = Object.assign({}, ...Object.keys(drawn).filter((name) => APPS[name].control).map((name) => drawn[name]));
   const problems = [];
   for (const [name, outcomes] of Object.entries(drawn)) {
-    if (name.endsWith(' only')) continue;
+    if (APPS[name].control) continue;
     for (const [family, { state, markup, steps }] of Object.entries(outcomes)) {
-      const control = drawn[`${family} only`][family];
+      const control = controls[family];
       if (state !== 'drawn' || control.state !== 'drawn') continue;
       if (markup !== control.markup) problems.push(`${name}: ${family} drew something other than its single-import control`);
       if (family === 'sequence' && !isDeepStrictEqual(steps, expected))
@@ -156,7 +165,7 @@ export async function visitApps(browser, install, inspected) {
     const visit = await visitFamilies(browser, name, app);
     problems.push(...visit.problems);
     drawn[name] = visit.outcomes;
-    if (familiesOf(name).length > 1) problems.push(...(await visitArticle(browser, name, app)));
+    if (APPS[name].families.length > 1) problems.push(...(await visitArticle(browser, name, app)));
   }
   return [...problems, ...(await drawnProblems(install, drawn)), ...(await visitFaults(browser, install, inspected))];
 }

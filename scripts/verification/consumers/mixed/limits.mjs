@@ -20,7 +20,7 @@ const LIMITS = {
 };
 
 const PLAYER = 'vanilla/src/sequence/player.ts';
-const MIGRATIONS = 'engine/src/migration/v8.ts';
+const MIGRATIONS = ['engine/src/migration/v8.ts', 'engine/src/migration/v9.ts'];
 
 /** Code each family can't draw without. */
 const REQUIRED = {
@@ -38,6 +38,12 @@ const ON_DEMAND = [
   'vanilla/src/playback/chart-export-gif.ts',
 ];
 
+/**
+ * The frame-by-frame GIF encoder. The map mount imports it statically, because its export clones
+ * the live SVG before anything can change it, so a map is the one family that carries it.
+ */
+const FRAME_EXPORT = ['vanilla/src/playback/export-gif.ts', 'vanilla/src/gif-frame-encoder.ts', 'vanilla/src/gif-encode.ts'];
+
 /** Code a build without playback must not hold anywhere, not even in a chunk nothing requests. */
 const PLAYBACK = ['src/sequence.js', 'src/describe.js', PLAYER];
 
@@ -51,12 +57,13 @@ const ADAPTERS = Object.keys(REQUIRED).map((family) => `src/${family}.js`);
  * @param options.migrations - Whether the app opts into repairing older documents.
  */
 export function contentProblems(label, family, sources, { reader, migrations }) {
-  const required = [...REQUIRED[family], ...(reader ? ['engine/src/compiler/validate.ts'] : []), ...(migrations ? [MIGRATIONS] : [])];
+  const required = [...REQUIRED[family], ...(reader ? ['engine/src/compiler/validate.ts'] : []), ...(migrations ? MIGRATIONS : [])];
   const forbidden = [
     ...ADAPTERS.filter((adapter) => adapter !== `src/${family}.js`),
     ...ON_DEMAND,
     ...(family === 'sequence' ? [] : [PLAYER]),
-    ...(migrations ? [] : [MIGRATIONS]),
+    ...(migrations ? [] : MIGRATIONS),
+    ...(family === 'map' ? [] : FRAME_EXPORT),
   ];
   return [
     ...required.filter((source) => !sources.has(source)).map((source) => `${label} is missing ${source}`),

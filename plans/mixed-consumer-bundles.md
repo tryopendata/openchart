@@ -34,6 +34,7 @@ Error model: the check exits 1 and prints one line per problem, naming the app, 
       mixed/limits.mjs          size limits and required or forbidden sources; pure
       mixed/inspect.mjs         builds an app and lists its graph problems
       mixed/documents.mjs       the saved documents the apps draw, repair or refuse
+      mixed/report.mjs          formats the size ledger; pure
       mixed/browser.mjs         serves a build and records transfers and drawings
       mixed/visit.mjs           opens every app in Chromium and lists what went wrong
       fixtures/mixed-app/       the consumer: reader, adapters and pages
@@ -90,8 +91,10 @@ Run inline.
 - Timing, medians of five cold and five warm runs at 100 ms RTT and 1.6 Mbps, and on desktop: slow cold table 4,623 to 4,001 ms, line -123 ms, bar -138 ms, map -278 ms. The mixed page drew 88 ms later and was stable 164 ms sooner. Everything else moved by 32 ms or less. No path broke the 5% or 100 ms rule. Screenshots matched.
 - Timing ran on a pack that also emitted declarations for the private roots. The shipped config leaves those out; its JavaScript gives the same sizes in the application's embed.
 - Against the control pack, the export map, CSS, worker and declaration names are the same. `export-gif.d.ts` differs only in import order.
+- Phase 1 review: six findings, all fixed. Final review: five findings. Four fixed. The map's static GIF encoder is a runtime change outside this scope, so the check names it as the one exception and forbids it for every other family.
 - Playwright 1.59.1 has no Chromium build for the Ubuntu 26.04 runner. `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64` installs and runs the 24.04 one.
 
 ## Follow-ups
 
+- A map carries the frame-by-frame GIF encoder before it draws (`playback/export-gif.ts`, `gif-frame-encoder.ts`, `gif-encode.ts`, about 5.5 kB minified). `map-playback-host.ts` imports it statically, and did before this branch. Its export clones the live SVG at once, so loading it on use has to capture the SVG first and needs its own tests.
 - An application that budgets its own chunks by name has to update those budgets when it takes this release, because the split renames and adds chunks.
