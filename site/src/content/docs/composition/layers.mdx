@@ -27,21 +27,9 @@ A `point` layer draws every state and a `text` layer labels only five of them. T
 
 `resolve: { scale: { y: "independent" } }` at the root gives exactly two layers their own y axes, so series in different units can share one x axis. Color each axis to match its series with `axis.labelColor`. Here net revenue is in dollars and enrollment is a headcount, and a `condition` on the bar color turns the deficit years red.
 
+Two layers can have separate x axes instead. [Two axes](/docs/composition/two-axes/) covers both, and when separate panels are clearer.
+
 <Demo id="composition/layer-dual-axis" />
-
-## Two periods on their own x axes
-
-`resolve: { scale: { x: "independent" } }` gives exactly two layers their own x axes over one y axis. The first layer reads against the bottom axis and the second against the top. Here the measure is the same and only the dates differ, so the heights can be compared directly. Both spans cover 24 months, which keeps a month the same width on each axis. Color each axis to match its line.
-
-<Demo id="composition/layer-two-periods" />
-
-An annotation with an x position is rejected in this mode, because it can't say which axis it means. A `refline` or `range` that sets only `y` still works.
-
-### When separate panels are clearer
-
-Weekly pay and unemployment also share an axis here, the education levels. Drawn in one plot with two x axes, the bars would cover each other, and which one reached further would depend only on the two scales. A panel for each measure avoids that comparison. Put the measure name in a `column` channel and let each panel fit its own x.
-
-<Demo id="composition/layer-separate-panels" />
 
 ## Fields that matter
 
@@ -49,8 +37,7 @@ Weekly pay and unemployment also share an axis here, the education levels. Drawn
 | --- | --- |
 | `layer` | An array of chart specs drawn on one plot, each with its own `mark`, and its own `data` and `encoding` unless shared at the top level. |
 | `resolve.scale.y` | `"independent"` gives two layers separate y scales and axes. They must share x. |
-| `resolve.scale.x` | `"independent"` gives two layers separate x scales and axes. They must share y, whose axis can't also be independent. |
-| `encoding.x.axis.title` | Names each x axis, so readers can tell the bottom one from the top. |
+| `resolve.scale.x` | `"independent"` gives two layers separate x scales and axes. They must share y. |
 | `encoding.y.scale.domain` | Pins the shared axis domain, for example to add headroom for labels. |
 | `mark: { type: "rule" }` | A reference line drawn from data, colored by the color scale. |
 | `mark: { type: "text", dy }` | Labels from the `text` channel, offset in pixels by `dy`. |

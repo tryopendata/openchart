@@ -94,7 +94,7 @@ These fail validation, with the error at the setting to change:
 - `axis.orient: "top"` on the first leaf's x, or `"bottom"` on the second's. Reorder `layer` to swap the axes.
 - Any annotation with an x position. It has no field to say which axis it means. A `refline` or `range` that sets only y values is fine.
 
-Use it for one measure over two periods, or two readings taken at the same depths or for the same categories. Where the two sets of marks cross depends on the domains, so it says nothing about the data. If readers would compare the two measures with each other, split them into [panels](#facets) instead: put the measure name in a `column` channel and set `resolve.scale.x` to `"independent"`. Both versions are on the [Layers page](https://openchart.steamfield.io/docs/composition/layers/).
+Use it for one measure over two periods, or two readings taken at the same depths or for the same categories. Where the two sets of marks cross depends on the domains, so it says nothing about the data. If readers would compare the two measures with each other, split them into [panels](#facets) instead: put the measure name in a `column` channel and set `resolve.scale.x` to `"independent"`. The [Two axes page](https://openchart.steamfield.io/docs/composition/two-axes/) shows both.
 
 A quantitative color key covers the visible observations across layers. Size uses a shared scale for marks with the same size mapping. For example, two point layers compare areas on the same scale, even with independent y axes. For each shared color or size setting, the first explicit value in layer order wins. Use the same units across layers.
 

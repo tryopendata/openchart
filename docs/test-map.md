@@ -214,7 +214,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | `site/src/demos` | The demo registry, catalog, sources, provenance and section pages. |
 | `site/src/demos/blog` | Each blog post's demo figures, one file per post. |
 | `site/src/demos/comparison` | The comparison bar demo. |
-| `site/src/demos/composition` | The layers page demos with two x axes or separate panels. |
+| `site/src/demos/composition` | The two axes page demos. |
 | `site/src/demos/gallery` | Gallery demos. |
 | `site/src/demos/landing` | The landing playback demo. |
 | `site/src/demos/maps` | Map demos: choropleths, districts, flows, symbols and the earthquake tour. |
