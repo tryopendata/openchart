@@ -163,16 +163,19 @@ describe('panels of a faceted layer', () => {
     }
   });
 
-  it('repeats an annotation from the first layer once in every panel', () => {
+  it('repeats a figure annotation once in every panel at its own value', () => {
     const layout = compile(
-      lineAndPoints({
-        layer: [
-          { mark: 'line', annotations: [{ type: 'refline', y: 30, label: 'Limit' }] },
-          { mark: 'point' },
-        ],
-      }),
+      lineAndPoints({ annotations: [{ type: 'refline', y: 30, label: 'Limit' }] }),
     );
-    expect(panels(layout).map(({ annotations }) => annotations?.length)).toEqual([1, 1]);
+    for (const { area, annotations } of panels(layout)) {
+      expect(annotations).toHaveLength(1);
+      const y = at(area, [0, 30], [0, 10], [2, 40]).y;
+      expect(annotations![0].line).toMatchObject({
+        start: { x: expect.closeTo(area.x, 4), y },
+        end: { x: expect.closeTo(area.x + area.width, 4), y },
+      });
+    }
+    expect(layout.annotations).toEqual([]);
   });
 });
 

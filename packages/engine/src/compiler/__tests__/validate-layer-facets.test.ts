@@ -98,6 +98,11 @@ describe('settings a layered panel cannot draw', () => {
     );
   });
 
+  it('refuses playback', () => {
+    const encoding = { x: q('x'), y: q('v'), facet, time: { field: 'x' } };
+    expect(errors(layered({ encoding })).map(({ path }) => path)).toContain('/encoding/time');
+  });
+
   it('refuses the same setting inside a breakpoint override', () => {
     const leaf = { mark: 'bar', overrides: { compact: { labels: { placement: 'inside' } } } };
     expect(errors(second(leaf))).toContainEqual(

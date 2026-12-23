@@ -143,7 +143,7 @@ and validation rejects it there with the mechanism that family actually uses
 
 ## Faceting
 
-Small multiples: partition data into a grid of panels, one panel per unique value of a categorical field. Each panel compiles as a regular chart with a header showing its facet value. Source: `core/src/types/spec.ts` (`FacetChannel`), `engine/src/compile.ts` (`compileFaceted`).
+Small multiples: partition data into a grid of panels, one panel per unique value of a categorical field. Each panel compiles as a regular chart with a header showing its facet value. A [layered spec](layer-spec.md#facets) draws all its marks in each panel. Source: `core/src/types/spec.ts` (`FacetChannel`), `engine/src/compile.ts` (`compileFaceted`).
 
 Three encoding channels drive faceting. They are mutually exclusive: `row` and `column` together fail validation (cross-product faceting is not yet supported), as does combining either with `facet`.
 
@@ -166,7 +166,7 @@ Unlike positional channels, a facet channel carries no scale or axis config -- i
 
 ### resolve
 
-The top-level `resolve` field on the chart spec overrides the per-direction scale defaults. Layers have [separate resolution rules](layer-spec.md#resolution).
+The top-level `resolve` field on the chart spec overrides the per-direction scale defaults. It works the same way for a [layer split into panels](layer-spec.md#facets). Layers without a facet channel have [separate resolution rules](layer-spec.md#resolution).
 
 ```ts
 interface ResolveConfig {

@@ -8889,7 +8889,7 @@
         },
         "resolve": {
           "$ref": "#/definitions/ResolveConfig",
-          "description": "Resolution strategy for shared scales/axes/legends."
+          "description": "Resolution strategy for shared scales/axes/legends. With a facet channel, `scale.x` and `scale.y` set sharing between panels, and the layers inside a panel always share both scales."
         },
         "hiddenSeries": {
           "type": "array",
