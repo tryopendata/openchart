@@ -43,7 +43,7 @@ Which channels are required depends on the chart type. See [Encoding by chart ty
 | `type`      | `FieldType`   | inferred on chart fields | How to interpret values: `'quantitative'`, `'temporal'`, `'nominal'`, `'ordinal'`.             |
 | `interval` | `'day' \| 'week' \| 'month' \| 'quarter' \| 'year' \| number` | inferred | Temporal position interval; see below. |
 | `aggregate` | `AggregateOp` | `undefined` | See [Inline measures](#aggregateop) for supported positions and grouping. |
-| `legend` | `LegendConfig` or `null` | automatic | On color or size, `null` hides that key while preserving the scale. Top-level `legend.show: false` hides all keys. Set `legend.position` on the figure for combined keys. |
+| `legend` | `LegendConfig` or `null` | automatic | On color or size, `null` hides that key while preserving the scale. Top-level `legend.show: false` hides all keys. Set `legend.position` on the figure for combined keys. [`orient`](./chrome.md#legend) is accepted as its Vega-Lite name. |
 | `axis`      | `AxisConfig`  | `undefined` | Axis configuration. Only relevant for `x` and `y` channels.                                    |
 | `scale`     | `ScaleConfig` | `undefined` | Scale configuration (domain, type, nice, zero).                                                |
 | `sort` | `'ascending' \| 'descending' \| null \| 'x' \| '-x' \| 'y' \| '-y' \| string[] \| SortByField` | data order | Order of a categorical scale domain. See [Sort order](#sort-order). |
@@ -94,7 +94,7 @@ Static output writes a direct `<title>` on the data shape; live keyboard marks u
 
 ### AggregateOp
 
-Use `count`, `sum`, `mean`, `median`, `min`, `max`, `variance`, `stdev`, `distinct`, `q1` or `q3`. The variance and standard deviation describe the population. Count includes rows with null measurements. You can omit the field for a count. If supplied, it must exist.
+Use `count`, `sum`, `mean`, `median`, `min`, `max`, `variancep`, `stdevp`, `sampleVariance`, `sampleStdev`, `distinct`, `q1` or `q3`. `variance` and `stdev` are also accepted and mean the population statistics, unlike in Vega-Lite. See [population and sample spread](transforms.md#population-and-sample-spread). Count includes rows with null measurements. You can omit the field for a count. If supplied, it must exist.
 
 OpenChart supports a subset of [Vega-Lite aggregation](https://vega.github.io/vega-lite/docs/aggregate.html). Put a measure on quantitative x or y for categorical bars, lines and points. Points can summarize both axes in one step. Histograms count rows per bin. Repeated categories alone do not request aggregation.
 

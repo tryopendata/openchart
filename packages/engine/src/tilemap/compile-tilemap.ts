@@ -43,7 +43,7 @@ import { HPAD_COMPACT_FRACTION, HPAD_COMPACT_MIN } from '@opendata-ai/openchart-
 import { scaleLinear } from 'd3-scale';
 import { resolveHeadlessPaint } from '../compile/headless-paint';
 import { applySpecSize } from '../compile/prepare';
-import { emitSpecWarnings, expandTypedSpecSugar } from '../compile/spec-sugar';
+import { expandTypedSpecSugar } from '../compile/spec-sugar';
 import { resolveThemeScheme } from '../compile/theme-scheme';
 import { resolveCompileTheme } from '../compile/theme-sources';
 import {
@@ -63,9 +63,7 @@ import { finiteNumber } from '../data/finite-number';
 import { labelInk } from '../design/label-ink';
 import { resolveFieldFormatter } from '../format/field-format';
 import { resolveChromeLayout } from '../layout/shared';
-import { compileTileMapAtPlayhead } from '../playback/map-playback';
 import type { TileMapPlaybackScope } from '../playback/map-types';
-import { hasTimeEncoding, playbackWithoutTimeWarning } from '../playback/time-spec';
 import { STATE_CODE_SET, STATE_NAMES, US_STATE_TILES } from './layout';
 import { fitTileCodes } from './tile-labels';
 import type { NormalizedTileMapSpec } from './types';
@@ -147,23 +145,6 @@ export const TILE_MAP_KIND = {
 
 export const TILE_MAP_WRONG_TYPE =
   'compileTileMap received a non-tilemap spec. Use compileChart, compileTable, compileGraph, or compileSankey instead.';
-
-/**
- * Compile a tilemap spec into a TileMapLayout.
- *
- * @param spec - Raw tilemap spec (validated and normalized internally).
- * @param options - Compile options (width, height, theme, darkMode).
- * @returns TileMapLayout with computed positions and visual properties.
- * @throws Error if spec is invalid or not a tilemap type.
- */
-export function compileTileMap(spec: unknown, options: CompileOptions): TileMapLayout {
-  // A spec with encoding.time compiles one frame of its playback (options.playbackT, else
-  // the final period).
-  if (hasTimeEncoding(spec)) return compileTileMapAtPlayhead(spec, options);
-  const ignored = playbackWithoutTimeWarning(spec, 'encoding.time');
-  if (ignored) emitSpecWarnings([ignored], options.onWarn);
-  return compileTileMapFrame(spec, options);
-}
 
 /**
  * Compile one tile map frame. `scope` is how a playback run freezes the value scale over

@@ -21,7 +21,8 @@ import { validatePreparedMeasures } from '../compiler/measure-plan';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { invalidSpecError } from '../compiler/validation/collect';
 import { validatePreparedLabelPlacement } from '../compiler/validation/label-placement';
-import { runTransforms } from '../transforms';
+import { continueTransforms, runTransforms } from '../transforms';
+import { measuredConditions, nullStatisticFields } from '../transforms/sample-statistics';
 import {
   applyBreakpointOverride,
   collectUserExplicit,
@@ -138,12 +139,13 @@ export function prepareCheckedChart(
   const observed = beforeGrouping
     ? runTransforms(chartSpec.data, pipeline.slice(0, beforeGrouping))
     : chartSpec.data;
+  const observedStatistics = nullStatisticFields(pipeline.slice(0, beforeGrouping));
   const { chart, panelRanks } = rankObservations(chartSpec, channels, observed);
   chartSpec = {
     ...chart,
     data:
       beforeGrouping < pipeline.length
-        ? runTransforms(observed, pipeline.slice(beforeGrouping))
+        ? continueTransforms(observed, pipeline.slice(beforeGrouping), observedStatistics)
         : observed,
   };
   if (chartSpec.markType === 'waffle' && chartSpec.markDef.other !== undefined) {
@@ -186,6 +188,10 @@ export function prepareCheckedChart(
     if (applied.watermark !== undefined) watermark = applied.watermark;
   }
 
+  chartSpec = {
+    ...chartSpec,
+    encoding: measuredConditions(chartSpec.encoding, nullStatisticFields(pipeline)),
+  };
   chartSpec = applySparklineLabelDefault(chartSpec);
   const placementErrors = validatePreparedLabelPlacement(chartSpec);
   if (placementErrors.length) {

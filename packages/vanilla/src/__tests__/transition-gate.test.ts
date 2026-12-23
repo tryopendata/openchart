@@ -12,6 +12,7 @@ import { renderChartSVG } from '../svg-renderer';
 import {
   CANVAS_DEFAULT_UPDATE_MAX_MARKS,
   canTransition,
+  canTransitionSpecShape,
   DEFAULT_UPDATE_MAX_MARKS,
   runTransition,
 } from '../transition';
@@ -186,6 +187,18 @@ describe('canTransition gate', () => {
     const specB = columnSpec(bigData);
     const args = passingGateArgs(specA, specB);
     expect(canTransition(args)).toBe(false);
+  });
+
+  it('rejects a changed week convention, which regroups the rows', () => {
+    const weekly = (week: 'iso' | 'sunday'): ChartSpec => ({
+      ...columnSpec(DATA_A),
+      encoding: {
+        x: { field: 'date', type: 'nominal', timeUnit: { unit: 'yearweek', week } },
+        y: { field: 'value', type: 'quantitative' },
+      },
+    });
+    expect(canTransitionSpecShape(weekly('iso'), weekly('iso'))).toBe(true);
+    expect(canTransitionSpecShape(weekly('iso'), weekly('sunday'))).toBe(false);
   });
 
   it('gate 7: passes above 500 when animation.update.maxMarks raises the cap', () => {

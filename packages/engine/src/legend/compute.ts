@@ -34,6 +34,7 @@ import { strokeDashPatterns } from '../charts/line/compute';
 import { isStrokeSeriesMark, resolveSeriesStroke } from '../charts/utils';
 import { categoricalColorsForDomain, defaultSeriesColor } from '../compile/color-scale-range';
 import type { NormalizedChartSpec } from '../compiler/types';
+import { finiteNumber } from '../data/finite-number';
 import { completeColorDomain } from '../layout/color-domain';
 import type { MeasureFn } from '../layout/plan';
 import { applyCategoricalSort } from '../layout/scales';
@@ -133,8 +134,8 @@ function compactClassLegend(
   if (!colorEnc || !('field' in colorEnc)) return null;
   const values: number[] = [];
   for (const row of spec.data) {
-    const value = Number(row[colorEnc.field]);
-    if (Number.isFinite(value)) values.push(value);
+    const value = finiteNumber(row[colorEnc.field]);
+    if (value !== undefined) values.push(value);
   }
   return computeCompactClassLegendContent(values, colorEnc, theme, measureWidth);
 }

@@ -42,7 +42,7 @@ it.each([{ x: 2, y: 4 }, {}])('requires a single axis for a reference line %j', 
 });
 it.each([
   [{ mark: { type: 'bar', color: 'red' } }, '/mark/color', 'encoding.color'],
-  [{ legend: { orient: 'right' } }, '/legend/orient', 'legend.position'],
+  [{ legend: { orient: 'left' } }, '/legend/orient', 'legend.position'],
   [{ transform: [{ filter: 'datum.y > 0' }] }, '/transform/0/filter', 'predicate'],
   [{ mark: 'rule', encoding: { y: { datum: 0 } } }, '/encoding/y', 'refline'],
 ] as const)('suggests an authored repair for %j', (change, path, repair) => {

@@ -1,8 +1,7 @@
 import type { ChartLayout, GeoMapSpec, ScaleConfig } from '@opendata-ai/openchart-core';
 import atlas from 'us-atlas/states-10m.json';
 import { describe, expect, it } from 'vitest';
-import { compileChart } from '../../compile';
-import { compileGeoMap } from '../../geo/compile-geo-map';
+import { compileChart, compileGeoMap } from '../../compile';
 
 // #197's repro: four states valued over [1.8, 5.4].
 const BLUES = [
