@@ -60,7 +60,8 @@ function stepBlock(spec: RaceSpec): 'playback' | undefined {
  * it out. Leave an omitted `duration` undefined for phase 2 to resolve from the period count.
  *
  * Force autoplay off when `animation === false`. Append a warning to `warnings`
- * when `controls: false` would leave an autoplaying race without a pause control.
+ * when `controls: false` would leave an autoplaying race without a pause control, or when
+ * `playback` places the period label, which a race draws in one place.
  */
 export function normalizeRaceSpec(spec: RaceSpec, warnings: string[]): NormalizedRaceSpec {
   const { encoding } = spec;
@@ -73,9 +74,13 @@ export function normalizeRaceSpec(spec: RaceSpec, warnings: string[]): Normalize
   const periodFormat = (period === false ? undefined : period?.format) ?? encoding.time.format;
 
   if (!controls && autoplay !== false) {
+    const authored = spec.race?.controls ?? spec.race?.autoplay;
     warnings.push(
-      'Race autoplay is enabled with controls disabled. Set race.controls to true or race.autoplay to false so viewers can pause motion (WCAG 2.2.2).',
+      `Race autoplay is enabled with controls disabled. In playback, set controls to true or autoplay to false so viewers can pause motion (WCAG 2.2.2).${authored === undefined ? '' : ' Then remove that option from race.'}`,
     );
+  }
+  if (spec.playback?.period && spec.playback.period.position !== undefined) {
+    warnings.push('playback.period.position has no effect on a race. Remove it.');
   }
 
   return {

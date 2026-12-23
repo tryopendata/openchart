@@ -1,4 +1,5 @@
 import type { RaceFrame, RaceSpec } from '@opendata-ai/openchart-core';
+import { migrateRaceTiming } from '@opendata-ai/openchart-engine';
 import type { RaceInstance } from '@opendata-ai/openchart-vanilla';
 import { enableAutoUnmount, mount } from '@vue/test-utils';
 import { afterEach, expect, it, onTestFinished } from 'vitest';
@@ -76,6 +77,24 @@ it('replays from the start after a completed race remounts', async () => {
   clock.pump(300);
   clock.pump(400);
   expect(current.getState().t).toBe(1);
+});
+
+it('keeps the playhead and speed when a recreated race moves to a migrated spec', async () => {
+  const { wrapper, getInstance, setProps } = renderRace({ spec: playbackSpec });
+  const previous = getInstance();
+  previous.seek(1.25);
+  previous.setSpeed(2);
+  const migrated = migrateRaceTiming(playbackSpec).spec as RaceSpec;
+  expect(migrated).toMatchObject({
+    race: { top: 1 },
+    playback: { duration: 400, holdEnd: 0, autoplay: false },
+  });
+
+  await setProps({ spec: migrated, watermark: false });
+
+  expect(getInstance()).not.toBe(previous);
+  expect(getInstance().getState()).toMatchObject({ t: 1.25, playing: false, speed: 2 });
+  expect(wrapper.get('input[type="range"]').attributes('aria-valuetext')).toBe('2021');
 });
 
 it('reuses the chart, controls and Play focus for an equal inline spec', async () => {

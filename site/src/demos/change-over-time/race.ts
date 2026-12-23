@@ -67,7 +67,8 @@ export const gdpRaceLoop = defineDemo({
   spec: {
     ...bar,
     chrome: { title: loopTitle, subtitle },
-    race: { top: 5, loop: true },
+    race: { top: 5 },
+    playback: { loop: true },
   },
   caption: "The top five replay after a short hold on 2024.",
 });

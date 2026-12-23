@@ -2799,6 +2799,7 @@ function compileGeoMapImpl(
     (quantitative && typeof value === 'string' && finiteNumber(value) !== undefined)
       ? formatRawNumber(value, theme.locale)
       : String(value ?? '');
+  const pointValue = pointColor ?? mapSpec.points?.size;
   const lineTableRows = buildLineDescriptors(
     lines,
     lineMarks,
@@ -2825,7 +2826,7 @@ function compileGeoMapImpl(
         ]),
       ...readingOrder.map((pm) => [
         pm.key,
-        pointColor ? rawText(pm.data[pointColor.field], pointColor.type === 'quantitative') : '',
+        pointValue ? rawText(pm.data[pointValue.field], pointValue.type === 'quantitative') : '',
       ]),
       ...lineTableRows,
     ],

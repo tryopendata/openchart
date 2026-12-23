@@ -233,6 +233,27 @@ const cases: MistakeCase[] = [
     hasStaticOutput: true,
   },
   {
+    mistake: 'point channels nested in an encoding',
+    kind: 'geo map',
+    valid: { ...geoMap, points: pointsLayer },
+    invalid: {
+      ...geoMap,
+      points: {
+        data: pointsLayer.data,
+        encoding: {
+          key: pointsLayer.key,
+          longitude: pointsLayer.longitude,
+          latitude: pointsLayer.latitude,
+        },
+      },
+    },
+    mount: mountGeoMap as MistakeCase['mount'],
+    diagnostics: [
+      '/points/encoding: Spec error: points has no "encoding" object. Its channels sit directly on points, beside points.data',
+    ],
+    hasStaticOutput: true,
+  },
+  {
     mistake: 'a top-level title instead of chrome.title',
     kind: 'geo map',
     valid: { ...geoMap, chrome: { title: 'Updated routes' } },
