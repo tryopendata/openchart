@@ -29,7 +29,7 @@ Set `mark: "table"` when readers need the rank and value in columns. The default
 
 ## Loop the top five
 
-`race.top: 5` limits the ranking to five slots. `race.loop: true` restarts the race after the final hold, which lasts 1,500 milliseconds by default.
+`race.top: 5` limits the ranking to five slots. `playback.loop: true` restarts the race after the final hold, which lasts 1,500 milliseconds by default.
 
 <Demo id="change-over-time/race-loop" />
 
@@ -41,7 +41,9 @@ The default `race.rescale: "frame"` fits the bar scale to each frame. Set `"fixe
 
 ## Playback and controls
 
-A race plays with the same clock, controls and keyboard as every other playback chart, so the [playback page](/docs/change-over-time/playback/) covers when it starts, the player, the keyboard and reduced motion. The timing fields (`duration`, `step`, `holdEnd`, `loop`, `autoplay`, `controls`, `gaps` and `period`) go in either the `race` block or a top-level `playback` block, with the same defaults. Setting one field in both blocks is an error.
+A race plays with the same clock, controls and keyboard as every other playback chart, so the [playback page](/docs/change-over-time/playback/) covers when it starts, the player, the keyboard and reduced motion. The timing fields (`duration`, `step`, `holdEnd`, `loop`, `autoplay`, `controls`, `gaps` and `period`) go in the top-level `playback` block. `race` holds only what is specific to a ranking: `top`, `swap`, `rescale` and `summary`.
+
+Older specs set the timing fields in `race`. They still work there, but setting one field in both blocks is an error. `migrateRaceTiming(spec)` from `@opendata-ai/openchart-engine` moves them to `playback` on a copy.
 
 ## Runtime API
 

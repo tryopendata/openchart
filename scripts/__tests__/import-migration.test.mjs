@@ -316,7 +316,7 @@ test('the TypeScript examples in the guide use only supported imports', async (t
   const blocks = [...guide.matchAll(/```ts\n([\s\S]*?)```/g)].map(([, code]) => code);
   const files = Object.fromEntries(blocks.map((code, index) => [`example-${index + 1}.mts`, code]));
   const dir = await project(t, files);
-  assert.deepEqual(await auditRows(dir), { code: 1, scanned: 9, findings: [], review: [`example-1.mts 2 ${ENGINE}`] });
+  assert.deepEqual(await auditRows(dir), { code: 1, scanned: 10, findings: [], review: [`example-1.mts 2 ${ENGINE}`] });
 });
 
 test('distinguishes local names from namespace imports and handles TypeScript import assignments', async (t) => {

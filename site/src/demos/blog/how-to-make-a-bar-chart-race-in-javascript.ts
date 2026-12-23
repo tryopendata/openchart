@@ -88,7 +88,8 @@ export const gdpTopFiveRace = defineDemo({
     mark: "bar",
     data: dollarRows.filter((row) => fiveKeys.has(row.country)),
     encoding,
-    race: { top: FIVE, duration: 20000 },
+    race: { top: FIVE },
+    playback: { duration: 20000 },
     chrome: {
       title: `Only ${fiveKeys.size} economies have been in the top five since ${FIRST_YEAR}`,
       subtitle: `GDP in current US dollars, ${FIRST_YEAR}-${LAST_YEAR}`,
