@@ -18,8 +18,7 @@ describe('validateRacePlayback', () => {
         code: 'INVALID_VALUE',
         path: `/playback/${playbackField}`,
         message: `Spec error: duration and step are mutually exclusive across race and playback (race.${raceField}, playback.${playbackField})`,
-        suggestion:
-          'Keep duration for the whole race or step for each period, in one block. Remove the other option.',
+        suggestion: `Keep duration for the whole race or step for each period, in playback. Remove race.${raceField}.`,
       },
     ]);
   });

@@ -7,9 +7,8 @@ import {
 import { heuristicMeasure, measureRichLine } from '../annotations/geometry';
 import { specFamily } from '../compiler/spec-family';
 import { validateSpec } from '../compiler/validate';
-import { validateSequence } from '../sequence/validate';
 import { copyDocument, detachRecord, isPlainRecord, setOwn } from './document';
-import { sequenceError } from './sequence-errors';
+import { companionErrors } from './sequence-errors';
 import type { MigrationOptions, MigrationResult } from './v9';
 
 type Fields = Record<string, unknown>;
@@ -125,11 +124,6 @@ function repairChart(
     setOwn(chart, 'overrides', overrides);
   }
   return chart;
-}
-
-function companionErrors(spec: unknown) {
-  const checked = validateSequence(spec);
-  return checked.ok ? [] : checked.diagnostics.map((diagnostic) => sequenceError(diagnostic, spec));
 }
 
 /**

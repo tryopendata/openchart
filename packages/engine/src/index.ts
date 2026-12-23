@@ -249,6 +249,7 @@ export { pointShapeBounds, pointShapeContains, pointShapePath } from './geo/poin
 export type { GeoReaderIndex, GeoReaderRecord } from './geo/reader-index';
 export { buildGeoReaderIndex, queryGeoReaderRecords } from './geo/reader-index';
 export { migrateCircleMarks } from './migration/circle-marks';
+export { migrateRaceTiming } from './migration/race-timing';
 export type { SpecRepair } from './migration/v8';
 export { migrateSpecV8 } from './migration/v8';
 export type { MigrationOptions, MigrationResult } from './migration/v9';

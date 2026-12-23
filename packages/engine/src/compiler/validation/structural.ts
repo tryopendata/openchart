@@ -83,6 +83,9 @@ function compatibilityDiagnostics(spec: Record<string, unknown>): TargetedDiagno
  */
 export type ExplainStructure = (spec: Record<string, unknown>) => ValidationError[];
 
+/** One family's targeted diagnostics for names its grammar rejects. */
+export type ExplainTargeted = (spec: Record<string, unknown>) => TargetedDiagnostic[];
+
 // A semantic error explains a structural error at its pointer or below it, and a wrong type at
 // an ancestor, which it describes more precisely. An unknown key above it stays reported.
 function covers(semantic: ValidationError, structural: ValidationError): boolean {
@@ -110,18 +113,21 @@ function withSemantic(
  * Collect the original JSON Pointers and preserve targeted compatibility guidance. A retired
  * field is reported even where the grammar still accepts its shape, so it never reaches sugar.
  * With `explain`, a failing document also gets the family's semantic errors, so a structural
- * failure never hides a targeted or data-dependent diagnostic.
+ * failure never hides a targeted or data-dependent diagnostic. `repairs` adds one family's own
+ * targeted diagnostics to the shared compatibility guidance.
  */
 export function structuralErrors(
   spec: Record<string, unknown>,
   check: AuthoredCheck,
   explain?: ExplainStructure,
   dispatch?: () => TargetedDiagnostic[],
+  repairs?: ExplainTargeted,
 ): ValidationError[] {
   const grammar = check(spec).errors;
   // Compatibility and dispatch diagnostics also inspect and format rejected fields.
   if (grammar.length && !canExplainInvalidInput(spec)) return grammar;
-  const errors = preferTargeted(grammar, compatibilityDiagnostics(spec));
+  const targeted = [...compatibilityDiagnostics(spec), ...(repairs?.(spec) ?? [])];
+  const errors = preferTargeted(grammar, targeted);
   const explained = errors.length && explain ? withSemantic(errors, explain(spec)) : errors;
   return dispatch ? preferTargeted(explained, dispatch()) : explained;
 }
@@ -134,7 +140,8 @@ export function assertStructure(
   spec: Record<string, unknown>,
   check: AuthoredCheck,
   explain?: ExplainStructure,
+  repairs?: ExplainTargeted,
 ): void {
-  const errors = structuralErrors(spec, check, explain);
+  const errors = structuralErrors(spec, check, explain, undefined, repairs);
   if (errors.length) throw invalidSpecError(errors);
 }

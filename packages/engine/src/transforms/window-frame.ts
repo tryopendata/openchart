@@ -98,11 +98,14 @@ function frameExtremes(
  * Aggregate rows already sorted within a partition. An empty frame, or one with
  * no numeric values, yields zero for sum and null for mean, min and max;
  * count yields the number of rows in the frame, including nonnumeric rows.
+ *
+ * @param nullSum - Whether a sum without numeric values is null instead of zero.
  */
 export function frameAggregate(
   rows: DataRow[],
   def: WindowFieldDef,
   frame: Frame,
+  nullSum = false,
 ): (number | null)[] {
   if (def.op === 'count')
     return rows.map((_, i) => {
@@ -112,7 +115,7 @@ export function frameAggregate(
   const values = rows.map((row) => finiteNumber(row[def.field]));
   if (def.op === 'min' || def.op === 'max') return frameExtremes(values, frame, def.op);
   return frameSums(values, frame).map(({ sum, count }) => {
-    if (count === 0) return def.op === 'sum' ? 0 : null;
+    if (count === 0) return def.op === 'sum' && !nullSum ? 0 : null;
     return finiteNumber(def.op === 'sum' ? sum : sum / count) ?? null;
   });
 }

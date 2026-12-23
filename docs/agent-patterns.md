@@ -111,7 +111,7 @@ Use `chrome.title` for a headline across visualization families and `axis.title`
 }
 ```
 
-**Multi-series variant:** Add a `color` encoding to split by category. Keep to 5 series max for readability. Use the legend or `endpointLabels` to identify series; legacy line-end labels and manual series-label offsets are removed.
+**Multi-series variant:** Add a `color` encoding to split by category. Keep to 5 series max for readability. Use the legend or `endpointLabels` to identify series; legacy line-end labels and manual series-label offsets are removed. Place a legend with `legend: { position: "bottom" }`. Vega-Lite's `legend: { orient: "bottom" }` gives the same chart for `top`, `right` and `bottom`; other directions are errors.
 
 ```json
 {
@@ -287,7 +287,7 @@ Use a donut for up to 6 categories. Use stacked columns with `color` if comparin
 
 **Data shape:** Each row has two numeric values. Optional category (color) and a third numeric (size) for bubble charts.
 
-Use `point` for a scatter plot. Add `size` encoding for a bubble chart. Add `color` for group differentiation. See it live: [scatter](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#basic-scatter), [bubble](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#bubble)
+Use `point` for a scatter plot. Add `size` encoding for a bubble chart. Sizes are radii in px; when you have areas in px² (Vega-Lite's unit), keep the numbers and add `sizeUnit: "area"` beside them: `size: { field: "population", type: "quantitative", scale: { range: [30, 900] }, sizeUnit: "area" }`. Add `color` for group differentiation. See it live: [scatter](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#basic-scatter), [bubble](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#bubble)
 
 ```json demo title="GDP per person and life expectancy" source="World Bank WDI, OWID (PPP GDP), WHO Global Health Observatory" height=500
 {
@@ -517,6 +517,8 @@ Use `point` for a strip plot. A salary gets one dot on its department's row. For
 }
 ```
 
+**From a chart to a table:** a column's `key` is the encoding's `field`, and its `label` is the axis `title`. `{ field: "revenue", type: "quantitative", axis: { title: "Sales" } }` becomes `{ key: "revenue", label: "Sales" }`. Leave out `label` to show the key. Don't rename or drop data columns: `key` must match a row property exactly.
+
 **Visual feature decision guide:**
 
 | Feature | Use when | Example |
@@ -721,7 +723,7 @@ For the number of sales, replace `x` with `{ "aggregate": "count", "type": "quan
 
 ## 11. Dots on stems
 
-Use `lollipop` to compare distances from zero. The older `circle` mark also draws stems. See [Point, lollipop or circle](reference/marks.md#point-lollipop-or-circle) for the differences and a migration. Neither accepts `mark.size` or `encoding.size`. Use `point` when you need to control the radius.
+Use `lollipop` to compare distances from zero. The older `circle` mark also draws stems. See [Point, lollipop or circle](reference/marks.md#point-lollipop-or-circle) for the differences and a migration. Neither accepts `mark.size` or `encoding.size`. Use `point` when you need to control the size.
 
 ```json
 {

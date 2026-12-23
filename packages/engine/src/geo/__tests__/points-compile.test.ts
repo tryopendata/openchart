@@ -137,6 +137,39 @@ describe('compileGeoMap', () => {
       expect(c).toBeCloseTo(sqrtRadius(250), 6);
     });
 
+    it.each([
+      ['size alone', undefined, '1000', '250'],
+      ['a fixed color', { value: '#c0392b' }, '1000', '250'],
+      ['a color field', { field: 'kind', type: 'nominal' as const }, 'port', 'mine'],
+    ])('lists each point in the accessible table with %s', (_label, color, first, second) => {
+      const layout = compileGeoMap(
+        {
+          type: 'map',
+          geo: { features: MINI_TOPO, projection: 'mercator' },
+          data: [],
+          encoding: {},
+          points: {
+            data: [
+              { lat: 34, lon: -118, name: 'A', value: null, kind: 'port' },
+              { lat: 40.7, lon: -74, name: 'B', value: 1000, kind: 'port' },
+              { lat: 37, lon: -100, name: 'C', value: '250', kind: 'mine' },
+            ],
+            longitude: { field: 'lon', type: 'quantitative' },
+            latitude: { field: 'lat', type: 'quantitative' },
+            size: { field: 'value', type: 'quantitative' },
+            key: { field: 'name', type: 'nominal' },
+            color,
+          },
+        },
+        DEFAULT_OPTIONS,
+      );
+
+      expect(layout.a11y.dataTableFallback).toEqual([
+        ['B', first],
+        ['C', second],
+      ]);
+    });
+
     it('builds independent categorical color scale', () => {
       const layout = compileGeoMap(
         {

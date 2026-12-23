@@ -9,7 +9,7 @@ import Demo from "../../../components/demo/Demo.astro";
 
 A layered chart draws more than one mark in the same plot. Replace the single `mark`, `data` and `encoding` with a `layer` array, where each entry is a chart spec of its own. Put `data` or `encoding` at the top level to share them across layers, and keep the chrome there too. Use it for a reference line over bars, labels over points, or a second series that needs its own axis.
 
-A chart with multiple layers cannot use `facet`, `row` or `column`. To split a single mark into panels, use [facets](/docs/composition/facets/). For a reference line or note that needs no data of its own, the annotations on a single chart, shown on the [column page](/docs/comparison/column/), are simpler.
+To repeat the layers once per category, add a `facet`, `row` or `column` channel at the top level, as shown under [layers in each panel](/docs/composition/facets/#layers-in-each-panel). For a reference line or note that needs no data of its own, the annotations on a single chart, shown on the [column page](/docs/comparison/column/), are simpler.
 
 ## Bars with a rule
 

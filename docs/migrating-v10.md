@@ -22,7 +22,7 @@ These changes follow rc.2. A successful validation checks the authored input. It
 - **Row identity.** When switching to a histogram or density curve, remove any inherited `encoding.key` that identifies a source row. A bin can contain many rows, and a density sample represents a position on a fitted curve. The compiler reports `/encoding/key/field` if a key disappears during aggregation. Keep the original IDs in your source data.
 - **Order and derived columns.** Authored transforms run in order, then encoding bins and time units, then inline grouping. If your transform needs a bin edge, declare a bin transform first. Calculate fields that read wide columns such as sales before a fold replaces those columns. When combining a recipe with your own transforms, keep only the fold you intend to run. Sorting by another channel uses its reducer on the transformed observations before series splits. A filtered-out category disappears unless the scale has an explicit domain. Verify both wide and narrow views when a breakpoint changes a field or scale.
 - **Inspecting sorted charts.** A derived sort such as `x.sort: "-y"` no longer writes the ordered categories into `compile(spec).spec.encoding.x.scale.domain`. Read `compileChart(spec, options).axes.x?.ticks.map(tick => tick.label)` for the labels shown in the rendered order. In a chart with A = 1 and B = 6, that order is B, A. An explicit scale domain stays in the authored spec.
-- **Layers.** Use `compileChart` for the entire figure. The inspection API `compile` warns and returns the first normalized leaf. Check that shared categories and dates align. Resolve conflicting domains and sort directions. Independent y axes require exactly two leaves. Split a multi-mark faceted layer into separate figures or use one faceted mark.
+- **Layers.** Use `compileChart` for the entire figure. The inspection API `compile` warns and returns the first normalized leaf. Check that shared categories and dates align. Resolve conflicting domains and sort directions. Independent y axes require exactly two leaves. In a layer with `facet`, `row` or `column`, every layer now draws in each panel, all layers need the same facet definition, and `resolve.scale` controls sharing between panels.
 - **Marks and keys.** Use `mark: {type: "range", style: "bar"}` for an interval between two quantitative endpoints on a category. Check both endpoints. A channel's `legend: null` hides only its own key. Set `legend.show: false` to hide every key. Inspect bars with translucent fills because color alpha, fill opacity and overall opacity now multiply.
 - **Shared keys.** Quantitative color and size now use values across layers. Check any explicit color domain against your data. Give a size range two nonnegative pixel values, such as `[3, 20]`, or omit it. Facets with independent color or size no longer display a single key for that channel.
 - **Regression.** For an ordinary scatter plot whose fitted line you want to retain, use `mark: {type: "point", trendline: true}` or add `trendline: true` to its mark object. Check layers, facets and sequence steps individually. Leave categorical points, time charts and explicit opt-outs alone. The fit is over rendered points in screen coordinates.
@@ -116,6 +116,54 @@ Both helpers leave your input untouched. Inspect `repairs` for each changed path
 - **Sequences** use `migrateSpecV9(companion, { kind: 'sequence' })`. Check the base chart separately, then prepare the sequence with that chart to catch problems that depend on its data.
 
 The published schema checks structure. A valid structure can still fail `validateSpec` if a field references a column absent from the data.
+
+## Race timing
+
+Set a race's timing in the top-level `playback` block, the same block that times charts and maps with a `time` channel. That covers `duration`, `step`, `gaps`, `holdEnd`, `loop`, `autoplay`, `controls` and `period`. Keep `top`, `swap`, `rescale` and `summary` in `race`. The timing options in `race` are deprecated. They still work in v10, and an unchanged saved race plays as it did.
+
+`migrateRaceTiming` moves them on a copy. It was added after rc.3, so it needs a later version of `@opendata-ai/openchart-engine`.
+
+```ts
+import { migrateRaceTiming } from '@opendata-ai/openchart-engine';
+
+const savedRace = {
+  type: 'race',
+  mark: 'bar',
+  data: [
+    { year: 2023, country: 'Japan', gdp: 4213 },
+    { year: 2024, country: 'Japan', gdp: 4026 },
+  ],
+  encoding: {
+    time: { field: 'year', type: 'temporal' },
+    key: { field: 'country' },
+    value: { field: 'gdp' },
+  },
+  race: { top: 8, duration: 12000, swap: 400, controls: true },
+};
+
+const report = migrateRaceTiming(savedRace);
+for (const notice of report.notices ?? []) console.log(notice.path, notice.message);
+if (!report.valid) throw new Error(JSON.stringify(report.errors));
+console.log(report.spec, report.repairs);
+```
+
+The `race` block in this example
+
+```json
+{ "race": { "top": 8, "duration": 12000, "swap": 400, "controls": true } }
+```
+
+becomes
+
+```json
+{ "race": { "top": 8, "swap": 400 }, "playback": { "duration": 12000, "controls": true } }
+```
+
+Rankings, timing, period labels and controls stay the same. Explicit `false` and `0` values move too. If nothing is left in `race`, the empty block is removed. `repairs` records both ends of each move, so writing each `from` value back in reverse order restores the original. Running the helper again changes nothing, and other chart families come back unchanged.
+
+Some combinations need your decision. If one option is set in both blocks, even to the same value, or `duration` is in one block and `step` in the other, the helper leaves those options alone. The report has `valid: false`, an error at the `playback` option, and a notice with the `race` option's path and value. Keep the value you want in `playback`, delete the one in `race`, and run the helper again. Options outside the conflict still move.
+
+A `period` moves when it is `false` or an object with only a `format`. `playback.period.position` has no effect on a race.
 
 ## Annotations
 

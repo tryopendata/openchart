@@ -363,6 +363,20 @@ describe('map lines layer validation', () => {
         }),
       ]);
     });
+
+    it('reports both ends when a start longitude is paired with an end latitude', () => {
+      const { errors } = validateSpec(
+        basemapLinesSpec({
+          data: FLOW_ROWS,
+          longitude: { field: 'lon', type: 'quantitative' },
+          latitude2: { field: 'lat2', type: 'quantitative' },
+        }),
+      );
+      expect(errors.map(({ path, code }) => [path, code])).toEqual([
+        ['/lines/latitude', 'MISSING_FIELD'],
+        ['/lines/longitude2', 'MISSING_FIELD'],
+      ]);
+    });
   });
 
   describe('rule 4: channel objects require a non-empty string field', () => {

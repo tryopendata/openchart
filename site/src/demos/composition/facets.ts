@@ -100,3 +100,46 @@ export const rowFacets = defineDemo({
     },
   },
 });
+
+const averageGrowth = [...new Set(gdpGrowthByCountry.data.map(({ country }) => country))].map(
+  (country) => {
+    const years = gdpGrowthByCountry.data.filter((row) => row.country === country);
+    return { country, average: years.reduce((sum, { gdp }) => sum + gdp, 0) / years.length };
+  },
+);
+
+export const layeredFacets = defineDemo({
+  id: "composition/facet-layers",
+  title: "GDP growth bars with each economy's average",
+  source: sourceOf(gdpGrowthByCountry),
+  height: 460,
+  spec: {
+    encoding: { facet: { field: "country", type: "nominal", columns: 3 } },
+    layer: [
+      {
+        mark: { type: "bar", fill: "#0e7490", opacity: 0.8 },
+        data: [...gdpGrowthByCountry.data],
+        encoding: {
+          x: { field: "date", type: "temporal", axis: { format: "%Y" } },
+          y: {
+            field: "gdp",
+            type: "quantitative",
+            title: "Growth (%)",
+            format: ".1f",
+            axis: { title: "", format: ".0f" },
+          },
+        },
+        labels: { density: "none" },
+      },
+      {
+        mark: { type: "rule", stroke: "#c2410c" },
+        data: averageGrowth,
+        encoding: { y: { field: "average", type: "quantitative", title: "Average (%)" } },
+      },
+    ],
+    chrome: {
+      title: "China averaged twice the growth of the United States",
+      subtitle: "Annual real GDP growth (%), with a line at each economy's 2018 to 2024 average",
+    },
+  },
+});

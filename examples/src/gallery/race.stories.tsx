@@ -52,7 +52,8 @@ const table: RaceSpec = {
 
 const loop: RaceSpec = {
   ...bar,
-  race: { top: 5, loop: true },
+  race: { top: 5 },
+  playback: { loop: true },
   chrome: { ...bar.chrome, title: 'China Climbs Into the Top Five' },
 };
 

@@ -251,12 +251,19 @@ interface MarkOptions {
    * Bar/column marks: fixed bar thickness in pixels. When set, bars are this
    * height (horizontal) or width (vertical), centered within the band.
    *
-   * Point marks: the dot RADIUS in pixels (default 5, typical 2-12). This is
-   * NOT Vega-Lite's point `size`, which is an area in px^2 -- a VL size of
-   * 110 corresponds to `size: 6` here (r = sqrt(area / pi)). Validation
-   * rejects values above 50 with the conversion.
+   * Point and beeswarm marks: the dot RADIUS in pixels (default 5 for points,
+   * 4 for beeswarms, typical 2-12). This is NOT Vega-Lite's point `size`, which
+   * is an area in px^2. Set `sizeUnit: 'area'` to write one: an area of 110
+   * draws the same dot as `size: 5.9` (r = sqrt(area / pi)). Validation rejects
+   * a radius above 50.
    */
   size?: number;
+  /**
+   * What `size` on this mark measures. `'radius'` (default) is pixels.
+   * `'area'` is square pixels of a circle. It describes `mark.size` only;
+   * `encoding.size` has its own `sizeUnit`. Point and beeswarm marks only.
+   */
+  sizeUnit?: SizeUnit;
   /** Whether the mark is filled (vs stroked only). */
   filled?: boolean;
   /** Default opacity (0-1). */
@@ -447,7 +454,7 @@ export type MarkDef =
   | (SharedMarkOptions & { type: 'bar' } & Pick<MarkOptions, 'orient' | 'cornerRadius' | 'mirror'>)
   | (SharedMarkOptions & { type: 'line' } & Pick<MarkOptions, 'point' | 'interpolate'>)
   | (SharedMarkOptions & { type: 'area' } & Pick<MarkOptions, 'point' | 'interpolate'>)
-  | (SharedMarkOptions & { type: 'point' } & Pick<MarkOptions, 'trendline'>)
+  | (SharedMarkOptions & { type: 'point' } & Pick<MarkOptions, 'trendline' | 'sizeUnit'>)
   | (SharedMarkOptions & { type: 'circle' })
   | (SharedMarkOptions & { type: 'arc' } & Pick<
         MarkOptions,
@@ -461,7 +468,7 @@ export type MarkDef =
   | (SharedMarkOptions & { type: 'tick' })
   | (SharedMarkOptions & { type: 'rect' } & Pick<MarkOptions, 'cornerRadius'>)
   | (SharedMarkOptions & { type: 'lollipop' })
-  | (SharedMarkOptions & { type: 'beeswarm' })
+  | (SharedMarkOptions & { type: 'beeswarm' } & Pick<MarkOptions, 'sizeUnit'>)
   | (SharedMarkOptions & { type: 'errorbar' } & Pick<MarkOptions, 'ticks'>)
   | (SharedMarkOptions & { type: 'range' } & Pick<MarkOptions, 'style' | 'colorByDirection'>)
   | (SharedMarkOptions & { type: 'waffle' } & Pick<
@@ -486,10 +493,23 @@ export type MarkDef =
 // Encoding
 // ---------------------------------------------------------------------------
 
+/**
+ * What a number written for a point or beeswarm size measures: a circle's
+ * radius in pixels, or its area in square pixels (r = sqrt(area / pi)).
+ */
+export type SizeUnit = 'radius' | 'area';
+
 /** Data field type, following Vega-Lite conventions. */
 export type FieldType = 'quantitative' | 'temporal' | 'nominal' | 'ordinal';
 
-/** Aggregate function applied to a field before encoding. */
+/**
+ * Aggregate function applied to a field before encoding.
+ *
+ * `variancep` and `stdevp` describe the values as a whole population (divide by n) and give 0
+ * for one value. `sampleVariance` and `sampleStdev` treat them as a sample (divide by n - 1) and
+ * give null below two values. `variance` and `stdev` are the population statistics, unlike in
+ * Vega-Lite, where those names mean the sample ones.
+ */
 export type AggregateOp =
   | 'count'
   | 'sum'
@@ -499,6 +519,10 @@ export type AggregateOp =
   | 'max'
   | 'variance'
   | 'stdev'
+  | 'variancep'
+  | 'stdevp'
+  | 'sampleVariance'
+  | 'sampleStdev'
   | 'distinct'
   | 'q1'
   | 'q3';
@@ -762,8 +786,9 @@ export interface EncodingChannel<TData extends DataRow = DataRow> {
    * Encoding-level timeUnit shorthand (Vega-Lite aligned).
    * When set, auto-generates a TimeUnitTransform during normalization and
    * updates the field reference to the output (convention: `<timeUnit>_<fieldName>`).
+   * Use the object form to set the transform's `week`, `utc` or `output`.
    */
-  timeUnit?: TimeUnit;
+  timeUnit?: TimeUnit | TimeUnitParams;
   /**
    * Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).
    * - 'ascending': sort domain values ascending (default VL behavior)
@@ -815,6 +840,22 @@ export interface EncodingChannel<TData extends DataRow = DataRow> {
    */
   highlight?: string | string[];
 }
+
+/** The unit of the numbers written beside it. Point and beeswarm marks only. */
+interface SizeUnitOption {
+  /**
+   * What the numbers in this object measure: its constant `value`, the values of
+   * its conditions and its `scale.range`. `'radius'` (default) is pixels.
+   * `'area'` is square pixels of a circle, and a field then interpolates
+   * linearly in area between the ends of its range.
+   */
+  sizeUnit?: SizeUnit;
+}
+
+/** A size channel that reads a field, with the unit of its `scale.range`. */
+export interface SizeChannel<TData extends DataRow = DataRow>
+  extends EncodingChannel<TData>,
+    SizeUnitOption {}
 
 /**
  * Facet channel definition: partitions data into small-multiple panels.
@@ -880,11 +921,14 @@ export interface Encoding<TData extends DataRow = DataRow> {
    * field, area-proportionally (sqrt curve). The units are dot RADII in px:
    * `scale.range` defaults to [3, 30] for scatter, and a bare `{ value }`
    * constant expands to `mark.size`, also a radius. This differs from
-   * Vega-Lite, where point size is an area in px^2 -- VL-scale values
-   * (60-900) are rejected by validation with the conversion.
+   * Vega-Lite, where point size is an area in px^2. Set `sizeUnit: 'area'` to
+   * write areas; without it, VL-scale values (60-900) are rejected.
    * Accepts a conditional definition to vary size based on data predicates.
    */
-  size?: EncodingChannel<TData> | ConditionalValueDef<TData> | ValueDef;
+  size?:
+    | SizeChannel<TData>
+    | (ConditionalValueDef<TData> & SizeUnitOption)
+    | (ValueDef & SizeUnitOption);
   /**
    * Detail channel. Groups data into multiple series without mapping to a visual property.
    * Useful when you want separate lines per category but don't need the color to differ.
@@ -1657,8 +1701,16 @@ export type LabelSpec = boolean | LabelConfig;
 
 /** Legend display configuration. Overrides the responsive-default position. */
 export interface LegendConfig {
-  /** Override the legend position. If omitted, the responsive strategy decides. */
+  /**
+   * Where the legend goes. If omitted, the responsive strategy decides. On a figure this places
+   * the color key; a size key is always on the right.
+   */
   position?: LegendPosition;
+  /**
+   * Vega-Lite's name for `position`, accepted for the three placements that mean the same thing.
+   * Prefer `position`. Setting both is valid only when they agree. Never shows a hidden legend.
+   */
+  orient?: 'top' | 'right' | 'bottom';
   /** Pixel offset for fine-tuning legend position. */
   offset?: AnnotationOffset;
   /** Whether to show the legend. Defaults to true. Set to false to hide. */
@@ -1960,6 +2012,14 @@ export type AnimationSpec = boolean | AnimationPreset | AnimationConfig;
  */
 export type Display = 'full' | 'sparkline';
 
+/** The channel settings a breakpoint can patch. */
+interface ChannelOverride {
+  field?: string;
+  type?: FieldType;
+  axis?: AxisConfig | false;
+  scale?: Omit<ScaleConfig, 'scheme' | 'reverse'>;
+}
+
 /**
  * Breakpoint-conditional overrides for chart specs.
  *
@@ -1970,13 +2030,8 @@ export type Display = 'full' | 'sparkline';
 export interface ChartSpecOverride {
   /** Change a field or its type and patch axis or scale settings at this breakpoint. */
   encoding?: {
-    [K in 'x' | 'y' | 'color' | 'size']?: {
-      field?: string;
-      type?: FieldType;
-      axis?: AxisConfig | false;
-      scale?: Omit<ScaleConfig, 'scheme' | 'reverse'>;
-    };
-  };
+    [K in 'x' | 'y' | 'color']?: ChannelOverride;
+  } & { size?: ChannelOverride & SizeUnitOption };
   /** Override editorial chrome at this breakpoint. */
   chrome?: Chrome;
   /** Override label configuration at this breakpoint. */
@@ -2954,7 +3009,11 @@ export interface LayerSpec<TData extends DataRow = DataRow> {
   locale?: string;
   /** Whether to show the OpenChart watermark. Defaults to true. */
   watermark?: boolean;
-  /** Resolution strategy for shared scales/axes/legends. */
+  /**
+   * Resolution strategy for shared scales/axes/legends. With a facet channel,
+   * `scale.x` and `scale.y` set sharing between panels, and the layers inside
+   * a panel always share both scales.
+   */
   resolve?: ResolveConfig;
   /**
    * Series names to hide from rendering by default. This is the authored
@@ -3595,8 +3654,8 @@ export interface BarListEncoding {
 export type PlaybackPeriodPosition = 'auto' | 'center' | 'top-right' | 'bottom-left';
 
 /**
- * Playback options for charts and maps with a `time` channel. Fields shared
- * with the race's `race` block have the same names, types and defaults.
+ * Playback options for races, and for charts and maps with a `time` channel. A race
+ * accepts every field except `labels` and `trails`, and ignores `period.position`.
  */
 export interface PlaybackConfig {
   /** Total playback duration in milliseconds at 1× speed. Defaults to 700ms per period, clamped to 8000–90000ms. Mutually exclusive with `step`. */
@@ -3683,29 +3742,53 @@ export interface RaceEncoding {
   label?: RaceFieldEncoding<'nominal'>;
 }
 
-/** Ranking and playback options for a race. */
+/** Ranking options for a race. Timing goes in the top-level `playback` block; the timing fields here still work. */
 export interface RaceConfig {
   /** Number of visible slots. Defaults to 10. */
   top?: number;
-  /** Total playback duration in milliseconds at 1× speed. Defaults to 700ms per period, clamped to 8000–90000ms. Mutually exclusive with `step`. */
+  /**
+   * Total playback duration in milliseconds at 1× speed. Defaults to 700ms per period, clamped to 8000–90000ms. Mutually exclusive with `step`.
+   * @deprecated Use `playback.duration`.
+   */
   duration?: number;
-  /** Duration per period in milliseconds. Omitted by default and mutually exclusive with `duration`. */
+  /**
+   * Duration per period in milliseconds. Omitted by default and mutually exclusive with `duration`.
+   * @deprecated Use `playback.step`.
+   */
   step?: number;
   /** Reorder duration in milliseconds. Defaults to 400. */
   swap?: number;
   /** Value domain policy. Defaults to `frame` for the visible items. Use `fixed` for the full run or `{ min }` for a floor on the frame maximum. */
   rescale?: 'frame' | 'fixed' | { min: number };
-  /** Interior gap policy. Defaults to `interpolate`. Use `hold` to carry the previous value or `drop` to leave the value absent. */
+  /**
+   * Interior gap policy. Defaults to `interpolate`. Use `hold` to carry the previous value or `drop` to leave the value absent.
+   * @deprecated Use `playback.gaps`.
+   */
   gaps?: 'interpolate' | 'hold' | 'drop';
-  /** Time to dwell on the final frame in milliseconds. Defaults to 1500. */
+  /**
+   * Time to dwell on the final frame in milliseconds. Defaults to 1500.
+   * @deprecated Use `playback.holdEnd`.
+   */
   holdEnd?: number;
-  /** Restart after the final hold. Defaults to false. */
+  /**
+   * Restart after the final hold. Defaults to false.
+   * @deprecated Use `playback.loop`.
+   */
   loop?: boolean;
-  /** Start when 25% visible (`visible`, the default), immediately (`true`), or on demand (`false`). Reduced motion disables autoplay. */
+  /**
+   * Start when 25% visible (`visible`, the default), immediately (`true`), or on demand (`false`). Reduced motion disables autoplay.
+   * @deprecated Use `playback.autoplay`.
+   */
   autoplay?: 'visible' | boolean;
-  /** Show play/pause, scrubber, and period readout. Defaults to true. */
+  /**
+   * Show play/pause, scrubber, and period readout. Defaults to true.
+   * @deprecated Use `playback.controls`.
+   */
   controls?: boolean;
-  /** Large period label. On by default with automatic placement and the time channel's format. Set false to hide it. */
+  /**
+   * Large period label. On by default with automatic placement and the time channel's format. Set false to hide it.
+   * @deprecated Use `playback.period`.
+   */
   period?:
     | false
     | {
@@ -3726,9 +3809,9 @@ export interface RaceSpec {
   mark: RaceMarkType | RaceMarkDef;
   /** Maps fields to time, key, value, and optional color and label. */
   encoding: RaceEncoding;
-  /** Ranking and playback options. Omit to use the race defaults. */
+  /** Ranking options. Omit to use the race defaults. */
   race?: RaceConfig;
-  /** Playback timing in the shared form. Setting a field here and in `race` is an error. */
+  /** Playback timing and controls. Setting a field here and in `race` is an error. */
   playback?: PlaybackTimingConfig;
   /** Editorial chrome. Omit to draw without authored title, subtitle, or other chrome text. */
   chrome?: Chrome;
@@ -3746,7 +3829,7 @@ export interface RaceSpec {
   height?: number;
   /** Value label format override. Omit to use the value channel's format or automatic formatting. */
   labels?: Pick<LabelConfig, 'format'>;
-  /** Set false to disable autoplay and open on the final frame. Playback otherwise follows `race`. */
+  /** Set false to disable autoplay and open on the final frame. Playback otherwise follows `playback`. */
   animation?: AnimationSpec;
 }
 
@@ -3930,6 +4013,27 @@ export type TimeUnit =
   | 'monthdate'
   | 'hoursminutes';
 
+/**
+ * Which day starts a week, and which week is week 1.
+ *
+ * - `iso`: weeks start on Monday. Week 1 holds the year's first Thursday, so early January can
+ *   belong to week 52 or 53 of the previous week-year (`2020-W53`).
+ * - `sunday`: weeks start on Sunday. Week 1 starts on the first Sunday of the calendar year, and
+ *   the days before it are week 0 of that year (`2021-W00`).
+ */
+export type WeekConvention = 'iso' | 'sunday';
+
+/** Options of a timeUnit transform, written on an encoding channel. */
+export interface TimeUnitParams {
+  unit: TimeUnit;
+  /** Week convention, for the `week` and `yearweek` units only. */
+  week?: WeekConvention;
+  /** Read offset-less ISO text as UTC and use UTC components. */
+  utc?: boolean;
+  /** Return a period-start ISO date for truncating units. Default 'value'. */
+  output?: 'value' | 'start';
+}
+
 /** Filter transform: removes rows that don't match the predicate. */
 export interface FilterTransform {
   filter: FilterPredicate;
@@ -3953,6 +4057,11 @@ export interface TimeUnitTransform {
   timeUnit: TimeUnit;
   field: string;
   as: string;
+  /**
+   * Week convention, for the `week` and `yearweek` units only. When omitted, weeks are ISO weeks,
+   * except that `week` in local time can count differently across a daylight-saving change.
+   */
+  week?: WeekConvention;
   /** Read offset-less ISO text as UTC and use UTC components. Default false. */
   utc?: boolean;
   /** Return a period-start ISO date for truncating units. Default 'value'. */

@@ -35,6 +35,14 @@ When the series are few and do not overlap, one [line chart](/docs/change-over-t
 
 <Demo id="composition/facet-row" />
 
+## Layers in each panel
+
+Put the facet channel in the top-level `encoding` of a [layered](/docs/composition/layers/) spec and every layer splits into the same panels. A layer can have its own data if that data includes the facet field. Here the bars come from the yearly figures and the line comes from a second dataset with one average per economy.
+
+<Demo id="composition/facet-layers" />
+
+Layers in a panel share its x and y scales. `resolve.scale` controls sharing between panels, so a second y axis inside a panel is an error.
+
 ## Fields that matter
 
 | Field | What it does |
@@ -43,6 +51,7 @@ When the series are few and do not overlap, one [line chart](/docs/change-over-t
 | `encoding.row` | Panels stacked vertically, one per value. |
 | `encoding.column` | Panels side by side in one row. `columns` caps the panels per row. |
 | `resolve.scale` | `"shared"` or `"independent"` per channel, such as `y`. The default is shared. |
+| `layer` | Several marks in each panel, with the facet channel at the top level. |
 | `sort` | On a facet channel, orders the panels. `null` keeps the data order. |
 
 The three facet channels are mutually exclusive: `row` and `column` cannot be combined, and neither can be combined with `facet`.

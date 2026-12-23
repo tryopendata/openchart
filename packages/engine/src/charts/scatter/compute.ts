@@ -19,19 +19,17 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { formatRawNumber } from '@opendata-ai/openchart-core';
 import type { ScaleBand, ScaleLinear, ScalePoint, ScaleTime } from 'd3-scale';
-import { buildSizeScale, SIZE_SCALE_DEFAULTS } from '../../compile/size-scale';
 import { dedupeKeys, serializeKeyValue } from '../../compiler/keys';
 import type { NormalizedChartSpec } from '../../compiler/types';
 import { finiteNumber } from '../../data/finite-number';
 import type { ResolvedScales } from '../../layout/scales';
+import { pointRadiusFor } from '../_shared/point-radius';
 import { getColor, getSequentialColor, resolveKnockoutColor } from '../utils';
 import { pointOpacityFor } from './point-opacity';
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-
-const DEFAULT_POINT_RADIUS = 5;
 
 /** Knockout separator stroke width around each dot. */
 const POINT_STROKE_WIDTH = 1.5;
@@ -118,13 +116,7 @@ export function computeScatterMarks(
   const colorField = colorEnc?.field;
   const sizeEnc = encoding.size && 'field' in encoding.size ? encoding.size : undefined;
   const sizeField = sizeEnc?.field;
-
-  // Bubbles: sqrt so perceived magnitude tracks disc *area*. Author overrides
-  // (`encoding.size.scale.{domain,range}`) and the degenerate-domain fallback
-  // live in the shared builder, which the size legend also calls so the key and
-  // the marks can never resolve different scales.
-  const resolvedSize = buildSizeScale(sizeEnc, spec.data, SIZE_SCALE_DEFAULTS.point);
-  const sizeScale = resolvedSize?.scale;
+  const radiusOf = pointRadiusFor(spec, 'point');
 
   // Mark-level constants (VL-aligned "Default fill/size/opacity"). These apply
   // only when the matching encoding channel isn't a data field: a constant
@@ -132,7 +124,6 @@ export function computeScatterMarks(
   // this, layered scatters (a dim background layer + a highlighted layer) can't
   // set per-layer color/size and all points collapse to the default blue.
   const constFill = spec.markDef.fill;
-  const constSize = spec.markDef.size;
 
   // Default point separator stroke. The classic white halo reads as a bright
   // grid of rings on a dark canvas, so match the stroke to the resolved theme
@@ -175,13 +166,8 @@ export function computeScatterMarks(
       color = constFill ?? getColor(scales, '__default__');
     }
 
-    let radius = constSize != null ? constSize : DEFAULT_POINT_RADIUS;
-    if (sizeField) {
-      const sizeValue = finiteNumber(row[sizeField]);
-      if (sizeValue === undefined) continue;
-      if (sizeScale) radius = sizeScale(sizeValue);
-    }
-    if (!Number.isFinite(radius) || radius < 0) continue;
+    const radius = radiusOf(row);
+    if (radius === undefined) continue;
 
     const labelParts = [
       `${xChannel.title ?? xChannel.field}=${typeof rawX === 'number' || xChannel.type === 'quantitative' ? formatRawNumber(String(rawX), theme?.locale) : String(rawX)}`,

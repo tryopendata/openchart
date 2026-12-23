@@ -1,7 +1,7 @@
 /** Validation of a race's `race` block and of the `playback` block a race may carry instead. */
 import { jsonPointer, type RaceConfig } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
-import { didYouMean } from './helpers';
+import { nearestColumn } from './helpers';
 import { validatePlaybackBlock } from './playback';
 
 const RACE_OPTIONS = [
@@ -49,14 +49,17 @@ function isFiniteNumber(value: unknown): value is number {
 function checkUnknownRaceKeys(race: Record<string, unknown>, errors: ValidationError[]): void {
   for (const option of Object.keys(race)) {
     if (RACE_OPTIONS.some((known) => known === option)) continue;
-    const hint = didYouMean(option, RACE_OPTIONS);
+    const near = nearestColumn(option, RACE_OPTIONS);
+    const timing = near !== undefined && !['top', 'swap', 'rescale', 'summary'].includes(near);
     errors.push({
       code: 'INVALID_VALUE',
       path: jsonPointer('race', option),
       message: `Spec error: Unknown race option "${option}"`,
-      suggestion: hint
-        ? `Check the option name and keep its value.${hint}`
-        : `Remove "${option}". Supported race options are ${RACE_OPTIONS.join(', ')}.`,
+      suggestion: timing
+        ? `Did you mean "${near}"? Set playback.${near} to this value and remove race.${option}.`
+        : near
+          ? `Check the option name and keep its value. Did you mean "${near}"?`
+          : `Remove "${option}". Use top, swap, rescale or summary. Timing goes in playback.`,
     });
   }
 }
@@ -139,8 +142,7 @@ function checkTimingAcrossBlocks(
       code: 'INVALID_VALUE',
       path: jsonPointer('playback', playbackField),
       message: `Spec error: duration and step are mutually exclusive across race and playback (race.${raceField}, playback.${playbackField})`,
-      suggestion:
-        'Keep duration for the whole race or step for each period, in one block. Remove the other option.',
+      suggestion: `Keep duration for the whole race or step for each period, in playback. Remove race.${raceField}.`,
     });
   }
 }
@@ -164,7 +166,7 @@ function checkPlaybackAgainstRace(
         code: 'INVALID_VALUE',
         path: jsonPointer('playback', field),
         message: `Spec error: ${field} is set in both race and playback`,
-        suggestion: `Keep ${field} in one block. Remove it from race or from playback.`,
+        suggestion: `Keep the value you want in playback.${field} and remove race.${field}.`,
       });
     }
   }

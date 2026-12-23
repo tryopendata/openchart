@@ -12,6 +12,7 @@ import { validateRaceSpec } from './validation/race';
 import { validateSankeySpec } from './validation/sankey';
 import { structuralErrors } from './validation/structural';
 import { validateTableSpec } from './validation/table';
+import { tableColumnDiagnostics } from './validation/table-columns';
 import { validateTileMapSpec } from './validation/tilemap';
 
 function validateTypedSpecBody(
@@ -55,7 +56,13 @@ function typedSpecErrors(
       return undefined;
     });
   if (family === undefined) return semantic(spec);
-  const structural = structuralErrors(spec, visualizationChecks[family], semantic);
+  const structural = structuralErrors(
+    spec,
+    visualizationChecks[family],
+    semantic,
+    undefined,
+    family === 'table' ? tableColumnDiagnostics : undefined,
+  );
   return structural.length ? structural : semantic(spec);
 }
 

@@ -1,4 +1,5 @@
 import type { RaceFrame, RaceSpec } from '@opendata-ai/openchart-core';
+import { migrateRaceTiming } from '@opendata-ai/openchart-engine';
 import { fireEvent, render, screen, within } from '@testing-library/svelte';
 import { expect, it, onTestFinished } from 'vitest';
 import { installFrameClock } from '../../../vanilla/src/__test-fixtures__/graph-frame-clock';
@@ -78,6 +79,24 @@ it('replays from the start after a completed race remounts', async () => {
   clock.pump(300);
   clock.pump(400);
   expect(current?.getState().t).toBe(1);
+});
+
+it('keeps the playhead and speed when a recreated race moves to a migrated spec', async () => {
+  const { component, rerender } = render(Race, { props: { spec: playbackSpec } });
+  const previous = component.getInstance();
+  previous?.seek(1.25);
+  previous?.setSpeed(2);
+  const migrated = migrateRaceTiming(playbackSpec).spec as RaceSpec;
+  expect(migrated).toMatchObject({
+    race: { top: 1 },
+    playback: { duration: 400, holdEnd: 0, autoplay: false },
+  });
+
+  await rerender({ spec: migrated, watermark: false });
+
+  expect(component.getInstance()).not.toBe(previous);
+  expect(component.getInstance()?.getState()).toMatchObject({ t: 1.25, playing: false, speed: 2 });
+  expect(screen.getByRole('slider', { name: 'Time' })).toHaveAttribute('aria-valuetext', '2021');
 });
 
 it('preserves the speed set before playback starts after a theme change', async () => {

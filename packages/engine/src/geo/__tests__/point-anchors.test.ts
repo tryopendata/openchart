@@ -326,6 +326,15 @@ it('requires both coordinates when feature placement is omitted and suggests fea
 });
 
 it.each([
+  { present: 'longitude', missing: 'latitude', channels: { longitude: coords.longitude } },
+  { present: 'latitude', missing: 'longitude', channels: { latitude: coords.latitude } },
+])('reports only the missing $missing when a point has just $present', ({ missing, channels }) => {
+  expect(pathsAndCodes(pointErrors(channels))).toEqual([
+    { path: `/points/${missing}`, code: 'MISSING_FIELD' },
+  ]);
+});
+
+it.each([
   [{}, 'MISSING_FIELD'],
   [{ field: 15 }, 'INVALID_TYPE'],
 ])('requires a string feature field for %j', (feature, code) => {

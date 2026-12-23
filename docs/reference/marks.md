@@ -42,7 +42,7 @@ OpenChart supports a subset of [Vega-Lite bars](https://vega.github.io/vega-lite
 
 Point charts omit the fitted line by default. Use `mark: { type: "point", trendline: true }` or a `trendline` styling object to request a least-squares fit over the rendered points in screen coordinates. Omit it on playback charts.
 
-**size channel**: Mark size. Creates bubble charts when applied to scatter. Maps a quantitative field to the dot **radius in pixels**, area-proportionally (sqrt curve); the default range is [3, 30] and `scale.range` overrides it in radius px. A constant lives at `mark.size`, also a radius (default 5, typical 2-12). Note this differs from Vega-Lite, where point `size` is an **area** in px²: a VL size of 110 is `mark.size: 6` here (r = √(area/π)); validation rejects radii above 50 with the conversion.
+**size channel**: Sizes the dots of `point` and `beeswarm` marks. A quantitative field makes a bubble chart: values map to radii along a square-root curve, from 3 to 30 px on points and 2 to 10 px on beeswarms, and `scale.range` replaces those ends. Write a constant as `mark.size` or `size: { value }` (default 5 on points, 4 on beeswarms, typical 2-12). A `condition` picks between constants. These numbers are radii in px unless `sizeUnit: "area"` sits beside them. See [Point sizes and units](./encoding.md#point-sizes-and-units).
 
 For [separate lines of the same color](../agent-patterns.md#9-grouped-lines-without-color), map the series to `color` with a one-color range.
 

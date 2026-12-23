@@ -222,7 +222,7 @@ Use \`compileChart\` for the complete figure. A root \`resolve.scale.y: "indepen
 
 ### Legends
 
-Categorical colors use swatches. Quantitative color can use a gradient or a stepped key with \`encoding.color.bin: true\`. Set \`legend.position\` on the figure. Use \`encoding.color.legend: null\` or \`encoding.size.legend: null\` to hide just that key while keeping the scale. Figure \`legend.show: false\` hides both. Setting it to true still respects channel nulls.
+Categorical colors use swatches. Quantitative color can use a gradient or a stepped key with \`encoding.color.bin: true\`. Set \`legend.position\` on the figure; Vega-Lite's \`legend.orient\` is accepted for \`top\`, \`right\` and \`bottom\`, and corners, \`left\` and \`right\` with a quantitative color are errors. Use \`encoding.color.legend: null\` or \`encoding.size.legend: null\` to hide just that key while keeping the scale. Figure \`legend.show: false\` hides both. Setting it to true still respects channel nulls.
 
 ### Play across periods
 
@@ -235,7 +235,7 @@ Use \`encoding.time\` on a point, circle, lollipop or bar. All but bars need a s
 - \`{ filter: FieldPredicate | LogicalExpr }\` - keep matching rows.
 - \`{ bin: true | { maxbins, step, ... }, field, as }\` - bucket a quantitative field.
 - \`{ calculate: { op, field, field2?, value? }, as }\` - derive a field.
-- \`{ timeUnit, field, as, utc?, output? }\` - extract temporal components (including yearquarter and ISO yearweek); date-only ISO text defaults to UTC, output: "start" returns period-start dates for year, yearquarter, yearmonth, yearweek and yearmonthdate.
+- \`{ timeUnit, field, as, week?, utc?, output? }\` - extract temporal components (including yearquarter and ISO yearweek); date-only ISO text defaults to UTC, output: "start" returns period-start dates for year, yearquarter, yearmonth, yearweek and yearmonthdate; week: "iso" | "sunday" fixes the week convention for week and yearweek. On a channel: timeUnit: "yearmonth" or { unit, week?, utc?, output? }.
 - \`{ aggregate: [{ op, field, as }], groupby }\` - group and summarize (sum, mean, count, median, ...).
 - \`{ joinaggregate: [{ op, field, as }], groupby }\` - same ops, joined back onto every row (group totals, shares).
 - \`{ downsample: { points, x, y, groupby? } }\` - LTTB thinning per series (y is a field or field list; points is an integer >= 3); keeps endpoints and unreadable rows in input order.
@@ -286,6 +286,8 @@ Live mounts read publisher \`--oc-*\` variables from the host. Pass equivalent d
   theme?: ThemeConfig,
 }
 \`\`\`
+
+\`key\` names a data row property and \`label\` is the header text, which defaults to the key. They are the table counterparts of an encoding's \`field\` and axis \`title\`: \`{ key: "revenue", label: "Sales" }\`.
 
 ## GraphSpec
 
@@ -431,8 +433,8 @@ A race plays a ranked leaderboard over a sequence of periods. Supply one row per
   mark: "bar" | "line" | "table" | RaceMarkDef,
   data: Array<Record<string, unknown>>,
   encoding: { time, key, value, color?, label? },
-  race?: { top?, swap?, rescale?, gaps?, period?, summary? },
-  playback?: { duration?, step?, holdEnd?, loop?, autoplay?, controls? },
+  race?: { top?, swap?, rescale?, summary? },
+  playback?: { duration?, step?, gaps?, holdEnd?, loop?, autoplay?, controls?, period? },
   chrome?, theme?, a11y?, watermark?, width?, height?, labels?, animation?,
 }
 \`\`\`
@@ -440,10 +442,10 @@ A race plays a ranked leaderboard over a sequence of periods. Supply one row per
 - Required encodings are \`time\` (period field), \`key\` (stable series identity), and \`value\` (numeric ranking field). Quantitative and temporal periods sort by value. Ordinal periods use first-seen order. Pass an explicit array of period labels to \`encoding.time.sort\` to put those periods first in the given order. \`encoding.value.format\` formats displayed values.
 - Optional \`color\` maps a field or sets a constant CSS color with \`{ value: "#357" }\`. By default each key gets a stable color. Optional \`label\` uses the last non-null label per key, with the key as the fallback.
 - Mark objects take \`{ type: "bar", cornerRadius? }\`, \`{ type: "line", window? }\`, or \`{ type: "table", columns? }\`. The line window defaults to \`"reveal"\` and grows with the playhead. Use \`"all"\` to show the full time axis. Table columns are \`rank\`, \`change\`, \`name\`, \`bar\`, \`value\`, and \`share\` by default. The inline bar hides when the table area is narrower than 520px, unless it is the only requested column. Below 520px, a compact Change heading leaves more room for names.
-- \`race.top\` defaults to 10. For bars and the table's inline bar column, \`rescale: "frame"\` (default) adapts the value domain as the race plays. \`"fixed"\` uses the full run, and \`{ min }\` sets a floor on the frame maximum. The line's value domain uses the series history through the playhead. Interior gaps use \`"interpolate"\` by default, with \`"hold"\` and \`"drop"\` as alternatives.
-- Set timing in \`playback\` in milliseconds. Race also accepts the older timing fields in \`race\`. Avoid conflicting settings. \`duration\` sets total playback time, or \`step\` sets the time between consecutive periods. Use one at most. The default duration is 700ms per period, clamped to 8000–90000ms. \`swap\` defaults to 400ms, \`holdEnd\` to 1500ms, and \`loop\` to false.
+- \`race.top\` defaults to 10. For bars and the table's inline bar column, \`rescale: "frame"\` (default) adapts the value domain as the race plays. \`"fixed"\` uses the full run, and \`{ min }\` sets a floor on the frame maximum. The line's value domain uses the series history through the playhead. Interior gaps (\`playback.gaps\`) use \`"interpolate"\` by default, with \`"hold"\` and \`"drop"\` as alternatives.
+- Set timing in \`playback\` in milliseconds. The same fields in \`race\` are deprecated but still work. Setting one in both blocks is an error, and so is \`duration\` in one with \`step\` in the other. For saved specs, \`migrateRaceTiming(spec)\` from \`@opendata-ai/openchart-engine\` moves them on a copy. \`duration\` sets total playback time, or \`step\` sets the time between consecutive periods. Use one at most. The default duration is 700ms per period, clamped to 8000–90000ms. \`holdEnd\` defaults to 1500ms and \`loop\` to false. \`race.swap\`, the time a bar takes to change rank, defaults to 400ms.
 - \`autoplay: "visible"\` (default) starts at 25% visibility. Use \`true\` to start immediately or \`false\` to wait for input. \`controls\` defaults to true. Keep controls visible when autoplay is enabled so viewers can pause. Reduced motion and \`animation: false\` open on the final frame without autoplay. With reduced motion, Play advances one whole period at a time.
-- Bar races show a large period label by default. Use \`period: false\` to hide it or \`period: { format }\` to override the time formatter. Use \`summary: "sum"\` to display the sum of the top N values on the bar mark.
+- Bar races show a large period label by default. Use \`playback.period: false\` to hide it or \`playback.period: { format }\` to override the time formatter. Use \`race.summary: "sum"\` to display the sum of the top N values on the bar mark.
 
 Mount with \`createRace(container, spec, options?)\` from \`@opendata-ai/openchart-vanilla\` or use the \`Race\` or \`Visualization\` component in React, Vue, and Svelte. For a standalone picture of the final period, use either \`renderStaticSVG(spec, options?)\` or \`renderRaceStaticSVG(spec, options?)\` from \`@opendata-ai/openchart-vanilla/static\`. The supplied height includes the space reserved for the control strip.
 

@@ -79,8 +79,47 @@ function shareColors(specs: NormalizedChartSpec[]) {
   }
 }
 
-/** Pin shared coordinates on normalized copies only, retaining each prepared observation set. */
-export function sharePositions(prepared: PreparedChart[], independent: boolean) {
+/** Pin one axis to the domain and category spacing its leaves share. Returns false without one. */
+function pinAxis(specs: NormalizedChartSpec[], positions: LeafScale[], axis: Axis): boolean {
+  const domain = positions.length ? sharedDomain(positions) : undefined;
+  if (!domain) return false;
+  const reverse = positions.some((p) => p.config?.reverse);
+  const clamp = positions.some((p) => p.config?.clamp);
+  for (const { index, config } of positions) {
+    const spec = specs[index];
+    const scale = {
+      ...config,
+      ...positionMapping(positions, spec, axis),
+      reverse,
+      clamp,
+      domain,
+      domainMin: undefined,
+      domainMax: undefined,
+    };
+    specs[index] = {
+      ...spec,
+      encoding: { ...spec.encoding, [axis]: { ...spec.encoding[axis], scale } },
+    };
+  }
+  return true;
+}
+
+/** Pin the axes a facet panel fits to its own rows. Every leaf in the panel shares them. */
+export function sharePanelPositions(
+  panel: NormalizedChartSpec[],
+  axes: readonly Axis[],
+): NormalizedChartSpec[] {
+  const specs = [...panel];
+  const measured = measurePositions(specs);
+  for (const axis of axes) if (measured[axis].length > 1) pinAxis(specs, measured[axis], axis);
+  return specs;
+}
+
+/**
+ * Pin shared coordinates on normalized copies only, retaining each prepared observation set.
+ * A `faceted` layer also pins an axis only one leaf uses, so its panels keep one domain.
+ */
+export function sharePositions(prepared: PreparedChart[], independent: boolean, faceted = false) {
   const specs = prepared.map((p) => p.chartSpec);
   shareColors(specs);
   const measured = measurePositions(specs);
@@ -98,29 +137,8 @@ export function sharePositions(prepared: PreparedChart[], independent: boolean) 
     });
   }
   for (const axis of ['x', 'y'] as const) {
-    const positions = measured[axis];
-    if (positions.length < 2 || (independent && axis === 'y')) continue;
-    const domain = sharedDomain(positions);
-    if (!domain) continue;
-    const reverse = positions.some((p) => p.config?.reverse);
-    const clamp = positions.some((p) => p.config?.clamp);
-    sources[axis] = prepared;
-    for (const { index, config } of positions) {
-      const spec = specs[index];
-      const scale = {
-        ...config,
-        ...positionMapping(positions, spec, axis),
-        reverse,
-        clamp,
-        domain,
-        domainMin: undefined,
-        domainMax: undefined,
-      };
-      specs[index] = {
-        ...spec,
-        encoding: { ...spec.encoding, [axis]: { ...spec.encoding[axis], scale } },
-      };
-    }
+    if (measured[axis].length < (faceted ? 1 : 2) || (independent && axis === 'y')) continue;
+    if (pinAxis(specs, measured[axis], axis)) sources[axis] = prepared;
   }
   // Clip against the final positions before fitting the magnitude scales.
   shareMagnitudes(specs, prepared[0].options);

@@ -25,8 +25,9 @@ it('warns about first-leaf inspection', () => {
   expect(compile(figure).warnings).toEqual([expect.stringContaining('compileChart')]);
 });
 it('names the author of a facet that would lose the overlay', () => {
-  const spec = { ...figure, encoding: { ...encoding, column: { field: 'x', type: 'ordinal' } } };
-  expect(validateSpec(spec).errors.map((e) => e.path)).toEqual(['/encoding/column']);
+  const column = { field: 'x', type: 'ordinal' };
+  const spec = { ...figure, layer: [{ mark: 'line', encoding: { column } }, { mark: 'point' }] };
+  expect(validateSpec(spec).errors.map((e) => e.path)).toEqual(['/layer/0/encoding/column']);
 });
 it.each([{ x: 2, y: 4 }, {}])('requires a single axis for a reference line %j', (axes) => {
   const annotation = { type: 'refline', ...axes };
@@ -41,7 +42,7 @@ it.each([{ x: 2, y: 4 }, {}])('requires a single axis for a reference line %j', 
 });
 it.each([
   [{ mark: { type: 'bar', color: 'red' } }, '/mark/color', 'encoding.color'],
-  [{ legend: { orient: 'right' } }, '/legend/orient', 'legend.position'],
+  [{ legend: { orient: 'left' } }, '/legend/orient', 'legend.position'],
   [{ transform: [{ filter: 'datum.y > 0' }] }, '/transform/0/filter', 'predicate'],
   [{ mark: 'rule', encoding: { y: { datum: 0 } } }, '/encoding/y', 'refline'],
 ] as const)('suggests an authored repair for %j', (change, path, repair) => {

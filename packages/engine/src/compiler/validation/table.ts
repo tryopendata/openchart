@@ -2,6 +2,7 @@
 import { jsonPointer } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
 import { didYouMean } from './helpers';
+import { fieldExplainsMissingKey, tableColumnDiagnostics } from './table-columns';
 
 // ---------------------------------------------------------------------------
 // Table validation
@@ -56,6 +57,7 @@ export function validateTableSpec(spec: Record<string, unknown>, errors: Validat
   const columnList = [...dataColumns];
   const availableColumns = columnList.join(', ');
   const columns = spec.columns as Record<string, unknown>[];
+  errors.push(...tableColumnDiagnostics(spec).map(({ error }) => error));
 
   for (let i = 0; i < columns.length; i++) {
     const col = columns[i];
@@ -68,6 +70,8 @@ export function validateTableSpec(spec: Record<string, unknown>, errors: Validat
       });
       continue;
     }
+
+    if (fieldExplainsMissingKey(col)) continue;
 
     // Check key exists
     if (!col.key || typeof col.key !== 'string') {
