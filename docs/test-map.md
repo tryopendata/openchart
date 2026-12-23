@@ -185,6 +185,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | --- | --- |
 | `examples/src/__tests__` | Authored example contracts: dashboard theme, migration parity and v9 editorial examples. |
 | `examples/src/components/__tests__` | Copy buttons. |
+| `examples/src/custom-marks/__tests__` | The box plot recipe in `docs/custom-marks.md`: expansion, statistics, errors, live host, exports, and the guide's code and stated limits. |
 | `examples/src/gallery/__tests__` | The gallery's agents player and replay, and themes. |
 
 ### site

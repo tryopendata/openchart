@@ -94,7 +94,7 @@ const normalized = normalizeSpec(spec);
 
 ## Chart renderer registry
 
-Use `registerChartRenderer(key, renderer)` to override how an existing mark draws. The compiler selects a `ChartRendererKey` after expanding shorthand and resolving the encoding. Registration cannot add a new mark to the spec grammar. Unknown keys and nonfunction renderers throw a `TypeError` at registration. `getChartRenderer(key)` accepts any string and returns the active `ChartRenderer` or `undefined`.
+Use `registerChartRenderer(key, renderer)` to override how an existing mark draws. The compiler selects a `ChartRendererKey` after expanding shorthand and resolving the encoding. Registration cannot add a new mark to the spec grammar. To draw one, expand it into built-in layers as shown in [Custom marks](../../docs/custom-marks.md). Unknown keys and nonfunction renderers throw a `TypeError` at registration. `getChartRenderer(key)` accepts any string and returns the active `ChartRenderer` or `undefined`.
 
 | Authored mark or configuration | Renderer key |
 | --- | --- |

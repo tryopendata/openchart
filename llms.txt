@@ -470,6 +470,7 @@ Vanilla ships a scrollytelling story API on a subpath: `@opendata-ai/openchart-v
 - Generating specs (schema + tool use): [docs/generating-specs.md](./docs/generating-specs.md)
 - Complete field reference: [docs/spec-reference.md](./docs/spec-reference.md)
 - Agent patterns cookbook: [docs/agent-patterns.md](./docs/agent-patterns.md)
+- Custom marks by expansion into built-in layers: [docs/custom-marks.md](./docs/custom-marks.md)
 - [Migrating to v10](./docs/migrating-v10.md) covers retired imports, `migrateSpecV9` for saved documents and design changes.
 - Getting started guide: [docs/getting-started.md](./docs/getting-started.md)
 - Integration guide: [docs/integration-guide.md](./docs/integration-guide.md)
