@@ -11,11 +11,14 @@ import type {
   Mark,
 } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { MINI_TOPO } from '../../geo/__tests__/compile-geo-map.test-support';
 import {
   compileChart,
+  compileGeoMap,
   compileGraph,
   compileLayer,
   compileTable,
+  compileTileMap,
   compileTileMapPlayback,
   layoutRace,
   prepareRace,
@@ -362,6 +365,39 @@ describe('specialized families', () => {
     const { result, paint } = collect((options) => compileTileMapPlayback(spec, options));
     expect(paint.map(({ path }) => path)).toEqual(['/theme/colors/sequential/blue/1']);
     expect(result.fillsAt(0.5)).toEqual(plain.fillsAt(0.5));
+  });
+
+  it.each([
+    {
+      family: 'tile map',
+      compile: compileTileMap,
+      kind: { type: 'tilemap' },
+      channels: { state: { field: 'code', type: 'nominal' } },
+      value: 'value',
+    },
+    {
+      family: 'geo map',
+      compile: compileGeoMap,
+      kind: { type: 'map', geo: { features: MINI_TOPO, idField: 'name', projection: 'mercator' } },
+      channels: { key: { field: 'state', type: 'nominal' } },
+      value: 'color',
+    },
+  ])('reports an unresolved ramp once when a timed $family compiles one frame', (map) => {
+    const spec = {
+      ...map.kind,
+      data: [2020, 2021].flatMap((year) => [
+        { state: 'California', code: 'CA', year, rate: year - 2015 },
+        { state: 'Texas', code: 'TX', year, rate: year - 2016 },
+      ]),
+      encoding: {
+        ...map.channels,
+        [map.value]: { field: 'rate', type: 'quantitative' },
+        time: { field: 'year', type: 'quantitative' },
+      },
+      theme: { colors: { sequential: { blue: ['var(--brand)', '#003366'] } } },
+    };
+    const { paint } = collect((options) => map.compile(spec, { ...options, playbackT: 0 }));
+    expect(paint.map(({ path }) => path)).toEqual(['/theme/colors/sequential/blue/0']);
   });
 
   describe('race palettes', () => {

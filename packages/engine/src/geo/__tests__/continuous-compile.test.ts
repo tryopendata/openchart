@@ -4,12 +4,13 @@ import type {
   ScaleConfig,
 } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
+import { compileGeoMap } from '../../compile';
 import type { ValidationError } from '../../compiler/types';
 import { validateGeoMapSpec } from '../../compiler/validation/geo-map';
 import { classScaleForChannel } from '../../legend/continuous';
 import { compileGeoMapPlayback } from '../../playback/map-playback';
 import { geoColorKeyPosition } from '../color-key';
-import { compileGeoMap, compileGeoMapFrame } from '../compile-geo-map';
+import { compileGeoMapFrame } from '../compile-geo-map';
 import {
   colorRegions,
   colorValidationSpec,

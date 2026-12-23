@@ -5,9 +5,9 @@ import type {
   Rect,
 } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
+import { compileGeoMap } from '../../compile';
 import type { ValidationError } from '../../compiler/types';
 import { validateGeoMapSpec } from '../../compiler/validation/geo-map';
-import { compileGeoMap } from '../compile-geo-map';
 import {
   pointShapeBounds,
   pointShapeContains,

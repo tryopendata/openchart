@@ -80,7 +80,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | Locale and number formats | `packages/core/src/locale`, `packages/engine/src/format`, `packages/engine/src/__tests__` (`locale-*`) | `packages/vanilla/src/__tests__` (`locale-*`) | | |
 | Migration from earlier majors | `packages/engine/src/migration`, `packages/engine/src/__tests__` (`migrate-spec-*`) | `examples/src/__tests__` (`migration-*`) | `e2e/invariants` (`migration-recipe`) | `scripts/__tests__` (`migration-v9`, `import-migration`) |
 | Visual baselines | | | `e2e/visual` | |
-| Public API, bundles and release | | | | `scripts/__tests__` (`public-api`, `subpaths`, `*-boundaries`, `release`) |
+| Public API, bundles and release | | | | `scripts/__tests__` (`public-api`, `subpaths`, `*-boundaries`, `import-graph`, `release`) |
 | Site pages, demos and playground | `site/src/lib`, `site/src/scripts`, `site/src/scripts/playground` | `site/src/components/*`, `site/src/demos/*` | `site/e2e` | `site/tests` |
 
 ## Every folder
