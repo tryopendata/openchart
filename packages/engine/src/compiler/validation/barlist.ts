@@ -2,6 +2,7 @@
 import { jsonPointer } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
 import { checkSchemeUnused, didYouMean } from './helpers';
+import { validateFamilyOrients } from './legend-orient';
 
 // ---------------------------------------------------------------------------
 // BarList validation
@@ -11,6 +12,7 @@ export function validateBarListSpec(
   spec: Record<string, unknown>,
   errors: ValidationError[],
 ): void {
+  validateFamilyOrients(spec, errors, { placements: [] });
   if (!Array.isArray(spec.data)) {
     errors.push({
       message: 'Spec error: barlist spec requires a "data" array',

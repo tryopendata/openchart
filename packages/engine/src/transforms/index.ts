@@ -9,12 +9,12 @@
 import type { DataRow, Transform } from '@opendata-ai/openchart-core';
 import { runAggregate } from './aggregate';
 import { runBin } from './bin';
-import { runCalculate } from './calculate';
 import { runDensity } from './density';
 import { runDownsample } from './downsample';
 import { runFilter } from './filter';
 import { runFold } from './fold';
 import { runJoinAggregate } from './joinaggregate';
+import { calculateMeasured, measuredPredicate, nullStatisticFields } from './sample-statistics';
 import { runTimeUnit } from './timeunit';
 import { runWindow } from './window';
 
@@ -43,15 +43,30 @@ export { runWindow } from './window';
  * @throws {Error} Invalid window offsets have JSON Pointers relative to the transform array.
  */
 export function runTransforms(data: DataRow[], transforms: Transform[]): DataRow[] {
+  return continueTransforms(data, transforms, new Set());
+}
+
+/**
+ * Run the later part of a pipeline whose earlier steps already ran.
+ *
+ * @param nullStatistics - `nullStatisticFields` of the steps that already ran.
+ * @throws {Error} Invalid window offsets have JSON Pointers relative to the transform array.
+ */
+export function continueTransforms(
+  data: DataRow[],
+  transforms: Transform[],
+  nullStatistics: ReadonlySet<string>,
+): DataRow[] {
   let result = data;
+  let unknowns = nullStatistics;
 
   for (const [index, transform] of transforms.entries()) {
     if ('filter' in transform) {
-      result = runFilter(result, transform.filter);
+      result = runFilter(result, measuredPredicate(transform.filter, unknowns));
     } else if ('bin' in transform) {
       result = runBin(result, transform);
     } else if ('calculate' in transform) {
-      result = runCalculate(result, transform);
+      result = calculateMeasured(result, transform, unknowns);
     } else if ('timeUnit' in transform) {
       result = runTimeUnit(result, transform);
     } else if ('aggregate' in transform) {
@@ -65,8 +80,9 @@ export function runTransforms(data: DataRow[], transforms: Transform[]): DataRow
     } else if ('downsample' in transform) {
       result = runDownsample(result, transform);
     } else if ('window' in transform) {
-      result = runWindow(result, transform, `/${index}`);
+      result = runWindow(result, transform, `/${index}`, unknowns);
     }
+    unknowns = nullStatisticFields([transform], unknowns);
   }
 
   return result;

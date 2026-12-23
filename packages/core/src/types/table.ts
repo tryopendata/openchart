@@ -92,9 +92,15 @@ export type CategoryColorsConfig = Record<string, string>;
  * sparkline > bar > delta > heatmap > image > flag > categoryColors.
  */
 export interface ColumnConfig {
-  /** Data field key (must match a key in the data rows). */
+  /**
+   * The row property this column shows (must match a key in the data rows). This is the table
+   * counterpart of an encoding's `field`.
+   */
   key: string;
-  /** Display label for the column header. Defaults to the key if omitted. */
+  /**
+   * Header text for the column. Defaults to the key if omitted. This is the table counterpart of
+   * an axis `title`; changing it does not rename the data.
+   */
   label?: string;
   /** Whether this column is sortable. Defaults to true. */
   sortable?: boolean;

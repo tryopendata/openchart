@@ -1,7 +1,7 @@
 import type { DesignDiagnostic, GeoMapLayout, GeoMapSpec } from '@opendata-ai/openchart-core';
 import atlas from 'us-atlas/states-10m.json';
 import { describe, expect, it } from 'vitest';
-import { compileGeoMap } from '../compile-geo-map';
+import { compileGeoMap } from '../../compile';
 
 // The Puerto Rico recipe from docs/maps.md, as reported in #184.
 function puertoRicoSpec(

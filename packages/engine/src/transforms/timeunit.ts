@@ -4,7 +4,13 @@
  * Follows Vega-Lite time unit conventions.
  */
 
-import type { DataRow, TimeUnit, TimeUnitTransform } from '@opendata-ai/openchart-core';
+import type {
+  DataRow,
+  TimeUnit,
+  TimeUnitParams,
+  TimeUnitTransform,
+  WeekConvention,
+} from '@opendata-ai/openchart-core';
 import { isDateOnlyField } from '../data/date-only';
 import { readUtcDate } from './utc-date';
 
@@ -24,6 +30,13 @@ function isoWeek(year: number, month: number, day: number): { year: number; week
     year: isoYear,
     week: Math.ceil(((thursday.getTime() - yearStart.getTime()) / 86400000 + 1) / 7),
   };
+}
+
+/** Weeks since the calendar year's first Sunday, counting from 1; 0 for the days before it. */
+function sundayWeek(year: number, month: number, day: number): number {
+  const date = calendarDate(year, month, day);
+  const dayOfYear = (date.getTime() - calendarDate(year, 0, 1).getTime()) / 86400000;
+  return Math.floor((dayOfYear + 7 - date.getUTCDay()) / 7);
 }
 
 /** Preserve the existing local-week calculation, including its DST behavior. */
@@ -50,7 +63,13 @@ function formatDay(year: number, month: number, day: number): string {
 }
 
 /** Return a period-start date, or undefined for a non-truncating unit. */
-function periodStart(unit: TimeUnit, year: number, month: number, day: number): string | undefined {
+function periodStart(
+  unit: TimeUnit,
+  year: number,
+  month: number,
+  day: number,
+  week?: WeekConvention,
+): string | undefined {
   switch (unit) {
     case 'year':
       return formatDay(year, 0, 1);
@@ -62,7 +81,8 @@ function periodStart(unit: TimeUnit, year: number, month: number, day: number): 
       return formatDay(year, month, day);
     case 'yearweek': {
       const calendar = calendarDate(year, month, day);
-      calendar.setUTCDate(day - ((calendar.getUTCDay() + 6) % 7));
+      const firstWeekday = week === 'sunday' ? 0 : 1;
+      calendar.setUTCDate(day - ((calendar.getUTCDay() - firstWeekday + 7) % 7));
       return formatDay(calendar.getUTCFullYear(), calendar.getUTCMonth(), calendar.getUTCDate());
     }
     default:
@@ -73,13 +93,15 @@ function periodStart(unit: TimeUnit, year: number, month: number, day: number): 
 /**
  * Extract a time unit using UTC components when utc is true, or local components
  * otherwise. When start is true, truncating units return the period's first date;
- * non-truncating units keep their value form.
+ * non-truncating units keep their value form. Both week conventions count calendar days, so an
+ * explicit week never depends on the time zone's offset changes.
  */
 function extractTimeUnit(
   date: Date,
   unit: TimeUnit,
   utc: boolean,
   start: boolean,
+  week?: WeekConvention,
 ): number | string {
   const year = utc ? date.getUTCFullYear() : date.getFullYear();
   const month = utc ? date.getUTCMonth() : date.getMonth();
@@ -90,7 +112,7 @@ function extractTimeUnit(
   const seconds = utc ? date.getUTCSeconds() : date.getSeconds();
   const milliseconds = utc ? date.getUTCMilliseconds() : date.getMilliseconds();
   if (start) {
-    const period = periodStart(unit, year, month, day);
+    const period = periodStart(unit, year, month, day, week);
     if (period !== undefined) return period;
   }
   switch (unit) {
@@ -103,11 +125,13 @@ function extractTimeUnit(
     case 'yearquarter':
       return `${year}-Q${Math.floor(month / 3) + 1}`;
     case 'yearweek': {
-      const { year: isoYear, week } = isoWeek(year, month, day);
-      return `${isoYear}-W${pad(week)}`;
+      if (week === 'sunday') return `${year}-W${pad(sundayWeek(year, month, day))}`;
+      const iso = isoWeek(year, month, day);
+      return `${iso.year}-W${pad(iso.week)}`;
     }
     case 'week':
-      return utc ? isoWeek(year, month, day).week : legacyLocalWeek(date);
+      if (week === 'sunday') return sundayWeek(year, month, day);
+      return utc || week === 'iso' ? isoWeek(year, month, day).week : legacyLocalWeek(date);
     case 'day':
       return weekday; // 0 = Sunday
     case 'dayofyear':
@@ -148,6 +172,11 @@ function toDate(value: unknown): Date | null {
   return null;
 }
 
+/** Read a channel's timeUnit shorthand, where a bare unit means no other options. */
+export function timeUnitParams(value: TimeUnit | TimeUnitParams): TimeUnitParams {
+  return typeof value === 'string' ? { unit: value } : value;
+}
+
 /**
  * Apply a time unit transform to data rows.
  *
@@ -166,7 +195,13 @@ export function runTimeUnit(data: DataRow[], transform: TimeUnitTransform): Data
     return {
       ...row,
       [transform.as]: date
-        ? extractTimeUnit(date, transform.timeUnit, utc, transform.output === 'start')
+        ? extractTimeUnit(
+            date,
+            transform.timeUnit,
+            utc,
+            transform.output === 'start',
+            transform.week,
+          )
         : null,
     };
   });

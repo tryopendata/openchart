@@ -13,6 +13,7 @@ import { validateGeoMapLines } from './geo-map-lines';
 import { findMisplacedOverlayChannels } from './geo-map-overlay-channels';
 import { validateGeoMapTime } from './geo-time';
 import { checkMapSchemeName, didYouMean, MAP_PALETTE_NAMES } from './helpers';
+import { validateFamilyOrients } from './legend-orient';
 import { fieldNameCode } from './map-channel';
 import { validateMapLayerColor } from './map-layer-color';
 
@@ -396,6 +397,10 @@ export function validateGeoMapSpec(spec: Record<string, unknown>, errors: Valida
   }
   validateSpecDimensions(spec, errors);
   validateGeoMapTime(spec, errors);
+  validateFamilyOrients(spec, errors, {
+    placements: ['top', 'right', 'bottom'],
+    map: true,
+  });
   if (spec.colorKey !== undefined) {
     const key = spec.colorKey;
     if (!key || typeof key !== 'object' || Array.isArray(key))

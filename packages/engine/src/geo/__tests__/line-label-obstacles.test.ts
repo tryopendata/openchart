@@ -1,9 +1,9 @@
 import type { GeoMapLinesLayer, GeoMapSpec, Rect } from '@opendata-ai/openchart-core';
 import { estimateTextWidth } from '@opendata-ai/openchart-core';
 import { expect, it } from 'vitest';
+import { compileGeoMap } from '../../compile';
 import { mapPeriodLabelBounds } from '../../playback/map-period-placement';
 import { compileGeoMapPlayback } from '../../playback/map-playback';
-import { compileGeoMap } from '../compile-geo-map';
 import { flowOutlineObstacle } from '../label-geometry';
 
 const nominal = (field: string) => ({ field, type: 'nominal' as const });

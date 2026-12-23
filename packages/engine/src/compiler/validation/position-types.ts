@@ -1,6 +1,13 @@
 /** Resolve omitted encoding types before checking mark and axis compatibility. */
-import { type FieldType, jsonPointer, type MarkType } from '@opendata-ai/openchart-core';
+import {
+  type FieldType,
+  jsonPointer,
+  type MarkType,
+  type TimeUnit,
+  type TimeUnitParams,
+} from '@opendata-ai/openchart-core';
 import { type Columns, timeUnitType } from '../../transforms/columns';
+import { timeUnitParams } from '../../transforms/timeunit';
 import type { ValidationError } from '../types';
 
 type Input = Record<string, unknown>;
@@ -11,7 +18,10 @@ function channelType(channel: Input, columns: Columns, bound: boolean): FieldTyp
   if (typeof channel.field !== 'string') return;
   const column = columns.get(channel.field);
   if (!column) return;
-  if (channel.timeUnit) return timeUnitType(channel.timeUnit);
+  if (channel.timeUnit) {
+    const { unit, output } = timeUnitParams(channel.timeUnit as TimeUnit | TimeUnitParams);
+    return timeUnitType(unit, output);
+  }
   if (channel.bin || (bound && column.sample?.length === 0)) return 'quantitative';
   return column.type;
 }

@@ -25,13 +25,27 @@ export function tableEncoding(encoding: Encoding): Encoding {
   return result;
 }
 
+/** Words for the ops whose spelling is not a readable label. */
+function measureName(op: string): string {
+  switch (op) {
+    // Same statistics as variance and stdev, so rewriting a spec keeps its titles.
+    case 'variancep':
+      return 'Variance';
+    case 'stdevp':
+      return 'Stdev';
+    case 'sampleVariance':
+      return 'Sample variance';
+    case 'sampleStdev':
+      return 'Sample stdev';
+    default:
+      return `${op[0].toUpperCase()}${op.slice(1)}`;
+  }
+}
+
 function outputChannel(channel: Input, field: string): Input {
   const { aggregate, ...rest } = channel;
-  const op = String(aggregate);
   const label =
-    channel.field === undefined
-      ? 'Count'
-      : `${op[0].toUpperCase()}${op.slice(1)} of ${channel.field}`;
+    channel.field === undefined ? 'Count' : `${measureName(String(aggregate))} of ${channel.field}`;
   const axisTitle = isRecord(channel.axis) ? channel.axis.title : undefined;
   const title = channel.title ?? axisTitle ?? label;
   return {

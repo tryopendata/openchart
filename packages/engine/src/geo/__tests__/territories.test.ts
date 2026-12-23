@@ -1,7 +1,7 @@
 import type { GeoMapFeatureMark, GeoMapSpec } from '@opendata-ai/openchart-core';
 import atlas from 'us-atlas/states-10m.json';
 import { expect, it } from 'vitest';
-import { compileGeoMap } from '../compile-geo-map';
+import { compileGeoMap } from '../../compile';
 
 const stateIds = [
   '01',

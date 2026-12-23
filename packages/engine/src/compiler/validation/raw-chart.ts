@@ -2,11 +2,13 @@
  * The chart family's semantic rules over a raw authored document, so errors keep the pointers
  * the author wrote. Data wrappers are opened first, so `data: { values }` is read as its rows,
  * and each error inside an opened wrapper is reported at the `values` array that holds the rows.
+ * A legend placed by `orient` is read as its `position` the same way.
  */
 import { jsonPointer } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
 import { validateChartFamilySpec } from './chart-family';
 import { collectAuthoredSpecErrors, isSpecObject } from './collect';
+import { authoredLegendPath, readLegendOrients } from './legend-orient';
 import { distinctErrors } from './structural';
 
 // Layers are the only recursion the semantic validators do without a guard.
@@ -57,12 +59,16 @@ export function explainChartInput(
   if (hasLayerCycle(spec, new Set())) return [];
   const opened: string[] = [];
   const rows = withRowData(spec, '', opened);
-  const errors = collectAuthoredSpecErrors(rows, family, (obj, found) =>
-    validateChartFamilySpec(obj, family, found),
-  );
+  const orients: ValidationError[] = [];
+  const aliased = new Set<string>();
+  const readable = readLegendOrients(rows, orients, aliased);
+  const errors = collectAuthoredSpecErrors(readable, family, (obj, found) => {
+    found.push(...orients);
+    return validateChartFamilySpec(obj, family, found);
+  });
   return distinctErrors(
     errors.map((error) => {
-      const path = authoredDataPath(error.path, opened);
+      const path = authoredLegendPath(authoredDataPath(error.path, opened), aliased);
       return path === error.path ? error : { ...error, path };
     }),
   );
