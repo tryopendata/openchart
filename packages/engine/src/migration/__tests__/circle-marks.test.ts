@@ -35,10 +35,12 @@ const legend = (path = '') => ({
 const short = (path = '') => ({
   path: `${path}/encoding/x/axis`,
   message:
-    'If this chart is shown in a container under 200px tall, remove the added axis setting. Short charts hide an x axis that has no settings, and this one now has one.',
+    'With the added axis setting, this chart draws its x axis in containers under 200px tall, where the circle hides it. If the chart is always that short, remove the setting. If it is shown at both heights, keep the original circle, because without the setting an x axis line appears at 200px and taller.',
 });
 const mixed =
-  'This mark is still a circle. Its axis and legend settings cannot stay the same in both full and sparkline displays.';
+  'This mark is still a circle. The migration does not convert charts that switch between full and sparkline display. To convert it by hand, change the mark to "lollipop". In the override of each full-display breakpoint, set encoding.x.axis.domain to false if the chart has no axis settings, and legend to { show: true } if color repeats the y categories. If the chart has axis settings, add domain: false to those instead.';
+const facetedSparkline =
+  'This mark is still a circle. Setting the x axis line would change the spacing of faceted sparklines.';
 
 describe('migrateCircleMarks', () => {
   it('names the mark, hides the axis line and shows a repeated legend on a writable copy', () => {
@@ -83,6 +85,11 @@ describe('migrateCircleMarks', () => {
     ['a hidden axis', { x: { ...x, axis: false }, y }, {}],
     ['a sparkline', { x, y, color }, { display: 'sparkline' }],
     ['a fixed height that hides the axis', { x, y }, { height: 160 }],
+    [
+      'a color channel only a breakpoint names',
+      { x: { ...x, axis: { domain: false } }, y },
+      { overrides: { full: { encoding: { color } } } },
+    ],
   ])('changes only the mark for %s', (_name, encoding, rest) => {
     const input = { ...circle, ...rest, encoding };
     expect(migrateCircleMarks(input)).toStrictEqual({
@@ -97,6 +104,57 @@ describe('migrateCircleMarks', () => {
     const facet = { field: 'team', type: 'nominal' };
     expect(migrateCircleMarks({ ...circle, height: 300 }).notices).toBeUndefined();
     expect(migrateCircleMarks({ ...circle, encoding: { x, y, facet } }).notices).toBeUndefined();
+  });
+
+  it.each([
+    ['the fixed width', { width: 400 }, ['medium'], false],
+    ['every width', {}, ['compact', 'medium', 'full'], false],
+    ['another width than the fixed one', { width: 399 }, ['medium', 'full'], true],
+    ['only some widths', {}, ['compact', 'medium'], true],
+  ])('checks for a short container when a breakpoint authors the axis at %s', (...row) => {
+    const [, size, names, noticed] = row;
+    const top = { encoding: { x: { axis: { orient: 'top' } } } };
+    const overrides = Object.fromEntries(names.map((name) => [name, top]));
+    const alone = { ...circle, ...size, overrides };
+    const inLayer = { ...size, layer: [{ ...circle, overrides }] };
+    expect(migrateCircleMarks(alone).notices).toEqual(noticed ? [short()] : undefined);
+    expect(migrateCircleMarks(inLayer).notices).toEqual(noticed ? [short('/layer/0')] : undefined);
+  });
+
+  it('ignores the width of a nested layer, as the compiler does', () => {
+    const top = { encoding: { x: { axis: { orient: 'top' } } } };
+    const chart = { ...circle, overrides: { medium: top } };
+    const input = { layer: [{ width: 400, layer: [chart] }] };
+    expect(migrateCircleMarks(input).notices).toEqual([short('/layer/0/layer/0')]);
+  });
+
+  it('shows the legend when a breakpoint colors by category over a constant color', () => {
+    const input = {
+      ...circle,
+      encoding: { x: { ...x, axis: hiddenLine }, y, color: { value: 'red' } },
+      overrides: { full: { encoding: { color: { field: 'team' } } } },
+    };
+    expect(migrateCircleMarks(input)).toStrictEqual({
+      spec: { ...input, mark: 'lollipop', legend: { show: true } },
+      valid: true,
+      repairs: [mark(), legend()],
+      errors: [],
+    });
+  });
+
+  it('returns a copy that shares nothing with the input or the repairs', () => {
+    const result = migrateCircleMarks({ ...circle, encoding: { x, y, color } });
+    const spec = result.spec as {
+      data: Record<string, unknown>[];
+      encoding: { x: { axis: Record<string, unknown> } };
+      legend: Record<string, unknown>;
+    };
+    expect(spec.data).not.toBe(data);
+    spec.data[0].wins = 0;
+    spec.encoding.x.axis.title = 'Won';
+    spec.legend.show = false;
+    expect(data[0].wins).toBe(8);
+    expect(result.repairs).toStrictEqual([mark(), axis('/encoding/x/axis'), legend()]);
   });
 
   it('writes a breakpoint axis setting where the base chart hides the axis', () => {
@@ -175,7 +233,15 @@ describe('migrateCircleMarks', () => {
     [
       'a faceted sparkline',
       { display: 'sparkline', encoding: { x, y, facet: { field: 'team', type: 'nominal' } } },
-      'This mark is still a circle. Setting the x axis line would change the spacing of faceted sparklines.',
+      facetedSparkline,
+    ],
+    [
+      'a facet that is a sparkline at one breakpoint',
+      {
+        overrides: { compact: { display: 'sparkline' } },
+        encoding: { x, y, facet: { field: 'team', type: 'nominal' } },
+      },
+      facetedSparkline,
     ],
   ])('keeps the circle and says why for %s', (_name, rest, message) => {
     const input = { ...circle, ...rest };

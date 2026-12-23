@@ -82,11 +82,28 @@ const { spec, valid, repairs, errors, notices } = migrateCircleMarks(saved);
 
 Read `notices` before you store the result. There are three kinds:
 
-- A chart shown in a container under 200px tall hides an x axis that has no settings. The added setting makes the axis appear there. If the chart runs that small, delete `encoding.x.axis` from the migrated copy, or keep the original.
-- A mark that can't keep its drawing stays a `circle`. This happens when a chart switches between full and sparkline display at different widths, and in faceted sparklines.
+- A chart shown in a container under 200px tall hides an x axis that has no settings. The added setting makes the axis appear there. If the chart is always that short, delete `encoding.x.axis` from the migrated copy. If it is shown at both heights, keep the original: without the setting, a lollipop draws an x axis line at 200px and taller.
+- Some marks stay a `circle`. The migration doesn't convert a chart that switches between full and sparkline display at different widths, but you can [convert it by hand](#convert-a-chart-that-switches-display). A faceted sparkline can't keep its spacing as a lollipop.
 - Every circle stays as it is when the document has errors. Fix `errors` and run the migration again.
 
 The mark's name changes with the mark. Generated alt text starts with "Lollipop chart" instead of "Dot plot", and dots carry `data-mark="lollipop"`. Update any CSS or tests that select `data-mark="circle"`. Dot keys, values and labels stay the same.
+
+#### Convert a chart that switches display
+
+Change the mark to `lollipop`, then add the axis and legend settings only to the breakpoints with full display. This chart is a sparkline at compact widths:
+
+```json
+{
+  "mark": "lollipop",
+  "overrides": {
+    "compact": { "display": "sparkline" },
+    "medium": { "encoding": { "x": { "axis": { "domain": false } } }, "legend": { "show": true } },
+    "full": { "encoding": { "x": { "axis": { "domain": false } } }, "legend": { "show": true } }
+  }
+}
+```
+
+Leave out `legend` unless `color` repeats the `y` categories and the chart has no legend settings. If the chart already has `encoding.x.axis` settings, add `domain: false` there instead of in the overrides. The note about containers under 200px tall applies here too.
 
 If the chart was meant to show dots alone, change the mark to `point` yourself. The migration can't tell which drawing the author wanted.
 

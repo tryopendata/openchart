@@ -1,5 +1,5 @@
 /** Rewrite stemmed `circle` marks as `lollipop`, pinning the defaults the two marks don't share. */
-import { HEIGHT_CRAMPED_MAX } from '@opendata-ai/openchart-core';
+import { getBreakpoint, HEIGHT_CRAMPED_MAX } from '@opendata-ai/openchart-core';
 import { inheritLayer, type LayerScope } from '../compiler/layer-scope';
 import { specFamily } from '../compiler/spec-family';
 import { validateSpec } from '../compiler/validate';
@@ -19,6 +19,7 @@ interface Placement {
   /** The first chart of a layer, or a chart on its own, draws the figure's x axis. */
   primary: boolean;
   display: unknown;
+  width: unknown;
   height: unknown;
   /** The outermost layer's legend, which replaces the chart's own. */
   legend: unknown;
@@ -34,11 +35,11 @@ const LEGEND_REASON =
 const INVALID =
   'This mark is still a circle because the document has errors. Fix them and run the migration again.';
 const MIXED_DISPLAY =
-  'This mark is still a circle. Its axis and legend settings cannot stay the same in both full and sparkline displays.';
+  'This mark is still a circle. The migration does not convert charts that switch between full and sparkline display. To convert it by hand, change the mark to "lollipop". In the override of each full-display breakpoint, set encoding.x.axis.domain to false if the chart has no axis settings, and legend to { show: true } if color repeats the y categories. If the chart has axis settings, add domain: false to those instead.';
 const SPARKLINE_FACET =
   'This mark is still a circle. Setting the x axis line would change the spacing of faceted sparklines.';
 const SHORT_CONTAINER =
-  'If this chart is shown in a container under 200px tall, remove the added axis setting. Short charts hide an x axis that has no settings, and this one now has one.';
+  'With the added axis setting, this chart draws its x axis in containers under 200px tall, where the circle hides it. If the chart is always that short, remove the setting. If it is shown at both heights, keep the original circle, because without the setting an x axis line appears at 200px and taller.';
 
 function record(value: unknown): Fields | undefined {
   return isPlainRecord(value) ? value : undefined;
@@ -84,17 +85,25 @@ function patchedChannel(patch: Fields, channel: string): Fields {
 function legendRepeatsCategories(chart: Fields, { scope, legend }: Placement): boolean {
   const color = record(scope.encoding?.color);
   const y = record(scope.encoding?.y);
-  if (color?.field === undefined) return false;
+  // The compiler ignores a channel that only an override names.
+  if (!color) return false;
   if ((legend ?? chart.legend) !== undefined || color.legend !== undefined) return false;
-  return [{}, ...overridesOf(chart).map(({ patch }) => patch)].some(
-    (patch) =>
-      (patchedChannel(patch, 'color').field ?? color.field) ===
-      (patchedChannel(patch, 'y').field ?? y?.field),
-  );
+  return [{}, ...overridesOf(chart).map(({ patch }) => patch)].some((patch) => {
+    const field = patchedChannel(patch, 'color').field ?? color.field;
+    return field !== undefined && field === (patchedChannel(patch, 'y').field ?? y?.field);
+  });
+}
+
+/** Whether every breakpoint the chart can be drawn at authors the x axis itself. */
+function overridesAuthorAxis(chart: Fields, width: unknown): boolean {
+  const active = typeof width === 'number' ? getBreakpoint(width) : undefined;
+  return overridesOf(chart)
+    .filter(({ name }) => active === undefined || name === active)
+    .every(({ patch }) => patchedChannel(patch, 'x').axis !== undefined);
 }
 
 function migrateCircle(chart: Fields, at: Placement, changes: Changes): Fields {
-  const { path, scope, primary, height } = at;
+  const { path, scope, primary, width, height } = at;
   const encoding = scope.encoding ?? {};
   const x = record(encoding.x) ?? {};
   const axis = record(x.axis);
@@ -111,7 +120,7 @@ function migrateCircle(chart: Fields, at: Placement, changes: Changes): Fields {
   if (sparkline && (defaultAxis || legend)) {
     changes.notices.push({
       path: `${path}/mark`,
-      message: full ? MIXED_DISPLAY : SPARKLINE_FACET,
+      message: defaultAxis && faceted ? SPARKLINE_FACET : MIXED_DISPLAY,
     });
     return chart;
   }
@@ -130,7 +139,8 @@ function migrateCircle(chart: Fields, at: Placement, changes: Changes): Fields {
         `${AXIS_REASON} The other settings repeat the inherited channel.`,
       );
     else set(['encoding', 'x', 'axis', 'domain'], false, AXIS_REASON);
-    if (defaultAxis && !faceted && typeof height !== 'number')
+    const anyHeight = !faceted && typeof height !== 'number';
+    if (defaultAxis && anyHeight && !overridesAuthorAxis(chart, width))
       changes.notices.push({ path: `${path}/encoding/x/axis`, message: SHORT_CONTAINER });
   } else if (primary && !axis) {
     // The base chart draws no axis, so a breakpoint that adds one carries its own setting.
@@ -170,6 +180,7 @@ function migrateNode(
           root,
           primary: primary && index === 0,
           display,
+          width: at.width ?? (node === root ? node.width : undefined),
           height: at.height ?? (node === root ? node.height : undefined),
           legend: root.legend,
         },
@@ -192,6 +203,7 @@ function migrateNode(
       scope,
       primary,
       display: primary || independent ? (root.display ?? display) : display,
+      width: node.width ?? at.width,
       height: node.height ?? at.height,
       legend: at.legend,
     },
@@ -214,7 +226,8 @@ function keepCircle(chart: Fields, { path }: Placement, changes: Changes): Field
  *
  * A circle whose drawing would change stays a circle, with a notice at its pointer. So does every
  * circle in a document that doesn't validate. A notice also flags the added axis setting on charts
- * without a fixed height, because it keeps the x axis in containers under 200px tall.
+ * without a fixed height, because it keeps the x axis in containers under 200px tall. Charts whose
+ * breakpoints author the axis at every width they are drawn at already keep it.
  *
  * Safe to run again. Each repair holds the previous value for rollback. Other spec families and
  * companions (kind `'sequence'`) have no circle marks, so they are only validated. The
@@ -237,6 +250,7 @@ export function migrateCircleMarks(
     path: '',
     primary: true,
     display: undefined,
+    width: undefined,
     height: undefined,
     legend: undefined,
   };

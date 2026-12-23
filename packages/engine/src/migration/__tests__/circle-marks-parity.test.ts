@@ -87,6 +87,14 @@ const charts: Record<string, Fields> = {
     ...with_(colored, {}, { data: wins }),
     overrides: { compact: { encoding: { color: { field: 'season' } } } },
   },
+  'a breakpoint that colors by category over a constant color': {
+    ...with_(single, { color: { value: 'red' } }),
+    overrides: { full: { encoding: { color: { field: 'team' } } } },
+  },
+  'a color channel that only a breakpoint names, which the compiler ignores': {
+    ...single,
+    overrides: { full: { encoding: { color: byTeam } } },
+  },
   'aggregated rows': {
     ...with_(colored, {}, { data: wins }),
     transform: [{ aggregate: [{ op: 'mean', field: 'wins', as: 'wins' }], groupby: ['team'] }],
@@ -135,6 +143,7 @@ const layers: Record<string, Fields> = {
   },
   'a figure legend': { legend: { position: 'bottom' }, layer: [colored, ticks] },
   'a single layer': { layer: [colored] },
+  'a nested layer whose own height is ignored': { layer: [{ height: 160, layer: [single] }] },
   'a sparkline chart on the second y scale of a full-size layer': {
     display: 'full',
     resolve: { scale: { y: 'independent' } },
@@ -170,6 +179,12 @@ const small: Record<string, Fields> = {
   'a sparkline layer': { display: 'sparkline', layer: [colored, ticks] },
   'a fixed short chart': { ...colored, height: 160 },
   'a fixed short layer': { height: 160, layer: [colored, ticks] },
+  'a chart at the shortest height that draws axes': { ...colored, height: 200 },
+  'a fixed width whose breakpoint authors the axis': {
+    ...single,
+    width: 400,
+    overrides: { medium: { encoding: { x: { axis: { orient: 'top' } } } } },
+  },
   'a short chart whose breakpoint adds an axis': {
     ...single,
     height: 160,
@@ -185,6 +200,9 @@ const timed = {
   encoding: { x, y, key: { field: 'team' }, time: { field: 'year', type: 'ordinal' } },
   playback: { step: 500 },
 };
+
+/** What the mixed-display notice says to add to each full-display breakpoint. */
+const handPin = { encoding: { x: { axis: { domain: false } } }, legend: { show: true } };
 
 /** The two marks have different names, and nothing else may differ. */
 function comparable(value: unknown): unknown {
@@ -253,10 +271,49 @@ describe('migrateCircleMarks parity', () => {
 
   it('keeps the x axis in a short container until the added setting is removed', () => {
     const at = [{ width: 560, height: 160 }];
+    const tall = [{ width: 560, height: 200 }];
     const spec = migrated(single) as { encoding: { x: Fields } };
     expect(layoutsOf(spec, at)).not.toStrictEqual(layoutsOf(single, at));
+    expect(layoutsOf(spec, tall)).toStrictEqual(layoutsOf(single, tall));
     delete spec.encoding.x.axis;
     expect(layoutsOf(spec, at)).toStrictEqual(layoutsOf(single, at));
+    expect(layoutsOf(spec, tall)).not.toStrictEqual(layoutsOf(single, tall));
+  });
+
+  it.each([
+    [
+      'a compact sparkline',
+      { ...colored, overrides: { compact: { display: 'sparkline' } } },
+      { medium: handPin, full: handPin },
+    ],
+    [
+      'a sparkline that is full-size when wide',
+      { ...colored, display: 'sparkline', overrides: { full: { display: 'full' } } },
+      { full: { display: 'full', ...handPin } },
+    ],
+  ])('draws the same chart when settings are added by hand to %s', (_name, spec, overrides) => {
+    const byHand = {
+      ...spec,
+      mark: 'lollipop',
+      overrides: { ...spec.overrides, ...overrides },
+    };
+    expect(migrateCircleMarks(spec).repairs).toEqual([]);
+    expect(layoutsOf(byHand)).toStrictEqual(layoutsOf(spec));
+  });
+
+  it('converts a mixed-display chart with axis settings by hand, with the line hidden there', () => {
+    const spec = {
+      ...with_(colored, onX({ title: 'Won' })),
+      overrides: { compact: { display: 'sparkline' } },
+    };
+    const legend = { show: true };
+    const byHand = {
+      ...with_(spec, onX({ title: 'Won', domain: false })),
+      mark: 'lollipop',
+      overrides: { ...spec.overrides, medium: { legend }, full: { legend } },
+    };
+    expect(migrateCircleMarks(spec).repairs).toEqual([]);
+    expect(layoutsOf(byHand)).toStrictEqual(layoutsOf(spec));
   });
 
   it.each([
