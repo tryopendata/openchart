@@ -187,6 +187,27 @@ describe('work queued during a note drag', () => {
     if (queue !== restyle.queue) expect(read()).toEqual({ ...start, ...shows });
   });
 
+  // The release never arrives when it lands on a context menu, for example.
+  it.each([
+    restyle,
+    highlight,
+  ])('ends a drag that lost its release at the next press, with $work queued', ({ queue }) => {
+    const control = mountNote();
+    queue(control);
+    const m = mountNote();
+    m.drag();
+    queue(m);
+    m.drag();
+    expect(view(m)).toEqual(view(control));
+    m.chart.update(secondSpec);
+    expect(view(m).live.title[0]).toBe('Second edition');
+    m.release();
+    expect(m.edits).toEqual([]);
+    m.drag();
+    m.release();
+    expect(m.edits).toHaveLength(1);
+  });
+
   it('fits the host when its height changes and returns before the release', () => {
     const m = mountNote();
     m.drag();
