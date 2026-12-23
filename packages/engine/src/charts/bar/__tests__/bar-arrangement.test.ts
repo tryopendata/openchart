@@ -1,5 +1,7 @@
 /** `stack` on bars, compiled: grouped slots, overlaid bands and stacks in both orientations. */
+
 import type { ChartSpec, LayerSpec, Mark, RectMark } from '@opendata-ai/openchart-core';
+import { contrastRatio } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
 import { compileChart, compileLayer } from '../../../compile';
 
@@ -161,6 +163,12 @@ describe('overlaid bar order and paint', () => {
     expect(opacity({ type: 'bar', opacity: 0.5 })).toEqual([0.375, 0.375]);
   });
 
+  it('draws a lone series as solid as an ordinary bar', () => {
+    const [bar] = rects(compileChart(bars('overlay', POINT.slice(0, 1)), size).marks);
+    const [plain] = rects(compileChart(bars('zero', POINT.slice(0, 1)), size).marks);
+    expect([bar.fillOpacity, bar.fill]).toEqual([plain.fillOpacity, plain.fill]);
+  });
+
   it('keeps the band, colors and opacity when the legend hides a series', () => {
     const y = { field: 'value', type: 'quantitative', stack: 'overlay', scale: { domain: [0, 8] } };
     const all = rects(compileChart(bars('overlay', POINT, false, { encoding: { y } }), size).marks);
@@ -216,6 +224,22 @@ describe('overlaid bar value labels', () => {
     });
   }
 
+  it.each([
+    ['column', false],
+    ['row', true],
+  ])('picks ink that reads on a %s painted over the longer one', (_, horizontal) => {
+    const scale = { domain: ['A', 'B'], range: ['#808080', '#000000'] };
+    const color = { field: 'series', type: 'nominal', scale };
+    const spec = bars('overlay', POINT, horizontal, {
+      labels: { density: 'all' },
+      encoding: { color },
+    });
+    const label = rects(compileChart(spec, size).marks)[1].label!;
+    expect([label.text, label.visible]).toEqual(['4', true]);
+    // Three quarters of #808080 over the 75% black bar on white, which is #404040.
+    expect(contrastRatio(label.style.fill, '#707070')).toBeGreaterThan(4.5);
+  });
+
   it('puts the longest value past its column and shorter ones on their own visible end', () => {
     expect(labels(false, POINT)).toEqual([
       ['7', true, 'outside'],
@@ -267,6 +291,58 @@ describe('overlaid bar value labels', () => {
       ['6.90', false, 'outside'],
     ]);
     expect(labels(false, data(6.9), outside)[1]).toEqual(['6.90', false, 'outside']);
+  });
+});
+
+describe('arrangement-dependent layout', () => {
+  it.each([
+    ['zero', true],
+    ['group', false],
+    ['overlay', false],
+  ] as const)('labels the ends of %s columns only when they stack', (stack, labeled) => {
+    const layout = compileChart(bars(stack, POINT, false, { endpointLabels: true }), size);
+    expect(layout.endpointLabels?.entries.map(({ seriesKey }) => seriesKey) ?? []).toEqual(
+      labeled ? ['A', 'B'] : [],
+    );
+  });
+
+  it.each([
+    ['column', false, 13, 10],
+    ['row', true, 14, 11],
+  ])('gives a plain %s larger values unless a stack is authored', (_, horizontal, large, small) => {
+    const data = [
+      { month: 'May', value: 4 },
+      { month: 'Jun', value: 7 },
+    ];
+    const sizes = [undefined, null, 'zero'] as const;
+    const drawn = sizes.map((stack) => {
+      const spec = bars(stack, data, horizontal, { labels: { density: 'all' } });
+      const { color: _color, ...encoding } = spec.encoding;
+      // Room past the longest bar, which the larger size needs.
+      const value = horizontal ? encoding.x : encoding.y;
+      Object.assign(value as object, { scale: { domain: [0, 12] } });
+      const { marks } = compileChart({ ...spec, encoding } as ChartSpec, size);
+      return rects(marks).map((mark) => mark.label?.style.fontSize);
+    });
+    expect(drawn).toEqual([
+      [large, large],
+      [large, large],
+      [small, small],
+    ]);
+  });
+
+  it('totals bars whose category channel says normalize, because they stack from zero', () => {
+    const x = { field: 'month', type: 'nominal', stack: 'normalize' };
+    const layout = compileChart(bars(undefined, POINT, false, { encoding: { x } }), size);
+    expect(geometry(bars(undefined, POINT, false, { encoding: { x } }))).toEqual(
+      geometry(bars('zero')),
+    );
+    expect(
+      [...layout.tooltipDescriptors.values()].map(({ fields }) => fields.map((f) => f.value)),
+    ).toEqual([
+      ['A', '4', '11'],
+      ['B', '7', '11'],
+    ]);
   });
 });
 

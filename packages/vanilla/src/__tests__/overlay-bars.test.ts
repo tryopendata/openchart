@@ -119,6 +119,35 @@ describe('overlaid bars', () => {
     expect(names()).toEqual(['A|May', 'A|Jun', 'B|Jun']);
   });
 
+  it('orders each layer on its own, under the layer painted after it', () => {
+    const layers = (back: Values, front: Values) => {
+      const leaf = (values: Values) => {
+        const { mark, data, encoding } = overlay(values);
+        return { mark, data, encoding };
+      };
+      const { animation } = overlay(back);
+      return { animation, layer: [leaf(back), leaf(front)] } as unknown as ChartSpec;
+    };
+    const front: Values = { May: { A: 9, B: 8 } };
+    const { container, chart } = mount(layers({ May: { A: 2, B: 3 } }, front));
+    const update = chart.beginManualUpdate(layers({ May: { A: 4, B: 3 } }, front));
+    if (!update) throw new Error('the update did not animate');
+    const orders = new Set<string>();
+    for (let step = 0; step <= 20; step++) {
+      update.step((update.totalMs * step) / 20);
+      orders.add(
+        painted(container, 'height')
+          .map(({ name }) => name)
+          .join(' '),
+      );
+    }
+    const over = 'layer:1:rect:key:A|May layer:1:rect:key:B|May';
+    expect([...orders]).toEqual([
+      `layer:0:rect:key:B|May layer:0:rect:key:A|May ${over}`,
+      `layer:0:rect:key:A|May layer:0:rect:key:B|May ${over}`,
+    ]);
+  });
+
   it('restores the rendered order when an update is cancelled partway', () => {
     const { container, chart } = mount(overlay(MAY));
     const update = chart.beginManualUpdate(overlay({ May: { A: 9, B: 2 }, Jun: MAY.Jun }));
