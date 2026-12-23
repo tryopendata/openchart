@@ -78,6 +78,10 @@ function positionChannels(defs, marks) {
   if (JSON.stringify(facet.required) !== JSON.stringify(['field', 'type']))
     throw new Error('Review inferred facet channels after the facet definition changed.');
   facet.required = ['field'];
+  const size = defs['SizeChannel<DataRow>'];
+  if (JSON.stringify(size.required) !== JSON.stringify(['field', 'type']))
+    throw new Error('Review inferred size channels after the size definition changed.');
+  size.required = ['field'];
   const { required: _required, ...position } = channel;
   defs.PositionChannel = {
     ...position,

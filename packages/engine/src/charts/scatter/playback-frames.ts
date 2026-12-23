@@ -7,6 +7,8 @@
 import type { DataRow, Mark, MeasureTextFn } from '@opendata-ai/openchart-core';
 import type { FrameMark, FrozenChartFrame } from '../../playback/chart-types';
 import type { FrameSampler } from '../../playback/frame-sampler';
+import type { TestedCategories } from '../../playback/tested-categories';
+import { withTestedValues } from '../_shared/point-radius';
 import { resolveRendererKey } from '../post-process';
 import { requireChartRenderer } from '../registry';
 
@@ -55,6 +57,8 @@ export interface FrameRowFields {
   identity: string;
   /** Field per sampler channel, in channel order. */
   channelFields: string[];
+  /** What a conditional size tests at each period, when it tests a category. */
+  tested?: TestedCategories;
 }
 
 /** A playback's marks at a playhead, drawn from the sampler through the frame drawer. */
@@ -108,7 +112,7 @@ export function createFrameMarks(
       for (const [channel, value] of states[position].values.entries()) {
         if (Number.isFinite(value)) row[fields.channelFields[channel]] = value;
       }
-      return row;
+      return withTestedValues(row, fields.tested?.(keyIndex, states[position].period));
     });
     return { drawn: draw(rows), presences: states.map(({ presence }) => presence) };
   };

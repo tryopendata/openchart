@@ -122,21 +122,21 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/sequence`,
     name: 'chartSequence',
-    maxBytes: kB(703),
+    maxBytes: kB(711),
     forbid: NON_CHART_VALIDATORS,
   },
   {
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderSequenceStepSVG',
-    maxBytes: kB(670),
+    maxBytes: kB(674),
     forbid: [...MAP_SIZE_KEY_ONLY, ...HOST_ONLY],
   },
   {
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderStaticSVG',
-    maxBytes: kB(1076),
+    maxBytes: kB(1085),
     forbid: [
       ...HOST_ONLY,
       'loadStaticFonts',
@@ -151,7 +151,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static-png`,
     name: 'renderStaticPNG',
-    maxBytes: kB(1086),
+    maxBytes: kB(1094),
     forbid: HOST_ONLY,
   },
   {
@@ -166,14 +166,14 @@ const IMPORT_BUDGETS = [
   vanilla('createBarList', kB(247), [...CHART_ONLY, ...allBut('barlist')]),
   vanilla('createGraph', kB(279), [...CHART_ONLY, ...allBut('graph')]),
   vanilla('createTileMap', kB(309), [...CHART_ONLY, ...allBut('tilemap')]),
-  vanilla('createGeoMap', kB(597), [...CHART_ONLY, ...allBut('map')]),
-  vanilla('createChart', kB(933), NON_CHART_VALIDATORS),
+  vanilla('createGeoMap', kB(598), [...CHART_ONLY, ...allBut('map')]),
+  vanilla('createChart', kB(941), NON_CHART_VALIDATORS),
   wrapper('react', 'Sankey', kB(262), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(243), [...CHART_ONLY, ...allBut('table')]),
-  wrapper('react', 'Chart', kB(985), NON_CHART_VALIDATORS),
+  wrapper('react', 'Chart', kB(994), NON_CHART_VALIDATORS),
   wrapper('vue', 'Sankey', kB(262), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('vue', 'Chart', kB(986), NON_CHART_VALIDATORS),
-  wrapper('svelte', 'Chart', kB(984), NON_CHART_VALIDATORS),
+  wrapper('vue', 'Chart', kB(994), NON_CHART_VALIDATORS),
+  wrapper('svelte', 'Chart', kB(992), NON_CHART_VALIDATORS),
 ];
 
 function packageOf(inputPath) {

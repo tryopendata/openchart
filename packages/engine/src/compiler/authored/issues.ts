@@ -96,7 +96,13 @@ export function unknownFieldIssue(path: string, key: string, declared: readonly 
     code: 'INVALID_VALUE',
     path,
     message: `Unknown field "${key}" at ${where(parent)}`,
-    suggestion: hint ? `Rename it.${hint}` : `Remove it. Allowed fields: ${joinChoices(declared)}.`,
+    // A real option in the wrong place, which also happens to be spelled like timeUnit.
+    suggestion:
+      key === 'sizeUnit'
+        ? 'Remove it. sizeUnit applies only to the size of point and beeswarm marks.'
+        : hint
+          ? `Rename it.${hint}`
+          : `Remove it. Allowed fields: ${joinChoices(declared)}.`,
   };
 }
 

@@ -22,7 +22,7 @@ interface Encoding {
   x2?: EncodingChannel;
   y2?: EncodingChannel;
   color?: EncodingChannel | { value: string };
-  size?: EncodingChannel;
+  size?: SizeChannel | ConditionalValueDef | { value: number }; // sizeUnit -- see Point sizes and units
   theta?: EncodingChannel; // arc/waffle/parliament quantitative value
   detail?: EncodingChannel;
   order?: OrderEncoding; // area stack order only
@@ -140,6 +140,58 @@ and validation rejects it there with the mechanism that family actually uses
 [v8 migration guide](../migrating-v8.md#16-scalescheme-is-validated-on-every-spec-family).
 
 ---
+
+### Point sizes and units
+
+`size` on `point` and `beeswarm` marks takes a field, a `condition` or a constant. Its numbers are radii in px. Set `sizeUnit: "area"` to write them in px² instead: an area draws the circle with radius `sqrt(area / pi)`, so 25 draws a radius of 2.82 px. Chart points are always circles, so an area is always a circle's area.
+
+| Numbers | Without `sizeUnit` | With `sizeUnit: "area"` |
+| --- | --- | --- |
+| `mark.size`, `size.value`, `condition.value` | radius in px | area in px² |
+| `size.scale.range` | radii in px, square-root curve between them | areas in px², linear in area between them |
+| no range | 3 to 30 px on points, 2 to 10 px on beeswarms | the same end radii, linear in area between them |
+| `size.scale.domain` | data values | data values |
+
+`sizeUnit` describes the numbers in its own object. A unit on `encoding.size` doesn't change `mark.size`, and `mark.sizeUnit` doesn't change the channel:
+
+```json
+{ "mark": { "type": "point", "size": 113, "sizeUnit": "area" } }
+```
+
+A condition picks a size per row, and every number in the object shares the unit. Without a default `value`, rows that match nothing draw at the mark's size. Conditions take a `value`, not a `field`, and a conditional size draws no size legend.
+
+```json
+{
+  "size": {
+    "condition": { "test": { "field": "population", "gte": 300 }, "value": 600 },
+    "value": 150,
+    "sizeUnit": "area"
+  }
+}
+```
+
+A breakpoint override can use its own unit. A `scale.range` in an override without `sizeUnit` is in px of radius, whatever the base uses. An override that changes only the domain keeps the base range and its unit.
+
+Layers share one size scale, so every layer that sizes a field must interpolate the same way. Mixing `"area"` with radii fails at the later layer. Constants can differ per layer.
+
+Constants must be nonnegative, and a radius above 50 px (an area above 7853) fails validation. `sizeUnit` is an error on other marks and on map points, spikes and lines.
+
+#### Translate a Vega-Lite size
+
+Vega-Lite point sizes are areas in px², on a scale that starts at zero. Keep the numbers, add `sizeUnit: "area"`, and write the domain from zero:
+
+```json
+{
+  "size": {
+    "field": "population",
+    "type": "quantitative",
+    "scale": { "domain": [0, 1500], "range": [0, 900] },
+    "sizeUnit": "area"
+  }
+}
+```
+
+This is `"size": { "field": "population", "type": "quantitative", "scale": { "domain": [0, 1500], "range": [0, 900] } }` in Vega-Lite. A constant `"mark": { "type": "point", "size": 60 }` becomes `"mark": { "type": "point", "size": 60, "sizeUnit": "area" }`.
 
 ## Faceting
 

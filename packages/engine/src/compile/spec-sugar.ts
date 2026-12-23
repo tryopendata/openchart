@@ -304,6 +304,10 @@ function expandChannelSugar(
         else markExtra.fill = value;
       } else if (typeof value === 'number') {
         markExtra[channel] = value;
+        // The unit moves with its number, unless an authored mark.size replaces both.
+        const mark = spec.mark as { size?: unknown };
+        if (channel === 'size' && ch.sizeUnit !== undefined && mark.size === undefined)
+          markExtra.sizeUnit = ch.sizeUnit;
       }
       delete updated[channel];
       changed = true;

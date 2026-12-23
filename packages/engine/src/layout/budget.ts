@@ -1,4 +1,5 @@
 import { measureNoteBand } from '@opendata-ai/openchart-core/internal';
+import { largestFixedRadius } from '../charts/_shared/point-radius';
 import { ERRORBAR_CAP_LENGTH } from '../charts/errorbar/constants';
 /**
  * Figure budget: every reserve the layout makes for authored content.
@@ -322,7 +323,11 @@ const PLOT_SHARE_MAX = 0.4;
  * `true | 'endpoints' | 'transparent'` on both. This keeps tiny sparklines
  * flush left when the endpoint dot only renders at the right edge.
  */
-export function getSparklinePad(spec: Pick<NormalizedChartSpec, 'markDef' | 'markType'>): {
+export function getSparklinePad(
+  spec: Pick<NormalizedChartSpec, 'markDef' | 'markType'> & {
+    encoding?: Pick<NormalizedChartSpec['encoding'], 'size'>;
+  },
+): {
   left: number;
   right: number;
   top: number;
@@ -331,7 +336,7 @@ export function getSparklinePad(spec: Pick<NormalizedChartSpec, 'markDef' | 'mar
   const strokeWidth = (spec.markDef as { strokeWidth?: number }).strokeWidth ?? 2;
   const point = (spec.markDef as { point?: unknown }).point;
   const strokePad = Math.max(strokeWidth / 2 + 1, 2);
-  const radius = spec.markType === 'point' ? (spec.markDef.size ?? 4) : 0;
+  const radius = largestFixedRadius(spec.markType, spec.markDef.size, spec.encoding?.size);
   const cap =
     spec.markType === 'errorbar' && spec.markDef.ticks
       ? ERRORBAR_CAP_LENGTH / 2 + strokeWidth / 2

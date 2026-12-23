@@ -42,6 +42,7 @@ export const MARK_OPTION_CASES = {
   cumulative: { value: true, marks: ['density'] },
   steps: { value: 25, marks: ['density'] },
   trendline: { value: true, marks: ['point'] },
+  sizeUnit: { value: 'area', marks: ['point', 'beeswarm'] },
   dx: { value: 10, marks: ['text'] },
   dy: { value: -10, marks: ['text'] },
   align: { value: 'left', marks: ['text'] },

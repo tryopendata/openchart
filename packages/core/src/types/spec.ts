@@ -251,12 +251,19 @@ interface MarkOptions {
    * Bar/column marks: fixed bar thickness in pixels. When set, bars are this
    * height (horizontal) or width (vertical), centered within the band.
    *
-   * Point marks: the dot RADIUS in pixels (default 5, typical 2-12). This is
-   * NOT Vega-Lite's point `size`, which is an area in px^2 -- a VL size of
-   * 110 corresponds to `size: 6` here (r = sqrt(area / pi)). Validation
-   * rejects values above 50 with the conversion.
+   * Point and beeswarm marks: the dot RADIUS in pixels (default 5 for points,
+   * 4 for beeswarms, typical 2-12). This is NOT Vega-Lite's point `size`, which
+   * is an area in px^2. Set `sizeUnit: 'area'` to write one: an area of 110
+   * draws the same dot as `size: 5.9` (r = sqrt(area / pi)). Validation rejects
+   * a radius above 50.
    */
   size?: number;
+  /**
+   * What `size` on this mark measures. `'radius'` (default) is pixels.
+   * `'area'` is square pixels of a circle. It describes `mark.size` only;
+   * `encoding.size` has its own `sizeUnit`. Point and beeswarm marks only.
+   */
+  sizeUnit?: SizeUnit;
   /** Whether the mark is filled (vs stroked only). */
   filled?: boolean;
   /** Default opacity (0-1). */
@@ -447,7 +454,7 @@ export type MarkDef =
   | (SharedMarkOptions & { type: 'bar' } & Pick<MarkOptions, 'orient' | 'cornerRadius' | 'mirror'>)
   | (SharedMarkOptions & { type: 'line' } & Pick<MarkOptions, 'point' | 'interpolate'>)
   | (SharedMarkOptions & { type: 'area' } & Pick<MarkOptions, 'point' | 'interpolate'>)
-  | (SharedMarkOptions & { type: 'point' } & Pick<MarkOptions, 'trendline'>)
+  | (SharedMarkOptions & { type: 'point' } & Pick<MarkOptions, 'trendline' | 'sizeUnit'>)
   | (SharedMarkOptions & { type: 'circle' })
   | (SharedMarkOptions & { type: 'arc' } & Pick<
         MarkOptions,
@@ -461,7 +468,7 @@ export type MarkDef =
   | (SharedMarkOptions & { type: 'tick' })
   | (SharedMarkOptions & { type: 'rect' } & Pick<MarkOptions, 'cornerRadius'>)
   | (SharedMarkOptions & { type: 'lollipop' })
-  | (SharedMarkOptions & { type: 'beeswarm' })
+  | (SharedMarkOptions & { type: 'beeswarm' } & Pick<MarkOptions, 'sizeUnit'>)
   | (SharedMarkOptions & { type: 'errorbar' } & Pick<MarkOptions, 'ticks'>)
   | (SharedMarkOptions & { type: 'range' } & Pick<MarkOptions, 'style' | 'colorByDirection'>)
   | (SharedMarkOptions & { type: 'waffle' } & Pick<
@@ -485,6 +492,12 @@ export type MarkDef =
 // ---------------------------------------------------------------------------
 // Encoding
 // ---------------------------------------------------------------------------
+
+/**
+ * What a number written for a point or beeswarm size measures: a circle's
+ * radius in pixels, or its area in square pixels (r = sqrt(area / pi)).
+ */
+export type SizeUnit = 'radius' | 'area';
 
 /** Data field type, following Vega-Lite conventions. */
 export type FieldType = 'quantitative' | 'temporal' | 'nominal' | 'ordinal';
@@ -828,6 +841,22 @@ export interface EncodingChannel<TData extends DataRow = DataRow> {
   highlight?: string | string[];
 }
 
+/** The unit of the numbers written beside it. Point and beeswarm marks only. */
+interface SizeUnitOption {
+  /**
+   * What the numbers in this object measure: its constant `value`, the values of
+   * its conditions and its `scale.range`. `'radius'` (default) is pixels.
+   * `'area'` is square pixels of a circle, and a field then interpolates
+   * linearly in area between the ends of its range.
+   */
+  sizeUnit?: SizeUnit;
+}
+
+/** A size channel that reads a field, with the unit of its `scale.range`. */
+export interface SizeChannel<TData extends DataRow = DataRow>
+  extends EncodingChannel<TData>,
+    SizeUnitOption {}
+
 /**
  * Facet channel definition: partitions data into small-multiple panels.
  *
@@ -892,11 +921,14 @@ export interface Encoding<TData extends DataRow = DataRow> {
    * field, area-proportionally (sqrt curve). The units are dot RADII in px:
    * `scale.range` defaults to [3, 30] for scatter, and a bare `{ value }`
    * constant expands to `mark.size`, also a radius. This differs from
-   * Vega-Lite, where point size is an area in px^2 -- VL-scale values
-   * (60-900) are rejected by validation with the conversion.
+   * Vega-Lite, where point size is an area in px^2. Set `sizeUnit: 'area'` to
+   * write areas; without it, VL-scale values (60-900) are rejected.
    * Accepts a conditional definition to vary size based on data predicates.
    */
-  size?: EncodingChannel<TData> | ConditionalValueDef<TData> | ValueDef;
+  size?:
+    | SizeChannel<TData>
+    | (ConditionalValueDef<TData> & SizeUnitOption)
+    | (ValueDef & SizeUnitOption);
   /**
    * Detail channel. Groups data into multiple series without mapping to a visual property.
    * Useful when you want separate lines per category but don't need the color to differ.
@@ -1980,6 +2012,14 @@ export type AnimationSpec = boolean | AnimationPreset | AnimationConfig;
  */
 export type Display = 'full' | 'sparkline';
 
+/** The channel settings a breakpoint can patch. */
+interface ChannelOverride {
+  field?: string;
+  type?: FieldType;
+  axis?: AxisConfig | false;
+  scale?: Omit<ScaleConfig, 'scheme' | 'reverse'>;
+}
+
 /**
  * Breakpoint-conditional overrides for chart specs.
  *
@@ -1990,13 +2030,8 @@ export type Display = 'full' | 'sparkline';
 export interface ChartSpecOverride {
   /** Change a field or its type and patch axis or scale settings at this breakpoint. */
   encoding?: {
-    [K in 'x' | 'y' | 'color' | 'size']?: {
-      field?: string;
-      type?: FieldType;
-      axis?: AxisConfig | false;
-      scale?: Omit<ScaleConfig, 'scheme' | 'reverse'>;
-    };
-  };
+    [K in 'x' | 'y' | 'color']?: ChannelOverride;
+  } & { size?: ChannelOverride & SizeUnitOption };
   /** Override editorial chrome at this breakpoint. */
   chrome?: Chrome;
   /** Override label configuration at this breakpoint. */
