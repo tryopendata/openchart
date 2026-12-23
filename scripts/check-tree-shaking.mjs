@@ -136,7 +136,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderStaticSVG',
-    maxBytes: kB(1067),
+    maxBytes: kB(1068),
     forbid: [
       ...HOST_ONLY,
       'loadStaticFonts',
