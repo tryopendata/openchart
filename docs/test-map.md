@@ -129,7 +129,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | `packages/engine/src/charts/text/__tests__` | Text marks. |
 | `packages/engine/src/charts/tick/__tests__` | Tick marks. |
 | `packages/engine/src/charts/waffle/__tests__` | Waffle compute. |
-| `packages/engine/src/compile/__tests__` | Compile stages: color and size scales, facets, fill patterns, headless paint, shared axis domains, series summaries, playback warnings and unplaced annotations. |
+| `packages/engine/src/compile/__tests__` | Compile stages: color and size scales, facets, layered facets, fill patterns, headless paint, shared axis domains, series summaries, playback warnings and unplaced annotations. |
 | `packages/engine/src/compiler/__tests__` | Normalizing and validating specs (`validate-*`), effective encodings, keys and kinds, mark options, animation resolution and authored-rule parity. |
 | `packages/engine/src/compiler/authored/__tests__` | Authored rule kinds and unions. |
 | `packages/engine/src/compiler/validation/__tests__` | Validation of colors, CSS text, image URLs, time, mirror, race and playback options, theme ramps and map label ids. |

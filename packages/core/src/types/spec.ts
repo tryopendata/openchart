@@ -2966,7 +2966,11 @@ export interface LayerSpec<TData extends DataRow = DataRow> {
   locale?: string;
   /** Whether to show the OpenChart watermark. Defaults to true. */
   watermark?: boolean;
-  /** Resolution strategy for shared scales/axes/legends. */
+  /**
+   * Resolution strategy for shared scales/axes/legends. With a facet channel,
+   * `scale.x` and `scale.y` set sharing between panels, and the layers inside
+   * a panel always share both scales.
+   */
   resolve?: ResolveConfig;
   /**
    * Series names to hide from rendering by default. This is the authored

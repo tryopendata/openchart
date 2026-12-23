@@ -22,6 +22,7 @@ const stories = [
   { name: 'v10-annotation-forecast', slug: 'features--annotation-forecast' },
   { name: 'v10-annotation-compact', slug: 'features--annotation-compact' },
   { name: 'v10-annotation-facets', slug: 'features--annotation-facets' },
+  { name: 'facet-layers', slug: 'features--layered-facets' },
   { name: 'v10-annotation-no-lane', slug: 'features--annotation-no-lane' },
   { name: 'v9-reference-labels', slug: 'features--annotation-reference-labels' },
   { name: 'v9-crowded-callouts', slug: 'features--annotation-crowded-callouts' },

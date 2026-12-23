@@ -20,6 +20,7 @@
 import type { DataRow, EncodingChannel } from '@opendata-ai/openchart-core';
 import { max, min } from 'd3-array';
 import { scaleLinear, scaleSqrt } from 'd3-scale';
+import type { NormalizedChartSpec } from '../compiler/types';
 import { finiteNumber } from '../data/finite-number';
 
 /** How a size value maps onto its visual magnitude. */
@@ -143,4 +144,17 @@ export function buildSizeScale(
   const scale = build().domain(domain).range(range).clamp(true);
 
   return { scale: (value: number) => scale(value), domain, range, field };
+}
+
+/** Fix a fitted size domain to the spec's own rows, so a radius means the same in every panel. */
+export function pinSizeDomain(spec: NormalizedChartSpec): NormalizedChartSpec {
+  const size = spec.encoding.size as EncodingChannel | undefined;
+  const defaults = sizeScaleDefaultsFor(spec.markType);
+  if (!size || !('field' in size) || size.scale?.domain || !defaults) return spec;
+  const domain = buildSizeScale(size, spec.data, defaults)?.domain;
+  if (!domain) return spec;
+  return {
+    ...spec,
+    encoding: { ...spec.encoding, size: { ...size, scale: { ...size.scale, domain } } },
+  };
 }
