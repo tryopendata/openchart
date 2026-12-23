@@ -131,6 +131,7 @@ Read the full documentation at [openchart.steamfield.io/docs](https://openchart.
 | [Dashboards](docs/dashboards.md) | Tile sizing, KPI cards, chrome economy, watermark rules for product UI |
 | [Design system](docs/design-system.md) | Palette, type, spacing, motion, and interaction language behind every default |
 | [Ranking and change](docs/ranking-and-change.md) | Patterns for showing movement, deltas, and rank shifts |
+| [Custom marks](docs/custom-marks.md) | Draw a mark OpenChart lacks, such as a box plot, by expanding it into built-in layers |
 | [Generating specs](docs/generating-specs.md) | Building specs programmatically and from LLM output |
 | [Chart sequences](docs/chart-sequences.md) | Play and scrub a line chart, inspect named steps, and export a still |
 | [Integration guide](docs/integration-guide.md) | Events, controlled tables, export, responsive behavior, vanilla JS lifecycle |

@@ -760,7 +760,7 @@ const spec = {
 
 **When to use layers vs. multi-series:** If your data has multiple series of the same mark type (e.g., US vs UK lines), use a single chart with a `color` encoding. Use layers when you need different mark types or independent datasets on the same axes.
 
-See [LayerSpec](reference/layer-spec.md#layerspec-1) for the full field reference.
+See [LayerSpec](reference/layer-spec.md#layerspec-1) for the full field reference. To give a set of layers its own mark name, such as a box plot, see [Custom marks](custom-marks.md).
 
 ---
 

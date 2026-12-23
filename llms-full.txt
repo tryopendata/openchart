@@ -470,6 +470,7 @@ Vanilla ships a scrollytelling story API on a subpath: `@opendata-ai/openchart-v
 - Generating specs (schema + tool use): [docs/generating-specs.md](./docs/generating-specs.md)
 - Complete field reference: [docs/spec-reference.md](./docs/spec-reference.md)
 - Agent patterns cookbook: [docs/agent-patterns.md](./docs/agent-patterns.md)
+- Custom marks by expansion into built-in layers: [docs/custom-marks.md](./docs/custom-marks.md)
 - [Migrating to v10](./docs/migrating-v10.md) covers retired imports, `migrateSpecV9` for saved documents and design changes.
 - Getting started guide: [docs/getting-started.md](./docs/getting-started.md)
 - Integration guide: [docs/integration-guide.md](./docs/integration-guide.md)
@@ -2145,7 +2146,7 @@ Values must be finite and non-negative and leave usable plot width. There are no
 
 # LayerSpec
 
-A `LayerSpec` draws several chart specs on one set of axes: a line over an area, points over a line, a rule at a target value. Children read the nearest data source, replace inherited channels by name and run all ancestor transforms before their own. A spec with a `layer` array is a `LayerSpec`.
+A `LayerSpec` draws several chart specs on one set of axes: a line over an area, points over a line, a rule at a target value. Children read the nearest data source, replace inherited channels by name and run all ancestor transforms before their own. A spec with a `layer` array is a `LayerSpec`. To build layers from a mark of your own, see [Custom marks](../custom-marks.md).
 
 See it: [Layers](https://openchart.steamfield.io/docs/composition/layers/) and [Trendlines](https://openchart.steamfield.io/docs/correlation/trendlines/).
 
@@ -2489,7 +2490,7 @@ Note: Vega-Lite's top-level `facet` operator (`{ facet, spec }`) is not supporte
 
 # Marks
 
-The mark sets the chart type. This page lists the encoding channels each mark requires or accepts, gives a complete spec for each common chart, and describes canvas mark mode for dense point charts. Mark properties such as `interpolate` and `innerRadius` are on the [ChartSpec](./chart-spec.md#mark-properties) page.
+The mark sets the chart type. This page lists the encoding channels each mark requires or accepts, gives a complete spec for each common chart, and describes canvas mark mode for dense point charts. Mark properties such as `interpolate` and `innerRadius` are on the [ChartSpec](./chart-spec.md#mark-properties) page. For a mark that isn't listed, see [Custom marks](../custom-marks.md).
 
 See it: [Bar](https://openchart.steamfield.io/docs/comparison/bar/), [Line](https://openchart.steamfield.io/docs/change-over-time/line/), [Scatter](https://openchart.steamfield.io/docs/correlation/scatter/) and [Canvas mode](https://openchart.steamfield.io/docs/output/canvas/).
 
@@ -7072,7 +7073,7 @@ const spec = {
 
 **When to use layers vs. multi-series:** If your data has multiple series of the same mark type (e.g., US vs UK lines), use a single chart with a `color` encoding. Use layers when you need different mark types or independent datasets on the same axes.
 
-See [LayerSpec](reference/layer-spec.md#layerspec-1) for the full field reference.
+See [LayerSpec](reference/layer-spec.md#layerspec-1) for the full field reference. To give a set of layers its own mark name, such as a box plot, see [Custom marks](custom-marks.md).
 
 ---
 

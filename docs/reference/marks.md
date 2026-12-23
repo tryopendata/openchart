@@ -7,7 +7,7 @@ order: 5
 
 # Marks
 
-The mark sets the chart type. This page lists the encoding channels each mark requires or accepts, gives a complete spec for each common chart, and describes canvas mark mode for dense point charts. Mark properties such as `interpolate` and `innerRadius` are on the [ChartSpec](./chart-spec.md#mark-properties) page.
+The mark sets the chart type. This page lists the encoding channels each mark requires or accepts, gives a complete spec for each common chart, and describes canvas mark mode for dense point charts. Mark properties such as `interpolate` and `innerRadius` are on the [ChartSpec](./chart-spec.md#mark-properties) page. For a mark that isn't listed, see [Custom marks](../custom-marks.md).
 
 See it: [Bar](https://openchart.steamfield.io/docs/comparison/bar/), [Line](https://openchart.steamfield.io/docs/change-over-time/line/), [Scatter](https://openchart.steamfield.io/docs/correlation/scatter/) and [Canvas mode](https://openchart.steamfield.io/docs/output/canvas/).
 
