@@ -2223,11 +2223,11 @@ const spec = {
 };
 ```
 
-Title both axes, and match each `axis.labelColor` to its marks. The top axis draws no gridlines, since they would cross the bottom axis's at unrelated values. Y tick labels sit in the gutter unless you set `axis.tickPosition`. When neither linear x axis sets a domain or `reverse` and both ranges contain zero, the two zeros line up.
+Title both axes, and match each `axis.labelColor` to its marks. The top axis draws no gridlines, since they would cross the bottom axis's at unrelated values. Y tick labels sit in the gutter unless you set `axis.tickPosition`. When neither linear x axis sets a domain or `reverse` and both ranges contain zero, the two zeros line up, unless one range ends at zero, such as −5 to 0 beside 0 to 10.
 
 In a chart too short for both titles, the top axis title is dropped first, then the bottom one. Tooltips still name the fields.
 
-Tooltips, keyboard labels and the reader's table use the x field of the mark's own layer. On two line layers, the crosshair follows the line nearest the pointer and lists that layer's values only, skipping a layer with no point near the pointer's x. The left and right arrow keys move along one layer, and up and down switch layers.
+Tooltips, keyboard labels and the reader's table use the x field of the mark's own layer. On two line layers, the crosshair follows the line nearest the pointer and lists that layer's values only, skipping a layer with no point near the pointer's x. The left and right arrow keys move along one layer, and up and down step through that layer's series before moving to the other layer.
 
 These fail validation, with the error at the setting to change:
 
@@ -4986,7 +4986,7 @@ interface AnnotationPlacementTool {
 }
 ```
 
-For text, click or tap the plot to open a focused text box. While a placement tool is armed, clicking the plot skips mark selection and `onMarkClick`. For a range, drag across the plot; without `axis`, the drag direction chooses x or y. For a reference line, click or tap; without `axis`, it uses y when y is continuous, otherwise x. `axis` is ignored for text. Band axes snap to categories and temporal anchors use ISO strings.
+For text, click or tap the plot to open a focused text box. While a placement tool is armed, clicking the plot skips mark selection and `onMarkClick`. For a range, drag across the plot; without `axis`, the drag direction chooses x or y. For a reference line, click or tap; without `axis`, it uses y when y is continuous, otherwise x. `axis` is ignored for text. With two x axes, a tool that asks for `axis: 'x'` stays armed without placing. Band axes snap to categories and temporal anchors use ISO strings.
 
 Arming a tool focuses the plot. Arrow keys move a cursor by one category or 2% of the plot on continuous axes; Shift moves five steps. Enter places text or a reference line. For a range, Enter sets the start, arrows move the end, and Enter opens the label box. Enter in the box commits one `add` through `onEdit` and disarms the tool; text requires non-empty text, while a range or line can have no label. Apply the transaction and update the spec to keep the annotation.
 

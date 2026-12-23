@@ -84,11 +84,11 @@ const spec = {
 };
 ```
 
-Title both axes, and match each `axis.labelColor` to its marks. The top axis draws no gridlines, since they would cross the bottom axis's at unrelated values. Y tick labels sit in the gutter unless you set `axis.tickPosition`. When neither linear x axis sets a domain or `reverse` and both ranges contain zero, the two zeros line up.
+Title both axes, and match each `axis.labelColor` to its marks. The top axis draws no gridlines, since they would cross the bottom axis's at unrelated values. Y tick labels sit in the gutter unless you set `axis.tickPosition`. When neither linear x axis sets a domain or `reverse` and both ranges contain zero, the two zeros line up, unless one range ends at zero, such as −5 to 0 beside 0 to 10.
 
 In a chart too short for both titles, the top axis title is dropped first, then the bottom one. Tooltips still name the fields.
 
-Tooltips, keyboard labels and the reader's table use the x field of the mark's own layer. On two line layers, the crosshair follows the line nearest the pointer and lists that layer's values only, skipping a layer with no point near the pointer's x. The left and right arrow keys move along one layer, and up and down switch layers.
+Tooltips, keyboard labels and the reader's table use the x field of the mark's own layer. On two line layers, the crosshair follows the line nearest the pointer and lists that layer's values only, skipping a layer with no point near the pointer's x. The left and right arrow keys move along one layer, and up and down step through that layer's series before moving to the other layer.
 
 These fail validation, with the error at the setting to change:
 

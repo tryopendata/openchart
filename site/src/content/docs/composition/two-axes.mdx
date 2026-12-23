@@ -7,11 +7,11 @@ order: 2
 
 import Demo from "../../../components/demo/Demo.astro";
 
-Two [layers](/docs/composition/layers/) can share one position axis and keep a separate one each. `resolve.scale.x` or `resolve.scale.y` set to `"independent"` adds the second axis. It takes exactly two layers, and only one of x and y can be independent. Use it when both layers have a common axis worth reading along, such as the same prices or the same years.
+Two [layers](/docs/composition/layers/) can share one position axis and keep a separate one each. `resolve.scale.x` or `resolve.scale.y` set to `"independent"` adds the second axis when the layers have no `facet`, `row` or `column`. In [faceted layers](/docs/composition/facets/) it gives each panel its own scale instead. It takes exactly two layers, and only one of x and y can be independent. Use it when both layers have a common axis worth reading along, such as the same prices or the same years.
 
 ## Two periods, each with its own x axis
 
-`resolve: { scale: { x: "independent" } }` draws the first layer's dates along the bottom and the second layer's along the top. The measure is the same and only the dates differ, so the heights can be compared directly. Both spans cover 24 months, which keeps a month the same width on each axis. Title each axis and color it to match its line with `axis.labelColor`.
+`resolve: { scale: { x: "independent" } }` draws the first layer's dates along the bottom and the second layer's along the top. The measure is the same and only the dates differ, so the heights can be compared directly. Both spans cover 24 months, so a month takes up about the same width on each axis. Title each axis and color it to match its line with `axis.labelColor`.
 
 <Demo id="composition/two-axes-periods" />
 
