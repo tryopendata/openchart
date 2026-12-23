@@ -9078,11 +9078,11 @@
       "properties": {
         "key": {
           "type": "string",
-          "description": "Data field key (must match a key in the data rows)."
+          "description": "The row property this column shows (must match a key in the data rows). This is the table counterpart of an encoding's `field`."
         },
         "label": {
           "type": "string",
-          "description": "Display label for the column header. Defaults to the key if omitted."
+          "description": "Header text for the column. Defaults to the key if omitted. This is the table counterpart of an axis `title`; changing it does not rename the data."
         },
         "sortable": {
           "type": "boolean",

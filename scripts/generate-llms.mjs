@@ -287,6 +287,8 @@ Live mounts read publisher \`--oc-*\` variables from the host. Pass equivalent d
 }
 \`\`\`
 
+\`key\` names a data row property and \`label\` is the header text, which defaults to the key. They are the table counterparts of an encoding's \`field\` and axis \`title\`: \`{ key: "revenue", label: "Sales" }\`.
+
 ## GraphSpec
 
 \`\`\`typescript

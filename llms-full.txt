@@ -227,6 +227,8 @@ Live mounts read publisher `--oc-*` variables from the host. Pass equivalent def
 }
 ```
 
+`key` names a data row property and `label` is the header text, which defaults to the key. They are the table counterparts of an encoding's `field` and axis `title`: `{ key: "revenue", label: "Sales" }`.
+
 ## GraphSpec
 
 ```typescript
@@ -7373,6 +7375,34 @@ const spec = {
 For Vue, import from `@opendata-ai/openchart-vue`. For Svelte, import from `@opendata-ai/openchart-svelte`. For vanilla JS, use `createTable(container, spec)` from `@opendata-ai/openchart-vanilla`.
 
 **Live example**: [Basic table](https://tryopendata.github.io/openchart/?story=tables--tables#basic)
+
+### Column names
+
+Each column takes a `key` and an optional `label`. `key` names a property of the data rows. `label` is the header text and defaults to the key, so changing it never affects the data, sorting or formatting.
+
+An encoding channel uses `field` and `title` for the same two things. Rename them when you turn a chart into a table:
+
+| Chart encoding | Table column |
+|----------------|--------------|
+| `field: "revenue"` | `key: "revenue"` |
+| `axis: { title: "Sales" }` | `label: "Sales"` |
+| `axis: { format: "$,.0f" }` | `format: "$,.0f"` |
+
+```ts
+// Chart
+{ mark: "bar", data, encoding: {
+  x: { field: "revenue", type: "quantitative", axis: { title: "Sales", format: "$,.0f" } },
+  y: { field: "region", type: "nominal", axis: { title: "Region" } },
+} }
+
+// Table
+{ type: "table", data, columns: [
+  { key: "region", label: "Region" },
+  { key: "revenue", label: "Sales", format: "$,.0f" },
+] }
+```
+
+A column written with `field` or `title` is rejected at `/columns/0/field` or `/columns/0/title`, and the error's `suggestion` holds the corrected column. A data column that is itself called `title` or `field` works like any other: `{ key: "title" }`.
 
 ---
 

@@ -517,6 +517,8 @@ Use `point` for a strip plot. A salary gets one dot on its department's row. For
 }
 ```
 
+**From a chart to a table:** a column's `key` is the encoding's `field`, and its `label` is the axis `title`. `{ field: "revenue", type: "quantitative", axis: { title: "Sales" } }` becomes `{ key: "revenue", label: "Sales" }`. Leave out `label` to show the key. Don't rename or drop data columns: `key` must match a row property exactly.
+
 **Visual feature decision guide:**
 
 | Feature | Use when | Example |
