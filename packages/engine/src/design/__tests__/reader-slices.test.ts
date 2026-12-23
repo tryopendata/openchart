@@ -66,6 +66,21 @@ it('supports facets with typed panel scope and never compares across panels', ()
     ).status,
   ).toBe('unavailable');
 });
+it('reads the rows of the panel without a facet value', () => {
+  const data = [...line.data, { id: 'b0', x: 0, y: 4, s: 'B' }].map((row) => ({
+    ...row,
+    p: row.s === 'A' ? 'North' : null,
+  }));
+  const encoding = { ...line.encoding, facet: { field: 'p', type: 'nominal' } };
+  const index = build({ ...line, data, encoding } as never);
+  const read = index.panels.map(({ slices }) =>
+    slices.flatMap(({ members }) => members.flatMap(({ value }) => value ?? [])),
+  );
+  expect(read).toEqual([
+    [0, 5],
+    [4, 3],
+  ]);
+});
 it('reconciles stable keys, retains filtered pins, clears removed and ephemeral rows', () => {
   const index = build(),
     slice = index.panels[0].slices[0];

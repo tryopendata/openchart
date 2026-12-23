@@ -129,7 +129,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | `packages/engine/src/charts/text/__tests__` | Text marks. |
 | `packages/engine/src/charts/tick/__tests__` | Tick marks. |
 | `packages/engine/src/charts/waffle/__tests__` | Waffle compute. |
-| `packages/engine/src/compile/__tests__` | Compile stages: color and size scales, facets, fill patterns, headless paint, shared axis domains, series summaries, playback warnings and unplaced annotations. |
+| `packages/engine/src/compile/__tests__` | Compile stages: color and size scales, facets, layered facets, fill patterns, headless paint, shared axis domains, series summaries, playback warnings and unplaced annotations. |
 | `packages/engine/src/compiler/__tests__` | Normalizing and validating specs (`validate-*`), effective encodings, keys and kinds, mark options, animation resolution and authored-rule parity. |
 | `packages/engine/src/compiler/authored/__tests__` | Authored rule kinds and unions. |
 | `packages/engine/src/compiler/validation/__tests__` | Validation of colors, CSS text, image URLs, time, mirror, race and playback options, theme ramps and map label ids. |
@@ -141,7 +141,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | `packages/engine/src/graphs/__tests__` | Graph compile, encoding, communities, resolvers and publication edges. |
 | `packages/engine/src/layout/__tests__` | Scales and domains, axis defaults, category fit, tick steps, budgets, metrics and the locale and chrome theme sweeps. |
 | `packages/engine/src/legend/__tests__` | Legend kinds: continuous, size, line size, quantize classes, redundancy and suppression. |
-| `packages/engine/src/migration/__tests__` | Spec migration: area order, curve arrows and v8 styling. |
+| `packages/engine/src/migration/__tests__` | Spec migration: area order, curve arrows, v8 styling, race timing and circle marks. |
 | `packages/engine/src/paint/__tests__` | Paint normalization. |
 | `packages/engine/src/playback/__tests__` | Chart and map playback: frames, periods, interpolation, trails, overlays, tooltips, validation and errors. |
 | `packages/engine/src/race/__tests__` | Race preparation, normalization, layouts (bar, line, table), timing, ranks, ticks, colors and accessibility. |
@@ -185,6 +185,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | --- | --- |
 | `examples/src/__tests__` | Authored example contracts: dashboard theme, migration parity and v9 editorial examples. |
 | `examples/src/components/__tests__` | Copy buttons. |
+| `examples/src/custom-marks/__tests__` | The box plot recipe in `docs/custom-marks.md`: expansion, statistics, errors, live host, exports, and the guide's code and stated limits. |
 | `examples/src/gallery/__tests__` | The gallery's agents player and replay, and themes. |
 
 ### site

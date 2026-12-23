@@ -22,7 +22,7 @@ interface Encoding {
   x2?: EncodingChannel;
   y2?: EncodingChannel;
   color?: EncodingChannel | { value: string };
-  size?: EncodingChannel;
+  size?: SizeChannel | ConditionalValueDef | { value: number }; // sizeUnit -- see Point sizes and units
   theta?: EncodingChannel; // arc/waffle/parliament quantitative value
   detail?: EncodingChannel;
   order?: OrderEncoding; // area stack order only
@@ -141,9 +141,61 @@ and validation rejects it there with the mechanism that family actually uses
 
 ---
 
+### Point sizes and units
+
+`size` on `point` and `beeswarm` marks takes a field, a `condition` or a constant. Its numbers are radii in px. Set `sizeUnit: "area"` to write them in px² instead: an area draws the circle with radius `sqrt(area / pi)`, so 25 draws a radius of 2.82 px. Chart points are always circles, so an area is always a circle's area.
+
+| Numbers | Without `sizeUnit` | With `sizeUnit: "area"` |
+| --- | --- | --- |
+| `mark.size`, `size.value`, `condition.value` | radius in px | area in px² |
+| `size.scale.range` | radii in px, square-root curve between them | areas in px², linear in area between them |
+| no range | 3 to 30 px on points, 2 to 10 px on beeswarms | the same end radii, linear in area between them |
+| `size.scale.domain` | data values | data values |
+
+`sizeUnit` describes the numbers in its own object. A unit on `encoding.size` doesn't change `mark.size`, and `mark.sizeUnit` doesn't change the channel:
+
+```json
+{ "mark": { "type": "point", "size": 113, "sizeUnit": "area" } }
+```
+
+A condition picks a size per row, and every number in the object shares the unit. Without a default `value`, rows that match nothing draw at the mark's size. Conditions take a `value`, not a `field`, and a conditional size draws no size legend.
+
+```json
+{
+  "size": {
+    "condition": { "test": { "field": "population", "gte": 300 }, "value": 600 },
+    "value": 150,
+    "sizeUnit": "area"
+  }
+}
+```
+
+A breakpoint override can use its own unit. A `scale.range` in an override without `sizeUnit` is in px of radius, whatever the base uses. An override that changes only the domain keeps the base range and its unit.
+
+Layers share one size scale, so every layer that sizes a field must interpolate the same way. Mixing `"area"` with radii fails at the later layer. Constants can differ per layer.
+
+Constants must be nonnegative, and a radius above 50 px (an area above 7853) fails validation. `sizeUnit` is an error on other marks and on map points, spikes and lines.
+
+#### Translate a Vega-Lite size
+
+Vega-Lite point sizes are areas in px², on a scale that starts at zero. Keep the numbers, add `sizeUnit: "area"`, and write the domain from zero:
+
+```json
+{
+  "size": {
+    "field": "population",
+    "type": "quantitative",
+    "scale": { "domain": [0, 1500], "range": [0, 900] },
+    "sizeUnit": "area"
+  }
+}
+```
+
+This is `"size": { "field": "population", "type": "quantitative", "scale": { "domain": [0, 1500], "range": [0, 900] } }` in Vega-Lite. A constant `"mark": { "type": "point", "size": 60 }` becomes `"mark": { "type": "point", "size": 60, "sizeUnit": "area" }`.
+
 ## Faceting
 
-Small multiples: partition data into a grid of panels, one panel per unique value of a categorical field. Each panel compiles as a regular chart with a header showing its facet value. Source: `core/src/types/spec.ts` (`FacetChannel`), `engine/src/compile.ts` (`compileFaceted`).
+Small multiples: partition data into a grid of panels, one panel per unique value of a categorical field. Each panel compiles as a regular chart with a header showing its facet value. A [layered spec](layer-spec.md#facets) draws all its marks in each panel. Source: `core/src/types/spec.ts` (`FacetChannel`), `engine/src/compile.ts` (`compileFaceted`).
 
 Three encoding channels drive faceting. They are mutually exclusive: `row` and `column` together fail validation (cross-product faceting is not yet supported), as does combining either with `facet`.
 
@@ -162,11 +214,11 @@ Unlike positional channels, a facet channel carries no scale or axis config -- i
 | `field`   | `string`                                | (required)    | Data field to partition by. Each unique value produces one panel. Must exist in the data.          |
 | `type`    | `'nominal' \| 'ordinal'`                | (required)    | Must be categorical. Other field types fail validation.                                            |
 | `columns` | `number`                                | auto          | Panels per row. On `facet` it sets the wrap grid width; auto picks `min(ceil(sqrt(n)), what fits at the 200px panel minimum)`. On `column` it caps the row (default: one panel per value). `row` ignores it and always uses 1 column. Must be a positive integer. Panels that would fall under 200px wrap to fewer columns. |
-| `sort`    | `'ascending' \| 'descending' \| null`   | `'ascending'` | Panel order. `null` keeps data order (first appearance).                                           |
+| `sort`    | `'ascending' \| 'descending' \| null`   | `'ascending'` | Panel order, with numbers by size. `null` keeps data order (first appearance). Rows without a value share a "No value" panel, last when sorted. |
 
 ### resolve
 
-The top-level `resolve` field on the chart spec overrides the per-direction scale defaults. Layers have [separate resolution rules](layer-spec.md#resolution).
+The top-level `resolve` field on the chart spec overrides the per-direction scale defaults. It works the same way for a [layer split into panels](layer-spec.md#facets). Layers without a facet channel have [separate resolution rules](layer-spec.md#resolution).
 
 ```ts
 interface ResolveConfig {

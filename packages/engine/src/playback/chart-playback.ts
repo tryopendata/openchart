@@ -1,6 +1,6 @@
 /**
  * Chart playback compile: matrix, frozen frame, base layout and the per-frame functions for
- * point, circle and bar charts with `encoding.time`.
+ * point, circle, lollipop and bar charts with `encoding.time`.
  */
 import type {
   ChartInput,
@@ -23,6 +23,7 @@ import {
   playbackChannels,
   playbackIdentity,
   playbackStaticFields,
+  playbackTestedFields,
 } from './channels';
 import type { ChartPlayback, FrameMark, ObservedValues } from './chart-types';
 import { collectPlaybackWarnings } from './chart-warnings';
@@ -34,6 +35,7 @@ import { createOverlaysAt } from './overlay-plan';
 import { paintOrder } from './overlays';
 import { formatPeriodLabels } from './period-labels';
 import type { PlaybackTimeEncoding, PlaybackTimeType } from './periods';
+import { type TestedCategories, testedCategories } from './tested-categories';
 import { hasTimeEncoding } from './time-spec';
 import { createTrailsAt, resolveTrailKeys } from './trails';
 
@@ -44,7 +46,7 @@ import { createTrailsAt, resolveTrailKeys } from './trails';
 function requireIdentity(identity: PlaybackIdentity | undefined, spec: ChartSpec) {
   if (identity) return identity;
   throw new Error(
-    `Playback found no identity for '${specMarkType(spec)}' marks: points and circles need encoding.key, bars an x/y category. Time validation should have rejected this spec.`,
+    `Playback found no identity for '${specMarkType(spec)}' marks: points, circles and lollipops need encoding.key, bars an x/y category. Time validation should have rejected this spec.`,
   );
 }
 
@@ -85,6 +87,8 @@ interface PivotedSpec {
   time: EncodingChannel & PlaybackTimeEncoding;
   channels: PlaybackChannel[];
   observed: PlaybackMatrix;
+  /** Categories a conditional size tests, per key and period. */
+  tested?: TestedCategories;
   /** What the marks are called in messages and the live-region summary. */
   noun: 'bars' | 'points';
 }
@@ -109,7 +113,7 @@ function pivotSpecRows(
     playbackIdentity(markType, encoding, prepared.chartSpec.data),
     source,
   );
-  const channels = playbackChannels(markType, encoding);
+  const channels = playbackChannels(markType, encoding, prepared.chartSpec.data);
   const staticFields = playbackStaticFields(encoding, channels);
   const noun = markType === 'bar' ? 'bars' : 'points';
   const warnings = prepared.options[WARNINGS] ?? warn;
@@ -119,7 +123,13 @@ function pivotSpecRows(
     'drop',
     warnings,
   );
-  return { source, identity: identity.field, time, channels, observed, noun, warnings };
+  const tested = testedCategories(
+    identity.rows,
+    playbackTestedFields(encoding, channels),
+    { identity: identity.field, time },
+    observed,
+  );
+  return { source, identity: identity.field, time, channels, observed, tested, noun, warnings };
 }
 
 /** A compiled playback plus each frame's marks and overlays in paint order. */
@@ -185,6 +195,7 @@ export function compilePaintedChartPlayback(
   const { marksAt, fixedMarksAt } = createFrameMarks(draw, sampler, order, {
     identity: pivot.identity,
     channelFields: channels.map(({ field }) => field),
+    tested: pivot.tested,
   });
   const finalPeriod = matrix.periods.length - 1;
   const periodLabels = formatPeriodLabels(matrix.periods, pivot.time);

@@ -9,7 +9,7 @@
  * rows — so the spec panels double as copyable recipes.
  */
 
-import type { ChartSpec } from '@opendata-ai/openchart-core';
+import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
 import { Chart } from '@opendata-ai/openchart-react';
 import { useState } from 'react';
 import { Demo, GalleryPage, Section } from '../components';
@@ -391,6 +391,51 @@ const rowFacetSpec: ChartSpec = {
 };
 
 // ---------------------------------------------------------------------------
+// 7d. Layers inside each panel: bars, with a rule from a second dataset
+// ---------------------------------------------------------------------------
+
+const averageGrowth = [...new Set(gdpGrowthByCountry.data.map(({ country }) => country))].map(
+  (country) => {
+    const years = gdpGrowthByCountry.data.filter((row) => row.country === country);
+    return { country, average: years.reduce((sum, { gdp }) => sum + gdp, 0) / years.length };
+  },
+);
+
+const facetLayersSpec: LayerSpec = {
+  encoding: { facet: { field: 'country', type: 'nominal', columns: 3 } },
+  layer: [
+    {
+      mark: { type: 'bar', fill: ACCENT, opacity: 0.8 },
+      data: [...gdpGrowthByCountry.data],
+      encoding: {
+        x: { field: 'date', type: 'temporal', axis: { format: '%Y' } },
+        y: {
+          field: 'gdp',
+          type: 'quantitative',
+          title: 'Growth (%)',
+          format: '.1f',
+          axis: { title: '', format: '.0f' },
+        },
+      },
+      labels: { density: 'none' },
+    },
+    {
+      mark: { type: 'rule', stroke: '#c2410c' },
+      data: averageGrowth,
+      encoding: {
+        y: { field: 'average', type: 'quantitative', title: 'Average (%)', format: '.1f' },
+      },
+    },
+  ],
+  chrome: {
+    title: 'China Averaged Twice the Growth of the United States',
+    subtitle: 'Annual real GDP growth (%), with a line at each economy’s 2018 to 2024 average.',
+    source: gdpGrowthByCountry.source,
+    byline: 'Chart: OpenChart',
+  },
+};
+
+// ---------------------------------------------------------------------------
 // 8. Formatters — number and date format on channels and axes
 // ---------------------------------------------------------------------------
 
@@ -562,6 +607,12 @@ export const DataAndEncoding = () => (
         spec={rowFacetSpec}
         height={500}
       />
+      <Demo
+        id="facet-layers"
+        title="Layers in each panel"
+        description="Put the facet channel on the root of a layered spec and every layer splits into the same panels. The rule has its own dataset, matched to its panel by country."
+        spec={facetLayersSpec}
+      />
     </Section>
 
     <Section
@@ -594,3 +645,12 @@ export const DataAndEncoding = () => (
     </Section>
   </GalleryPage>
 );
+
+export function LayeredFacets() {
+  // Three panels stack on narrow screens and need the taller frame.
+  return (
+    <div style={{ maxWidth: 860, margin: '0 auto', height: 'clamp(420px, 1100px - 100vw, 720px)' }}>
+      <Chart spec={{ ...facetLayersSpec, animation: false }} />
+    </div>
+  );
+}

@@ -9,13 +9,12 @@ import type {
   ChartLayout,
   CompileOptions,
   Encoding,
-  EncodingChannel,
   FacetChannel,
   FacetPanelLayout,
   Mark,
   ResolvedAnimation,
   ResolvedTheme,
-  ResolveMode,
+  ScaleConfig,
 } from '@opendata-ai/openchart-core';
 import { isAxislessMark } from '@opendata-ai/openchart-core';
 import { hasExplicitColor } from '@opendata-ai/openchart-core/internal';
@@ -31,11 +30,7 @@ import {
   planBarLabels,
 } from '../charts/bar/label-plan';
 import { countOverlapFillSeries } from '../charts/line/area';
-import {
-  assignAnimationIndices,
-  computeMarkObstacles,
-  resolveRendererKey,
-} from '../charts/post-process';
+import { computeMarkObstacles, resolveRendererKey } from '../charts/post-process';
 import { requireChartRenderer } from '../charts/registry';
 import { groupByField } from '../charts/utils';
 import { collectContrastWarnings } from '../compiler/a11y-warnings';
@@ -58,15 +53,15 @@ import { computeScales } from '../layout/scales';
 import { resolveChromeLayout } from '../layout/shared';
 import { placeLegend, visibleLegends } from '../legend/compute';
 import { placeSizeLegend } from '../legend/size';
-import { computeTooltipDescriptors } from '../tooltips/compute';
-import { scopeTooltipContent } from '../tooltips/metadata';
 import { buildChartA11y } from './accessibility';
 import { computeChartScales } from './chart-scales';
-import { applyFillPatterns } from './fill-patterns';
+import { assemblePanels, type FacetLeaf } from './facet-leaves';
+import { facetPanelLabel, orderFacetPanels } from './facet-panels';
 import { type HeightContext, isCompactContainer } from './height-context';
+import { panelResolution } from './panel-resolution';
 import type { PanelRanks } from './rank';
 import type { FacetDirection } from './render-spec';
-import { buildSizeScale, sizeScaleDefaultsFor } from './size-scale';
+import { pinSizeDomain } from './size-scale';
 import { layoutWarnings } from './warnings';
 
 /** Re-solves allowed while growing a short grid to its panel minimum. */
@@ -91,7 +86,7 @@ export function compileFaceted(
   panelRanks?: PanelRanks,
 ): ChartLayout {
   const measure = createMeasureFn(initial.options.measureText);
-  const seriesWarnings: string[] = [];
+  const seriesWarnings: string[][] = [];
 
   // Strip facet from encoding before passing to per-panel pipeline (panels
   // don't know they're faceted -- they compile as regular single charts).
@@ -139,25 +134,16 @@ export function compileFaceted(
   }
 
   // Partition data by facet field
+  const { facetLayer } = initial.options;
   const groups = groupByField(renderSpec.data, facetChannel.field);
-  const facetValues = Array.from(groups.keys());
-  if (facetChannel.sort !== null) {
-    const dir = facetChannel.sort === 'descending' ? -1 : 1;
-    facetValues.sort((a, b) => dir * a.localeCompare(b));
-  }
+  const facetValues = orderFacetPanels(facetLayer?.keys ?? [...groups.keys()], facetChannel.sort);
   const effectiveColumns =
     facetDirection === 'column'
       ? (facetChannel.columns ?? facetValues.length)
       : facetChannel.columns;
 
-  // Resolve scale: defaults depend on facet direction.
-  // row: x shared (comparable values), y independent (different categories)
-  // column: y shared (comparable values), x independent (different categories)
-  // wrap: both shared (original facet behavior)
-  const xDefault: ResolveMode = facetDirection === 'column' ? 'independent' : 'shared';
-  const yDefault: ResolveMode = facetDirection === 'row' ? 'independent' : 'shared';
-  const yResolve = resolveConfig?.scale?.y ?? yDefault;
-  const xResolve = resolveConfig?.scale?.x ?? xDefault;
+  const resolution = panelResolution(resolveConfig, facetDirection);
+  const { x: xResolve, y: yResolve } = resolution;
 
   // Figure-level plan, budget and grid for one container height. Chrome and
   // legend are measured against a representative single-panel spec over the
@@ -280,59 +266,59 @@ export function compileFaceted(
     dims.effectiveAxisGap,
   );
 
-  // Compute shared scale domains from the full dataset (when shared)
-  const fullScales = computeScales(panelSpec, chartArea, renderSpec.data, theme.locale);
-  const overlapFillSeriesCount =
-    renderSpec.markType === 'area' ? countOverlapFillSeries(panelSpec, fullScales) : undefined;
-  const sharedXDomain =
-    xResolve === 'shared' && fullScales.x
-      ? panelEncoding.x?.type === 'quantitative'
-        ? applyDomainEnds(
-            [Number(fullScales.x.scale.domain()[0]), Number(fullScales.x.scale.domain()[1])],
-            panelEncoding.x.scale,
-          )
-        : fullScales.x.scale.domain()
-      : undefined;
-  const sharedYDomain =
-    yResolve === 'shared' && fullScales.y
-      ? panelEncoding.y?.type === 'quantitative'
-        ? applyDomainEnds(
-            [Number(fullScales.y.scale.domain()[0]), Number(fullScales.y.scale.domain()[1])],
-            panelEncoding.y.scale,
-          )
-        : fullScales.y.scale.domain()
-      : undefined;
+  // A single chart fits its own shared domains here. A layer arrives with its leaves pinned.
+  const singleLeaf = (): FacetLeaf => {
+    // Compute shared scale domains from the full dataset (when shared)
+    const fullScales = computeScales(panelSpec, chartArea, renderSpec.data, theme.locale);
+    const overlapFillSeriesCount =
+      renderSpec.markType === 'area' ? countOverlapFillSeries(panelSpec, fullScales) : undefined;
 
-  // Size and color are shared unless resolved independent, as in Vega-Lite:
-  // the same radius or color must mean the same value in every panel, and the
-  // figure's one legend describes them all. Color shares the themed full-data
-  // scale itself, which covers ordinal, sequential and binned scales alike;
-  // size injects the full-data domain, which every size consumer honors.
-  const sharedColorScale = sharedColor
-    ? computeChartScales({ ...panelSpec, data: renderSpec.data }, chartArea, theme, chartSpec)
-        .scales.color
-    : undefined;
-  const sizeDefaults = sizeScaleDefaultsFor(chartSpec.markType);
-  const sizeChannel = panelEncoding.size as EncodingChannel | undefined;
-  const sharedSizeDomain =
-    sharedSize &&
-    sizeDefaults &&
-    sizeChannel &&
-    'field' in sizeChannel &&
-    !sizeChannel.scale?.domain
-      ? buildSizeScale(sizeChannel, renderSpec.data, sizeDefaults)?.domain
+    // Size and color are shared unless resolved independent, as in Vega-Lite:
+    // the same radius or color must mean the same value in every panel, and the
+    // figure's one legend describes them all. Color shares the themed full-data
+    // scale itself, which covers ordinal, sequential and binned scales alike;
+    // size injects the full-data domain, which every size consumer honors.
+    const colorScale = sharedColor
+      ? computeChartScales({ ...panelSpec, data: renderSpec.data }, chartArea, theme, chartSpec)
+          .scales.color
       : undefined;
+    const pinned = { ...(sharedSize ? pinSizeDomain(panelSpec) : panelSpec).encoding };
+    for (const axis of ['x', 'y'] as const) {
+      const channel = pinned[axis];
+      const full = fullScales[axis]?.scale.domain();
+      if (resolution[axis] !== 'shared' || !channel || !full) continue;
+      const domain =
+        channel.type === 'quantitative'
+          ? applyDomainEnds([Number(full[0]), Number(full[1])], channel.scale)
+          : full;
+      const scale = { ...channel.scale, domainMin: undefined, domainMax: undefined, domain };
+      pinned[axis] = { ...channel, scale: scale as ScaleConfig };
+    }
+
+    return {
+      chartSpec: panelChartSpec,
+      theme,
+      options,
+      colorScale,
+      panelSpec: (key) => {
+        const encoding = { ...pinned } as Record<string, unknown>;
+        for (const [name, sort] of Object.entries(panelRanks?.get(key) ?? {}))
+          encoding[name] = { ...(encoding[name] as object), sort };
+        return {
+          ...panelSpec,
+          encoding: encoding as typeof panelSpec.encoding,
+          data: groups.get(key) ?? [],
+          overlapFillSeriesCount,
+        };
+      },
+    };
+  };
+  const leaves = facetLayer?.leaves ?? [singleLeaf()];
 
   const isRadial = isAxislessMark(chartSpec.markType);
-  const rendererKey = resolveRendererKey(
-    renderSpec.markType,
-    panelEncoding as Encoding,
-    renderSpec.markDef,
-  );
-  const renderer = requireChartRenderer(rendererKey);
-
-  const allMarks: Mark[] = [];
   const panelLayouts: FacetPanelLayout[] = [];
+  /** Marks by panel, then by authored leaf. */
+  const drawnByPanel: Mark[][][] = [];
   const unplacedByPanel: Set<number>[] = [];
   // Footnotes pool across panels into one figure-level list (the renderer draws
   // a single list below the grid from `chrome.footnotes`), so the numbering is
@@ -342,75 +328,31 @@ export function compileFaceted(
 
   const referenceLanes: ReferenceLanes = {};
   for (const gridPanel of grid.panels) {
-    const panelData = groups.get(gridPanel.key) ?? [];
-    const panelSpecLocal = { ...panelSpec, data: panelData, overlapFillSeriesCount };
-
-    // Inject shared domains via scale.domain on the encoding channels
-    let panelEnc = { ...panelEncoding } as Record<string, unknown>;
-    const ranks = panelRanks?.get(gridPanel.key);
-    if (ranks)
-      for (const [key, sort] of Object.entries(ranks)) {
-        panelEnc[key] = { ...(panelEnc[key] as object), sort };
+    // Compute each leaf's scales for this panel's area. The first leaf owns the axes.
+    const drawn = leaves.map((leaf) => {
+      const spec = leaf.panelSpec(gridPanel.key);
+      const { scales } = computeChartScales(spec, gridPanel.area, leaf.theme, leaf.chartSpec);
+      if (leaf.colorScale) scales.color = leaf.colorScale;
+      // Dev-mode contrast diagnostics: panels share one palette resolution, so
+      // checking the first panel covers the figure without repeating warnings.
+      if (options.dev && panelLayouts.length === 0) {
+        layoutWarnings(
+          leaf.options,
+          'contrast',
+          '/theme',
+          collectContrastWarnings(scales, leaf.chartSpec.markType, leaf.theme),
+        );
       }
-    if (sharedXDomain && panelEnc.x) {
-      const xCh = panelEnc.x as Record<string, unknown>;
-      panelEnc = {
-        ...panelEnc,
-        x: {
-          ...xCh,
-          scale: {
-            ...((xCh.scale as object) ?? {}),
-            domainMin: undefined,
-            domainMax: undefined,
-            domain: sharedXDomain,
-          },
-        },
-      };
-    }
-    if (sharedYDomain && panelEnc.y) {
-      const yCh = panelEnc.y as Record<string, unknown>;
-      panelEnc = {
-        ...panelEnc,
-        y: {
-          ...yCh,
-          scale: {
-            ...((yCh.scale as object) ?? {}),
-            domainMin: undefined,
-            domainMax: undefined,
-            domain: sharedYDomain,
-          },
-        },
-      };
-    }
-    if (sharedSizeDomain && sizeChannel) {
-      panelEnc = {
-        ...panelEnc,
-        size: { ...sizeChannel, scale: { ...(sizeChannel.scale ?? {}), domain: sharedSizeDomain } },
-      };
-    }
-    const panelSpecWithDomains = {
-      ...panelSpecLocal,
-      encoding: panelEnc as unknown as typeof panelSpec.encoding,
-    };
-
-    // Compute scales for this panel's area
-    const { scales: panelScales } = computeChartScales(
-      panelSpecWithDomains,
-      gridPanel.area,
-      theme,
-      chartSpec,
-    );
-    if (sharedColorScale) panelScales.color = sharedColorScale;
-
-    // Dev-mode contrast diagnostics: panels share one palette resolution, so
-    // checking the first panel covers the figure without repeating warnings.
-    if (options.dev && panelLayouts.length === 0) {
-      layoutWarnings(
-        options,
-        'contrast',
-        '/theme',
-        collectContrastWarnings(panelScales, chartSpec.markType, theme),
-      );
+      return { leaf, spec, scales };
+    });
+    const panelSpecWithDomains = drawn[0].spec;
+    // An independent axis fits the panel's own rows. Without any, only an authored domain
+    // gives it values to show.
+    const panelScales = { ...drawn[0].scales };
+    for (const axis of ['x', 'y'] as const) {
+      const fits = ({ spec: { data, encoding } }: (typeof drawn)[number]) =>
+        encoding[axis] && (data.length || encoding[axis].scale?.domain?.length);
+      if (resolution[axis] === 'independent' && !drawn.some(fits)) delete panelScales[axis];
     }
 
     const isLeftCol = gridPanel.col === 0;
@@ -418,7 +360,7 @@ export function compileFaceted(
     const panelAxes = isRadial
       ? { x: undefined, y: undefined }
       : computeAxes(panelScales, gridPanel.area, strategy, theme, options.measureText, {
-          data: panelData,
+          data: panelSpecWithDomains.data,
           axisTitleHeader: grid.axisTitleHeader,
           // The gutter and x extent were reserved at the plan's fitted sizes.
           xTickSize: plan.xTickSize,
@@ -463,24 +405,32 @@ export function compileFaceted(
     }
 
     // Compute marks for this panel
-    const panelMarks = renderer(
-      panelSpecWithDomains,
-      panelScales,
-      gridPanel.area,
-      strategy,
-      theme,
-      gridPanel.area.width,
-      grid.valueLabelPlan,
-      options.measureText,
-    );
-
-    attachMarkMetadata(
-      panelMarks,
-      panelSpecWithDomains.encoding as Encoding,
-      panelSpecWithDomains.sourceMarkType ?? panelSpecWithDomains.markType,
-      seriesWarnings,
-      theme.locale,
-    );
+    const leafMarks = drawn.map(({ leaf, spec, scales }, index) => {
+      const encoding = spec.encoding as Encoding;
+      const renderer = requireChartRenderer(
+        resolveRendererKey(spec.markType, encoding, spec.markDef),
+      );
+      const marks = renderer(
+        spec,
+        scales,
+        gridPanel.area,
+        strategy,
+        leaf.theme,
+        gridPanel.area.width,
+        grid.valueLabelPlan,
+        options.measureText,
+      );
+      attachMarkMetadata(
+        marks,
+        encoding,
+        spec.sourceMarkType ?? spec.markType,
+        (seriesWarnings[index] ??= []),
+        leaf.theme.locale,
+      );
+      return marks;
+    });
+    drawnByPanel.push(leafMarks);
+    const panelMarks = leafMarks.flat();
 
     // Compute annotations for this panel
     const annotationMeasure = annotationMeasureFn(options.measureText);
@@ -546,8 +496,6 @@ export function compileFaceted(
       allFootnotes.sort((a, b) => a.index - b.index);
     }
 
-    allMarks.push(...panelMarks);
-
     panelLayouts.push({
       key: gridPanel.key,
       area: gridPanel.area,
@@ -555,7 +503,7 @@ export function compileFaceted(
       axes: { x: panelAxes.x, y: panelAxes.y },
       annotations: panelAnnotations,
       header: {
-        text: gridPanel.key,
+        text: facetPanelLabel(gridPanel.key),
         x: facetDirection === 'row' ? gridPanel.area.x : gridPanel.headerPos.x,
         y: gridPanel.headerPos.y,
         fontSize: theme.fonts.sizes.body,
@@ -601,53 +549,46 @@ export function compileFaceted(
     diagnosticSink,
   );
 
-  // Compute tooltip descriptors from all marks across panels
-  const tooltipDescriptors = computeTooltipDescriptors(panelChartSpec, allMarks, theme.locale);
-  for (const panel of panelLayouts)
-    for (const mark of panel.marks)
-      if (mark.type === 'line' || mark.type === 'area')
-        for (const point of mark.dataPoints ?? [])
-          if (point.tooltip)
-            point.tooltip = scopeTooltipContent(point.tooltip, { panel: `facet:${panel.key}` });
-
-  const panelByMark = new Map(
-    panelLayouts.flatMap((panel) => panel.marks.map((mark) => [mark, panel.key] as const)),
+  const { marks: allMarks, tooltipDescriptors } = assemblePanels(
+    leaves,
+    facetLayer?.paintOrder ?? [0],
+    panelLayouts,
+    drawnByPanel,
+    resolvedAnimation,
   );
-  allMarks.forEach((mark, index) => {
-    const key = `${mark.type}-${index}`;
-    const content = tooltipDescriptors.get(key);
-    const panel = panelByMark.get(mark);
-    if (content && panel !== undefined)
-      tooltipDescriptors.set(key, scopeTooltipContent(content, { panel: `facet:${panel}` }));
-  });
-
-  // Opt-in per-series fill patterns across all panels at once so a series
-  // gets the same pattern in every panel.
-  applyFillPatterns(allMarks, chartSpec.markDef, theme);
-
-  // Assign animation indices across all panels
-  assignAnimationIndices(allMarks, resolvedAnimation);
 
   // Rendering backend, resolved against the pooled panel marks. The canvas
   // layer cannot express a facet grid, so this always answers 'svg' and never
   // stamps the layout; it runs purely so the refusal is reported -- an explicit
   // renderer: 'canvas' gets told it was ignored, and a dense facet grid gets
   // told why it is painting every point as a DOM node.
-  const facetRenderModeWarnings: string[] = [];
-  resolveMarkRenderMode(
-    {
-      requested: options.renderer,
-      markType: chartSpec.markType,
-      pointCount: allMarks.reduce((n, m) => (m.type === 'point' ? n + 1 : n), 0),
-      display: chartSpec.display,
-      faceted: true,
-      layered: options.layered ?? false,
-    },
-    facetRenderModeWarnings,
-  );
+  const renderModeWarnings = leaves.map((leaf, index) => {
+    const warnings: string[] = [];
+    resolveMarkRenderMode(
+      {
+        requested: options.renderer,
+        markType: leaf.chartSpec.markType,
+        pointCount: drawnByPanel
+          .flatMap((panel) => panel[index])
+          .reduce((n, m) => (m.type === 'point' ? n + 1 : n), 0),
+        display: chartSpec.display,
+        faceted: true,
+        layered: options.layered ?? false,
+      },
+      warnings,
+    );
+    return warnings;
+  });
   reportSeries();
-  layoutWarnings(options, 'description', '/encoding/description', seriesWarnings);
-  layoutWarnings(options, 'renderer', '/options/renderer', facetRenderModeWarnings);
+  for (const [index, leaf] of leaves.entries()) {
+    layoutWarnings(
+      leaf.options,
+      'description',
+      '/encoding/description',
+      seriesWarnings[index] ?? [],
+    );
+    layoutWarnings(leaf.options, 'renderer', '/options/renderer', renderModeWarnings[index]);
+  }
 
   // Figure-level axes are null (axes live in panels)
   // Figure-level marks are the union of all panel marks (for tooltip/keyboard nav)

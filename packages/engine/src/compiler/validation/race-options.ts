@@ -158,7 +158,7 @@ function checkPlaybackAgainstRace(
       errors.push({
         code: 'INVALID_VALUE',
         path: jsonPointer('playback', field),
-        message: `Spec error: playback.${field} applies to point and circle charts only`,
+        message: `Spec error: playback.${field} applies to point charts only`,
         suggestion: `Remove playback.${field} from the race spec.`,
       });
     } else if (isRecord(race) && race[field] !== undefined && playback[field] !== undefined) {

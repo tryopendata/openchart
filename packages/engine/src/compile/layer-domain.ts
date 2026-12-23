@@ -1,9 +1,9 @@
 /** Fit shared domains to each leaf's own prepared, visible observations. */
-import type { ScaleConfig } from '@opendata-ai/openchart-core';
+import type { DataRow, ScaleConfig } from '@opendata-ai/openchart-core';
 import { scaleLinear } from 'd3-scale';
-import type { NormalizedChartSpec } from '../compiler/types';
+import { groupByField } from '../charts/utils';
 import { applyDomainEnds } from '../layout/domain-ends';
-import { computeScales, type ResolvedScale } from '../layout/scales';
+import { computeScales, type PartitionedSpec, type ResolvedScale } from '../layout/scales';
 import { buildRenderSpec } from './render-spec';
 
 type Axis = 'x' | 'y';
@@ -16,20 +16,28 @@ export interface LeafScale {
 }
 
 /** Compute the same stack, interval and categorical order that each renderer would use. */
-export function measurePositions(specs: NormalizedChartSpec[]) {
+export function measurePositions(specs: PartitionedSpec[]) {
   const positions: Record<Axis, LeafScale[]> = { x: [], y: [] };
   for (const [index, spec] of specs.entries()) {
     const render = buildRenderSpec(spec);
-    const scales = computeScales(render, { x: 0, y: 0, width: 1, height: 1 }, render.data);
+    const measure = (data: DataRow[]) =>
+      computeScales(render, { x: 0, y: 0, width: 1, height: 1 }, data);
+    const { x, y } = measure(render.data);
+    // Areas in different panels never stack on each other, so fit each panel's own stack.
+    const panels =
+      spec.markType === 'area' && spec.stackPartition && render.data.length
+        ? [...groupByField(render.data, spec.stackPartition).values()]
+        : [];
+    const scales = { x: [x], y: panels.length ? panels.map((rows) => measure(rows).y) : [y] };
     for (const axis of ['x', 'y'] as const) {
-      const resolved = scales[axis];
-      if (resolved)
-        positions[axis].push({
-          index,
-          resolved,
-          config: spec.encoding[axis]?.scale,
-          empty: !render.data.length,
-        });
+      for (const resolved of scales[axis])
+        if (resolved)
+          positions[axis].push({
+            index,
+            resolved,
+            config: spec.encoding[axis]?.scale,
+            empty: !render.data.length,
+          });
     }
   }
   return positions;

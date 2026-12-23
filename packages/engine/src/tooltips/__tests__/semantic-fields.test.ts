@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { compileChart, compileLayer } from '../../compile';
 import { sharedTooltipFields } from '../metadata';
 
@@ -98,4 +98,40 @@ it('retains the actual source channel when x and y share a field', () => {
   );
   const fields = [...layout.tooltipDescriptors.values()][0].fields;
   expect(fields.map((field) => field.source?.channel)).toEqual(['y', 'x']);
+});
+
+describe('stack totals in facet panels', () => {
+  const data = ['North', 'South'].flatMap((region, i) =>
+    ['2020', '2021'].flatMap((year) =>
+      ['a', 'b'].map((team) => ({ region, year, team, v: i ? 10 : 1 })),
+    ),
+  );
+  it.each([
+    ['bar', 'ordinal'],
+    ['area', 'temporal'],
+  ])('adds up one panel only for a stacked %s', (mark, type) => {
+    const layout = compileChart(
+      {
+        mark,
+        data,
+        encoding: {
+          x: { field: 'year', type },
+          y: { field: 'v', type: 'quantitative', stack: 'zero' },
+          color: { field: 'team', type: 'nominal' },
+          facet: { field: 'region', type: 'nominal' },
+        },
+      } as never,
+      { width: 700, height: 400 },
+    );
+    const totals = [
+      ...[...layout.tooltipDescriptors.values()].flatMap(({ fields }) => fields),
+      ...layout.marks.flatMap((m) =>
+        m.type === 'area' ? (m.dataPoints ?? []).flatMap((p) => p.tooltip?.fields ?? []) : [],
+      ),
+    ].filter(({ role }) => role === 'total');
+    expect([...new Set(totals.map(({ source, value }) => `${source?.panel} ${value}`))]).toEqual([
+      'facet:North 2',
+      'facet:South 20',
+    ]);
+  });
 });

@@ -160,6 +160,7 @@ export const MARK_ENCODING_RULES: Record<MarkType, EncodingRule> = /* @__PURE__ 
     tooltip: optional(),
     description: optional(),
     detail: optional('nominal'),
+    time: optional('temporal', 'ordinal', 'quantitative'),
   },
   beeswarm: {
     x: optional('quantitative', 'nominal', 'ordinal'),
