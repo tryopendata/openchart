@@ -31,6 +31,7 @@ function drawn(host: ParentNode, key: string) {
       return { key: el.getAttribute('data-key') ?? '', x, y, width, height };
     }),
     labels: Array.from(root.querySelectorAll<SVGElement>('[data-label-key]'), (el) => ({
+      key: el.getAttribute('data-label-key'),
       text: el.textContent,
       x: Number(el.getAttribute('x')),
       y: Number(el.getAttribute('y')),
@@ -116,11 +117,14 @@ describe.each([undefined, 'group', 'overlay'])('faceted bars with stack %s', (st
       );
     expect(sampled.marks).toEqual(sampled.facet!.panels.flatMap(({ marks }) => marks));
 
-    const last = bars(stack, { a: [9, 1] }, { a: [5, 5] });
+    const last = bars(stack, { a: [9, 4] }, { a: [5, 9] });
     const second = chart.beginManualUpdate(last)!;
     for (const [index, key] of ['p', 'q'].entries()) {
       const now = drawn(host, key);
       expect(byKey(now.bars)).toEqual(byKey(halfway[index].bars).map(near));
+      const places = (labels: typeof now.labels) =>
+        byKey(labels.map(({ key, x, y }) => ({ key, x, y })));
+      expect(places(now.labels)).toEqual(places(halfway[index].labels).map(near));
     }
     second.step(second.totalMs);
     const fresh = mount(last).host;
