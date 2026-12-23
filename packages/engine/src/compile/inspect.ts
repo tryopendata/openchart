@@ -13,6 +13,7 @@ import {
   type MarkDef,
   resolveMarkType,
 } from '@opendata-ai/openchart-core';
+import { isRecord } from '../compiler/authored/rule';
 import { normalizeCheckedChart } from '../compiler/chart-kind';
 import {
   inheritLayer,
@@ -25,15 +26,9 @@ import { type Columns, sourceColumns } from '../transforms/columns';
 import { effectiveChannels } from './breakpoint-overrides';
 import { type Channel, channelFields, inspectFields, inspectTransforms } from './inspect-columns';
 import { inspectErrors, inspectionFailure } from './inspect-errors';
-import {
-  type ChannelSources,
-  channelOrigins,
-  isRecord,
-  markOrigins,
-  propertyPaths,
-  type Source,
-} from './inspect-origins';
+import { channelOrigins, generatedOrigin, markOrigins, propertyPaths } from './inspect-origins';
 import { snapshot } from './inspect-snapshot';
+import { channelSourcesFor } from './inspect-sources';
 import type {
   InspectedChannels,
   InspectedChart,
@@ -95,44 +90,6 @@ function inspectOverrides(leaf: Input, pointer: string): InspectedOverride[] {
   });
 }
 
-/** Find the authored objects behind a channel: the active patch, then the nearest layer. */
-function channelSourcesFor(
-  leaf: Input,
-  scope: LayerScope,
-  pointer: string,
-  breakpoint: Breakpoint | undefined,
-): (channel: string) => ChannelSources {
-  const overrides = leaf.overrides as Record<string, Input | undefined> | undefined;
-  const patches = breakpoint && (overrides?.[breakpoint]?.encoding as Input | undefined);
-  const authoredSources = (channel: string): Source[] | undefined => {
-    const author = scope.channels.get(channel);
-    const value = scope.encoding?.[channel];
-    if (author === undefined || value == null) return undefined;
-    const path = jsonPointer('encoding', channel);
-    const base = { value, pointer: author + path };
-    return patches && isRecord(patches[channel])
-      ? [
-          {
-            value: patches[channel],
-            pointer: pointer + jsonPointer('overrides', breakpoint) + path,
-          },
-          base,
-        ]
-      : [base];
-  };
-  return (channel) => {
-    // Layout reads an arc's `theta` as `y`, and a histogram's bin edges as `x` and `x2`.
-    const input = { y: 'theta', x2: 'x' }[channel];
-    const own = authoredSources(channel);
-    const sources = own ?? (input ? authoredSources(input) : undefined) ?? [];
-    return {
-      sources,
-      owner: sources.at(-1)?.pointer ?? `${pointer}/mark`,
-      generated: !own && channel === 'x2',
-    };
-  };
-}
-
 function inspectChart(
   authored: Input,
   scope: LayerScope,
@@ -166,6 +123,7 @@ function inspectChart(
     scope.transformPaths,
     fields,
     mark.pointer,
+    generatedOrigin({ ...sourcesFor('y'), operation: undefined }, mark.pointer),
   );
   const wrapper = isRecord(scope.data) ? '/data/values' : '/data';
   const rows = (scope.dataPath ?? pointer) + wrapper;
@@ -185,7 +143,7 @@ function inspectChart(
       origins: markOrigins(chart.markDef, mark, (channel) => sourcesFor(channel).sources),
     },
     channels: Object.fromEntries(channels) as InspectedChannels,
-    fields: inspectFields(fields.keys(), columns, transforms, rows),
+    fields: inspectFields(fields, columns, transforms, rows),
     transforms,
     ...(breakpoint ? { breakpoint } : { overrides: inspectOverrides(authored, pointer) }),
   };
@@ -226,7 +184,8 @@ function flattenedLeaves(spec: Input): Map<string, object> {
  * `width` or `breakpoint`, the matching patch is merged into one effective set.
  *
  * Values are the ones the compiler takes into layout. Scale domains fitted to the data, sorted
- * category lists and theme colors are resolved later and don't appear. Errors that depend on
+ * category lists, theme colors and the mark defaults of a sparkline are resolved later and don't
+ * appear. Errors that depend on
  * transformed rows are reported by `compileChart`, because no transform runs here.
  *
  * Tables, maps, graphs, sankeys, tile maps, bar lists and races have no layers or inherited

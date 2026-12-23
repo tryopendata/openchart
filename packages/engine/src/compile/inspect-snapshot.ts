@@ -1,5 +1,5 @@
 /** Copies resolved values out of the compiler, so a result shares nothing with the document. */
-import { isRecord } from './inspect-origins';
+import { isRecord } from '../compiler/authored/rule';
 
 /** Plain JSON values that share nothing with the document. Internal symbol keys are left out. */
 export function snapshot<T>(value: T): T {

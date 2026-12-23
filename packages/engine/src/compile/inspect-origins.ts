@@ -6,26 +6,13 @@
  * value, was derived.
  */
 import { jsonPointer } from '@opendata-ai/openchart-core';
+import { isRecord } from '../compiler/authored/rule';
+import type { ChannelSources, Source } from './inspect-sources';
 import type { InspectedOrigin } from './inspect-types';
 
 type Input = Record<string, unknown>;
 type Origins = Record<string, InspectedOrigin>;
 type Path = (string | number)[];
-
-/** An authored object and its pointer. */
-export interface Source {
-  value: unknown;
-  pointer: string;
-}
-
-/** The authored objects behind one channel, nearest first. */
-export interface ChannelSources {
-  sources: Source[];
-  /** Where a property goes when no authored object holds it. */
-  owner: string;
-  /** Set for a channel that shorthand on another channel created. */
-  generated?: boolean;
-}
 
 /** Objects whose properties each get an origin, because a patch can change one of them. */
 const DETAILED = ['axis', 'scale', 'legend'];
@@ -40,10 +27,6 @@ const CONSTANT_CHANNELS: Record<string, string> = {
   size: 'size',
   opacity: 'opacity',
 };
-
-export function isRecord(value: unknown): value is Input {
-  return value !== null && typeof value === 'object' && !Array.isArray(value);
-}
 
 /** The paths of an object's properties, with one entry for each axis, scale and legend option. */
 export function propertyPaths(definition: Input): Path[] {
@@ -73,18 +56,34 @@ function lookup(sources: Source[], path: Path): Source | undefined {
   }
 }
 
-/** The authored property a generated field name, type or title was worked out from. */
-function fieldSource(sources: Source[]): string | undefined {
-  for (const key of SHORTHAND) {
-    const found = lookup(sources, [key]);
-    if (found?.value) return found.pointer;
-  }
-  return lookup(sources, ['field'])?.pointer;
+/** A derived origin. The first input is its pointer, and several inputs are all listed. */
+export function derivedOrigin(inputs: readonly string[], owner: string): InspectedOrigin {
+  const unique = [...new Set(inputs)];
+  return {
+    pointer: unique[0] ?? owner,
+    derived: true,
+    ...(unique.length > 1 && { inputs: unique }),
+  };
 }
 
-function derivedFrom(sources: Source[], path: Path): string | undefined {
+/** The origin of a generated field name, type or title: its operations, then the field they read. */
+export function generatedOrigin(channel: ChannelSources, owner = channel.owner): InspectedOrigin {
+  const { sources, operation, ignoresField } = channel;
+  const inputs = operation ? [operation] : [];
+  if (!ignoresField) {
+    for (const key of SHORTHAND) {
+      const found = lookup(sources, [key]);
+      if (found?.value) inputs.push(found.pointer);
+    }
+    const field = lookup(sources, ['field']);
+    if (field) inputs.push(field.pointer);
+  }
+  return derivedOrigin(inputs, owner);
+}
+
+/** The authored option that a rewritten one was worked out from. */
+function rewrittenFrom(sources: Source[], path: Path): string | undefined {
   const [key, option] = path;
-  if (key === 'field' || key === 'type' || key === 'title') return fieldSource(sources);
   const authored = lookup(sources, path);
   if (authored) return authored.pointer;
   if (key === 'scale' && option === 'range') return lookup(sources, ['scale', 'scheme'])?.pointer;
@@ -92,11 +91,8 @@ function derivedFrom(sources: Source[], path: Path): string | undefined {
     return lookup(sources, ['legend', 'orient'])?.pointer;
 }
 
-function propertyOrigin(
-  { sources, owner, generated }: ChannelSources,
-  path: Path,
-  value: unknown,
-): InspectedOrigin {
+function propertyOrigin(channel: ChannelSources, path: Path, value: unknown): InspectedOrigin {
+  const { sources, owner, generated } = channel;
   if (!generated) {
     const authored =
       lookup(sources, path) ??
@@ -104,8 +100,10 @@ function propertyOrigin(
       (path[0] === 'title' ? lookup(sources, ['axis', 'title']) : undefined);
     if (authored && Object.is(authored.value, value)) return { pointer: authored.pointer };
   }
-  const pointer = generated ? fieldSource(sources) : derivedFrom(sources, path);
-  return { pointer: pointer ?? owner, derived: true };
+  if (generated || path[0] === 'field' || path[0] === 'type' || path[0] === 'title')
+    return generatedOrigin(channel);
+  const input = rewrittenFrom(sources, path);
+  return derivedOrigin(input ? [input] : [], owner);
 }
 
 /** Origins for each property of one resolved channel, or of each entry in a tooltip list. */

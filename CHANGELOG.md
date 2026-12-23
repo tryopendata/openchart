@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - `migrateCircleMarks` rewrites saved `circle` marks as `lollipop` on a copy and adds the axis and legend settings that keep the drawing the same ([#229](https://github.com/tryopendata/openchart/issues/229)).
 - `lollipop` accepts `encoding.time`, as `circle` does ([#229](https://github.com/tryopendata/openchart/issues/229)).
 - Bars accept `stack: 'group'` and `stack: 'overlay'`. Errors for `xOffset` and `yOffset` give the `stack: 'group'` form, and breakpoint overrides can change `stack` on x and y ([#228](https://github.com/tryopendata/openchart/issues/228)).
+- `inspectSpec(input, { width } | { breakpoint })` returns every leaf of a chart or layer with its effective channels, mark, transforms and columns, and a JSON Pointer to the authored source of each value ([#236](https://github.com/tryopendata/openchart/issues/236)).
 
 ### Changed
 

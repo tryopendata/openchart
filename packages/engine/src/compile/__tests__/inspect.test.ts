@@ -28,8 +28,9 @@ function authored(pointer: string) {
   return { pointer };
 }
 
-function derived(pointer: string) {
-  return { pointer, derived: true };
+/** A derived origin. Several inputs are listed, and the first is also the pointer. */
+function derived(pointer: string, ...rest: string[]) {
+  return { pointer, derived: true, ...(rest.length && { inputs: [pointer, ...rest] }) };
 }
 
 describe('inspected layers', () => {
@@ -171,16 +172,17 @@ describe('derived values', () => {
       ...bar,
       encoding: { x: { ...y, bin: true, title: 'Sales' }, y: { aggregate: 'count' } },
     });
+    const bin = derived('/encoding/x/bin', '/encoding/x/field');
     expect(channels.x?.origins).toEqual({
-      '/field': derived('/encoding/x/bin'),
+      '/field': bin,
       '/type': authored('/encoding/x/type'),
       '/title': authored('/encoding/x/title'),
     });
     expect(channels.x2).toEqual({
       definition: { field: 'bin_sales_end', type: 'quantitative' },
-      origins: { '/field': derived('/encoding/x/bin'), '/type': derived('/encoding/x/bin') },
+      origins: { '/field': bin, '/type': bin },
     });
-    expect(transforms[0].pointer).toBe('/encoding/x/bin');
+    expect(transforms[0]).toMatchObject(bin);
   });
 
   it('points a measure title at the axis title it repeats', () => {
@@ -239,6 +241,190 @@ describe('derived values', () => {
   it('traces an arc value that layout reads as y to theta', () => {
     const { channels } = chart(DOCUMENTS['theta alias']);
     expect(channels.y?.origins['/field']).toEqual(authored('/encoding/theta/field'));
+  });
+
+  it.each([
+    'arc',
+    'waffle',
+    'parliament',
+  ])('traces the y of an %s to its theta when a layer also supplies y', (mark) => {
+    const node = root({
+      data: rows,
+      encoding: { y, color: x },
+      layer: [{ mark, encoding: { theta: { ...y, title: 'Seats' } } }],
+    });
+    const [leaf] = (node as { children: InspectedChart[] }).children;
+    const origins = {
+      '/field': authored('/layer/0/encoding/theta/field'),
+      '/type': authored('/layer/0/encoding/theta/type'),
+      '/title': authored('/layer/0/encoding/theta/title'),
+    };
+    expect(leaf.channels.y).toEqual({ definition: { ...y, title: 'Seats' }, origins });
+    expect(leaf.channels.theta?.origins).toEqual(origins);
+  });
+
+  it('traces an inferred type on an arc to theta, and ignores theta on other marks', () => {
+    const document = (mark: string) => ({
+      data: rows,
+      encoding: { y, color: x },
+      layer: [{ mark, encoding: { x, theta: { field: 'sales' } } }],
+    });
+    const origins = (mark: string) => {
+      const [leaf] = (root(document(mark)) as { children: InspectedChart[] }).children;
+      return leaf.channels.y?.origins;
+    };
+    expect(origins('arc')).toEqual({
+      '/field': authored('/layer/0/encoding/theta/field'),
+      '/type': derived('/layer/0/encoding/theta/field'),
+    });
+    expect(origins('bar')).toEqual({
+      '/field': authored('/encoding/y/field'),
+      '/type': authored('/encoding/y/type'),
+    });
+  });
+
+  it('lists the bin or aggregate and the patched field behind each generated value', () => {
+    const document = DOCUMENTS['a patched field under a bin and an aggregate'];
+    const { channels, fields, transforms } = chart(document, { breakpoint: 'compact' });
+    const bin = derived('/encoding/x/bin', '/overrides/compact/encoding/x/field');
+    const sum = derived('/encoding/y/aggregate', '/overrides/compact/encoding/y/field');
+    expect(channels.x?.origins).toEqual({ '/field': bin, '/type': bin, '/title': bin });
+    expect(channels.x2?.origins).toEqual({ '/field': bin, '/type': bin });
+    expect(channels.y?.origins).toEqual({ '/field': sum, '/type': sum, '/title': sum });
+    expect(fields).toEqual([
+      { field: 'bin_size', ...bin },
+      { field: '__sum_sales', ...sum },
+      { field: 'bin_size_end', ...bin },
+    ]);
+    expect(transforms.map(({ definition: _, ...origin }) => origin)).toEqual([bin, sum]);
+  });
+
+  it('lists both measures of a shared aggregate step and gives each column its own', () => {
+    const { fields, transforms } = chart({
+      data: [{ sales: 1, cost: 2, team: 'North' }],
+      mark: 'point',
+      encoding: {
+        x: { aggregate: 'sum', field: 'sales' },
+        y: { aggregate: 'mean', field: 'cost' },
+        color: x,
+      },
+    });
+    const own = (channel: string) => [
+      `/encoding/${channel}/aggregate`,
+      `/encoding/${channel}/field`,
+    ];
+    expect(transforms).toEqual([
+      {
+        definition: expect.objectContaining({ groupby: ['team'] }),
+        pointer: '/encoding/x/aggregate',
+        derived: true,
+        inputs: [...own('x'), ...own('y')],
+      },
+    ]);
+    expect(fields.map(({ pointer, inputs }) => [pointer, inputs])).toEqual([
+      ['/encoding/x/aggregate', own('x')],
+      ['/encoding/y/aggregate', own('y')],
+      ['/data', undefined],
+    ]);
+  });
+
+  it.each([
+    ['authored', { y: { aggregate: 'count' } }, '/encoding/y/aggregate'],
+    ['left to the mark', {}, '/mark'],
+  ])('splits a normalized histogram between its %s count and mark.normalize', (_, own, count) => {
+    const { channels, transforms } = chart({
+      data: rows,
+      mark: { type: 'histogram', normalize: true },
+      // A tooltip that reads the count first doesn't own the step.
+      encoding: { tooltip: { aggregate: 'count' }, x: y, ...own },
+    });
+    const share = '/mark/normalize';
+    const value = own.y ? derived(share, count) : derived(share);
+    expect(channels.y?.origins).toEqual({
+      '/field': value,
+      '/type': value,
+      '/title': value,
+      '/axis/format': derived(share),
+    });
+    expect(
+      transforms.map(({ definition, ...origin }) => [Object.keys(definition)[0], origin]),
+    ).toEqual([
+      ['bin', derived('/mark', '/encoding/x/field')],
+      ['aggregate', derived(count)],
+      ['joinaggregate', derived(share)],
+      ['calculate', derived(share)],
+    ]);
+  });
+
+  it('traces a histogram step to the bin the author sets, not to the mark', () => {
+    const { transforms } = chart({
+      ...bar,
+      mark: 'histogram',
+      encoding: { x: { ...y, bin: { maxbins: 4 } } },
+    });
+    expect(transforms.map(({ definition: _, ...origin }) => origin)).toEqual([
+      derived('/encoding/x/bin', '/encoding/x/field'),
+      derived('/mark'),
+    ]);
+  });
+
+  it('gives a density mark the y properties it generates', () => {
+    const { channels, fields, transforms } = chart({
+      data: rows,
+      mark: 'density',
+      // The estimate replaces an authored y field.
+      encoding: { x: y, y: { field: 'sales', axis: { title: 'Share' } } },
+    });
+    const estimate = derived('/mark', '/encoding/x/field');
+    expect(channels.y).toEqual({
+      definition: {
+        title: 'Density',
+        axis: { title: 'Share' },
+        field: 'density',
+        type: 'quantitative',
+        stack: null,
+      },
+      origins: {
+        '/title': derived('/mark'),
+        '/axis/title': authored('/encoding/y/axis/title'),
+        '/field': derived('/mark'),
+        '/type': derived('/mark'),
+        '/stack': derived('/mark'),
+      },
+    });
+    expect(channels.x?.origins).toEqual({
+      '/field': estimate,
+      '/type': authored('/encoding/x/type'),
+      '/title': estimate,
+    });
+    expect(fields).toEqual([
+      { field: 'value', ...estimate },
+      { field: 'density', ...derived('/mark') },
+    ]);
+    expect(transforms).toEqual([{ definition: expect.anything(), ...estimate }]);
+  });
+
+  it.each([
+    ['one condition', (condition: object) => condition],
+    ['a list of conditions', (condition: object) => [condition]],
+  ])('lists the columns read by %s, with the transform that writes them', (_, wrap) => {
+    const test = { and: [{ field: 'double', gt: 100 }, { not: { field: 'team', equal: 'East' } }] };
+    const { fields } = chart({
+      data: rows.map((row) => ({ ...row, region: 'West' })),
+      mark: 'point',
+      transform: [{ calculate: { op: '*', field: 'sales', value: 2 }, as: 'double' }],
+      encoding: {
+        color: { condition: wrap({ test, field: 'region', type: 'nominal' }), value: '#999' },
+        x: y,
+        y,
+      },
+    });
+    expect(fields).toEqual([
+      { field: 'region', pointer: '/data' },
+      { field: 'double', ...derived('/transform/0') },
+      { field: 'team', pointer: '/data' },
+      { field: 'sales', pointer: '/data' },
+    ]);
   });
 
   it('follows a column through transforms that rewrite it, not ones that keep it', () => {
@@ -371,6 +557,28 @@ describe('inspected breakpoints', () => {
   });
 });
 
+describe('inspection options', () => {
+  it.each([
+    [null, 'null'],
+    [360, '360'],
+    ['compact', '"compact"'],
+    [[360], 'an array'],
+  ])('must be an object, not %o', (options, got) => {
+    expect(inspectSpec(bar, options as unknown as InspectOptions)).toEqual({
+      valid: false,
+      errors: [
+        {
+          code: 'INVALID_TYPE',
+          path: '/options',
+          message: `The options must be an object. Got ${got}.`,
+          suggestion: 'Pass { width: 360 } or { breakpoint: "compact" }, or omit the argument.',
+        },
+      ],
+      root: null,
+    });
+  });
+});
+
 describe('inspection results', () => {
   it.each(
     Object.entries(DOCUMENTS),
@@ -468,6 +676,30 @@ describe('documents that cannot be inspected', () => {
       ],
       root: null,
     });
+  });
+
+  it.each([
+    ['an object without a prototype', Object.create(null)],
+    [
+      'an object whose toString throws',
+      {
+        toString() {
+          throw new Error('no text');
+        },
+      },
+    ],
+    ['an error with a symbol message', Object.assign(new Error(), { message: Symbol('hidden') })],
+  ])('return a fixed reason when the input throws %s', (_, thrown) => {
+    const input = {
+      get mark(): never {
+        throw thrown;
+      },
+    };
+    const { valid, errors } = inspectSpec(input);
+    expect(valid).toBe(false);
+    expect(errors.map((error) => error.message)).toEqual([
+      'The document could not be inspected: reading it threw a value that has no text form',
+    ]);
   });
 
   it.each([

@@ -2,7 +2,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { compileChart } from '../../compile';
 import { inspectSpec } from '../inspect';
-import type { InspectedChart, InspectedNode, InspectOptions } from '../inspect-types';
+import type {
+  InspectedChart,
+  InspectedNode,
+  InspectedOrigin,
+  InspectOptions,
+} from '../inspect-types';
 import type { PreparedChart } from '../prepare';
 import { DOCUMENTS } from './inspect.test-support';
 
@@ -73,7 +78,9 @@ function read(document: unknown, pointer: string): unknown {
 
 function checkOrigins(document: unknown, chart: InspectedChart) {
   for (const { definition, origins } of [chart.mark, ...Object.values(chart.channels)]) {
-    for (const [path, { pointer, derived }] of Object.entries(origins)) {
+    for (const [path, origin] of Object.entries(origins)) {
+      const { pointer, derived, inputs } = origin as InspectedOrigin;
+      for (const input of inputs ?? []) read(document, input);
       const source = read(document, pointer);
       // A mark written as a string is its own type.
       if (!derived) expect(plain(source), pointer).toEqual(read(definition, path));

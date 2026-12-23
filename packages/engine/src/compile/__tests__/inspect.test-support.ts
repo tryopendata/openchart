@@ -76,6 +76,20 @@ export const DOCUMENTS: Record<string, Record<string, unknown>> = {
     },
   },
   'theta alias': { data, mark: 'arc', encoding: { theta: { field: 'sales' }, color: team } },
+  'an arc value under an inherited y': {
+    data,
+    encoding: { y: sales, color: team },
+    layer: [{ mark: 'arc', encoding: { theta: { field: 'cost' } } }],
+  },
+  'conditions that read other columns': {
+    data,
+    mark: 'point',
+    encoding: {
+      x: sales,
+      y: { field: 'cost' },
+      color: { condition: { test: { field: 'size', gt: 4 }, value: '#c44' }, value: '#999' },
+    },
+  },
   'constants, schemes and a legend orient': {
     data,
     mark: 'point',

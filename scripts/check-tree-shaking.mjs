@@ -172,7 +172,7 @@ const IMPORT_BUDGETS = [
     pkg: 'engine',
     specifier: `${SCOPE}engine`,
     name: 'inspectSpec',
-    maxBytes: kB(177),
+    maxBytes: kB(178),
     forbid: [...NON_CHART_VALIDATORS, 'compileChart', 'barRenderer', 'lineRenderer', 'pieRenderer'],
   },
   vanilla('createChart', kB(951), [...NON_CHART_VALIDATORS, 'inspectSpec']),

@@ -1,6 +1,7 @@
 /** Reasons `inspectSpec` returns no tree. */
 import { BREAKPOINT_COMPACT_MAX, BREAKPOINT_MEDIUM_MAX } from '@opendata-ai/openchart-core';
 import { describeValue } from '../compiler/authored/issues';
+import { isRecord } from '../compiler/authored/rule';
 import { authoredChartErrors } from '../compiler/chart-kind';
 import { specFamily } from '../compiler/spec-family';
 import type { ValidationError } from '../compiler/types';
@@ -13,7 +14,15 @@ import type { InspectOptions } from './inspect-types';
 
 const BREAKPOINTS: readonly unknown[] = ['compact', 'medium', 'full'];
 
-function optionError({ width, breakpoint }: InspectOptions): ValidationError | undefined {
+function optionError(options: unknown): ValidationError | undefined {
+  if (!isRecord(options))
+    return {
+      code: 'INVALID_TYPE',
+      path: '/options',
+      message: `The options must be an object. Got ${describeValue(options)}.`,
+      suggestion: 'Pass { width: 360 } or { breakpoint: "compact" }, or omit the argument.',
+    };
+  const { width, breakpoint } = options as InspectOptions;
   if (width !== undefined && breakpoint !== undefined)
     return {
       code: 'INVALID_VALUE',
@@ -57,7 +66,12 @@ export function inspectErrors(input: unknown, options: InspectOptions): Validati
 
 /** Report an input that breaks traversal, such as a getter that throws, instead of throwing. */
 export function inspectionFailure(error: unknown): ValidationError {
-  const reason = error instanceof Error ? error.message : String(error);
+  let reason = 'reading it threw a value that has no text form';
+  try {
+    reason = `${error instanceof Error ? error.message : String(error)}`;
+  } catch {
+    // The thrown value can break this conversion too. Then the fixed reason is reported.
+  }
   return {
     code: 'INVALID_VALUE',
     path: '',

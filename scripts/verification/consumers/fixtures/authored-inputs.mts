@@ -102,6 +102,8 @@ export function yFieldSources(input: unknown) {
     mark.authored = 'bar';
     const y = channels.y;
     const column = fields.find(({ field }) => field === y?.definition.field);
-    return [y?.origins['/field'].pointer, column?.pointer];
+    // @ts-expect-error A channel has an origin only for the properties it resolves.
+    void y?.origins['/field'].pointer;
+    return [y?.origins['/field']?.pointer, column?.pointer, ...(column?.inputs ?? [])];
   });
 }

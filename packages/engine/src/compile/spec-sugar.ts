@@ -273,6 +273,12 @@ function applyFixedSizeDefault(spec: Record<string, unknown>): Record<string, un
   return spec;
 }
 
+/** True when layout reads `theta` as `y`: on an arc, waffle or parliament that has a `theta`. */
+export function thetaSuppliesY(markType: string | undefined, theta: unknown): boolean {
+  const thetaMark = markType === 'arc' || markType === 'waffle' || markType === 'parliament';
+  return thetaMark && typeof theta === 'object' && theta !== null;
+}
+
 /**
  * Expand channel-level VL sugar. Mark-dependent sugar (value defs, theta) only
  * runs when the spec has a mark, so the same function works on the shared
@@ -375,12 +381,10 @@ function expandChannelSugar(
   // - only y present -> y is kept and theta is populated from it, with a
   //   deprecation warning nudging authors toward theta
   if (markType && (updated.theta || updated.y)) {
-    const thetaMark = markType === 'arc' || markType === 'waffle' || markType === 'parliament';
-    const hasTheta = updated.theta && typeof updated.theta === 'object';
-    if (thetaMark && hasTheta) {
+    if (thetaSuppliesY(markType, updated.theta)) {
       updated.y = updated.theta;
       changed = true;
-    } else if (hasTheta && !thetaMark) {
+    } else if (updated.theta && typeof updated.theta === 'object') {
       advise(
         warnings,
         'ignored-theta',

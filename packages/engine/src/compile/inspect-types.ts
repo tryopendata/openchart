@@ -26,6 +26,11 @@ export interface InspectedOrigin {
   readonly pointer: string;
   /** Set when the compiler worked the value out, so it isn't written at `pointer`. */
   readonly derived?: true;
+  /**
+   * Every authored value behind a derived one, when there are several. The operation comes first and
+   * is also the `pointer`, then the field it reads, such as an `aggregate` and its `field`.
+   */
+  readonly inputs?: readonly string[];
 }
 
 /** A resolved definition with the origin of each of its properties. */
@@ -37,7 +42,7 @@ export interface InspectedDefinition<T> {
    * Properties of `axis`, `scale` and `legend` have an entry each. A tooltip list prefixes the
    * entry's index, such as `/0/field`.
    */
-  readonly origins: Readonly<Record<string, InspectedOrigin>>;
+  readonly origins: Readonly<Record<string, InspectedOrigin | undefined>>;
 }
 
 /** The effective channels of a leaf, keyed by channel name. */
@@ -80,7 +85,7 @@ export interface InspectedChart {
   };
   readonly channels: InspectedChannels;
   /**
-   * Each column a channel's `field` names, once. A source column points at the rows. A `derived` one
+   * Each column a channel reads through its `field` or its `condition`, once. A source column points at the rows. A `derived` one
    * points at the transform, or at the channel shorthand, that creates it.
    */
   readonly fields: readonly InspectedField[];
