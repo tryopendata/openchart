@@ -1,6 +1,6 @@
 import type { DesignDiagnostic, GeoMapLayout, Rect } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { compileGeoMap } from '../compile-geo-map';
+import { compileGeoMap } from '../../compile';
 import { markCoverage, occupiedBoundsSizeKeyCandidate } from '../layout';
 
 // #202's repro: a 4x2 grid of districts that fills the drawing, one sized point each.

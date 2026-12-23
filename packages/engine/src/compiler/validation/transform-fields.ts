@@ -5,6 +5,7 @@ import { downsampleErrors } from '../../transforms/downsample';
 import { isWindowFrame, windowFrameErrorDetail } from '../../transforms/window-frame';
 import { windowOffsetErrors } from '../../transforms/window-offset';
 import type { ValidationError } from '../types';
+import { timeUnitErrors } from './time-unit';
 
 /** Check transform options once for a leaf, independently of its encoding overrides. */
 export function validateTransformOptions(
@@ -27,33 +28,8 @@ export function validateTransformOptions(
         }
       }
       if (t && typeof t === 'object' && 'timeUnit' in t) {
-        if (t.utc !== undefined && typeof t.utc !== 'boolean') {
-          errors.push({
-            message: `Spec error: transform[${i}].utc must be a boolean`,
-            path: jsonPointer('transform', i, 'utc'),
-            code: 'INVALID_TYPE',
-            suggestion: 'Set utc to true or false.',
-          });
-        }
-        if (t.output !== undefined && t.output !== 'value' && t.output !== 'start') {
-          errors.push({
-            message: `Spec error: transform[${i}].output must be "value" or "start"`,
-            path: jsonPointer('transform', i, 'output'),
-            code: 'INVALID_VALUE',
-            suggestion: 'Set output to "value" or "start".',
-          });
-        } else if (
-          t.output === 'start' &&
-          typeof t.timeUnit === 'string' &&
-          !['year', 'yearquarter', 'yearmonth', 'yearweek', 'yearmonthdate'].includes(t.timeUnit)
-        ) {
-          errors.push({
-            message: `Spec error: transform[${i}].output "start" needs a truncating timeUnit (year, yearquarter, yearmonth, yearweek or yearmonthdate)`,
-            path: jsonPointer('transform', i, 'output'),
-            code: 'INVALID_VALUE',
-            suggestion: 'Use a truncating timeUnit or set output to "value".',
-          });
-        }
+        const options = { unit: t.timeUnit, week: t.week, utc: t.utc, output: t.output };
+        errors.push(...timeUnitErrors(options, jsonPointer('transform', i), `transform[${i}]`));
       }
       if (t && typeof t === 'object' && 'downsample' in t) {
         for (const error of downsampleErrors(t.downsample)) {

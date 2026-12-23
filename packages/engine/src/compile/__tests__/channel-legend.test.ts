@@ -169,7 +169,7 @@ it.each([
   ['size', { ...size, legend: { position: 'bottom' } }, 'position', 'right'],
   ['size', { ...size, legend: { position: '' } }, 'position', 'encoding.size.legend.position'],
   ['size', { ...size, legend: { offset: { dx: 6 } } }, 'offset', 'Remove'],
-  ['color', { ...color, legend: { orient: 'top' } }, 'orient', 'legend.position'],
+  ['color', { ...color, legend: { orient: 'left' } }, 'orient', 'legend.position'],
   ['color', { ...color, legend: { position: 'top-left' } }, 'position', 'top'],
   ['color', { field: 'v', legend: { position: 'right' } }, 'position', 'bottom'],
   ['x', { ...encoding.x, legend: { position: 'inline' } }, 'position', 'color'],

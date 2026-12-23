@@ -216,7 +216,7 @@ Reader gestures and the imperative camera API (`zoomTo`, `panTo`, `resetView`, `
 
 ### Map legends
 
-A quantitative choropleth shows its color key above the map by default. Set `legend: { position: 'bottom' }` to move it below.
+A quantitative choropleth shows its color key above the map by default. Set `legend: { position: 'bottom' }` to move it below, or `position: 'right'` for a column beside the map. `legend.orient` is accepted as another name for those three ([details](./chrome.md#legend)).
 
 A points-layer color legend renders below the map by default; `legend: { position: 'top-left' }` floats it inside the map area's top-left corner on its own backdrop (useful when vertical space is tight). Other `LegendPosition` values fall back to the default. `legend: { show: false }` hides legends.
 

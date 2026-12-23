@@ -211,9 +211,20 @@ For a weekly stacked-column/history pair, author the same temporal domain and `f
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `show` | `boolean` | `true` | `false` hides the legend. |
-| `position` | `'top' \| 'top-left' \| 'right' \| 'bottom' \| 'bottom-right' \| 'inline'` | responsive | Fixed position. Omitted, the layout picks one for the container width. |
+| `position` | `'top' \| 'top-left' \| 'right' \| 'bottom' \| 'bottom-right' \| 'inline'` | responsive | Fixed position. Omitted, the layout picks one for the container width. A size key is always on the right. |
+| `orient` | `'top' \| 'right' \| 'bottom'` | `undefined` | Vega-Lite's name for `position`. Prefer `position`. |
 | `offset` | `{ dx?, dy? }` | `undefined` | Pixel nudge from the computed position. |
 | `columns` | `number` | `undefined` | Column count for a horizontal legend. Overrides the row limit. |
 | `maxRows` | `number` | `2` | Rows a top legend may use before it truncates. |
 | `symbolLimit` | `number` | `undefined` | Entries shown before the rest collapse into "+N more". |
 | `exclude` | `string[]` | `undefined` | Series left out of the legend. They still render. |
+
+`orient` gives the same layout as `position` for those three values, on the figure, on a color or size channel and in a figure's breakpoint override. An override that sets either name replaces the inherited placement. Setting both on one legend is valid only when they agree, and neither shows a legend that `show: false` hides.
+
+These are errors:
+
+- `left`, `none` and other directions have no matching placement.
+- `top-left`, `top-right`, `bottom-left` and `bottom-right` draw inside the plot in Vega-Lite. In OpenChart, `position: "bottom-right"` is a column beside the plot aligned to its lower edge.
+- `right` does not apply to a quantitative color legend, which is a horizontal bar. `position: "right"` on the figure falls back to the top there.
+- A layer's own `legend`, and the one in its `overrides`, take `position` only. Vega-Lite has no such block. A channel inside a layer accepts `orient`.
+- A Sankey legend is always above the diagram and a tile map legend is always below the tiles, so only `top` and `bottom` respectively are accepted.

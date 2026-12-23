@@ -1,7 +1,7 @@
 import type { GeoInset } from '@opendata-ai/openchart-core';
 import states from 'us-atlas/states-10m.json';
 import { describe, expect, it } from 'vitest';
-import { compileGeoMap } from '../compile-geo-map';
+import { compileGeoMap } from '../../compile';
 
 const OPTIONS = { width: 768, height: 480 };
 const spec = {
