@@ -23,6 +23,24 @@ Dependencies are strictly one-directional. Core imports from nothing. Engine imp
 
 Each package re-exports core types for consumer convenience, so users typically only import from one package.
 
+### Import rules
+
+`bun run check:boundaries` holds production sources in `packages/*/src` to that direction. It reads imports, re-exports, `import()`, `require()` and import types from TypeScript files and Svelte script blocks. It needs no build.
+
+| Source | Allowed OpenChart dependencies |
+|--------|--------------------------------|
+| `core` | None |
+| `engine` | `core` |
+| `vanilla` | `core`, `engine` |
+| `react`, `vue`, `svelte` | `core`, `engine`, `vanilla` |
+
+- Import a sibling package by its name (`@opendata-ai/openchart-core`). A path that leaves the package folder fails, even toward an allowed package, and so does a tsconfig alias that does the same.
+- Type-only imports follow the same table.
+- Modules must not import one another at startup. The check prints the shortest cycle with the line of each import. Type-only imports do not count. A cycle that closes through an `import()` is printed as a notice and does not fail.
+- Within the engine, `compile.ts` picks between a static map frame and playback. The map frame compilers (`geo/compile-geo-map.ts`, `tilemap/compile-tilemap.ts`) take only types from `playback/`.
+
+Each failure names the file and line, the rule and what to import instead. The rules are in `scripts/import-graph/check.mjs`. Test folders and `*.test`, `*.spec`, `*.bench` and `*.test-support` files are left out; the list is at the top of `scripts/import-graph/scan.mjs`.
+
 ### Shared renderer code
 
 Core and engine each expose a version-locked `/internal` entry for sibling packages. The compiler reserves space using the same pixel metrics that vanilla uses to place marks. The renderer recomputes connector and map geometry during interaction with the same functions that produce the layout. Keep these entries as explicit named re-exports so registration, compilation and rendering share one implementation. The release workflow pins sibling dependencies to the same version.
