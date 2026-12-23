@@ -39,6 +39,7 @@ import { isStackMode, resolveBarArrangement } from './arrangement';
 import { barIdentityKey } from './identity-key';
 import type { BarLabelPlan } from './label-plan';
 import { LABEL_FONT_SIZE } from './labels';
+import { overlayBars } from './overlay';
 import { applyBarPaint } from './paint';
 
 /**
@@ -155,6 +156,7 @@ export function computeBarMarks(
   const isSequentialColor = colorEnc?.type === 'quantitative';
 
   let marks: RectMark[];
+  let overlaid = false;
 
   // If no color encoding, or sequential color (value-based gradient), render simple bars
   if (!colorField || isSequentialColor) {
@@ -180,7 +182,20 @@ export function computeBarMarks(
       mode === 'center' ||
       Array.from(categoryGroups.values()).some((rows) => rows.length > 1);
 
-    if (needsStacking) {
+    overlaid = mode === 'overlay';
+    if (overlaid) {
+      marks = computeColoredBars(
+        measuredData,
+        xChannel.field,
+        yChannel.field,
+        colorField,
+        xScale,
+        yScale,
+        bandwidth,
+        baseline,
+        scales,
+      );
+    } else if (needsStacking) {
       if (!isStackMode(mode)) {
         marks = computeGroupedBars(
           measuredData,
@@ -229,6 +244,7 @@ export function computeBarMarks(
   // Stamp identity keys for data-update transitions
   const categoryField = yChannel.field;
   stampBarKeys(marks, categoryField, colorField);
+  if (overlaid) marks = overlayBars(marks, categoryField, scales, spec.markDef.fillOpacity);
 
   applyBarPaint(marks, spec.markDef, theme);
 

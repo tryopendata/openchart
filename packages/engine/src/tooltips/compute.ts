@@ -28,9 +28,11 @@ import {
   getRepresentativeColor,
 } from '@opendata-ai/openchart-core';
 import { resolveBarArrangement } from '../charts/bar/arrangement';
+import { overlayBands } from '../charts/bar/overlay';
 import { isBinnedBarEncoding } from '../charts/post-process';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { resolveFieldFormatter } from '../format/field-format';
+import { colorSeriesOrder } from '../layout/scales';
 import { fieldIterable } from '../layout/shared';
 
 // ---------------------------------------------------------------------------
@@ -410,6 +412,53 @@ function tooltipsForPoint(
   return [[`point-${markIndex}`, { title, fields }]];
 }
 
+/** List every series of an overlaid band in legend order, with the hovered bar's rows emphasized. */
+function overlayFields(
+  mark: RectMark,
+  band: RectMark[],
+  encoding: Encoding,
+  formatters: FormatterCache,
+): TooltipField[] {
+  const value = stackValueChannel(encoding);
+  const authored = encoding.tooltip && [encoding.tooltip].flat();
+  const category = encoding[value === encoding.x ? 'y' : 'x'];
+  const series = encoding.color && 'field' in encoding.color ? encoding.color.field : undefined;
+  return band.flatMap((bar) => {
+    const name = bar.seriesKey ?? '';
+    const shared = {
+      color: getRepresentativeColor(bar.fill),
+      ...(bar === mark && band.length > 1 ? { emphasis: true } : {}),
+    };
+    if (!authored) {
+      if (!value) return [];
+      return [
+        {
+          ...semanticField(value, encoding, undefined, undefined, formatters),
+          label: name,
+          value: formatAxisValue(bar.data, value, formatters),
+          ...shared,
+        },
+      ];
+    }
+    // The title and the series name already say what these two fields would.
+    return buildExplicitTooltipFields(bar.data, authored, formatters, encoding)
+      .filter(({ source }) => source?.field !== category?.field && source?.field !== series)
+      .map((field) => ({ ...field, label: `${name} · ${field.label}`, ...shared }));
+  });
+}
+
+/** Each overlaid bar's band, with the series in legend order rather than paint order. */
+function overlayTooltipBands(marks: Mark[], spec: NormalizedChartSpec): Map<RectMark, RectMark[]> {
+  const bands = overlayBands(marks);
+  const color = (spec.encoding as Encoding).color;
+  if (bands.size === 0 || !color || !('field' in color)) return bands;
+  const order = colorSeriesOrder(color, spec.data);
+  const rank = (bar: RectMark) => order.indexOf(bar.seriesKey ?? '');
+  return new Map(
+    [...bands].map(([mark, band]) => [mark, [...band].sort((a, b) => rank(a) - rank(b))]),
+  );
+}
+
 function tooltipsForRect(
   mark: RectMark,
   encoding: Encoding,
@@ -417,8 +466,13 @@ function tooltipsForRect(
   markIndex: number,
   encodedFields?: Set<string>,
   stackTotals?: Map<string, TooltipField>,
+  band?: RectMark[],
 ): Array<[string, TooltipContent]> {
   const { title, channel } = getTooltipTitle(mark.data, encoding, encodedFields, formatters.locale);
+  if (band) {
+    const fields = overlayFields(mark, band, encoding, formatters);
+    return [[`rect-${markIndex}`, { title, fields }]];
+  }
   const fields = buildFields(
     mark.data,
     encoding,
@@ -1070,6 +1124,7 @@ export function computeTooltipDescriptors(
   const encodedFields = computeEncodedFieldsSet(encoding);
   const rectStackTotals = computeRectStackTotals(marks, encoding, formatters);
   const areaStackTotals = computeAreaStackTotals(marks, encoding, formatters);
+  const overlays = overlayTooltipBands(marks, spec);
 
   for (let i = 0; i < marks.length; i++) {
     const mark = marks[i];
@@ -1109,7 +1164,15 @@ export function computeTooltipDescriptors(
         entries = tooltipsForPoint(mark, encoding, formatters, i, encodedFields);
         break;
       case 'rect':
-        entries = tooltipsForRect(mark, encoding, formatters, i, encodedFields, rectStackTotals);
+        entries = tooltipsForRect(
+          mark,
+          encoding,
+          formatters,
+          i,
+          encodedFields,
+          rectStackTotals,
+          overlays.get(mark),
+        );
         break;
       case 'arc':
         entries = tooltipsForArc(mark, encoding, formatters, i);

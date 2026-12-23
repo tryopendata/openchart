@@ -33,6 +33,7 @@ import { isConditionalValueDef, resolveConditionalValue } from '../../transforms
 import { formatLabelValue } from '../_shared/format-label-value';
 import { type TemporalGrouping, temporalBands, temporalGrouping } from '../_shared/temporal-bands';
 import { isStackMode, resolveBarArrangement } from '../bar/arrangement';
+import { overlayBars } from '../bar/overlay';
 import { applyBarPaint } from '../bar/paint';
 import {
   BAR_CORNER_RADIUS,
@@ -121,6 +122,7 @@ export function computeColumnMarks(
   const isSequentialColor = colorEnc?.type === 'quantitative';
 
   let marks: RectMark[];
+  let overlaid = false;
 
   // Color encoding present: decide between colored simple columns vs stacked
   if (colorField && !isSequentialColor) {
@@ -133,7 +135,20 @@ export function computeColumnMarks(
       mode === 'center' ||
       Array.from(categoryGroups.values()).some((rows) => rows.length > 1);
 
-    if (needsStacking) {
+    overlaid = mode === 'overlay';
+    if (overlaid) {
+      marks = computeColoredColumns(
+        measuredData,
+        xChannel.field,
+        yChannel.field,
+        colorField,
+        xScale,
+        yScale,
+        bandwidth,
+        baseline,
+        scales,
+      );
+    } else if (needsStacking) {
       if (!isStackMode(mode)) {
         marks = computeGroupedColumns(
           measuredData,
@@ -193,6 +208,7 @@ export function computeColumnMarks(
   // Stamp identity keys for data-update transitions
   const categoryField = xChannel.field;
   stampColumnKeys(marks, categoryField, colorField);
+  if (overlaid) marks = overlayBars(marks, categoryField, scales, spec.markDef.fillOpacity);
 
   applyBarPaint(marks, spec.markDef, theme);
 

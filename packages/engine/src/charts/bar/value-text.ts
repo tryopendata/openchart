@@ -7,6 +7,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { formatLabelValue } from '../_shared/format-label-value';
 import type { BarLabelPlacement } from './label-plan';
+import type { OverlayLabelSlot } from './overlay';
 
 /** Label content and placement resolved before value shaping. */
 export interface ValueOptions {
@@ -17,6 +18,8 @@ export interface ValueOptions {
   /** Per-stack totals of a normalized stack; labels then show each segment's share. */
   stackTotals?: Map<string, number>;
   placement?: BarLabelPlacement;
+  /** The uncovered part of each overlaid bar. */
+  overlay?: Map<RectMark, OverlayLabelSlot>;
   columnWidth?: number;
   measureText?: MeasureTextFn;
   surface?: string;

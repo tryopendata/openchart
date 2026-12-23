@@ -655,16 +655,21 @@ function buildPointScale(
   return { scale, type: 'point', channel };
 }
 
+/** The series of a categorical color channel in legend order: authored domain, sort, then data. */
+export function colorSeriesOrder(channel: EncodingChannel, data: DataRow[]): string[] {
+  const observed = uniqueFieldStrings(data, channel.field);
+  const explicitDomain = channel.scale?.domain as string[] | undefined;
+  return explicitDomain
+    ? completeColorDomain(explicitDomain, observed)
+    : applyCategoricalSort(observed, channel.sort);
+}
+
 function buildOrdinalColorScale(
   channel: EncodingChannel,
   data: DataRow[],
   palette: string[],
 ): ResolvedScale {
-  // Use explicit domain if provided, otherwise derive from data
-  const explicitDomain = channel.scale?.domain as string[] | undefined;
-  const values = explicitDomain
-    ? completeColorDomain(explicitDomain, uniqueFieldStrings(data, channel.field))
-    : applyCategoricalSort(uniqueFieldStrings(data, channel.field), channel.sort);
+  const values = colorSeriesOrder(channel, data);
 
   // Use explicit range if provided, otherwise fall back to theme palette
   const explicitRange = channel.scale?.range as string[] | undefined;

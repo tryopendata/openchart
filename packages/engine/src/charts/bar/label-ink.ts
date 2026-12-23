@@ -19,6 +19,11 @@ function overSurface(fill: string, surface: string, opacity: number): string {
   return interpolateRgb(surface, fill)(alpha * opacity);
 }
 
+/** The color a bar shows once painted over an opaque backdrop. */
+export function paintOver(backdrop: string, mark: RectMark): string {
+  return overSurface(getRepresentativeColor(mark.fill), backdrop, mark.fillOpacity ?? 1);
+}
+
 /** Preserve authored ink and qualifying mark colors. A label outside sits on the figure. */
 export function barLabelInk(
   mark: RectMark,
@@ -30,7 +35,7 @@ export function barLabelInk(
   if (explicit !== undefined) return explicit;
   const fill = getRepresentativeColor(mark.fill);
   if (!surface) return inside ? pickLabelColor(fill, dark) : fill;
-  const painted = overSurface(fill, surface, mark.fillOpacity ?? 1);
+  const painted = paintOver(surface, mark);
   if (!inside) return meetsAA(painted, surface) ? fill : findAccessibleColor(painted, surface);
   const preferred = pickLabelColor(painted, dark);
   if (meetsAA(preferred, painted)) return preferred;

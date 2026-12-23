@@ -5,6 +5,7 @@
 import { jsonPointer, MARK_TYPES } from '@opendata-ai/openchart-core';
 import { inheritLayer, type LayerScope } from '../layer-scope';
 import type { ValidationError } from '../types';
+import { offsetProblems } from './bar-offsets';
 import { validateChartSpec } from './chart';
 import { isSpecObject } from './collect';
 import { layerChildError, validateLayerSpec } from './layer';
@@ -56,6 +57,11 @@ function chartRepairs(
           'Use a structured predicate such as { field: "amount", gt: 0 }.',
         );
     });
+  // Sibling layers can inherit one offset, which needs a single error where it was written.
+  if (!Array.isArray(spec.layer))
+    for (const { path, message, suggestion, owner } of offsetProblems(spec, effective))
+      if (!found.some(({ scope }) => scope === (owner ?? prefix) + path))
+        repair(path, message, suggestion, owner);
   if (authoredMarkType(spec.mark) === 'rule' && effective.encoding) {
     for (const axis of ['x', 'y']) {
       const channel = effective.encoding[axis];

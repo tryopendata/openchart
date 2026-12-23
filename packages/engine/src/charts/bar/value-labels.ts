@@ -8,6 +8,7 @@ import { resolveBarArrangement } from './arrangement';
 import type { BarLabelPlan } from './label-plan';
 import type { computeBarLabels } from './labels';
 import { stackTotals } from './labels';
+import { overlayLabelSlots } from './overlay';
 
 function labelInputs(
   spec: NormalizedChartSpec,
@@ -87,6 +88,7 @@ export function attachValueLabels(
       grouped,
       simple,
       stackTotals: totals,
+      overlay: overlayLabelSlots(marks, theme.colors.neutral.surface),
       placement: labelPlan?.placement ?? spec.labels.placement,
       columnWidth: labelPlan?.columnWidth,
       measureText,

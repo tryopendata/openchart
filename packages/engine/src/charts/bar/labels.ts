@@ -89,7 +89,17 @@ export function computeBarLabels(
     const compact = grouped && measured === size * 1.2;
     const height = compact ? size : measured;
     const tallEnough = !grouped || (compact ? textAscent(size) : height) <= mark.height;
-    const position = barPosition(mark, chartArea, width, height, negative, options, tallEnough);
+    const slot = options.placement === 'column' ? undefined : options.overlay?.get(mark);
+    const position = barPosition(
+      slot?.visible ?? mark,
+      chartArea,
+      width,
+      height,
+      negative,
+      options,
+      tallEnough,
+      slot?.beyond,
+    );
     return {
       ...position,
       text,
@@ -100,7 +110,13 @@ export function computeBarLabels(
         fontFamily,
         fontSize: size,
         fontWeight: LABEL_FONT_WEIGHT,
-        fill: barLabelInk(mark, position.inside, labelColor, darkMode, options.surface),
+        fill: barLabelInk(
+          mark,
+          position.inside,
+          labelColor,
+          darkMode,
+          slot?.backdrop ?? options.surface,
+        ),
         lineHeight: grouped ? height / size : 1.2,
         textAnchor: position.textAnchor,
         dominantBaseline: 'central',
@@ -120,6 +136,8 @@ function barPosition(
   negative: boolean,
   options: ValueOptions,
   tallEnough: boolean,
+  /** Room before a longer bar's end, when an overlaid bar sits in front of one. */
+  beyond?: number,
 ) {
   const placement = options.placement ?? 'adaptive';
   const wideEnough = width <= mark.width - 2 * LABEL_PADDING;
@@ -153,9 +171,13 @@ function barPosition(
   const anchorX = negative
     ? Math.min(mark.x, right) - LABEL_PADDING - width
     : Math.max(mark.x + mark.width, area.x) + LABEL_PADDING;
+  const roomy =
+    beyond === undefined ||
+    (placement !== 'adaptive' && height <= mark.height && width + 2 * LABEL_PADDING <= beyond);
   const fits =
-    placement !== 'adaptive' ||
-    ((!stacked || wideEnough) && anchorX >= area.x && anchorX + width <= right);
+    roomy &&
+    (placement !== 'adaptive' ||
+      ((!stacked || wideEnough) && anchorX >= area.x && anchorX + width <= right));
   const textAnchor = negative ? ('end' as const) : ('start' as const);
   return { anchorX, anchorY, inside, fits, textAnchor };
 }

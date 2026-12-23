@@ -46,6 +46,7 @@ import {
   interpolatePoints,
   lerpGeom,
 } from './interpolate';
+import { createOverlayOrder } from './overlay-order';
 import { pointFade } from './point-fade';
 import {
   buildArcTweens,
@@ -361,6 +362,8 @@ export function runTransition(args: {
   for (const tw of tweens) {
     applyTweenState(tw, 0, clock);
   }
+  const overlayOrder = createOverlayOrder(tweens, clock);
+  overlayOrder?.apply(0);
   // ...and paint them. The state writes above only rewind the layer's data; the
   // bitmap still shows the final state until something repaints. Relying on
   // rAF-runs-before-paint is an accident of ordering, and manual mode has no
@@ -394,6 +397,7 @@ export function runTransition(args: {
       applyTweenState(tw, elapsed, clock);
     }
 
+    overlayOrder?.apply(elapsed);
     // Attached labels share the marks' update clock.
     labelMotion.apply(updateProgress(elapsed), labelFade(elapsed));
     applyEndpointExits?.(elapsed);
@@ -441,6 +445,7 @@ export function runTransition(args: {
       if (el) applyFinalLinePath(el, mark);
     }
     for (const { mark, el } of nextAreaPaths) applyFinalAreaPaths(el, mark);
+    overlayOrder?.restore();
   }
 
   function removeGhosts(): void {
@@ -646,6 +651,7 @@ export function runTransition(args: {
       for (const tw of tweens) {
         applyTweenState(tw, elapsedMs, clock);
       }
+      overlayOrder?.apply(elapsedMs);
       labelMotion.apply(updateProgress(elapsedMs), labelFade(elapsedMs));
       applyEndpointExits?.(elapsedMs);
       if (elapsedMs >= totalMs) {

@@ -21,8 +21,8 @@ export interface BarArrangement {
 function requestedMode(stack: EncodingChannel['stack'], binned: boolean): BarArrangement['mode'] {
   if (stack === 'normalize' || stack === 'center') return stack;
   if (stack === true || stack === 'zero') return 'zero';
-  // Bins overlap unless a stack is authored. Categories stack unless it is turned off.
-  if (binned) return 'overlay';
+  // Bins overlap unless a stack is authored. Categories stack unless told otherwise.
+  if (binned || stack === 'overlay') return 'overlay';
   return stack === undefined ? 'zero' : 'group';
 }
 
