@@ -51,11 +51,8 @@ function chartRepairs(
           'Use a structured predicate such as { field: "amount", gt: 0 }.',
         );
     });
-  // Sibling layers can inherit one offset, which needs a single error where it was written.
-  if (!Array.isArray(spec.layer))
-    for (const { path, message, suggestion, owner } of offsetProblems(spec, effective))
-      if (!found.some(({ scope }) => scope === (owner ?? prefix) + path))
-        repair(path, message, suggestion, owner);
+  for (const { path, message, suggestion } of offsetProblems(spec, prefix, effective))
+    repair(path, message, suggestion);
   if (authoredMarkType(spec.mark) === 'rule' && effective.encoding) {
     for (const axis of ['x', 'y']) {
       const channel = effective.encoding[axis];

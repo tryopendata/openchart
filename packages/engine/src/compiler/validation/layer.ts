@@ -2,6 +2,7 @@
 import { jsonPointer, MARK_TYPES } from '@opendata-ai/openchart-core';
 import { inheritLayer, type LayerScope } from '../layer-scope';
 import type { ValidationError } from '../types';
+import { explainSharedArrangement } from './bar-arrangement';
 import type { ColumnSources } from './chart';
 import { isSpecObject } from './collect';
 import { validateSpecDimensions } from './dimensions';
@@ -16,6 +17,7 @@ export function validateLayerSpec(spec: Record<string, unknown>, errors: Validat
   const leaves: ResolutionLeaf[] = [];
   const panels = panelModes(spec);
   validateLayer(spec, errors, '', leaves, !panels && independentY(spec), new Map());
+  explainSharedArrangement(leaves, errors);
   validateLayerResolution(spec, leaves, errors, panels);
   validateLayerFacets(spec, leaves, errors);
   validateLayerLegends(spec, leaves, errors);

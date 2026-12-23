@@ -5,10 +5,15 @@
 import { jsonPointer } from '@opendata-ai/openchart-core';
 import { hasTimeEncoding } from '../../playback/time-spec';
 import type { ValidationError } from '../types';
+import { isSpecObject } from './collect';
+import type { ResolutionLeaf } from './layer-resolution';
 
 type Input = Record<string, unknown>;
 type Channels = Record<string, Input | undefined>;
 type Arrangement = 'group' | 'overlay';
+
+const isArrangement = (stack: unknown): stack is Arrangement =>
+  stack === 'group' || stack === 'overlay';
 
 /** What to write instead on a mark that is not a bar. */
 function markSuggestion(mark: string, stack: Arrangement): string {
@@ -19,6 +24,9 @@ function markSuggestion(mark: string, stack: Arrangement): string {
   if (mark === 'line') return 'Remove stack. Lines already share one baseline and overlap.';
   return `Remove stack, or use mark: "bar" with a color field to ${stack} series.`;
 }
+
+const markMessage = (stack: Arrangement, mark: string) =>
+  `stack: "${stack}" applies only to bars, not to mark "${mark}".`;
 
 /** The quantitative channel of a bar, whose `stack` arranges the series. */
 function valueAxis({ x, y }: Channels, binned: boolean): 'x' | 'y' | undefined {
@@ -35,7 +43,7 @@ function problemWith(
   const encoding = spec.encoding as Channels;
   if (mark !== 'bar' && mark !== 'histogram')
     return {
-      message: `stack: "${stack}" applies only to bars, not to mark "${mark}".`,
+      message: markMessage(stack, mark),
       suggestion: markSuggestion(mark, stack),
     };
   // validateMirror rejects a stack on x itself.
@@ -93,13 +101,46 @@ export function validateBarArrangement(
     const listed = Array.isArray(value);
     for (const [index, channel] of (listed ? value : [value]).entries()) {
       const stack = (channel as Input | null | undefined)?.stack;
-      if (stack !== 'group' && stack !== 'overlay') continue;
+      if (!isArrangement(stack)) continue;
       const problem = problemWith(stack, name, markType, spec);
       if (!problem) continue;
       const path = listed
         ? jsonPointer('encoding', name, index, 'stack')
         : jsonPointer('encoding', name, 'stack');
       errors.push({ code: 'INVALID_VALUE', path, ...problem });
+    }
+  }
+}
+
+/**
+ * A shared channel gives its `stack` to every layer, which only the bars can draw. Point the
+ * errors of the other layers at the bars' own encodings, so following them keeps the arrangement.
+ */
+export function explainSharedArrangement(
+  leaves: readonly ResolutionLeaf[],
+  errors: ValidationError[],
+): void {
+  const markOf = ({ node }: ResolutionLeaf) =>
+    isSpecObject(node.mark) ? node.mark.type : node.mark;
+  for (const axis of ['x', 'y']) {
+    const moves = new Map<string, string>();
+    for (const leaf of leaves) {
+      const channel = leaf.scope.encoding?.[axis];
+      const owner = leaf.scope.channels.get(axis);
+      if (markOf(leaf) !== 'bar' || !isSpecObject(channel) || owner === leaf.path) continue;
+      if (!isArrangement(channel.stack)) continue;
+      const path = owner + jsonPointer('encoding', axis, 'stack');
+      const move = ` In ${leaf.path}/encoding use "${axis}": ${JSON.stringify(channel)}.`;
+      moves.set(path, (moves.get(path) ?? '') + move);
+    }
+    for (const leaf of leaves) {
+      const stack = (leaf.scope.encoding?.[axis] as Input | undefined)?.stack;
+      if (!isArrangement(stack)) continue;
+      const message = markMessage(stack, String(markOf(leaf)));
+      for (const error of errors) {
+        const move = moves.get(error.path);
+        if (move && error.message === message) error.suggestion = `Remove stack here.${move}`;
+      }
     }
   }
 }

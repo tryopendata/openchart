@@ -246,7 +246,11 @@ describe('xOffset and yOffset', () => {
     ];
     const encoding = { x: category, color, xOffset: { field: 'series' } };
     expect(errors({ data, encoding, layer })).toEqual([
-      problem('/encoding/xOffset', 'xOffset', `Remove xOffset and use ${y}.${slot}`),
+      problem(
+        '/encoding/xOffset',
+        'xOffset',
+        `Remove xOffset. In /layer/0/encoding use ${y}. In /layer/1/encoding use ${y}.${slot}`,
+      ),
     ]);
     const overrides = { compact: { encoding: { xOffset: { field: 'series' } } } };
     expect(errors(chart({ x: category, y: value, color }, 'bar', { overrides }))).toEqual([

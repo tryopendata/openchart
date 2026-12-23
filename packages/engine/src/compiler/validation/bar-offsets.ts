@@ -2,9 +2,14 @@
  * Diagnostics for Vega-Lite's `xOffset` and `yOffset`, which OpenChart does not have. Each one
  * answers with the `stack: 'group'` form of the channels the author wrote.
  */
-import { type DataRow, jsonPointer, type MarkType } from '@opendata-ai/openchart-core';
-import { sourceColumns } from '../../transforms/columns';
-import type { LayerScope } from '../layer-scope';
+import {
+  type DataRow,
+  jsonPointer,
+  type MarkType,
+  type Transform,
+} from '@opendata-ai/openchart-core';
+import { transformedColumns } from '../../transforms/columns';
+import { inheritLayer, type LayerScope } from '../layer-scope';
 import { isSpecObject } from './collect';
 import { resolveChannelTypes } from './position-types';
 
@@ -18,8 +23,13 @@ export interface OffsetProblem {
   path: string;
   message: string;
   suggestion: string;
-  /** The node that wrote the channel, when a layer inherited it. */
-  owner?: string;
+}
+
+/** One mark that draws with the offset, and the channels it inherits. */
+interface Leaf {
+  node: Input;
+  path: string;
+  scope: LayerScope;
 }
 
 const has = (encoding: unknown, name: Offset): encoding is Input =>
@@ -30,63 +40,125 @@ function typedChannels(scope: LayerScope, mark: string): Record<string, Input | 
   const encoding = Object.fromEntries(
     Object.entries(scope.encoding ?? {}).filter(([, channel]) => isSpecObject(channel)),
   );
-  const rows = Array.isArray(scope.data) && scope.data.every(isSpecObject) ? scope.data : [];
-  return resolveChannelTypes(encoding, sourceColumns(rows as DataRow[]), mark as MarkType);
+  const data = isSpecObject(scope.data) ? scope.data.values : scope.data;
+  const rows = Array.isArray(data) && data.every(isSpecObject) ? data : [];
+  const columns = transformedColumns(rows as DataRow[], scope.transforms as Transform[]);
+  return resolveChannelTypes(encoding, columns, mark as MarkType);
 }
 
-/** The color channel that names the offset's series, in a type that can form slots. */
+const categorical = (type: unknown) => type === 'nominal' || type === 'ordinal';
+
+/** The color channel that names the offset's series. Undefined when the authored one already does. */
 function seriesColor(scope: LayerScope, field: string, types: Record<string, Input | undefined>) {
   const authored = scope.encoding?.color;
   const color = isSpecObject(authored) && authored.field === field ? authored : undefined;
-  const type = types.color?.field === field ? types.color.type : types.offset?.type;
-  const measured = type === 'quantitative' || type === 'temporal';
-  if (color && !measured) return { color, kept: true };
-  return { color: { ...color, field, type: measured ? 'ordinal' : (type ?? 'nominal') } };
+  if (color && categorical(types.color?.type)) return;
+  const type = color?.type ?? types.offset?.type;
+  return { ...color, field, type: categorical(type) ? type : 'ordinal' };
 }
 
-function translation(name: Offset, mark: unknown, scope: LayerScope): string {
+/** Slots follow the rows, so an authored order has to move there. */
+function orderNote({ sort, scale }: Input): string {
+  const order = isSpecObject(scale) && Array.isArray(scale.domain) ? scale.domain : sort;
+  if (order === undefined || order === null) return '';
+  const follow = ' Slots follow the order in which series first appear in the data, so ';
+  return Array.isArray(order)
+    ? `${follow}put the rows in the order ${order.map((name) => JSON.stringify(name)).join(', ')}.`
+    : `${follow}sort the rows to keep this order.`;
+}
+
+/** The channels that group one bar, or the reason its mark has no grouped form. */
+function translation(name: Offset, { node, path, scope }: Leaf) {
+  const { mark } = node;
   const type = isSpecObject(mark) ? mark.type : mark;
+  const only = (reason: string) => ({ reason: `Remove ${name}. ${reason}`, bar: type === 'bar' });
   if (type === 'histogram')
-    return `Remove ${name}. Histogram series overlap in each bin; use stack: "zero" on y to stack them or encoding.facet to separate them.`;
+    return only(
+      'Histogram series overlap in each bin; use stack: "zero" on y to stack them or encoding.facet to separate them.',
+    );
   if (type !== 'bar')
-    return `Remove ${name}. Only bars sit side by side, with mark: "bar" and stack: "group" on the quantitative channel.`;
+    return only(
+      'Only bars sit side by side, with mark: "bar" and stack: "group" on the quantitative channel.',
+    );
   if (isSpecObject(mark) && mark.mirror === true)
-    return `Remove ${name}. Mirrored bars already place the two series on opposite sides.`;
+    return only('Mirrored bars already place the two series on opposite sides.');
   const offset = scope.encoding?.[name];
-  const field = isSpecObject(offset) ? offset.field : undefined;
-  if (typeof field !== 'string')
-    return `Remove ${name}. Bars are centered in their category, and stack: "group" spaces series evenly.`;
+  if (!isSpecObject(offset) || typeof offset.field !== 'string')
+    return only('Bars are centered in their category, and stack: "group" spaces series evenly.');
   const types = typedChannels({ ...scope, encoding: { ...scope.encoding, offset } }, 'bar');
   const { x, y, x2 } = types;
   if (x?.type === 'quantitative' && y?.type === 'quantitative' && (x2 || x.bin))
-    return `Remove ${name}. Series overlap in each bin; use stack: "zero" on y to stack them or encoding.facet to separate them.`;
+    return only(
+      'Series overlap in each bin; use stack: "zero" on y to stack them or encoding.facet to separate them.',
+    );
   const vertical = y?.type === 'quantitative' || (x?.type !== 'quantitative' && name === 'xOffset');
   const axis = vertical ? 'y' : 'x';
   const value = scope.encoding?.[axis];
-  const { color, kept } = seriesColor(scope, field, types);
-  const channel = JSON.stringify({ ...(isSpecObject(value) ? value : {}), stack: 'group' });
-  if (kept) return `Remove ${name} and use "${axis}": ${channel}. Each color gets its own slot.`;
+  const color = seriesColor(scope, offset.field, types);
+  const channels = {
+    [axis]: { ...(isSpecObject(value) ? value : {}), stack: 'group' },
+    ...(color ? { color } : {}),
+  };
   const other = types.color?.field;
   const replaced =
-    typeof other === 'string' && other !== field
-      ? ` Each color gets its own slot, so this replaces the "${other}" color.`
-      : ' Each color gets its own slot.';
-  return `Remove ${name} and use "${axis}": ${channel}, "color": ${JSON.stringify(color)}.${replaced}`;
+    typeof other === 'string' && other !== offset.field
+      ? `, so this replaces the "${other}" color`
+      : '';
+  return {
+    use: Object.entries(channels)
+      .map(([key, channel]) => `"${key}": ${JSON.stringify(channel)}`)
+      .join(', '),
+    // A layer replaces a whole inherited channel, so the bar's copy never reaches its siblings.
+    inherited: Object.keys(channels).some((key) => (scope.channels.get(key) ?? path) !== path),
+    note: ` Each color gets its own slot${replaced}.${orderNote(offset)}`,
+  };
 }
 
-/** Find the unsupported offsets of one mark, in its own or inherited encoding and its overrides. */
-export function offsetProblems(spec: Input, scope: LayerScope): OffsetProblem[] {
+/** The marks at or below a node that draw with the offset it wrote. */
+function offsetLeaves(name: Offset, leaf: Leaf, above: readonly object[] = []): Leaf[] {
+  const { node, path, scope } = leaf;
+  if (!Array.isArray(node.layer)) return [leaf];
+  const within = [...above, node];
+  return node.layer.flatMap((child: unknown, index) => {
+    if (!isSpecObject(child) || within.includes(child) || has(child.encoding, name)) return [];
+    const at = path + jsonPointer('layer', index);
+    return offsetLeaves(
+      name,
+      { node: child, path: at, scope: inheritLayer(scope, child, at) },
+      within,
+    );
+  });
+}
+
+/** Translate for the bars that draw with the offset; other marks only explain it without them. */
+function suggestionFor(name: Offset, owner: Leaf): string {
+  const leaves = offsetLeaves(name, owner);
+  const plans = leaves.map((leaf) => ({ path: leaf.path, ...translation(name, leaf) }));
+  const grouped = plans.flatMap((plan) => ('use' in plan ? [plan] : []));
+  if (!grouped.length) {
+    const reasons = plans.flatMap((plan) => ('reason' in plan ? [plan] : []));
+    return (reasons.find(({ bar }) => bar) ?? reasons[0])?.reason ?? `Remove ${name}.`;
+  }
+  const notes = [...new Set(grouped.map(({ note }) => note))].join('');
+  const [first] = grouped;
+  if (first.path === owner.path && !first.inherited)
+    return `Remove ${name} and use ${first.use}.${notes}`;
+  const layers = grouped.map(({ path, use }) => ` In ${path}/encoding use ${use}.`);
+  return `Remove ${name}.${layers.join('')}${notes}`;
+}
+
+/** Find the unsupported offsets a chart or layer wrote, in its encoding and its overrides. */
+export function offsetProblems(spec: Input, path: string, scope: LayerScope): OffsetProblem[] {
   const problems: OffsetProblem[] = [];
   for (const name of OFFSETS) {
     const message = `encoding.${name} is not supported. Bars sit side by side with stack: "group".`;
-    if (has(scope.encoding, name))
+    if (has(spec.encoding, name))
       problems.push({
         path: jsonPointer('encoding', name),
         message,
-        suggestion: translation(name, spec.mark, scope),
-        owner: scope.channels.get(name),
+        suggestion: suggestionFor(name, { node: spec, path, scope }),
       });
-    if (!isSpecObject(spec.overrides)) continue;
+    if (Array.isArray(spec.layer) || !isSpecObject(spec.overrides)) continue;
     for (const [breakpoint, override] of Object.entries(spec.overrides)) {
       if (!isSpecObject(override) || !has(override.encoding, name)) continue;
       problems.push({
