@@ -17,6 +17,7 @@ import type {
   GeoMapPointShape,
   GeoMapPointsLayer,
   GeoMapProjectionSpec,
+  LegendConfig,
   LegendEntry,
   Rect,
   ResolvedAnimation,
@@ -458,7 +459,7 @@ export function compileGeoMapFrame(
     ? { spec: authored, options: optionsInput }
     : resolveHeadlessPaint(authored, optionsInput);
   const { spec } = painted;
-  const options = applySpecSize(spec, painted.options);
+  const options = orientDiagnostics(spec, applySpecSize(spec, painted.options));
   const events: Array<() => void> = [];
   // A width key can require a second fit once mark bounds are known. Publish
   // diagnostics only for the frame the caller receives.
@@ -498,6 +499,24 @@ export function compileGeoMapFrame(
     for (const emit of events) emit();
   }
 }
+
+/** Report a legend placement problem at `orient` when that is what the author wrote. */
+function orientDiagnostics(spec: unknown, options: CompileOptions): CompileOptions {
+  const { onDiagnostic } = options;
+  const legend = (spec as { legend?: LegendConfig } | null)?.legend;
+  if (!onDiagnostic || legend?.orient === undefined || legend.position !== undefined)
+    return options;
+  return {
+    ...options,
+    onDiagnostic: (diagnostic) =>
+      onDiagnostic(
+        diagnostic.path === '/legend/position'
+          ? { ...diagnostic, path: '/legend/orient' }
+          : diagnostic,
+      ),
+  };
+}
+
 /** Feature id per data key, joining one row per key the way the choropleth joins its data. */
 function joinPlaybackKeys(
   geoFeatures: GeoJSON.Feature[],

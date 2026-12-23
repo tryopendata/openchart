@@ -5353,6 +5353,10 @@
       "reason": "The reviewed publication palette changes the literal color tuple. Keep the export name and slot order."
     },
     {
+      "change": "~ declaration core:LegendConfig a123bb6bd33b -> 801937a5c19c",
+      "reason": "`legend.orient` is accepted as Vega-Lite's name for `legend.position` for top, right and bottom. `position` is unchanged."
+    },
+    {
       "change": "+ @opendata-ai/openchart-core/internal value colorChannels",
       "reason": "Share named and HSL color parsing with the graph renderer without a second copy of d3-color."
     },
@@ -5529,6 +5533,10 @@
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
     },
     {
+      "change": "~ declaration core:chart.schema.json#LegendConfig 924ec7b6e380 -> 8d8d1138bfbd",
+      "reason": "`legend.orient` is accepted as Vega-Lite's name for `legend.position` for top, right and bottom. `position` is unchanged."
+    },
+    {
       "change": "~ declaration core:chart.schema.json#LineEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
     },
@@ -5651,6 +5659,10 @@
     {
       "change": "~ declaration core:vizspec.schema.json#HistogramEncoding<DataRow> 6f06ec242f6c -> bcd0077bb9dd",
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#LegendConfig 924ec7b6e380 -> 8d8d1138bfbd",
+      "reason": "`legend.orient` is accepted as Vega-Lite's name for `legend.position` for top, right and bottom. `position` is unchanged."
     },
     {
       "change": "~ declaration core:vizspec.schema.json#LineEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",

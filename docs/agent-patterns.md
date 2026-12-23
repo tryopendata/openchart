@@ -111,7 +111,7 @@ Use `chrome.title` for a headline across visualization families and `axis.title`
 }
 ```
 
-**Multi-series variant:** Add a `color` encoding to split by category. Keep to 5 series max for readability. Use the legend or `endpointLabels` to identify series; legacy line-end labels and manual series-label offsets are removed.
+**Multi-series variant:** Add a `color` encoding to split by category. Keep to 5 series max for readability. Use the legend or `endpointLabels` to identify series; legacy line-end labels and manual series-label offsets are removed. Place a legend with `legend: { position: "bottom" }`. Vega-Lite's `legend: { orient: "bottom" }` gives the same chart for `top`, `right` and `bottom`; other directions are errors.
 
 ```json
 {

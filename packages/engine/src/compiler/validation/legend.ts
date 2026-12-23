@@ -5,6 +5,7 @@ import { hasSizeKey } from '../../compile/channel-legend';
 import { describeValue } from '../authored/issues';
 import type { ValidationError } from '../types';
 import { isSpecObject } from './collect';
+import { checkFigureOrient, checkLayerOrients } from './figure-legend-orient';
 import type { ResolutionLeaf } from './layer-resolution';
 
 type Input = Record<string, unknown>;
@@ -101,19 +102,12 @@ function checkColorPlacement(
 
 /** Check channel settings on one effective leaf before expanding its shorthand. */
 export function validateChannelLegends(spec: Input, errors: ValidationError[]): void {
+  checkFigureOrient(spec, errors);
   if (!isSpecObject(spec.encoding)) return;
   for (const [name, channel] of Object.entries(spec.encoding)) {
     if (!isSpecObject(channel) || !isSpecObject(channel.legend)) continue;
     const key = channel.legend;
     const path = jsonPointer('encoding', name, 'legend');
-    if ('orient' in key) {
-      invalid(
-        errors,
-        `${path}/orient`,
-        'Unknown legend option "orient".',
-        `Use encoding.${name}.legend.position instead.`,
-      );
-    }
     if (name === 'size') checkSizePlacement(spec, key, path, errors);
     else if (name === 'color') checkColorPlacement(spec, channel, key, path, errors);
     else if (typeof key.position === 'string' || key.offset !== undefined) {
@@ -134,6 +128,7 @@ export function validateLayerLegends(
   leaves: ResolutionLeaf[],
   errors: ValidationError[],
 ): void {
+  checkLayerOrients(root, leaves, errors);
   const figure = isSpecObject(root.legend) ? root.legend : undefined;
   if (figure?.show === false) return;
   const shared: Input = { position: figure?.position, offset: figure?.offset };

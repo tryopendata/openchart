@@ -162,7 +162,7 @@ Use `compileChart` for the complete figure. A root `resolve.scale.y: "independen
 
 ### Legends
 
-Categorical colors use swatches. Quantitative color can use a gradient or a stepped key with `encoding.color.bin: true`. Set `legend.position` on the figure. Use `encoding.color.legend: null` or `encoding.size.legend: null` to hide just that key while keeping the scale. Figure `legend.show: false` hides both. Setting it to true still respects channel nulls.
+Categorical colors use swatches. Quantitative color can use a gradient or a stepped key with `encoding.color.bin: true`. Set `legend.position` on the figure; Vega-Lite's `legend.orient` is accepted for `top`, `right` and `bottom`, and corners, `left` and `right` with a quantitative color are errors. Use `encoding.color.legend: null` or `encoding.size.legend: null` to hide just that key while keeping the scale. Figure `legend.show: false` hides both. Setting it to true still respects channel nulls.
 
 ### Play across periods
 

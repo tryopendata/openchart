@@ -3075,7 +3075,16 @@
       "properties": {
         "position": {
           "$ref": "#/definitions/LegendPosition",
-          "description": "Override the legend position. If omitted, the responsive strategy decides."
+          "description": "Where the legend goes. If omitted, the responsive strategy decides. On a figure this places the color key; a size key is always on the right."
+        },
+        "orient": {
+          "type": "string",
+          "enum": [
+            "top",
+            "right",
+            "bottom"
+          ],
+          "description": "Vega-Lite's name for `position`, accepted for the three placements that mean the same thing. Prefer `position`. Setting both is valid only when they agree. Never shows a hidden legend."
         },
         "offset": {
           "$ref": "#/definitions/AnnotationOffset",
