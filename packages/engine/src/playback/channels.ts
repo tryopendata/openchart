@@ -135,7 +135,8 @@ export function playbackChannels(markType: MarkType, encoding: Encoding, rows: D
 
 /**
  * Every non-numeric field the encoding reads (nominal color, category, detail, tooltip
- * labels, a tested category), carried per key as its last non-null value.
+ * labels, a tested category), carried per key as its last non-null value. A conditional size
+ * reads its tested categories per period instead (`playbackTestedFields`).
  */
 export function playbackStaticFields(encoding: Encoding, channels: PlaybackChannel[]): string[] {
   const numeric = new Set(channels.map(({ field }) => field));
@@ -143,6 +144,17 @@ export function playbackStaticFields(encoding: Encoding, channels: PlaybackChann
   for (const [, channel] of encodedChannels(encoding)) {
     if (!numeric.has(channel.field)) fields.add(channel.field);
   }
+  return [...fields];
+}
+
+/** The non-numeric fields a conditional size tests, which each frame reads at its own period. */
+export function playbackTestedFields(encoding: Encoding, channels: PlaybackChannel[]): string[] {
+  if (!isConditionalValueDef(encoding.size)) return [];
+  const numeric = new Set(channels.map(({ field }) => field));
+  const fields = new Set<string>();
+  conditionFields(encoding.size.condition, '', (field) => {
+    if (!numeric.has(field)) fields.add(field);
+  });
   return [...fields];
 }
 

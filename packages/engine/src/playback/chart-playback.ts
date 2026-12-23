@@ -23,6 +23,7 @@ import {
   playbackChannels,
   playbackIdentity,
   playbackStaticFields,
+  playbackTestedFields,
 } from './channels';
 import type { ChartPlayback, FrameMark, ObservedValues } from './chart-types';
 import { collectPlaybackWarnings } from './chart-warnings';
@@ -34,6 +35,7 @@ import { createOverlaysAt } from './overlay-plan';
 import { paintOrder } from './overlays';
 import { formatPeriodLabels } from './period-labels';
 import type { PlaybackTimeEncoding, PlaybackTimeType } from './periods';
+import { type TestedCategories, testedCategories } from './tested-categories';
 import { hasTimeEncoding } from './time-spec';
 import { createTrailsAt, resolveTrailKeys } from './trails';
 
@@ -85,6 +87,8 @@ interface PivotedSpec {
   time: EncodingChannel & PlaybackTimeEncoding;
   channels: PlaybackChannel[];
   observed: PlaybackMatrix;
+  /** Categories a conditional size tests, per key and period. */
+  tested?: TestedCategories;
   /** What the marks are called in messages and the live-region summary. */
   noun: 'bars' | 'points';
 }
@@ -119,7 +123,13 @@ function pivotSpecRows(
     'drop',
     warnings,
   );
-  return { source, identity: identity.field, time, channels, observed, noun, warnings };
+  const tested = testedCategories(
+    identity.rows,
+    playbackTestedFields(encoding, channels),
+    { identity: identity.field, time },
+    observed,
+  );
+  return { source, identity: identity.field, time, channels, observed, tested, noun, warnings };
 }
 
 /** A compiled playback plus each frame's marks and overlays in paint order. */
@@ -185,6 +195,7 @@ export function compilePaintedChartPlayback(
   const { marksAt, fixedMarksAt } = createFrameMarks(draw, sampler, order, {
     identity: pivot.identity,
     channelFields: channels.map(({ field }) => field),
+    tested: pivot.tested,
   });
   const finalPeriod = matrix.periods.length - 1;
   const periodLabels = formatPeriodLabels(matrix.periods, pivot.time);

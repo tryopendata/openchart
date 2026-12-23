@@ -15,6 +15,19 @@ export type SizedMark = 'point' | 'beeswarm';
  */
 const DEFAULT_RADIUS: Record<SizedMark, number> = { point: 5, beeswarm: 4 };
 
+/** Where a playback row keeps the categories a conditional size tests, at the row's own period. */
+const TESTED_VALUES = /* @__PURE__ */ Symbol('tested-values');
+
+/** Give a row values that only its conditional size reads, in place of the row's own. */
+export function withTestedValues(row: DataRow, tested: DataRow | undefined): DataRow {
+  return tested ? ({ ...row, [TESTED_VALUES]: tested } as DataRow) : row;
+}
+
+function testedRow(row: DataRow): DataRow {
+  const tested = (row as { [TESTED_VALUES]?: DataRow })[TESTED_VALUES];
+  return tested ? { ...row, ...tested } : row;
+}
+
 /** The largest constant or conditional radius, for reserving space before rows are drawn. */
 export function largestFixedRadius(
   markType: string,
@@ -52,7 +65,8 @@ export function pointRadiusFor(
     Number.isFinite(radius) && radius >= 0 ? radius : undefined;
 
   if (isConditionalValueDef(size)) {
-    return (row) => drawable(finiteNumber(resolveConditionalValue(row, size)) ?? constant);
+    return (row) =>
+      drawable(finiteNumber(resolveConditionalValue(testedRow(row), size)) ?? constant);
   }
   if (!size || !('field' in size) || !size.field) return () => drawable(constant);
 

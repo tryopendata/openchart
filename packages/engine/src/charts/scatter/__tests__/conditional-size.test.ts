@@ -193,6 +193,59 @@ describe('conditional point sizes', () => {
     expect(drawn).toEqual(expected);
   });
 
+  describe('testing a category that changes by period', () => {
+    // Avalon is hot only in 2001, and Borea has no row then.
+    const rows = bubbleRows()
+      .filter(({ country, year }) => !(country === 'Borea' && year === 2001))
+      .map((row) => ({
+        ...row,
+        kind:
+          (row.country === 'Avalon' && row.year === 2001) ||
+          (row.country === 'Borea' && row.year === 2000)
+            ? 'hot'
+            : 'cold',
+      }));
+    const size = { condition: { test: { field: 'kind', equal: 'hot' }, value: 12 }, value: 4 };
+    const play = (extra: object = {}) => {
+      const spec = bubbleSpec(rows);
+      return compileChartPlayback(
+        { ...spec, encoding: { ...spec.encoding, size, ...extra } } as never,
+        compileOptions,
+      );
+    };
+    const drawnAt = (playback: ReturnType<typeof play>, t: number) =>
+      Object.fromEntries(playback.marksAt(t).map(({ key, mark }) => [key, (mark as PointMark).r]));
+
+    it('read the value of the period', () => {
+      const playback = play();
+      const cold = { Avalon: 4, Borea: 4, Cydonia: 4, Dorne: 4 };
+      expect(drawnAt(playback, 0)).toEqual({ ...cold, Borea: 12 });
+      // The filled period keeps the last value reported before it.
+      expect(drawnAt(playback, 1)).toEqual({ ...cold, Avalon: 12, Borea: 12 });
+      expect(drawnAt(playback, 2)).toEqual(cold);
+    });
+
+    it('change when the next period is reached', () => {
+      const playback = play();
+      expect([0.9, 1, 1.9, 2].map((t) => drawnAt(playback, t).Avalon)).toEqual([4, 12, 12, 4]);
+    });
+
+    it('leave a color condition on the same field at the last value', () => {
+      const color = {
+        ...size,
+        condition: { ...size.condition, value: '#ff0000' },
+        value: '#0000ff',
+      };
+      const fills = (extra: object) =>
+        [0, 1, 2].map((t) =>
+          play(extra)
+            .marksAt(t)
+            .map(({ mark }) => (mark as PointMark).fill),
+        );
+      expect(fills({ color })).toEqual(fills({ color, size: { value: 4 } }));
+    });
+  });
+
   it('read a tested category from the key during playback', () => {
     const spec = bubbleSpec();
     const { color: _color, ...encoding } = spec.encoding as Record<string, unknown>;
@@ -204,6 +257,20 @@ describe('conditional point sizes', () => {
     expect(
       Object.fromEntries(playback.marksAt(1).map(({ key, mark }) => [key, (mark as PointMark).r])),
     ).toEqual({ Avalon: 18, Borea: 18, Cydonia: 6, Dorne: 6 });
+  });
+});
+
+describe('zero sizes', () => {
+  it('draw a point with no radius, over a line too', () => {
+    const zero = { a: 0, b: 0, c: 0 };
+    expect(radii(chart({ type: 'point', size: 0 }, XY).marks)).toEqual(zero);
+    expect(radii(chart('point', { ...XY, size: { value: 0 } }).marks)).toEqual(zero);
+    expect(radii(chart('beeswarm', { x: XY.x, size: { value: 0 } }).marks)).toEqual(zero);
+    const hidden = { condition: BIG.condition, value: 0 };
+    expect(radii(chart('point', { ...XY, size: hidden }).marks)).toEqual({ a: 0, b: 20, c: 20 });
+    const layer = [{ mark: 'line' as const }, { mark: { type: 'point' as const, size: 0 } }];
+    const layered = compileLayer({ data: DATA, encoding: XY, layer }, SIZE);
+    expect(radii(layered.marks)).toEqual(zero);
   });
 });
 

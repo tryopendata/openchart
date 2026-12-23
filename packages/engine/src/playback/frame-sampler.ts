@@ -10,6 +10,8 @@ import type { PlaybackChannel, PlaybackGaps, PlaybackMatrix } from './matrix';
 /** One key at a playhead: its channel values (in channel order) and fade multiplier. */
 export interface KeyState {
   values: number[];
+  /** The period the values start from: what a value that cannot interpolate reads. */
+  period: number;
   presence: number;
 }
 
@@ -145,7 +147,7 @@ export function createFrameSampler(
       const values = series.map((keyed, channel) =>
         interpolators[channel](keyed[keyIndex], from, fraction, to),
       );
-      return { values, presence };
+      return { values, period: from, presence };
     },
   };
 }
