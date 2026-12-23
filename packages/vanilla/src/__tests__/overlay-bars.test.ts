@@ -170,6 +170,6 @@ describe('overlaid bars', () => {
     expect(painted(host, 'height').map(({ name, length }) => [name, length])).toEqual(
       order(container),
     );
-    expect(host.querySelectorAll('[fill-opacity="0.55"]')).toHaveLength(4);
+    expect(host.querySelectorAll('[fill-opacity="0.75"]')).toHaveLength(4);
   });
 });

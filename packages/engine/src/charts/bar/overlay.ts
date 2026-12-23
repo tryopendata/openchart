@@ -5,8 +5,10 @@
  */
 import type { RectMark } from '@opendata-ai/openchart-core';
 import type { ResolvedScales } from '../../layout/scales';
-import { OVERLAP_FILL_OPACITY } from '../binned-bar/compute';
 import { paintOver } from './label-ink';
+
+/** Shows a bar through the one on it while each bar still matches its legend color. */
+const OVERLAY_FILL_OPACITY = 0.75;
 
 const isHorizontal = (mark: RectMark) => mark.orient === 'horizontal';
 
@@ -36,9 +38,8 @@ export function overlayBars(
   const bands = new Map<string, RectMark[]>();
   for (const mark of marks) {
     mark.overlayGroup = String(mark.data[categoryField] ?? '');
-    // The same alpha as overlapping histograms. The series count is the chart's, so a category
-    // or a toggled legend with a single bar keeps its color.
-    if (series.length > 1 && authoredOpacity === undefined) mark.fillOpacity = OVERLAP_FILL_OPACITY;
+    // Counts the chart's series, so a category or a toggled legend with one bar keeps its color.
+    if (series.length > 1 && authoredOpacity === undefined) mark.fillOpacity = OVERLAY_FILL_OPACITY;
     const band = bands.get(mark.overlayGroup);
     if (band) band.push(mark);
     else bands.set(mark.overlayGroup, [mark]);

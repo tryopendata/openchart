@@ -156,9 +156,9 @@ describe('overlaid bar order and paint', () => {
       rects(compileChart({ ...bars('overlay'), mark } as ChartSpec, size).marks).map(
         (bar) => bar.fillOpacity,
       );
-    expect(opacity('bar')).toEqual([0.55, 0.55]);
+    expect(opacity('bar')).toEqual([0.75, 0.75]);
     expect(opacity({ type: 'bar', fillOpacity: 1 })).toEqual([1, 1]);
-    expect(opacity({ type: 'bar', opacity: 0.5 })).toEqual([0.275, 0.275]);
+    expect(opacity({ type: 'bar', opacity: 0.5 })).toEqual([0.375, 0.375]);
   });
 
   it('keeps the band, colors and opacity when the legend hides a series', () => {
@@ -169,7 +169,7 @@ describe('overlaid bar order and paint', () => {
         .marks,
     );
     expect(some.map((m) => [m.key, m.x, m.width, m.fill, m.fillOpacity])).toEqual([
-      ['A|May', near(all[1].x), near(all[1].width), all[1].fill, 0.55],
+      ['A|May', near(all[1].x), near(all[1].width), all[1].fill, 0.75],
     ]);
   });
 

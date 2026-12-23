@@ -47,7 +47,7 @@ Which channels are required depends on the chart type. See [Encoding by chart ty
 | `axis`      | `AxisConfig`  | `undefined` | Axis configuration. Only relevant for `x` and `y` channels.                                    |
 | `scale`     | `ScaleConfig` | `undefined` | Scale configuration (domain, type, nice, zero).                                                |
 | `sort` | `'ascending' \| 'descending' \| null \| 'x' \| '-x' \| 'y' \| '-y' \| string[] \| SortByField` | data order | Order of a categorical scale domain. See [Sort order](#sort-order). |
-| `stack`     | `boolean \| 'zero' \| 'normalize' \| 'center' \| null` | `'zero'` for categorical bars, columns and areas | Stacking behavior for quantitative channels. `null`/`false` disables stacking (grouped/dodged bars, or overlapping areas). `'normalize'` for 100% stacked. `'center'` for streamgraph. |
+| `stack`     | `boolean \| 'zero' \| 'normalize' \| 'center' \| 'group' \| 'overlay' \| null` | `'zero'` for categorical bars, columns and areas | Stacking behavior for quantitative channels. `null`/`false` disables stacking (grouped bars, or overlapping areas). `'group'` and `'overlay'` apply to bars only: side by side, or one baseline and band. `'normalize'` for 100% stacked. `'center'` for streamgraph. See [Stacking](../chart-types.md#stacking). |
 
 `interval` is accepted only on temporal position channels (`x`, `y`, `x2` or `y2`) of `bar` marks; rect, errorbar and other channel/mark combinations are rejected. A numeric interval must be finite, positive milliseconds. Temporal bars use the interval to size bands around timestamps on a continuous time scale.
 
@@ -102,7 +102,7 @@ The engine groups by remaining positions, bin edges, panels and visible series. 
 
 When facets use independent color or size scales, OpenChart omits the corresponding figure key. The same symbol can represent a different value in each panel. Use shared scales for comparisons across panels.
 
-A stacked bar starts each sign at zero. For example, totals of −2 and 8 draw on opposite sides of zero. Centered and normalized stacks require nonnegative aggregate totals. Use `stack: null` to compare signed groups side by side. Histogram series overlap by default. Set `encoding.y.stack: true` to stack counts within each bin and include the cumulative counts in the y domain.
+A stacked bar starts each sign at zero. For example, totals of −2 and 8 draw on opposite sides of zero. Centered and normalized stacks require nonnegative aggregate totals. Use `stack: 'group'` to compare signed groups side by side. Histogram series overlap by default. Set `encoding.y.stack: true` to stack counts within each bin and include the cumulative counts in the y domain.
 
 A tooltip can show a grouping field or repeat the same field and aggregate operation. A raw row ID or description that disappears during grouping fails validation. Use an [explicit transform](transforms.md) to name additional outputs, to summarize other marks or to keep playback identity and period in the grouping. Keep `bin` and `timeUnit` off a position that already has an aggregate.
 

@@ -38,7 +38,7 @@ Use the values in the first column for `mark`. These are the position and groupi
 
 ### Channel purpose per chart type
 
-OpenChart supports a subset of [Vega-Lite bars](https://vega.github.io/vega-lite/docs/bar.html). Pair a category and a measure for ordinary bars. Swap x and y to change orientation. Two categories, two unbinned measures or a conflicting `orient` fail validation. For a floating interval by category, use `mark: { type: "range", style: "bar" }` with both endpoints. Binned bars still use x and x2. For grouped bars, use `stack: null` on the measure.
+OpenChart supports a subset of [Vega-Lite bars](https://vega.github.io/vega-lite/docs/bar.html). Pair a category and a measure for ordinary bars. Swap x and y to change orientation. Two categories, two unbinned measures or a conflicting `orient` fail validation. For a floating interval by category, use `mark: { type: "range", style: "bar" }` with both endpoints. Binned bars still use x and x2. For grouped bars, use `stack: "group"` on the measure, and `"overlay"` for bars that share a baseline and band. `xOffset` and `yOffset` are not supported; see the [Vega-Lite translation](../chart-types.md#from-a-vega-lite-grouped-bar).
 
 Point charts omit the fitted line by default. Use `mark: { type: "point", trendline: true }` or a `trendline` styling object to request a least-squares fit over the rendered points in screen coordinates. Omit it on playback charts.
 
