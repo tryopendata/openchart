@@ -10,10 +10,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - Aggregates `variancep`, `stdevp`, `sampleVariance` and `sampleStdev` name their divisor. The sample forms are null below two values. `variance` and `stdev` keep their population values ([#225](https://github.com/tryopendata/openchart/issues/225)).
 - `timeUnit` takes `week: 'iso' | 'sunday'`, and the channel shorthand accepts `{ unit, week, utc, output }`. Omitting `week` changes nothing ([#226](https://github.com/tryopendata/openchart/issues/226)).
+- `migrateRaceTiming` moves a saved race's timing options from `race` to `playback` on a copy ([#230](https://github.com/tryopendata/openchart/issues/230)).
 
 ### Changed
 
 - `legend.orient` is accepted as Vega-Lite's name for `legend.position` on figures and on color and size channels, for `top`, `right` and `bottom`. Other directions, and an `orient` that contradicts `position`, are errors ([#237](https://github.com/tryopendata/openchart/issues/237)).
+
+### Deprecated
+
+- The timing options in `race` still work. Write them in `playback` instead ([#230](https://github.com/tryopendata/openchart/issues/230)).
 
 ### Fixed
 

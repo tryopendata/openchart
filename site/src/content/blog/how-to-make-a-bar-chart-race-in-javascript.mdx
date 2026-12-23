@@ -67,7 +67,9 @@ This spec races the five largest economies. `encoding.time` names the period fie
     }
   },
   "race": {
-    "top": 5,
+    "top": 5
+  },
+  "playback": {
     "duration": 20000
   },
   "chrome": {
@@ -455,7 +457,7 @@ The race fills its container, so give the container a height. One with no height
 
 `race.top` sets the number of slots, 10 by default. Each extra slot makes every bar thinner, so pick the smallest number that holds the story. Five slots show every change among the leaders. Ten add the climbs further down: China starts 12th in 1980 and India 13th, and India is 5th by 2024.
 
-Playback defaults to 700 milliseconds per period, with the total kept between 8 and 90 seconds. Set the total in milliseconds with `race.duration`, as the spec above does with 20 seconds, or the time per period with `race.step`, but not both. The last frame holds for 1.5 seconds (`race.holdEnd`), and `race.loop: true` starts over after it.
+Playback defaults to 700 milliseconds per period, with the total kept between 8 and 90 seconds. Set the total in milliseconds with `playback.duration`, as the spec above does with 20 seconds, or the time per period with `playback.step`, but not both. The last frame holds for 1.5 seconds (`playback.holdEnd`), and `playback.loop: true` starts over after it.
 
 By default each frame fits its scale to the bars on screen (`race.rescale: "frame"`), so the leader's bar stays near full width and the others read as fractions of it. `rescale: "fixed"` keeps one scale for the whole run, which shows real growth: the United States' bar in 1980 is a tenth of its 2024 length. `race.rescale: { min }` sets a floor on the frame's maximum, so a race that starts small doesn't open with bars stretched to full width.
 
@@ -463,7 +465,7 @@ By default each frame fits its scale to the bars on screen (`race.rescale: "fram
 
 A country with no rows before some year enters the race that year. The World Bank's series for Russia starts in 1988, so Russia appears then. The World Bank publishes no Soviet series, so the 1980s rankings have no entry for the Soviet Union at all. Check what your data leaves out before you publish a ranking.
 
-A missing year between two observed ones is filled by interpolating between them, the default `race.gaps: "interpolate"`. `"hold"` carries the last value forward, and `"drop"` takes the entry out of the ranking until its next value.
+A missing year between two observed ones is filled by interpolating between them, the default `playback.gaps: "interpolate"`. `"hold"` carries the last value forward, and `"drop"` takes the entry out of the ranking until its next value.
 
 Ties keep the previous period's order. In this data, which is rounded to the billion, Canada and India both have $1,828 billion in 2012, tied for 10th. India was ahead in 2011, so India keeps 10th and Canada drops out. Entries with no earlier order fall back to alphabetical order by key.
 
@@ -481,7 +483,7 @@ The lines keep the history that bars throw away. Japan's economy peaked at $6.27
 
 ## Playback and reduced motion
 
-`race.autoplay` defaults to `"visible"`, which starts the race when a quarter of it is in view. `true` starts it at mount, and `false` waits for the play button. Readers who have asked their system for reduced motion get the race paused on its last frame. They can still scrub, and pressing play steps through one year at a time instead of sliding. `race.controls: false` removes the control strip.
+`playback.autoplay` defaults to `"visible"`, which starts the race when a quarter of it is in view. `true` starts it at mount, and `false` waits for the play button. Readers who have asked their system for reduced motion get the race paused on its last frame. They can still scrub, and pressing play steps through one year at a time instead of sliding. `playback.controls: false` removes the control strip.
 
 The player that `createRace` returns has `play()`, `pause()` and `seek(index)`, which takes a zero-based period index; fractions land between periods. `on("period", callback)` fires each time the playhead crosses a period.
 
@@ -510,6 +512,6 @@ export function GdpRace({ spec }: { spec: RaceSpec }) {
 
 `await player.export("gif")` records the whole race, from the first period through a 1.5-second hold on the last, and returns a `Blob`. It needs the optional `gifenc` package (`npm install gifenc`) and works for bar and line races; switch a table race to bars first. The GIF is drawn at the race's current size in pixels, so size the container to the image you want before you call it.
 
-`fps` sets frames per second, 25 by default. A GIF gets at most 1,199 frames, so a race longer than about 48 seconds exports at a lower frame rate. The GIF loops when the spec sets `race.loop: true` and plays once otherwise. [Export a chart as PNG, SVG or GIF](/blog/export-a-chart-as-png-svg-or-gif/) has a short function that saves the `Blob` as a file.
+`fps` sets frames per second, 25 by default. A GIF gets at most 1,199 frames, so a race longer than about 48 seconds exports at a lower frame rate. The GIF loops when the spec sets `playback.loop: true` and plays once otherwise. [Export a chart as PNG, SVG or GIF](/blog/export-a-chart-as-png-svg-or-gif/) has a short function that saves the `Blob` as a file.
 
 Every race option, including the table columns and the scale floor, is on the [race docs page](/docs/change-over-time/race/).

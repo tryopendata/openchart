@@ -172,6 +172,22 @@ describe('race spec normalization', () => {
     expect(warnings).toEqual([]);
   });
 
+  it('names only blocks the author wrote in the accessibility warning', () => {
+    const warnings: string[] = [];
+    normalizeRaceSpec({ ...spec, race: undefined, playback: { controls: false } }, warnings);
+    expect(warnings).toEqual([
+      'Race autoplay is enabled with controls disabled. In playback, set controls to true or autoplay to false so viewers can pause motion (WCAG 2.2.2).',
+    ]);
+  });
+
+  it('warns that a race ignores the period label position', () => {
+    const warnings: string[] = [];
+    const period = { format: '%Y', position: 'bottom-left' } as const;
+    const result = normalizeRaceSpec({ ...spec, race: undefined, playback: { period } }, warnings);
+    expect(result.race.period).toEqual({ format: '%Y' });
+    expect(warnings).toEqual(['playback.period.position has no effect on a race. Remove it.']);
+  });
+
   it.each([undefined, true, 'visible'] satisfies Array<
     NonNullable<RaceSpec['race']>['autoplay']
   >)('appends one accessibility warning with controls off and autoplay %j', (autoplay) => {
@@ -181,7 +197,7 @@ describe('race spec normalization', () => {
     expect(result.race.controls).toBe(false);
     expect(warnings).toEqual([
       'An earlier warning.',
-      expect.stringContaining('Set race.controls to true or race.autoplay to false'),
+      'Race autoplay is enabled with controls disabled. In playback, set controls to true or autoplay to false so viewers can pause motion (WCAG 2.2.2). Then remove that option from race.',
     ]);
   });
 });

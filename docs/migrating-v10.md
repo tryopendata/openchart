@@ -117,6 +117,54 @@ Both helpers leave your input untouched. Inspect `repairs` for each changed path
 
 The published schema checks structure. A valid structure can still fail `validateSpec` if a field references a column absent from the data.
 
+## Race timing
+
+Set a race's timing in the top-level `playback` block, the same block that times charts and maps with a `time` channel. That covers `duration`, `step`, `gaps`, `holdEnd`, `loop`, `autoplay`, `controls` and `period`. Keep `top`, `swap`, `rescale` and `summary` in `race`. The timing options in `race` are deprecated. They still work in v10, and an unchanged saved race plays as it did.
+
+`migrateRaceTiming` moves them on a copy. It was added after rc.3, so it needs a later version of `@opendata-ai/openchart-engine`.
+
+```ts
+import { migrateRaceTiming } from '@opendata-ai/openchart-engine';
+
+const savedRace = {
+  type: 'race',
+  mark: 'bar',
+  data: [
+    { year: 2023, country: 'Japan', gdp: 4213 },
+    { year: 2024, country: 'Japan', gdp: 4026 },
+  ],
+  encoding: {
+    time: { field: 'year', type: 'temporal' },
+    key: { field: 'country' },
+    value: { field: 'gdp' },
+  },
+  race: { top: 8, duration: 12000, swap: 400, controls: true },
+};
+
+const report = migrateRaceTiming(savedRace);
+for (const notice of report.notices ?? []) console.log(notice.path, notice.message);
+if (!report.valid) throw new Error(JSON.stringify(report.errors));
+console.log(report.spec, report.repairs);
+```
+
+The `race` block in this example
+
+```json
+{ "race": { "top": 8, "duration": 12000, "swap": 400, "controls": true } }
+```
+
+becomes
+
+```json
+{ "race": { "top": 8, "swap": 400 }, "playback": { "duration": 12000, "controls": true } }
+```
+
+Rankings, timing, period labels and controls stay the same. Explicit `false` and `0` values move too. If nothing is left in `race`, the empty block is removed. `repairs` records both ends of each move, so writing each `from` value back in reverse order restores the original. Running the helper again changes nothing, and other chart families come back unchanged.
+
+Some combinations need your decision. If one option is set in both blocks, even to the same value, or `duration` is in one block and `step` in the other, the helper leaves those options alone. The report has `valid: false`, an error at the `playback` option, and a notice with the `race` option's path and value. Keep the value you want in `playback`, delete the one in `race`, and run the helper again. Options outside the conflict still move.
+
+A `period` moves when it is `false` or an object with only a `format`. `playback.period.position` has no effect on a race.
+
 ## Annotations
 
 Check saved callouts with `anchor: 'top'` or `'bottom'` and an `offset`. In v9 the text block straddled the point. In v10 its left edge starts there, so keeping the same offset moves the label right by half its width.
