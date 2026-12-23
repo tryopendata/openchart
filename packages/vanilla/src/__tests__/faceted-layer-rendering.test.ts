@@ -176,4 +176,25 @@ describe('faceted layers on the page', () => {
     expect(warnings.join('\n')).toMatch(/canvas/i);
     chart.destroy();
   });
+
+  it('draws a panel without rows for its own y axis', () => {
+    const { x, y, facet } = figure().encoding as Record<string, object>;
+    const host = createContainer();
+    const layer = [
+      { mark: 'point', data: rows.slice(0, 2), encoding: { y } },
+      { mark: 'rule', data: rows },
+    ];
+    const chart = createChart(host, figure({ encoding: { x, row: facet }, layer }));
+    const drawn = REGIONS.map((region) => {
+      const panel = panelOf(host, region);
+      return ['.oc-mark-rule', '.oc-axis-y'].map(
+        (selector) => panel.querySelectorAll(selector).length > 0,
+      );
+    });
+    expect(drawn).toEqual([
+      [true, true],
+      [true, false],
+    ]);
+    chart.destroy();
+  });
 });
