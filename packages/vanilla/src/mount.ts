@@ -333,7 +333,7 @@ export function createChart<TData extends DataRow = DataRow>(
   const effectiveStyle = () => nextLook().options;
   const sample = (
     style: AppearanceOptions = effectiveStyle(),
-    source = currentSpec,
+    source = deferred.highlight ?? currentSpec,
     binding: SequenceBinding | null | undefined = sequence.binding,
   ) => withCompanion(readAppearance(container, source, style, accepted, themeOf), binding);
   let renderGen = 0;

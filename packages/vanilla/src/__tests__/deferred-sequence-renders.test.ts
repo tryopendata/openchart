@@ -102,6 +102,41 @@ describe('work queued during a drag on a sequence-bound chart', () => {
     expect(view(m)).toEqual(view(control));
   });
 
+  it.each<[string, (m: Mounted) => void]>([
+    ['a theme change', (m) => m.chart.setTheme({ darkMode: 'force' })],
+    [
+      'a refresh',
+      (m) => {
+        m.host.style.setProperty('--oc-title-size', '26px');
+        m.chart.refreshTheme();
+      },
+    ],
+    ['a resize', (m) => m.resize(640, 480)],
+  ])('keeps a queued highlight when %s follows it', (_name, follow) => {
+    const act = (m: Mounted) => {
+      m.chart.setHighlight(['North']);
+      follow(m);
+    };
+    const control = mountBound();
+    act(control);
+    const m = mountBound();
+    m.drag();
+    act(m);
+    m.release();
+    expect(lineOrder(m)).toEqual(['South', 'West', 'North']);
+    expect(view(m)).toEqual(view(control));
+  });
+
+  it('returns to the starting look when a queued highlight is cleared', () => {
+    const m = mountBound();
+    const start = view(m);
+    m.drag();
+    m.chart.setHighlight(['North']);
+    m.chart.setHighlight(null);
+    m.release();
+    expect(view(m)).toEqual(start);
+  });
+
   it('drops the queued look when the reflow that carries it is refused', () => {
     const m = mountBound();
     const accepted = { lines: lineOrder(m), title: view(m).live.title };
