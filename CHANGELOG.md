@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - `timeUnit` takes `week: 'iso' | 'sunday'`, and the channel shorthand accepts `{ unit, week, utc, output }`. Omitting `week` changes nothing ([#226](https://github.com/tryopendata/openchart/issues/226)).
 - Layered specs can use `facet`, `row` or `column`. Every layer draws in each panel, and `resolve.scale.x` and `resolve.scale.y` control sharing between panels ([#224](https://github.com/tryopendata/openchart/issues/224)).
 - `migrateRaceTiming` moves a saved race's timing options from `race` to `playback` on a copy ([#230](https://github.com/tryopendata/openchart/issues/230)).
+- `sizeUnit: 'area'` on point and beeswarm marks and on `encoding.size` takes sizes in px², including Vega-Lite's numbers ([#227](https://github.com/tryopendata/openchart/issues/227)).
 
 ### Changed
 
@@ -19,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Facet panels sort numbers by size, and rows without a facet value sit under a "No value" header.
 - Annotations on a later layer warn that they are not drawn.
 - Map errors for `points.encoding`, `lines.encoding` and overlay coordinates in `encoding` list the channels to paste onto the layer ([#231](https://github.com/tryopendata/openchart/issues/231)).
+- Negative constant point sizes fail validation. They drew nothing before.
 
 ### Deprecated
 
@@ -33,6 +35,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Marks removed on an update fade out in their own facet panel.
 - Edit mode: a highlight queued during a drag on a sequence-bound chart survives a later theme change, the chart fits a host whose height changed and returned during a drag, and a press after a lost release no longer emits a stale edit.
 - The map's accessible table lists point sizes when points have no color field.
+- Conditional `encoding.size` draws on point and beeswarm marks, a breakpoint `size.field` replaces a base condition, and beeswarms use `mark.size` and constant sizes.
 
 ## [10.0.0-rc.3] - 2026-12-21
 
