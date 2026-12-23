@@ -450,7 +450,7 @@ export function resolveFigureBudget(
       search: 0,
       topLegendBand:
         legend && legendLayout.position === 'top' ? legendLayout.bounds.height + gap : 0,
-      axisGap: options.topAxis?.reserve ?? 0,
+      axisGap: options.topAxis ? options.topAxis.reserve + options.topAxis.lift : 0,
       bottom: chrome.bottomHeight + sparkPad.bottom + xAxisSpace + noteBand,
     };
     if (legend && legendLayout.position === 'bottom')

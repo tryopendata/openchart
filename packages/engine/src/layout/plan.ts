@@ -901,7 +901,7 @@ export function resolveLayoutPlan(
       if (
         bandChannel &&
         renderSpec.markType === 'bar' &&
-        !options.layered &&
+        (!options.layered || options.topAxis) &&
         chartSpec.frame?.left === undefined &&
         xTickAngle === undefined &&
         !renderSpec.labels.placement

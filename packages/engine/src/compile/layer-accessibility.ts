@@ -43,9 +43,10 @@ function combineRows(specs: NormalizedChartSpec[], fields: string[]) {
   return rows;
 }
 
-function observationGroups(leaves: PreparedChart[]) {
+/** With `separate`, equal values in two layers sit on different scales and are never one row. */
+function observationGroups(leaves: PreparedChart[], separate: boolean) {
   const groups = new Map<string, { specs: NormalizedChartSpec[]; fields: string[] }>();
-  for (const spec of observations(leaves)) {
+  for (const [index, spec] of observations(leaves).entries()) {
     const { x, y, color, size, x2, y2, detail, strokeDash, key, facet } = spec.encoding;
     // Keep generateDataTable's column order first. Extra channels distinguish
     // observations even when they don't add a column to the fallback.
@@ -55,7 +56,7 @@ function observationGroups(leaves: PreparedChart[]) {
         ? ([channel.field, channel.title, channel.type] as const)
         : null,
     );
-    const id = JSON.stringify(schema);
+    const id = JSON.stringify(separate ? [index, schema] : schema);
     const group = groups.get(id);
     if (group) group.specs.push(spec);
     else {
@@ -95,9 +96,10 @@ export function buildLayerA11y(
   marks: Mark[],
   primary: ChartLayout,
   facet?: { panelCount: number; field: string },
+  independentX = false,
 ): ChartLayout['a11y'] {
   const root = leaves[0].chartSpec;
-  const summaries = observationGroups(leaves).map(({ specs, fields }, index) => {
+  const summaries = observationGroups(leaves, independentX).map(({ specs, fields }, index) => {
     const spec = specs[0];
     const data = combineRows(specs, fields);
     const chrome = index === 0 ? root.chrome : {};

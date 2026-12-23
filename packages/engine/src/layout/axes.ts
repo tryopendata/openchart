@@ -666,7 +666,13 @@ export function computeAxes(
         : {}),
     }));
 
-    const tickAngle = fitted?.angle ?? axisConfig?.labelAngle;
+    const fittedAngle = fitted?.angle;
+    // Labels we rotate ourselves run left from the tick on both sides of the plot, into the room
+    // the left gutter keeps for them.
+    const tickAngle =
+      fittedAngle && dataContext?.xOnTop && axisConfig?.labelAngle === undefined
+        ? -fittedAngle
+        : (fittedAngle ?? axisConfig?.labelAngle);
     const trailAngle = xTrailAngle(tickAngle, dataContext);
     // Thin tick labels to prevent overlap (skip for explicit tick values).
     const hasExplicitValues = !!axisConfig?.values || !!mirrorTicks || steppedTicks !== null;

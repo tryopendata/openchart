@@ -334,6 +334,12 @@ export function createFrame(
   // legend is reserved inside chrome.bottomHeight.
   const topLegendBand = hasTopLegend ? TOP_LEGEND_GAP_ABOVE + legend.height + legendGap(width) : 0;
 
+  // Marks can reach higher than the room this leaf already keeps over its plot.
+  const headroom = inlineTickOverhang + (measures.valueLabelPlan?.reserveTop ?? 0);
+  const topAxisBand = options.topAxis
+    ? options.topAxis.reserve + Math.max(0, options.topAxis.lift - headroom)
+    : 0;
+
   /**
    * The vertical bands for a chrome block (see VerticalBands for the order).
    * The axis gap sits after the legend so the subtitle-to-legend gap stays
@@ -352,7 +358,7 @@ export function createFrame(
         (hasTopLegend ? inlineTickOverhang : topAxisGap) +
         (measures.valueLabelPlan?.reserveTop ?? 0) +
         (measures.axisTitleHeader?.height ?? 0) +
-        (options.topAxis?.reserve ?? 0),
+        topAxisBand,
       // Additive: the note list stacks above the source/byline/footer row that
       // bottomHeight already covers, rather than replacing it.
       bottom:

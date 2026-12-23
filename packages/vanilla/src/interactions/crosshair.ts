@@ -200,11 +200,15 @@ function findNearestX(sortedXs: number[], x: number): number | null {
 function buildSliceTooltip(
   hits: Array<{ group: SeriesGroup; point: SeriesPoint }>,
   emphasisKey: string | null,
+  independentX: boolean,
 ): TooltipContent | null {
   if (hits.length === 0) return null;
 
   const title = hits[0].point.tooltip?.title;
   const fields: TooltipField[] = [];
+  // With two x axes the pointer's position no longer says which value this is.
+  const x = independentX && !title && hits[0].point.tooltip?.fields.find((f) => f.role === 'x');
+  if (x) fields.push({ ...x, color: undefined });
 
   const isMulti = hits.length > 1;
   const seriesCounts = new Map<string, number>();
@@ -349,7 +353,7 @@ export function wireVoronoiTooltipEvents(
       );
     } else emphasis?.clear();
 
-    const tooltip = buildSliceTooltip(hits, emphasisKey);
+    const tooltip = buildSliceTooltip(hits, emphasisKey, layout.x2Invert !== undefined);
     if (!tooltip) return false;
 
     const containerAnchorX = geometry.x + snappedX * geometry.scaleX;

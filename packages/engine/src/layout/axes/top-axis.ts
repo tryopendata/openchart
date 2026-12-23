@@ -4,7 +4,7 @@ import type { TopAxisBand } from '../../compile/internal-options';
 
 /** A title's baseline is this much nearer the labels above the plot than below it. */
 const FLAT_TITLE_SHIFT = 5;
-const ROTATED_TITLE_SHIFT = 10;
+const ROTATED_TITLE_SHIFT = 6;
 
 /**
  * Place the axes of one leaf around a top x axis. The leaf that draws it gets its own x axis

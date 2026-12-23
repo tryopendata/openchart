@@ -414,10 +414,8 @@ function assembleIndependent(figure: IndependentFigure, side: SecondaryAxis): Ch
   });
 
   const measure1 = holdReports(options1);
-  const leaf1Budget: LeafContext = {};
-  let layout1 = drawSecondary({ ...options1, ...measure1.sinks, leafContext: leaf1Budget });
-  const plans = [leaf0Budget.plan, leaf1Budget.plan];
-  const measured = side.grow?.(layout1, plans);
+  let layout1 = drawSecondary({ ...options1, ...measure1.sinks });
+  const measured = side.grow?.(layout0, layout1);
   if (measured) return assembleIndependent(figure, measured);
 
   // The secondary leaf draws its y labels on the right, so its x range takes
@@ -505,8 +503,12 @@ function assembleIndependent(figure: IndependentFigure, side: SecondaryAxis): Ch
       layout0.area.y + layout0.area.height,
       layout1.area.y + layout1.area.height,
     );
+    // Rotated labels on a top axis can need a wider left gutter than the primary's own.
+    const right = layout0.area.x + layout0.area.width;
+    const x = side.rightReserve ? layout0.area.x : Math.max(layout0.area.x, layout1.area.x);
+    const width = side.rightReserve ? layout0.area.width : Math.max(1, right - x);
     const frozenBudget = {
-      chartArea: { ...layout0.area, y, height: Math.max(1, bottom - y) },
+      chartArea: { x, y, width, height: Math.max(1, bottom - y) },
       noteReserve: noteReserve(layout0),
     };
     layout0 = drawPrimary(primary0, { ...options0, frozenBudget });
@@ -530,7 +532,7 @@ function assembleIndependent(figure: IndependentFigure, side: SecondaryAxis): Ch
     });
   }
 
-  const grown = side.grow?.(layout1, plans);
+  const grown = side.grow?.(layout0, layout1);
   if (grown) return assembleIndependent(figure, grown);
 
   // Leaf 0's marks and axes take its merged theme. Its compile above used the
@@ -608,7 +610,13 @@ function assembleIndependent(figure: IndependentFigure, side: SecondaryAxis): Ch
     ...layout0,
     ...(endpointLabels ? { endpointLabels } : {}),
     ...side.place(layout0, layout1),
-    a11y: buildLayerA11y(prepared, marks, layout0),
+    a11y: buildLayerA11y(
+      prepared,
+      marks,
+      layout0,
+      undefined,
+      domainSources.independent?.axis === 'x',
+    ),
     marks,
     tooltipDescriptors: mergedTooltips,
   };

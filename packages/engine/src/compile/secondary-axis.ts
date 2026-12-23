@@ -4,6 +4,7 @@ import {
   BREAKPOINT_COMPACT_MAX,
   type ChartLayout,
   computeFieldFormatContext,
+  computeLabelBounds,
   type DataRow,
   defaultNumberFormatter,
   type Encoding,
@@ -19,9 +20,12 @@ import {
 import type { NormalizedChartSpec } from '../compiler/types';
 import { yTickPositionIsInline } from '../layout/axes';
 import { authoredTitleFootprint, isYAxisHeader } from '../layout/axis-title-plan';
-import type { LayoutPlan, MeasureFn } from '../layout/plan';
+import type { MeasureFn } from '../layout/plan';
 import { createMeasureFn } from '../layout/plan';
 import type { InternalCompileOptions } from './internal-options';
+
+/** Space horizontal tick labels already keep from the plot, from their padding and descent. */
+const TICK_LABEL_CLEARANCE = 6;
 
 /** What the layer assembly needs to know about the second leaf's own axis. */
 export interface SecondaryAxis {
@@ -40,10 +44,7 @@ export interface SecondaryAxis {
   /** The assembled axes, given both leaves drawn in the same plot. */
   place(primary: ChartLayout, secondary: ChartLayout): Pick<ChartLayout, 'axes' | 'x2Invert'>;
   /** A copy with a larger band, when the drawn axis does not fit this one. */
-  grow?(
-    secondary: ChartLayout,
-    plans: readonly (LayoutPlan | undefined)[],
-  ): SecondaryAxis | undefined;
+  grow?(primary: ChartLayout, secondary: ChartLayout): SecondaryAxis | undefined;
 }
 
 function estimateYAxisLabelWidth(
@@ -201,6 +202,18 @@ function gutterLabels(spec: NormalizedChartSpec): NormalizedChartSpec {
   };
 }
 
+/** How far marks and their labels reach above the plot. */
+function plotOverhang({ area, marks }: ChartLayout): number {
+  let top = area.y;
+  for (const mark of marks) {
+    if ('label' in mark && mark.label?.visible)
+      top = Math.min(top, computeLabelBounds(mark.label).y);
+    if (mark.type === 'point') top = Math.min(top, mark.cy - mark.r);
+    if (mark.type === 'textMark') top = Math.min(top, mark.y - mark.fontSize / 2);
+  }
+  return area.y - top;
+}
+
 /** Reserve and place the top x axis of a figure with independent x scales. */
 export function topAxis(
   first: NormalizedChartSpec,
@@ -221,20 +234,27 @@ export function topAxis(
       axes: { x: axes.x, y: axes.y, x2 },
       ...(xInvert ? { x2Invert: xInvert } : {}),
     }),
-    grow({ axes, theme }, plans) {
-      // The band sits above whatever either leaf draws over the plot: value labels on the tallest
-      // column, or a y label over the top gridline.
-      const lifts = [primary, secondary].map(({ encoding, markType }, index) => {
-        const inline = yTickPositionIsInline(encoding.y, markType)
-          ? theme.fonts.sizes.axisTick + INLINE_Y_TICK_OFFSET
-          : 0;
-        return inline + (plans[index]?.valueLabelPlan?.reserveTop ?? 0);
-      });
-      const extent = axes.x?.extent ?? 0;
-      const lift = axes.x ? Math.max(...lifts) : 0;
-      if (extent <= band.reserve && lift <= band.lift) return undefined;
+    grow(...layouts) {
+      const [, { axes }] = layouts;
+      if (!axes.x) return undefined;
+      const reserve = Math.ceil(axes.x.extent ?? 0);
+      // The band sits above whatever either layer draws past the top of the plot.
+      const rotated = Math.abs(axes.x.tickAngle ?? 0) > 10;
+      const clearance = rotated ? 0 : TICK_LABEL_CLEARANCE;
+      const lift = Math.ceil(
+        Math.max(
+          0,
+          ...layouts.map((layout) => plotOverhang(layout) - clearance),
+          ...[primary, secondary].map(({ encoding, markType }, index) =>
+            yTickPositionIsInline(encoding.y, markType)
+              ? layouts[index].theme.fonts.sizes.axisTick + INLINE_Y_TICK_OFFSET
+              : 0,
+          ),
+        ),
+      );
+      if (reserve <= band.reserve && lift <= band.lift) return undefined;
       return topAxis(first, second, {
-        reserve: Math.max(extent, band.reserve),
+        reserve: Math.max(reserve, band.reserve),
         lift: Math.max(lift, band.lift),
       });
     },
