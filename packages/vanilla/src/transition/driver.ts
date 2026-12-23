@@ -75,6 +75,19 @@ import type {
 /** Set on the SVG root while the rAF driver owns per-frame inline opacity. */
 const TRANSITIONING_CLASS = 'oc-transitioning';
 
+/**
+ * Panels clip their marks, so a mark can only fade out inside its own panel. When an update
+ * removes the whole panel, its marks go with it instead of fading over another panel's data.
+ */
+function withoutRemovedPanels(prev: ChartLayout, next: ChartLayout): ChartLayout {
+  if (!prev.facet || !next.facet) return prev;
+  const kept = new Set(next.facet.panels.map(({ key }) => key));
+  const removed = new Set(
+    prev.facet.panels.flatMap(({ key, marks }) => (kept.has(key) ? [] : marks)),
+  );
+  return removed.size ? { ...prev, marks: prev.marks.filter((mark) => !removed.has(mark)) } : prev;
+}
+
 export function runTransition(args: {
   svg: SVGSVGElement;
   prevLayout: ChartLayout;
@@ -102,7 +115,8 @@ export function runTransition(args: {
   /** Annotation spec indices whose committed geometry a gesture already previewed; they snap. */
   settledAnnotations?: ReadonlySet<number>;
 }): TransitionHandle {
-  const { svg, prevLayout, nextLayout, animation, onComplete, fromSnapshot, manual, canvas } = args;
+  const { svg, nextLayout, animation, onComplete, fromSnapshot, manual, canvas } = args;
+  const prevLayout = withoutRemovedPanels(args.prevLayout, nextLayout);
   const update = animation.update!;
   const exit = animation.exit ?? { ...EXIT_DEFAULTS };
 

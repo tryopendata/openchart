@@ -1,4 +1,4 @@
-import type { LayerSpec } from '@opendata-ai/openchart-core';
+import type { ChartSpec, LayerSpec } from '@opendata-ai/openchart-core';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createContainer } from '../__test-fixtures__/dom';
 import { createChart } from '../mount';
@@ -75,6 +75,44 @@ describe('updates of a faceted layer', () => {
     expect([ghosts('North'), ghosts('South')]).toEqual([0, first === 'bar' ? 2 : 1]);
     handle.step(handle.totalMs);
     expect(host.querySelectorAll('.oc-ghost')).toHaveLength(0);
+    chart.destroy();
+  });
+
+  const single = (mark: string, data: Row[]) => {
+    const { layer: _layer, ...rest } = figure(data, mark === 'point' ? 'line' : 'bar');
+    return { ...rest, mark } as unknown as ChartSpec;
+  };
+  it.each([
+    ['a layer of lines and points', (data: Row[]) => figure(data)],
+    ['a layer of bars and points', (data: Row[]) => figure(data, 'bar')],
+    ['points', (data: Row[]) => single('point', data)],
+    ['bars', (data: Row[]) => single('bar', data)],
+  ])('drops a removed panel of %s without fading it over another', (_name, spec) => {
+    const host = createContainer();
+    const rows = before.map((row) => ({ ...row, id: row.region + row.id }));
+    const chart = createChart(host, spec(rows));
+    const next = rows
+      .filter(({ region }) => region === 'North')
+      .map((row) => ({ ...row, v: row.v + 5 }));
+    const handle = chart.beginManualUpdate(spec(next))!;
+    handle.step(handle.totalMs / 4);
+    expect(host.querySelectorAll('.oc-marks .oc-ghost')).toHaveLength(0);
+    expect(panelOf(host, 'North').querySelectorAll('.oc-marks [data-key]').length).toBeGreaterThan(
+      0,
+    );
+    handle.step(handle.totalMs);
+    chart.destroy();
+  });
+
+  it('moves a mark from its own last position when the removed panel used the same key', () => {
+    const host = createContainer();
+    const chart = createChart(host, single('point', before));
+    const [start] = heights(host, 'North');
+    const next = before
+      .filter(({ region }) => region === 'North')
+      .map((row) => ({ ...row, v: row.v + 5 }));
+    chart.beginManualUpdate(single('point', next));
+    expect(heights(host, 'North')[0]).toBeCloseTo(start, 2);
     chart.destroy();
   });
 });
