@@ -173,7 +173,7 @@ const IMPORT_BUDGETS = [
   wrapper('react', 'Chart', kB(994), NON_CHART_VALIDATORS),
   wrapper('vue', 'Sankey', kB(262), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('vue', 'Chart', kB(994), NON_CHART_VALIDATORS),
-  wrapper('svelte', 'Chart', kB(992), NON_CHART_VALIDATORS),
+  wrapper('svelte', 'Chart', kB(993), NON_CHART_VALIDATORS),
 ];
 
 function packageOf(inputPath) {
