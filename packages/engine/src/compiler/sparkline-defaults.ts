@@ -18,6 +18,7 @@ import type { NormalizedMarkDef } from './types';
  */
 
 import type { DataRow, GradientDef, ResolvedTheme } from '@opendata-ai/openchart-core';
+import { finiteNumber } from '../data/finite-number';
 
 /** Trend classification for a single value series. */
 export type Trend = 'up' | 'down' | 'neutral';
@@ -88,8 +89,8 @@ export function computeTrendFromData(data: readonly DataRow[], yField: string | 
   if (!yField) return 'neutral';
   const values: number[] = [];
   for (const row of data) {
-    const v = Number(row[yField]);
-    if (Number.isFinite(v)) values.push(v);
+    const v = finiteNumber(row[yField]);
+    if (v !== undefined) values.push(v);
   }
   return computeTrend(values);
 }

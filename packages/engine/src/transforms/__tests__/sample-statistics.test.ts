@@ -170,6 +170,76 @@ describe('an undefined sample statistic in later steps', () => {
     expect(Object.fromEntries(rows.map((row) => [row.g, row.rank]))).toEqual(expected);
   });
 
+  it('gives a window total no value until a defined statistic enters it', () => {
+    const window = [
+      { op: 'cumsum', field: 's', as: 'running' },
+      { op: 'sum', field: 's', as: 'framed' },
+    ] as const;
+    const step: Transform = { window: [...window], sort: [{ field: 'g', order: 'descending' }] };
+    const totals = (rows: DataRow[]) =>
+      Object.fromEntries(rows.map((row) => [row.g, [row.running, row.framed]]));
+    const firstDefined = summarize('sampleVariance', step);
+    expect(totals(firstDefined)).toEqual({ wide: [50, 50], one: [50, 50], flat: [50, 50] });
+    const firstUndefined = summarize(
+      'sampleVariance',
+      { filter: { field: 'g', oneOf: ['one', 'flat'] } },
+      step,
+    );
+    expect(totals(firstUndefined)).toEqual({ one: [null, null], flat: [0, 0] });
+    // A missing value in an authored column still totals 0.
+    expect(totals(runTransforms([{ g: 'a', s: null }], [step]))).toEqual({ a: [0, 0] });
+  });
+
+  it.each([
+    [{ field: 's', gte: 10 }, ['flat']],
+    [
+      {
+        or: [
+          { field: 's', gte: 10 },
+          { field: 'g', equal: 'x' },
+        ],
+      },
+      ['flat'],
+    ],
+    [
+      {
+        and: [
+          { field: 's', gte: 10 },
+          { field: 's', lt: 100 },
+        ],
+      },
+      ['flat'],
+    ],
+    [{ not: { field: 's', gte: 10 } }, ['wide']],
+    [{ field: 's', valid: true }, ['one']],
+    [{ field: 'g', equal: 'one' }, ['wide', 'flat']],
+  ])('stays outside the negation of %j', (test, kept) => {
+    const rows = summarize('sampleVariance', { filter: { not: test as never } });
+    expect(rows.map((row) => row.g)).toEqual(kept);
+  });
+
+  it('stays null when a group key, a bin or a second operand carries it', () => {
+    const twice: Transform = { calculate: { op: '*', field: 'out', value: 2 }, as: 'twice' };
+    const values = (...steps: Transform[]) =>
+      Object.fromEntries(
+        summarize('sampleVariance', ...steps).map((row) => [row.g ?? row.s, row.twice]),
+      );
+    expect(
+      summarize(
+        'sampleVariance',
+        { aggregate: [{ op: 'count', field: 'g', as: 'n' }], groupby: ['s'] },
+        { calculate: { op: '*', field: 's', value: 2 }, as: 'twice' },
+      ).map((row) => row.twice),
+    ).toEqual([null, 100, 0]);
+    expect(values({ bin: { step: 10 }, field: 's', as: 'out' }, twice).one).toBeNull();
+    expect(
+      values(
+        { calculate: { op: '*', field: 'n', value: 1 }, as: 'n' },
+        { calculate: { op: '-', field: 'n', field2: 's' }, as: 'twice' },
+      ).one,
+    ).toBeNull();
+  });
+
   it('leaves nulls from other columns and reused names reading as before', () => {
     const rows = runTransforms(
       [

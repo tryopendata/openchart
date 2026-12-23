@@ -129,3 +129,34 @@ it('applies an inherited convention in each nested layer', () => {
   expect(rows('rect')).toEqual([10, 20, 120]);
   expect(rows('point')).toEqual([10, 20, 120]);
 });
+
+it('applies a time unit to one channel of a tooltip list', () => {
+  const fields = (timeUnit: 'yearweek' | TimeUnitParams) => {
+    const layout = compileChart(
+      {
+        mark: 'bar',
+        data: data.slice(0, 1),
+        encoding: {
+          x: { field: 'date', type: 'nominal' },
+          y: { field: 'revenue', type: 'quantitative' },
+          tooltip: [
+            { field: 'date', type: 'nominal', timeUnit, title: 'Week' },
+            { field: 'revenue', type: 'quantitative', title: 'Revenue' },
+          ],
+        },
+      },
+      options,
+    );
+    return [...layout.tooltipDescriptors.values()].flatMap((tooltip) =>
+      tooltip.fields.map(({ label, value }) => [label, value]),
+    );
+  };
+  expect(fields({ unit: 'yearweek', week: 'sunday' })).toEqual([
+    ['Week', '2020-W52'],
+    ['Revenue', '10'],
+  ]);
+  expect(fields('yearweek')).toEqual([
+    ['Week', '2020-W53'],
+    ['Revenue', '10'],
+  ]);
+});

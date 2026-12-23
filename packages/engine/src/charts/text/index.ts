@@ -12,6 +12,7 @@ import { getRepresentativeColor } from '@opendata-ai/openchart-core';
 import { buildSizeScale, SIZE_SCALE_DEFAULTS } from '../../compile/size-scale';
 import { dedupeKeys, serializeKeyValue } from '../../compiler/keys';
 import type { NormalizedChartSpec } from '../../compiler/types';
+import { finiteNumber } from '../../data/finite-number';
 import type { ResolvedScales } from '../../layout/scales';
 import type { ChartRenderer } from '../registry';
 import { getColor, scaleValue } from '../utils';
@@ -100,9 +101,9 @@ export function computeTextMarks(
     );
 
     const fallbackFontSize = markDef.fontSize ?? DEFAULT_FONT_SIZE;
-    const sizeValue = sizeEncoding ? Number(row[sizeEncoding.field]) : Number.NaN;
+    const sizeValue = sizeEncoding ? finiteNumber(row[sizeEncoding.field]) : undefined;
     const fontSize =
-      fontSizeScale && Number.isFinite(sizeValue) ? fontSizeScale(sizeValue) : fallbackFontSize;
+      fontSizeScale && sizeValue !== undefined ? fontSizeScale(sizeValue) : fallbackFontSize;
 
     const aria: MarkAria = {
       label: text,

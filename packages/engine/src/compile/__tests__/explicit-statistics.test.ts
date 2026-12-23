@@ -102,7 +102,11 @@ describe('ranking by a spread statistic', () => {
   });
 });
 
-it('does not color a mark by a numeric test on its undefined statistic', () => {
+const lowSpread = { test: { field: 's', lt: 10 }, value: '#aa0000' };
+it.each([
+  ['a condition', lowSpread],
+  ['a list of conditions', [lowSpread]],
+])('does not color a mark by %s on its undefined statistic', (_name, condition) => {
   const spec = {
     mark: 'bar',
     data: uneven,
@@ -118,7 +122,7 @@ it('does not color a mark by a numeric test on its undefined statistic', () => {
     encoding: {
       x: { field: 'k', type: 'nominal' },
       y: { field: 'n', type: 'quantitative' },
-      color: { condition: { test: { field: 's', lt: 10 }, value: '#aa0000' }, value: '#0000aa' },
+      color: { condition, value: '#0000aa' },
     },
   };
   const fills = compileChart(spec, options).marks.flatMap((mark) =>
@@ -150,6 +154,65 @@ it.each([
     },
   };
   expect(bars(spec).map((row) => [row.bin_a, row.__proportion])).toEqual([[0, 1]]);
+});
+
+describe('a missing value where a chart reads numbers outside its scales', () => {
+  // The same rows with and without the missing ones must agree on everything drawn from numbers.
+  const days = [50, 60.5, 72].map((v, i) => ({ date: `2024-01-0${i + 3}`, v }));
+  const gaps = [1, 2].map((day) => ({ date: `2024-01-0${day}`, v: null }));
+
+  it('leaves the compact class key alone', () => {
+    const key = (data: unknown[]) => {
+      const { bounds: _bounds, ...legend } = compileChart(
+        {
+          mark: 'calendar',
+          data,
+          encoding: { x: { field: 'date', type: 'temporal' }, color: measured },
+        },
+        options,
+      ).legend;
+      return legend;
+    };
+    expect(key([...gaps, ...days])).toEqual(key(days));
+  });
+
+  it('leaves the sparkline trend color alone', () => {
+    const stroke = (data: unknown[]) =>
+      compileChart(
+        {
+          mark: 'line',
+          display: 'sparkline',
+          data,
+          encoding: { x: { field: 'date', type: 'temporal' }, y: measured },
+        },
+        { width: 200, height: 60 },
+      ).marks.flatMap((mark) => (mark.type === 'line' ? [mark.stroke] : []));
+    const falling = [98, 50, 18].map((v, i) => ({ date: `2024-01-0${i + 3}`, v }));
+    expect(stroke([...gaps, ...falling])).toEqual(stroke(falling));
+  });
+
+  it('draws sized text at the default size', () => {
+    const data = [
+      { k: 'A', n: null },
+      { k: 'B', n: 7 },
+      { k: 'C', n: 10 },
+    ];
+    const sizes = compileChart(
+      {
+        mark: 'text',
+        data,
+        encoding: {
+          x: { field: 'k', type: 'nominal' },
+          text: { field: 'k', type: 'nominal' },
+          size: { field: 'n', type: 'quantitative' },
+        },
+      },
+      options,
+    ).marks.flatMap((mark) => (mark.type === 'textMark' ? [[mark.text, mark.fontSize]] : []));
+    const { A, B } = Object.fromEntries(sizes);
+    expect(A).toBe(12);
+    expect(B).toBe(11);
+  });
 });
 
 /** Compare whole layouts, including Maps, with generated column names brought to one spelling. */

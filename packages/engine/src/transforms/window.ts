@@ -61,7 +61,8 @@ function compareValues(a: SortKey, b: SortKey, order: 'ascending' | 'descending'
  * @param data - Input rows.
  * @param transform - Window transform definition.
  * @param path - JSON Pointer to this transform when called as part of a pipeline.
- * @param nullStatistics - Fields where null is an undefined sample statistic; those rows sort last.
+ * @param nullStatistics - Fields where null is an undefined sample statistic; those
+ *   rows sort last, and a sum of only those values is null.
  * @returns Rows with computed window fields appended.
  * @throws {TypeError} If the frame is invalid.
  * @throws {Error} If a comparison offset is invalid.
@@ -127,6 +128,7 @@ export function runWindow(
             sorted.map((entry) => entry.row),
             def,
             transform.frame ?? [null, 0],
+            nullStatistics?.has(def.field),
           )
         : undefined,
     );
@@ -182,13 +184,11 @@ export function runWindow(
             break;
           }
           case 'cumsum': {
-            const addend = finiteNumber(entry.row[def.field]) ?? 0;
-            if (i === 0) {
-              computed = addend;
-            } else {
-              const prev = Number(result[sorted[i - 1].originalIndex]?.[def.as] ?? 0);
-              computed = prev + addend;
-            }
+            const addend = finiteNumber(entry.row[def.field]);
+            const prev = i === 0 ? null : result[sorted[i - 1].originalIndex]?.[def.as];
+            // No total exists before the first defined sample statistic.
+            if (addend === undefined && prev == null && nullStatistics?.has(def.field)) break;
+            computed = Number(prev ?? 0) + (addend ?? 0);
             break;
           }
           case 'rank': {

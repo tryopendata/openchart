@@ -82,6 +82,20 @@ export function calculateMeasured(
   );
 }
 
+/** Negate a predicate, keeping an undefined statistic outside `not: { gte: 10 }` as well. */
+function measuredNegation(
+  predicate: FilterPredicate,
+  fields: ReadonlySet<string>,
+): FilterPredicate {
+  if ('not' in predicate) return measuredPredicate(predicate.not, fields);
+  if ('and' in predicate)
+    return { or: predicate.and.map((term) => measuredNegation(term, fields)) };
+  if ('or' in predicate) return { and: predicate.or.map((term) => measuredNegation(term, fields)) };
+  const guarded = measuredPredicate(predicate, fields);
+  if (guarded === predicate) return { not: predicate };
+  return { and: [{ field: predicate.field, valid: true }, { not: predicate }] };
+}
+
 /** Make a numeric comparison false for an undefined statistic, which would otherwise compare as 0. */
 export function measuredPredicate(
   predicate: FilterPredicate,
@@ -91,7 +105,7 @@ export function measuredPredicate(
   if ('and' in predicate)
     return { and: predicate.and.map((term) => measuredPredicate(term, fields)) };
   if ('or' in predicate) return { or: predicate.or.map((term) => measuredPredicate(term, fields)) };
-  if ('not' in predicate) return { not: measuredPredicate(predicate.not, fields) };
+  if ('not' in predicate) return measuredNegation(predicate.not, fields);
   const compares =
     'lt' in predicate ||
     'lte' in predicate ||

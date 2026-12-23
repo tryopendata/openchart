@@ -5,6 +5,7 @@ import type {
   BinTransform,
   DataRow,
   EncodingChannel,
+  TimeUnit,
   TimeUnitParams,
   TimeUnitTransform,
   Transform,
@@ -83,8 +84,26 @@ export function expandEncodingSugar(
   const updatedEncoding = { ...encoding };
   let changed = false;
 
+  const expandTimeUnit = ({ timeUnit, ...rest }: EncodingChannel): EncodingChannel => {
+    const params = timeUnitParams(timeUnit as TimeUnit | TimeUnitParams);
+    const { unit, ...options } = params;
+    const as = alias(timeUnitField(params, rest.field));
+    const step: TimeUnitTransform = { timeUnit: unit, ...options, field: rest.field, as };
+    generatedTransforms.push(step);
+    return { ...rest, field: as } as EncodingChannel;
+  };
+
   for (const channel of Object.keys(encoding)) {
     const ch = encoding[channel];
+    if (Array.isArray(ch)) {
+      // A tooltip can list several channels.
+      if (!ch.some((entry) => entry?.timeUnit)) continue;
+      updatedEncoding[channel] = ch.map((entry) =>
+        entry?.timeUnit ? expandTimeUnit(entry) : entry,
+      ) as never;
+      changed = true;
+      continue;
+    }
     if (!ch || !ch.field) continue;
 
     // Expand bin shorthand
@@ -150,21 +169,7 @@ export function expandEncodingSugar(
     // Expand timeUnit shorthand (read from updated encoding in case bin already ran)
     const current = updatedEncoding[channel] ?? ch;
     if (current.timeUnit) {
-      const field = current.field;
-      const params = timeUnitParams(current.timeUnit);
-      const { unit, ...options } = params;
-      const outputField = alias(timeUnitField(params, field));
-      const timeUnitTransform: TimeUnitTransform = {
-        timeUnit: unit,
-        ...options,
-        field,
-        as: outputField,
-      };
-      generatedTransforms.push(timeUnitTransform);
-
-      // Update encoding to reference timeUnit output field, remove timeUnit property
-      const { timeUnit: _tu, ...rest } = current;
-      updatedEncoding[channel] = { ...rest, field: outputField } as EncodingChannel;
+      updatedEncoding[channel] = expandTimeUnit(current);
       changed = true;
     }
   }

@@ -93,6 +93,8 @@ encoding: {
 }
 ```
 
+Weekly ticks on a time axis always fall on Sundays. For ISO weeks, use the labels, or list the Mondays in `axis.values`.
+
 `week` doesn't affect how a date is read. `utc` still decides which calendar day a timestamp falls on, and the convention then applies to that day.
 
 Without `week`, weeks are ISO weeks, with one exception kept for existing charts: the `week` unit in local time can be one higher than the ISO number where the clocks change during the year, as in Sydney in winter 2021. Set `week: "iso"` for ISO numbers everywhere. Vega-Lite's `week` unit counts from the first Sunday, which is `week: "sunday"` here.
@@ -122,7 +124,7 @@ x: { field: "team", type: "nominal", sort: { field: "score", op: "sampleStdev", 
 
 The choice can change a ranking when group sizes differ, because dividing by n − 1 raises a small group more than a large one.
 
-A sample statistic needs two values, so a group with one is `null`. It draws no mark. A sort places it after every measured group in both directions, and several of them keep the order of the data. Later steps treat it as unknown: a `calculate` on it gives `null`, and `lt`, `lte`, `gt`, `gte` and `range` tests are false. A measured zero, from equal values, still draws and sorts as zero.
+A sample statistic needs two values, so a group with one is `null`. It draws no mark. A sort places it after every measured group in both directions, and several of them keep the order of the data. Later steps treat it as unknown: a `calculate` on it gives `null`, a window `sum` or `cumsum` is `null` until a measured value enters it, and `lt`, `lte`, `gt`, `gte` and `range` tests leave it out, inside `not` as well. A measured zero, from equal values, still draws and sorts as zero.
 
 ### Rewrite variance and stdev
 
