@@ -20,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - The calendar color key, sized text marks and the sparkline trend color skip missing values instead of reading them as 0.
 - `timeUnit` on a channel in a tooltip list is applied. It was accepted and ignored.
 - A table column written with `field` and `title` gets an error that carries the corrected column, with `key` and `label` ([#232](https://github.com/tryopendata/openchart/issues/232)).
+- Edit mode: a highlight queued during a drag on a sequence-bound chart survives a later theme change, the chart fits a host whose height changed and returned during a drag, and a press after a lost release no longer emits a stale edit.
 
 ## [10.0.0-rc.3] - 2026-12-21
 
