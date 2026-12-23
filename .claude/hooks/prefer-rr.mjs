@@ -21,7 +21,7 @@ const HEAVY = [
 
 /** The commands of a shell line. Separators inside quotes and heredoc bodies don't split it. */
 function commandsOf(line) {
-  const code = line.replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?(?:\n\s*\2(?=\n|$)|$)/g, '$3');
+  const code = line.replace(/<<-?\s*(['"]?)([^\s'"<>;|&]+)\1([^\n]*)\n[\s\S]*?(?:\n\s*\2(?=\n|$)|$)/g, '$3');
   const words = code.match(/\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"|&&|\|\||[;|\n]|[\s\S]/g) ?? [];
   const commands = [''];
   for (const word of words) {
