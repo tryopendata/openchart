@@ -2,9 +2,9 @@ import type { GeoInset, GeoMapSpec } from '@opendata-ai/openchart-core';
 import atlas from 'us-atlas/states-10m.json';
 import states from 'us-atlas/states-10m.json';
 import { describe, expect, it } from 'vitest';
+import { compileGeoMap } from '../../compile';
 import type { ValidationError } from '../../compiler/types';
 import { validateGeoMapSpec } from '../../compiler/validation/geo-map';
-import { compileGeoMap } from '../compile-geo-map';
 
 const rows = [
   { id: 'CA', lon: -120, lat: 37, value: 10 },

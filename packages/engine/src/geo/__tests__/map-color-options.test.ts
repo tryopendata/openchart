@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { compileGeoMap } from '../../compile';
 import type { ValidationError } from '../../compiler/types';
 import { validateGeoMapSpec } from '../../compiler/validation/geo-map';
 import { compileGeoMapPlayback } from '../../playback/map-playback';
-import { compileGeoMap } from '../compile-geo-map';
 import { colorValidationSpec, MAP_OPTIONS, RAMP_COLORS } from './fixtures/color-regions';
 import { mapCompileErrors } from './fixtures/rejection';
 

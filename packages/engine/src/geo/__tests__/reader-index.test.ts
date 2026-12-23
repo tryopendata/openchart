@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { compileGeoMap } from '../compile-geo-map';
+import { compileGeoMap } from '../../compile';
 import { buildGeoReaderIndex } from '../reader-index';
 
 const topo = {

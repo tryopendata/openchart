@@ -3,12 +3,17 @@ import { jsonPointer } from '@opendata-ai/openchart-core';
 import { SANKEY_OVERRIDE_BREAKPOINTS, SANKEY_OVERRIDE_FIELDS } from '../../sankey/overrides';
 import type { ValidationError } from '../types';
 import { checkSchemeUnused, didYouMean } from './helpers';
+import { validateFamilyOrients } from './legend-orient';
 
 // ---------------------------------------------------------------------------
 // Sankey validation
 // ---------------------------------------------------------------------------
 
 export function validateSankeySpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
+  validateFamilyOrients(spec, errors, {
+    placements: ['top'],
+    fixed: 'A sankey legend is always above the diagram.',
+  });
   // Validate data
   if (!Array.isArray(spec.data)) {
     errors.push({

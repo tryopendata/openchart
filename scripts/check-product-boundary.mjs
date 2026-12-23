@@ -1,6 +1,7 @@
 /** Keep the optional authoring product out of every published library package. */
 import { readdir, readFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
+import { checkImportGraph } from './import-graph/check.mjs';
 import { STATIC_PNG_PEERS } from './static-png-peers.mjs';
 const forbidden =
   /(?:from|import\s*\()\s*['"](?:[^'"]*(?:apps\/studio|examples\/src)|motion(?:\/[^'"]*)?|d3-dsv|world-atlas|@opendata-ai\/studio)['"]/;
@@ -63,4 +64,11 @@ for (const name of await readdir('packages')) {
       throw new Error(`Product dependency ${dependency} in ${manifest.name}`);
   }
 }
+const imports = checkImportGraph(process.cwd());
+if (imports.notices.length) console.log(`${imports.notices.join('\n\n')}\n`);
+if (imports.problems.length) {
+  console.error(imports.problems.join('\n\n'));
+  process.exit(1);
+}
+console.log(`Import direction verified in ${imports.files} source files, with no eager import cycles.`);
 console.log('Library/product boundary verified. Published packages contain no application dependencies.');

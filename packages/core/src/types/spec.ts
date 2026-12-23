@@ -489,7 +489,14 @@ export type MarkDef =
 /** Data field type, following Vega-Lite conventions. */
 export type FieldType = 'quantitative' | 'temporal' | 'nominal' | 'ordinal';
 
-/** Aggregate function applied to a field before encoding. */
+/**
+ * Aggregate function applied to a field before encoding.
+ *
+ * `variancep` and `stdevp` describe the values as a whole population (divide by n) and give 0
+ * for one value. `sampleVariance` and `sampleStdev` treat them as a sample (divide by n - 1) and
+ * give null below two values. `variance` and `stdev` are the population statistics, unlike in
+ * Vega-Lite, where those names mean the sample ones.
+ */
 export type AggregateOp =
   | 'count'
   | 'sum'
@@ -499,6 +506,10 @@ export type AggregateOp =
   | 'max'
   | 'variance'
   | 'stdev'
+  | 'variancep'
+  | 'stdevp'
+  | 'sampleVariance'
+  | 'sampleStdev'
   | 'distinct'
   | 'q1'
   | 'q3';
@@ -768,8 +779,9 @@ export interface EncodingChannel<TData extends DataRow = DataRow> {
    * Encoding-level timeUnit shorthand (Vega-Lite aligned).
    * When set, auto-generates a TimeUnitTransform during normalization and
    * updates the field reference to the output (convention: `<timeUnit>_<fieldName>`).
+   * Use the object form to set the transform's `week`, `utc` or `output`.
    */
-  timeUnit?: TimeUnit;
+  timeUnit?: TimeUnit | TimeUnitParams;
   /**
    * Sort order for categorical (nominal/ordinal) scale domains (Vega-Lite aligned).
    * - 'ascending': sort domain values ascending (default VL behavior)
@@ -1663,8 +1675,16 @@ export type LabelSpec = boolean | LabelConfig;
 
 /** Legend display configuration. Overrides the responsive-default position. */
 export interface LegendConfig {
-  /** Override the legend position. If omitted, the responsive strategy decides. */
+  /**
+   * Where the legend goes. If omitted, the responsive strategy decides. On a figure this places
+   * the color key; a size key is always on the right.
+   */
   position?: LegendPosition;
+  /**
+   * Vega-Lite's name for `position`, accepted for the three placements that mean the same thing.
+   * Prefer `position`. Setting both is valid only when they agree. Never shows a hidden legend.
+   */
+  orient?: 'top' | 'right' | 'bottom';
   /** Pixel offset for fine-tuning legend position. */
   offset?: AnnotationOffset;
   /** Whether to show the legend. Defaults to true. Set to false to hide. */
@@ -2965,7 +2985,11 @@ export interface LayerSpec<TData extends DataRow = DataRow> {
   locale?: string;
   /** Whether to show the OpenChart watermark. Defaults to true. */
   watermark?: boolean;
-  /** Resolution strategy for shared scales/axes/legends. */
+  /**
+   * Resolution strategy for shared scales/axes/legends. With a facet channel,
+   * `scale.x` and `scale.y` set sharing between panels, and the layers inside
+   * a panel always share both scales.
+   */
   resolve?: ResolveConfig;
   /**
    * Series names to hide from rendering by default. This is the authored
@@ -3941,6 +3965,27 @@ export type TimeUnit =
   | 'monthdate'
   | 'hoursminutes';
 
+/**
+ * Which day starts a week, and which week is week 1.
+ *
+ * - `iso`: weeks start on Monday. Week 1 holds the year's first Thursday, so early January can
+ *   belong to week 52 or 53 of the previous week-year (`2020-W53`).
+ * - `sunday`: weeks start on Sunday. Week 1 starts on the first Sunday of the calendar year, and
+ *   the days before it are week 0 of that year (`2021-W00`).
+ */
+export type WeekConvention = 'iso' | 'sunday';
+
+/** Options of a timeUnit transform, written on an encoding channel. */
+export interface TimeUnitParams {
+  unit: TimeUnit;
+  /** Week convention, for the `week` and `yearweek` units only. */
+  week?: WeekConvention;
+  /** Read offset-less ISO text as UTC and use UTC components. */
+  utc?: boolean;
+  /** Return a period-start ISO date for truncating units. Default 'value'. */
+  output?: 'value' | 'start';
+}
+
 /** Filter transform: removes rows that don't match the predicate. */
 export interface FilterTransform {
   filter: FilterPredicate;
@@ -3964,6 +4009,11 @@ export interface TimeUnitTransform {
   timeUnit: TimeUnit;
   field: string;
   as: string;
+  /**
+   * Week convention, for the `week` and `yearweek` units only. When omitted, weeks are ISO weeks,
+   * except that `week` in local time can count differently across a daylight-saving change.
+   */
+  week?: WeekConvention;
   /** Read offset-less ISO text as UTC and use UTC components. Default false. */
   utc?: boolean;
   /** Return a period-start ISO date for truncating units. Default 'value'. */

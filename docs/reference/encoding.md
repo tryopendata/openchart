@@ -43,7 +43,7 @@ Which channels are required depends on the chart type. See [Encoding by chart ty
 | `type`      | `FieldType`   | inferred on chart fields | How to interpret values: `'quantitative'`, `'temporal'`, `'nominal'`, `'ordinal'`.             |
 | `interval` | `'day' \| 'week' \| 'month' \| 'quarter' \| 'year' \| number` | inferred | Temporal position interval; see below. |
 | `aggregate` | `AggregateOp` | `undefined` | See [Inline measures](#aggregateop) for supported positions and grouping. |
-| `legend` | `LegendConfig` or `null` | automatic | On color or size, `null` hides that key while preserving the scale. Top-level `legend.show: false` hides all keys. Set `legend.position` on the figure for combined keys. |
+| `legend` | `LegendConfig` or `null` | automatic | On color or size, `null` hides that key while preserving the scale. Top-level `legend.show: false` hides all keys. Set `legend.position` on the figure for combined keys. [`orient`](./chrome.md#legend) is accepted as its Vega-Lite name. |
 | `axis`      | `AxisConfig`  | `undefined` | Axis configuration. Only relevant for `x` and `y` channels.                                    |
 | `scale`     | `ScaleConfig` | `undefined` | Scale configuration (domain, type, nice, zero).                                                |
 | `sort` | `'ascending' \| 'descending' \| null \| 'x' \| '-x' \| 'y' \| '-y' \| string[] \| SortByField` | data order | Order of a categorical scale domain. See [Sort order](#sort-order). |
@@ -94,7 +94,7 @@ Static output writes a direct `<title>` on the data shape; live keyboard marks u
 
 ### AggregateOp
 
-Use `count`, `sum`, `mean`, `median`, `min`, `max`, `variance`, `stdev`, `distinct`, `q1` or `q3`. The variance and standard deviation describe the population. Count includes rows with null measurements. You can omit the field for a count. If supplied, it must exist.
+Use `count`, `sum`, `mean`, `median`, `min`, `max`, `variancep`, `stdevp`, `sampleVariance`, `sampleStdev`, `distinct`, `q1` or `q3`. `variance` and `stdev` are also accepted and mean the population statistics, unlike in Vega-Lite. See [population and sample spread](transforms.md#population-and-sample-spread). Count includes rows with null measurements. You can omit the field for a count. If supplied, it must exist.
 
 OpenChart supports a subset of [Vega-Lite aggregation](https://vega.github.io/vega-lite/docs/aggregate.html). Put a measure on quantitative x or y for categorical bars, lines and points. Points can summarize both axes in one step. Histograms count rows per bin. Repeated categories alone do not request aggregation.
 
@@ -143,7 +143,7 @@ and validation rejects it there with the mechanism that family actually uses
 
 ## Faceting
 
-Small multiples: partition data into a grid of panels, one panel per unique value of a categorical field. Each panel compiles as a regular chart with a header showing its facet value. Source: `core/src/types/spec.ts` (`FacetChannel`), `engine/src/compile.ts` (`compileFaceted`).
+Small multiples: partition data into a grid of panels, one panel per unique value of a categorical field. Each panel compiles as a regular chart with a header showing its facet value. A [layered spec](layer-spec.md#facets) draws all its marks in each panel. Source: `core/src/types/spec.ts` (`FacetChannel`), `engine/src/compile.ts` (`compileFaceted`).
 
 Three encoding channels drive faceting. They are mutually exclusive: `row` and `column` together fail validation (cross-product faceting is not yet supported), as does combining either with `facet`.
 
@@ -162,11 +162,11 @@ Unlike positional channels, a facet channel carries no scale or axis config -- i
 | `field`   | `string`                                | (required)    | Data field to partition by. Each unique value produces one panel. Must exist in the data.          |
 | `type`    | `'nominal' \| 'ordinal'`                | (required)    | Must be categorical. Other field types fail validation.                                            |
 | `columns` | `number`                                | auto          | Panels per row. On `facet` it sets the wrap grid width; auto picks `min(ceil(sqrt(n)), what fits at the 200px panel minimum)`. On `column` it caps the row (default: one panel per value). `row` ignores it and always uses 1 column. Must be a positive integer. Panels that would fall under 200px wrap to fewer columns. |
-| `sort`    | `'ascending' \| 'descending' \| null`   | `'ascending'` | Panel order. `null` keeps data order (first appearance).                                           |
+| `sort`    | `'ascending' \| 'descending' \| null`   | `'ascending'` | Panel order, with numbers by size. `null` keeps data order (first appearance). Rows without a value share a "No value" panel, last when sorted. |
 
 ### resolve
 
-The top-level `resolve` field on the chart spec overrides the per-direction scale defaults. Layers have [separate resolution rules](layer-spec.md#resolution).
+The top-level `resolve` field on the chart spec overrides the per-direction scale defaults. It works the same way for a [layer split into panels](layer-spec.md#facets). Layers without a facet channel have [separate resolution rules](layer-spec.md#resolution).
 
 ```ts
 interface ResolveConfig {

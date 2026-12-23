@@ -22,8 +22,8 @@ OpenChart supports the following subset of [Vega-Lite transforms](https://vega.g
 | `filter` | `{ filter: Predicate }` | Keeps rows matching a predicate (field/op/value, or a relative time reference). |
 | `bin` | `{ bin: true \| BinParams, field, as }` | Buckets a quantitative field. `BinParams` is `{ maxbins, step, nice, extent }`. `as` takes a string for the bin start, or `[start, end]` for both edges. |
 | `calculate` | `{ calculate: { op, field, field2? \| value? }, as }` | Arithmetic between two fields or a field and a constant. |
-| `timeUnit` | `{ timeUnit, field, as }` | Truncates a temporal field to a unit (year, month, week, day...). |
-| `aggregate` | `{ aggregate: [{ op, field, as }], groupby }` | Collapses each group to one row. Ops: `count`, `sum`, `mean`, `median`, `min`, `max`, `variance`, `stdev`, `distinct`, `q1`, `q3`. |
+| `timeUnit` | `{ timeUnit, field, as, week?, utc?, output? }` | Truncates a temporal field to a unit (year, month, week, day...). See [weeks](#weeks) for `week`. |
+| `aggregate` | `{ aggregate: [{ op, field, as }], groupby }` | Collapses each group to one row. Ops: `count`, `sum`, `mean`, `median`, `min`, `max`, `variancep`, `stdevp`, `sampleVariance`, `sampleStdev`, `variance`, `stdev`, `distinct`, `q1`, `q3`. |
 | `joinaggregate` | `{ joinaggregate: [{ op, field, as }], groupby }` | Same ops, but keeps every row and writes the group's summary onto each. This is what expresses "this row's share of its group's total". |
 | `fold` | `{ fold: [fields], as }` | Wide to long: one row per (row, field) pair. |
 | `window` | `{ window: [{ op, field, as }], groupby, sort, frame }` | Running/ordered computations over a moving frame. |
@@ -34,7 +34,7 @@ For `lag`, `lead`, `diff` and `pct_change`, `offset` must be a nonnegative safe 
 
 Encoding bins and time units run after the transform array. A histogram can use a calculated column. If a transform needs the bin edges, add an earlier explicit bin and name both outputs. The compiler chooses unused names for automatic outputs, so avoid referring to generated aliases.
 
-For `aggregate` and `joinaggregate`, `variance` and `stdev` describe the population of valid values in each group. The variance divides the sum of squared deviations by the number of valid values. For 100 and 200, the variance is 2,500 and the standard deviation is 50. Both operations return zero for one valid value and `null` for a group with none.
+For `aggregate` and `joinaggregate`, choose a [population or sample statistic](#population-and-sample-spread) by name. All ops except `count` and `distinct` skip missing and nonnumeric values and return `null` for a group with no valid values.
 
 For `timeUnit`, an unset `utc` defaults to true when every usable value of the field is date-only ISO text (`2024`, `2024-03`, or `2024-03-15`), matching the temporal axis. Null, blank and unparseable text values are ignored for this test. Datetimes, Date objects and numbers use local time by default. Set `utc: false` for local time or `utc: true` for UTC explicitly.
 
@@ -50,3 +50,92 @@ transform: [
 ```
 
 Carrying both bin edges matters: the end edge goes to `x2`, which is what puts the bars on a continuous axis instead of one equal-width slot per bin.
+
+## Weeks
+
+A weekly total depends on which day starts the week, so choose the convention before you group. Changing a tick label afterwards leaves rows in the wrong week. Set `week` on a `timeUnit` step whose unit is `week` or `yearweek`:
+
+| `week` | Weeks start on | Week 1 | Early January |
+| ------ | -------------- | ------ | ------------- |
+| `"iso"` | Monday | Holds the year's first Thursday | Can belong to week 52 or 53 of the previous year |
+| `"sunday"` | Sunday | Starts on the first Sunday of the calendar year | Days before that Sunday are week 0 |
+
+The same dates land in different weeks. `start` is the value with `output: "start"`:
+
+| Date | `iso` | `iso` start | `sunday` | `sunday` start |
+| ---- | ----- | ----------- | -------- | -------------- |
+| 2020-12-28 | `2020-W53` | 2020-12-28 | `2020-W52` | 2020-12-27 |
+| 2021-01-01 | `2020-W53` | 2020-12-28 | `2021-W00` | 2020-12-27 |
+| 2021-01-03 | `2020-W53` | 2020-12-28 | `2021-W01` | 2021-01-03 |
+| 2021-01-04 | `2021-W01` | 2021-01-04 | `2021-W01` | 2021-01-03 |
+
+Under `"sunday"`, a label and a start can group rows differently at New Year. The first two dates above share the start 2020-12-27, but their labels split the week between `2020-W52` and `2021-W00`. Group by the start for seven-day totals.
+
+To total revenue by week, extract the week first and aggregate second:
+
+```ts
+transform: [
+  { timeUnit: "yearweek", field: "date", as: "week_start", week: "sunday", output: "start" },
+  { aggregate: [{ op: "sum", field: "revenue", as: "total" }], groupby: ["week_start"] },
+],
+encoding: {
+  x: { field: "week_start", type: "temporal" },
+  y: { field: "total", type: "quantitative" },
+}
+```
+
+The object form of the channel shorthand draws the same bars:
+
+```ts
+encoding: {
+  x: { field: "date", type: "temporal", timeUnit: { unit: "yearweek", week: "sunday", output: "start" } },
+  y: { field: "revenue", type: "quantitative", aggregate: "sum" },
+}
+```
+
+Weekly ticks on a time axis always fall on Sundays. For ISO weeks, use the labels, or list the Mondays in `axis.values`.
+
+`week` doesn't affect how a date is read. `utc` still decides which calendar day a timestamp falls on, and the convention then applies to that day.
+
+Without `week`, weeks are ISO weeks, with one exception kept for existing charts: the `week` unit in local time can be one higher than the ISO number where the clocks change during the year, as in Sydney in winter 2021. Set `week: "iso"` for ISO numbers everywhere. Vega-Lite's `week` unit counts from the first Sunday, which is `week: "sunday"` here.
+
+## Population and sample spread
+
+Use `variancep` and `stdevp` when the rows are the whole population: every state, every month of the year. Use `sampleVariance` and `sampleStdev` when the rows are a sample of something larger. The population forms divide the squared deviations by the number of valid values n, and the sample forms divide by n − 1.
+
+| Op | Divides by | For 100 and 200 | One valid value |
+| -- | ---------- | --------------- | --------------- |
+| `variancep` | n | 2,500 | 0 |
+| `stdevp` | n | 50 | 0 |
+| `sampleVariance` | n − 1 | 5,000 | `null` |
+| `sampleStdev` | n − 1 | about 70.71 | `null` |
+
+The same names work in a transform, in `encoding.y.aggregate` and in a sort:
+
+```ts
+transform: [
+  { aggregate: [{ op: "sampleStdev", field: "score", as: "spread" }], groupby: ["team"] },
+];
+```
+
+```ts
+x: { field: "team", type: "nominal", sort: { field: "score", op: "sampleStdev", order: "descending" } }
+```
+
+The choice can change a ranking when group sizes differ, because dividing by n − 1 raises a small group more than a large one.
+
+A sample statistic needs two values, so a group with one is `null`. It draws no mark. A sort places it after every measured group in both directions, and several of them keep the order of the data. Later steps treat it as unknown: a `calculate` on it gives `null`, a window `sum` or `cumsum` is `null` until a measured value enters it, and `lt`, `lte`, `gt`, `gte` and `range` tests leave it out, inside `not` as well. A measured zero, from equal values, still draws and sorts as zero.
+
+### Rewrite variance and stdev
+
+`variance` and `stdev` are the population statistics and keep that meaning. In [Vega-Lite](https://vega.github.io/vega-lite/docs/aggregate.html#ops) the same two names mean the sample statistics, so check where a spec came from before choosing a replacement.
+
+| Spec written for | Replace | With |
+| ---------------- | ------- | ---- |
+| OpenChart | `variance` | `variancep` |
+| OpenChart | `stdev` | `stdevp` |
+| Vega-Lite | `variance` | `sampleVariance` |
+| Vega-Lite | `stdev` | `sampleStdev` |
+| Vega-Lite | `variancep`, `stdevp` | No change |
+
+The two OpenChart rows keep the chart's values, order and generated labels ("Variance of score", "Stdev of score"). The sample ops are labeled "Sample variance of score" and "Sample stdev of score".

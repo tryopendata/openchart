@@ -65,6 +65,7 @@ const stories: Array<{ name: string; slug: string; query?: string; note?: string
   { name: 'v10-annotation-bars', slug: 'features--annotation-bars' },
   { name: 'v10-annotation-scatter', slug: 'features--annotation-scatter' },
   { name: 'v10-annotation-facets', slug: 'features--annotation-facets' },
+  { name: 'facet-layers', slug: 'features--layered-facets' },
   { name: 'v10-annotation-no-lane', slug: 'features--annotation-no-lane' },
   { name: 'v10-annotation-compact', slug: 'features--annotation-compact' },
   { name: 'v10-annotation-edit', slug: 'features--annotation-edit' },

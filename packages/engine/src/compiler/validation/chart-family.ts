@@ -42,12 +42,6 @@ function chartRepairs(
     const scope = owner + path;
     found.push({ scope, error: { path: scope, code: 'INVALID_VALUE', message, suggestion } });
   }
-  if (isSpecObject(spec.legend) && 'orient' in spec.legend)
-    repair(
-      '/legend/orient',
-      'Unknown legend option "orient".',
-      'Use legend.position, for example { position: "right" }.',
-    );
   if (Array.isArray(spec.transform))
     spec.transform.forEach((step, index) => {
       if (typeof step?.filter === 'string')

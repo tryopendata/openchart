@@ -72,7 +72,7 @@ function editDistance(a: string, b: string): number {
  * The threshold scales with word length (at most ~40% of the target length, and
  * never more than 3 edits) so short columns don't match unrelated names.
  */
-function nearestColumn(field: string, columns: string[]): string | undefined {
+export function nearestColumn(field: string, columns: string[]): string | undefined {
   let best: string | undefined;
   let bestDistance = Number.POSITIVE_INFINITY;
   for (const column of columns) {

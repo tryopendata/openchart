@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { compileGeoMap } from '../compile-geo-map';
+import { compileGeoMap } from '../../compile';
 
 const topology = {
   type: 'Topology',
