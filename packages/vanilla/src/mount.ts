@@ -980,7 +980,7 @@ export function createChart<TData extends DataRow = DataRow>(
     // A controlled host may commit the flushed nudge synchronously.
     if (layoutOnly) newSpec = deferred.highlight ?? currentSpec;
     if (!newSpec || typeof newSpec !== 'object') assertChartInput(newSpec);
-    if (deferred.dragging && layoutOnly && deferred.holdReflow(sizer.peekWidth(currentSpec)))
+    if (deferred.dragging && layoutOnly && deferred.holdRender(sizer.peekWidth(currentSpec)))
       return null;
     const look = layoutOnly
       ? nextLook()
@@ -1242,11 +1242,10 @@ export function createChart<TData extends DataRow = DataRow>(
       spec: withHighlight(look.spec, values),
     });
     if (sequenceMode) {
-      deferred.queueLook(highlighted(nextLook()));
-      deferred.queueHighlight(next);
+      deferred.queueLook(highlighted(nextLook()), next);
       doUpdate(next, undefined, false, true);
     } else {
-      deferred.editLook(highlighted);
+      if (deferred.look) deferred.queueLook(highlighted(deferred.look));
       currentSpec = next;
       accepted = highlighted(accepted);
       render();

@@ -36,99 +36,74 @@ export interface HeldRender {
   restyle: boolean;
 }
 
-/** The deferred work of one mounted chart. */
+/** The deferred work of one mounted chart. Only the methods change the state. */
 export interface DeferredRenders<Look> {
   readonly dragging: boolean;
   /** The appearance the next compile applies, when it differs from the accepted one. */
-  readonly look: Look | undefined;
+  readonly look?: Look;
   /** The source spec the next reflow of a sequence-bound chart compiles. */
-  readonly highlight: ChartInput | undefined;
+  readonly highlight?: ChartInput;
   /** Hold renders from here on. `width` is the chart width the gesture's geometry belongs to. */
   startDrag(width: number): void;
   /** End the drag and hand back the render it held, if any. */
   endDrag(): HeldRender | undefined;
   /** Forget held renders because the caller is about to cancel the drag and render itself. */
   dropRenders(): void;
-  /** During a drag, hold a render and return true. */
-  holdRender(): boolean;
-  /** During a drag, hold a reflow that keeps the gesture's width and return true. */
-  holdReflow(width: number): boolean;
+  /** During a drag, hold a render and return true. A reflow to another `width` is not held. */
+  holdRender(width?: number): boolean;
   /** Mark the render a drag is about to hold as a restyle. */
   markRestyle(): void;
-  queueLook(look: Look): void;
-  /** Apply a highlight edit to the queued look, leaving an empty queue empty. */
-  editLook(edit: (look: Look) => Look): void;
-  queueHighlight(spec: ChartInput): void;
+  /** Replace the queued look and, when given, the queued highlight. */
+  queueLook(look: Look, highlight?: ChartInput): void;
   /** Clear the look and highlight: a compile took them, or they were refused. */
   clearLook(): void;
-  /** Drop everything for good. Nothing queues afterwards. */
+  /** Drop everything. The mount refuses new work once it is destroyed. */
   destroy(): void;
 }
 
 /** Create the queue for one chart mount. */
 export function createDeferredRenders<Look>(): DeferredRenders<Look> {
-  let dragging = false;
   let gestureWidth = 0;
   let render = false;
   let restyle = false;
-  let look: Look | undefined;
-  let highlight: ChartInput | undefined;
-  let destroyed = false;
 
   function dropRenders() {
-    render = false;
-    restyle = false;
+    render = restyle = false;
   }
   function clearLook() {
-    look = undefined;
-    highlight = undefined;
+    state.look = state.highlight = undefined;
   }
-  function holdRender() {
-    if (dragging) render = true;
-    return dragging;
+  function endDrag() {
+    const held = render ? { restyle } : undefined;
+    state.dragging = false;
+    dropRenders();
+    return held;
   }
-
-  return {
-    get dragging() {
-      return dragging;
-    },
-    get look() {
-      return look;
-    },
-    get highlight() {
-      return highlight;
-    },
+  const state: { -readonly [Key in keyof DeferredRenders<Look>]: DeferredRenders<Look>[Key] } = {
+    dragging: false,
     startDrag(width) {
-      dragging = !destroyed;
+      state.dragging = true;
       gestureWidth = width;
     },
-    endDrag() {
-      dragging = false;
-      const held = render ? { restyle } : undefined;
-      dropRenders();
+    endDrag,
+    dropRenders,
+    holdRender(width = gestureWidth) {
+      const held = state.dragging && width === gestureWidth;
+      render ||= held;
       return held;
     },
-    dropRenders,
-    holdRender,
-    holdReflow: (width) => width === gestureWidth && holdRender(),
     markRestyle() {
-      if (dragging) restyle = true;
+      restyle = state.dragging;
     },
-    queueLook(next) {
-      if (!destroyed) look = next;
-    },
-    editLook(edit) {
-      if (look) look = edit(look);
-    },
-    queueHighlight(spec) {
-      if (!destroyed) highlight = spec;
+    queueLook(look, highlight = state.highlight) {
+      state.look = look;
+      state.highlight = highlight;
     },
     clearLook,
     destroy() {
-      destroyed = true;
-      dragging = false;
-      dropRenders();
+      endDrag();
       clearLook();
     },
   };
+  return state;
 }

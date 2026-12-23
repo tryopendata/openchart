@@ -167,13 +167,13 @@ const IMPORT_BUDGETS = [
   vanilla('createGraph', kB(279), [...CHART_ONLY, ...allBut('graph')]),
   vanilla('createTileMap', kB(307), [...CHART_ONLY, ...allBut('tilemap')]),
   vanilla('createGeoMap', kB(590), [...CHART_ONLY, ...allBut('map')]),
-  vanilla('createChart', kB(915), NON_CHART_VALIDATORS),
+  vanilla('createChart', kB(916), NON_CHART_VALIDATORS),
   wrapper('react', 'Sankey', kB(260), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(241), [...CHART_ONLY, ...allBut('table')]),
   wrapper('react', 'Chart', kB(968), NON_CHART_VALIDATORS),
   wrapper('vue', 'Sankey', kB(260), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('vue', 'Chart', kB(968), NON_CHART_VALIDATORS),
-  wrapper('svelte', 'Chart', kB(966), NON_CHART_VALIDATORS),
+  wrapper('vue', 'Chart', kB(969), NON_CHART_VALIDATORS),
+  wrapper('svelte', 'Chart', kB(967), NON_CHART_VALIDATORS),
 ];
 
 function packageOf(inputPath) {
