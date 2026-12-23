@@ -29,17 +29,22 @@ function tryParseDate(val: unknown): number {
   return NaN;
 }
 
+interface SortKey {
+  date: number;
+  number: number;
+  text: string;
+  /** An undefined sample statistic, placed after every other value in both orders. */
+  unknown: boolean;
+}
+
 /**
  * Type-aware comparison for sorting:
  * 1. Try ISO date parsing first
  * 2. If both are numeric, compare as numbers
  * 3. Otherwise lexicographic string comparison
  */
-function compareValues(
-  a: { date: number; number: number; text: string },
-  b: { date: number; number: number; text: string },
-  order: 'ascending' | 'descending',
-): number {
+function compareValues(a: SortKey, b: SortKey, order: 'ascending' | 'descending'): number {
+  if (a.unknown || b.unknown) return Number(a.unknown) - Number(b.unknown);
   const dir = order === 'descending' ? -1 : 1;
   if (!Number.isNaN(a.date) && !Number.isNaN(b.date)) return dir * (a.date - b.date);
   if (Number.isFinite(a.number) && Number.isFinite(b.number)) return dir * (a.number - b.number);
@@ -56,11 +61,18 @@ function compareValues(
  * @param data - Input rows.
  * @param transform - Window transform definition.
  * @param path - JSON Pointer to this transform when called as part of a pipeline.
+ * @param nullStatistics - Fields where null is an undefined sample statistic; those
+ *   rows sort last, and a sum of only those values is null.
  * @returns Rows with computed window fields appended.
  * @throws {TypeError} If the frame is invalid.
  * @throws {Error} If a comparison offset is invalid.
  */
-export function runWindow(data: DataRow[], transform: WindowTransform, path = ''): DataRow[] {
+export function runWindow(
+  data: DataRow[],
+  transform: WindowTransform,
+  path = '',
+  nullStatistics?: ReadonlySet<string>,
+): DataRow[] {
   const errors = windowOffsetErrors(transform.window, path);
   if (errors.length) throw invalidSpecError(errors);
   if (transform.frame !== undefined && !isWindowFrame(transform.frame))
@@ -76,7 +88,12 @@ export function runWindow(data: DataRow[], transform: WindowTransform, path = ''
     originalIndex: i,
     keys: sort.map((s) => {
       const value = row[s.field];
-      return { date: tryParseDate(value), number: Number(value), text: String(value ?? '') };
+      return {
+        date: tryParseDate(value),
+        number: Number(value),
+        text: String(value ?? ''),
+        unknown: value === null && nullStatistics?.has(s.field) === true,
+      };
     }),
   }));
 
@@ -111,6 +128,7 @@ export function runWindow(data: DataRow[], transform: WindowTransform, path = ''
             sorted.map((entry) => entry.row),
             def,
             transform.frame ?? [null, 0],
+            nullStatistics?.has(def.field),
           )
         : undefined,
     );
@@ -166,13 +184,11 @@ export function runWindow(data: DataRow[], transform: WindowTransform, path = ''
             break;
           }
           case 'cumsum': {
-            const addend = finiteNumber(entry.row[def.field]) ?? 0;
-            if (i === 0) {
-              computed = addend;
-            } else {
-              const prev = Number(result[sorted[i - 1].originalIndex]?.[def.as] ?? 0);
-              computed = prev + addend;
-            }
+            const addend = finiteNumber(entry.row[def.field]);
+            const prev = i === 0 ? null : result[sorted[i - 1].originalIndex]?.[def.as];
+            // No total exists before the first defined sample statistic.
+            if (addend === undefined && prev == null && nullStatistics?.has(def.field)) break;
+            computed = Number(prev ?? 0) + (addend ?? 0);
             break;
           }
           case 'rank': {

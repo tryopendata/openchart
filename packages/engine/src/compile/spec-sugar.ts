@@ -6,6 +6,7 @@ import type {
   DataRow,
   EncodingChannel,
   TimeUnit,
+  TimeUnitParams,
   TimeUnitTransform,
   Transform,
 } from '@opendata-ai/openchart-core';
@@ -17,6 +18,7 @@ import { collectRemovedSpecErrors, distributionGroupFields } from '../compiler/r
 import { invalidSpecError } from '../compiler/validation/collect';
 import { hasTimeEncoding, playbackWithoutTimeWarning } from '../playback/time-spec';
 import { transformedFieldType } from '../transforms/columns';
+import { timeUnitParams } from '../transforms/timeunit';
 import { expandChannelLegends } from './channel-legend';
 import { expandInlineMeasures } from './inline-measures';
 import { expandLegendOrient } from './legend-orient';
@@ -43,6 +45,16 @@ function markTypeOf(spec: Record<string, unknown>): string | undefined {
 // ---------------------------------------------------------------------------
 // Encoding sugar expansion (bin, timeUnit on encoding channels)
 // ---------------------------------------------------------------------------
+
+/**
+ * Name a time unit's output column. Every option that changes the values is part of the name, so
+ * layers that share an axis never mix two week conventions or time zones in one column.
+ */
+function timeUnitField({ unit, week, utc, output }: TimeUnitParams, field: string): string {
+  const zone = utc === undefined ? undefined : utc ? 'utc' : 'local';
+  const start = output === 'start' ? 'start' : undefined;
+  return [unit, week, zone, start, field].filter((part) => part !== undefined).join('_');
+}
 
 /**
  * Expand encoding-level `bin` and `timeUnit` shorthand into explicit transforms.
@@ -73,8 +85,26 @@ export function expandEncodingSugar(
   const updatedEncoding = { ...encoding };
   let changed = false;
 
+  const expandTimeUnit = ({ timeUnit, ...rest }: EncodingChannel): EncodingChannel => {
+    const params = timeUnitParams(timeUnit as TimeUnit | TimeUnitParams);
+    const { unit, ...options } = params;
+    const as = alias(timeUnitField(params, rest.field));
+    const step: TimeUnitTransform = { timeUnit: unit, ...options, field: rest.field, as };
+    generatedTransforms.push(step);
+    return { ...rest, field: as } as EncodingChannel;
+  };
+
   for (const channel of Object.keys(encoding)) {
     const ch = encoding[channel];
+    if (Array.isArray(ch)) {
+      // A tooltip can list several channels.
+      if (!ch.some((entry) => entry?.timeUnit)) continue;
+      updatedEncoding[channel] = ch.map((entry) =>
+        entry?.timeUnit ? expandTimeUnit(entry) : entry,
+      ) as never;
+      changed = true;
+      continue;
+    }
     if (!ch || !ch.field) continue;
 
     // Expand bin shorthand
@@ -140,19 +170,7 @@ export function expandEncodingSugar(
     // Expand timeUnit shorthand (read from updated encoding in case bin already ran)
     const current = updatedEncoding[channel] ?? ch;
     if (current.timeUnit) {
-      const field = current.field;
-      const unit = current.timeUnit as TimeUnit;
-      const outputField = alias(`${unit}_${field}`);
-      const timeUnitTransform: TimeUnitTransform = {
-        timeUnit: unit,
-        field,
-        as: outputField,
-      };
-      generatedTransforms.push(timeUnitTransform);
-
-      // Update encoding to reference timeUnit output field, remove timeUnit property
-      const { timeUnit: _tu, ...rest } = current;
-      updatedEncoding[channel] = { ...rest, field: outputField } as EncodingChannel;
+      updatedEncoding[channel] = expandTimeUnit(current);
       changed = true;
     }
   }

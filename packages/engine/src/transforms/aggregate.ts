@@ -8,13 +8,37 @@
 
 import type { AggregateOp, AggregateTransform, DataRow } from '@opendata-ai/openchart-core';
 import { finiteNumber } from '../data/finite-number';
+import { isSampleStatistic } from './sample-statistics';
+
+/** Mean squared deviation over n; 0 below two values. */
+function populationVariance(values: number[]): number {
+  if (values.length < 2) return 0;
+  const mean = values.reduce((a, b) => a + b, 0) / values.length;
+  return values.reduce((a, v) => a + (v - mean) ** 2, 0) / values.length;
+}
+
+/**
+ * Squared deviations over n - 1; null below two values. The running mean (Welford) keeps small
+ * spreads around a large offset, and equal values give exactly 0.
+ */
+function sampleVariance(values: number[]): number | null {
+  if (values.length < 2) return null;
+  let mean = 0;
+  let squares = 0;
+  for (const [index, value] of values.entries()) {
+    const delta = value - mean;
+    mean += delta / (index + 1);
+    squares += delta * (value - mean);
+  }
+  return squares / (values.length - 1);
+}
 
 /**
  * Compute a single aggregate operation over an array of numeric values.
- * Also used by the sort-by-value sugar expansion in compile/spec-sugar.ts.
+ * An empty list gives 0, except for a sample statistic, which is null below two values.
  */
-export function computeAggregate(op: AggregateOp, values: number[]): number {
-  if (values.length === 0) return 0;
+export function computeAggregate(op: AggregateOp, values: number[]): number | null {
+  if (values.length === 0) return isSampleStatistic(op) ? null : 0;
 
   switch (op) {
     case 'count':
@@ -34,15 +58,17 @@ export function computeAggregate(op: AggregateOp, values: number[]): number {
       return Math.min(...values);
     case 'max':
       return Math.max(...values);
-    case 'variance': {
-      if (values.length < 2) return 0;
-      const mean = values.reduce((a, b) => a + b, 0) / values.length;
-      return values.reduce((a, v) => a + (v - mean) ** 2, 0) / values.length;
-    }
-    case 'stdev': {
-      if (values.length < 2) return 0;
-      const m = values.reduce((a, b) => a + b, 0) / values.length;
-      return Math.sqrt(values.reduce((a, v) => a + (v - m) ** 2, 0) / values.length);
+    case 'variance':
+    case 'variancep':
+      return populationVariance(values);
+    case 'stdev':
+    case 'stdevp':
+      return Math.sqrt(populationVariance(values));
+    case 'sampleVariance':
+      return sampleVariance(values);
+    case 'sampleStdev': {
+      const variance = sampleVariance(values);
+      return variance === null ? null : Math.sqrt(variance);
     }
     case 'q1': {
       const s = [...values].sort((a, b) => a - b);

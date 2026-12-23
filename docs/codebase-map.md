@@ -307,6 +307,8 @@
 | Schema/artifact tests | `packages/core/src/schema/__tests__/{schema,generated-artifacts}.test.ts` (ajv-validates all 19 marks, rejects hallucinated fields, asserts artifacts cover every mark). |
 | "Did you mean" repair hints | levenshtein `editDistance`/`nearestColumn`/`didYouMean` in `packages/engine/src/compiler/validation/helpers.ts` (wired into DATA_FIELD_MISSING suggestions). Test: `validate-did-you-mean.test.ts`. |
 | Table column name repairs (`field`/`title` to `key`/`label`) | `packages/engine/src/compiler/validation/table-columns.ts` |
+| Undefined sample statistics (null below two values) | `packages/engine/src/transforms/sample-statistics.ts` tracks which columns can hold one through later transforms and conditions |
+| `timeUnit` option checks (transforms and channels) | `packages/engine/src/compiler/validation/time-unit.ts` |
 | LLM spec-generation eval (manual, per-release) | `scripts/llm-eval/` (`fixtures.json`, `run.mjs`, `README.md`). Hits the Anthropic API; not in CI; `@anthropic-ai/sdk` is not a monorepo dep (dynamic import). |
 | Generating-specs guide | `docs/generating-specs.md` (schema usage, tool-use, strict-mode transform, validate-repair loop). |
 | v9 migration guide | `docs/migrating-v9.md` (default changes, edit transactions, theme merging, removed forms, and styling migration modes) |

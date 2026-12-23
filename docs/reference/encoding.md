@@ -94,7 +94,7 @@ Static output writes a direct `<title>` on the data shape; live keyboard marks u
 
 ### AggregateOp
 
-Use `count`, `sum`, `mean`, `median`, `min`, `max`, `variance`, `stdev`, `distinct`, `q1` or `q3`. The variance and standard deviation describe the population. Count includes rows with null measurements. You can omit the field for a count. If supplied, it must exist.
+Use `count`, `sum`, `mean`, `median`, `min`, `max`, `variancep`, `stdevp`, `sampleVariance`, `sampleStdev`, `distinct`, `q1` or `q3`. `variance` and `stdev` are also accepted and mean the population statistics, unlike in Vega-Lite. See [population and sample spread](transforms.md#population-and-sample-spread). Count includes rows with null measurements. You can omit the field for a count. If supplied, it must exist.
 
 OpenChart supports a subset of [Vega-Lite aggregation](https://vega.github.io/vega-lite/docs/aggregate.html). Put a measure on quantitative x or y for categorical bars, lines and points. Points can summarize both axes in one step. Histograms count rows per bin. Repeated categories alone do not request aggregation.
 
