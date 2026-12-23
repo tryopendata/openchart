@@ -10,6 +10,7 @@ import type { NormalizedChartSpec } from '../compiler/types';
 import type { FigureBudget } from '../layout/budget';
 import type { LayoutPlan } from '../layout/plan';
 import type { ResolvedScales } from '../layout/scales';
+import type { FacetLayer } from './facet-leaves';
 import { WARNINGS, type WarningScope } from './warnings';
 
 /**
@@ -65,6 +66,8 @@ export interface InternalCompileOptions extends CompileOptions {
   layered?: boolean;
   /** Measure both figure guides from the prepared leaves before freezing the plot. */
   layerGuides?: NormalizedChartSpec[];
+  /** The leaves a faceted layer draws in every panel. Absent for a single faceted chart. */
+  facetLayer?: FacetLayer;
   /** Right-margin reserve for a dual-axis secondary y-axis. */
   rightAxisReserve?: number;
   /** Share the measured title band between independent y-axis headers. */

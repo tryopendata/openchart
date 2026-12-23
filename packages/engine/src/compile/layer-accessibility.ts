@@ -46,7 +46,7 @@ function combineRows(specs: NormalizedChartSpec[], fields: string[]) {
 function observationGroups(leaves: PreparedChart[]) {
   const groups = new Map<string, { specs: NormalizedChartSpec[]; fields: string[] }>();
   for (const spec of observations(leaves)) {
-    const { x, y, color, size, x2, y2, detail, strokeDash, key } = spec.encoding;
+    const { x, y, color, size, x2, y2, detail, strokeDash, key, facet } = spec.encoding;
     // Keep generateDataTable's column order first. Extra channels distinguish
     // observations even when they don't add a column to the fallback.
     const channels = [x, y, color, size, x2, y2, detail, strokeDash, key];
@@ -60,17 +60,41 @@ function observationGroups(leaves: PreparedChart[]) {
     if (group) group.specs.push(spec);
     else {
       const fields = new Set(schema.flatMap((channel) => (channel ? [channel[0]] : [])));
+      // Every leaf shares the panels, so the facet never splits a group. It does tell apart
+      // rows that repeat the same values in two panels.
+      if (facet) fields.add(facet.field);
       groups.set(id, { specs: [spec], fields: [...fields] });
     }
   }
   return [...groups.values()];
 }
 
-/** Combine prepared observations once for both shared and independent axis layouts. */
+/** Name each row's panel first, unless a column already shows the facet field. */
+function withPanelColumn(
+  summary: ChartLayout['a11y'],
+  fields: string[],
+  data: DataRow[],
+  { encoding }: NormalizedChartSpec,
+  field: string,
+) {
+  const shown = [encoding.x, encoding.y, encoding.color, encoding.size].some(
+    (channel) => channel && 'field' in channel && channel.field === field,
+  );
+  const [titles, ...rows] = summary.dataTableFallback;
+  if (shown || !titles) return { summary, fields };
+  const table = [[field, ...titles], ...rows.map((row, i) => [data[i][field] ?? '', ...row])];
+  return {
+    summary: { ...summary, dataTableFallback: table },
+    fields: [field, ...fields.filter((name) => name !== field)],
+  };
+}
+
+/** Combine prepared observations once for shared, independent axis and faceted layouts. */
 export function buildLayerA11y(
   leaves: PreparedChart[],
   marks: Mark[],
   primary: ChartLayout,
+  facet?: { panelCount: number; field: string },
 ): ChartLayout['a11y'] {
   const root = leaves[0].chartSpec;
   const summaries = observationGroups(leaves).map(({ specs, fields }, index) => {
@@ -81,8 +105,13 @@ export function buildLayerA11y(
     const summary =
       spec === root && data === root.data
         ? primary.a11y
-        : buildChartA11y({ ...spec, chrome, data, a11y }, marks, undefined, primary.theme.locale);
-    return { summary, fields };
+        : buildChartA11y(
+            { ...spec, chrome, data, a11y },
+            marks,
+            index === 0 ? facet : undefined,
+            primary.theme.locale,
+          );
+    return facet ? withPanelColumn(summary, fields, data, spec, facet.field) : { summary, fields };
   });
 
   // Keep figure-level overrides even when the primary has no observations.

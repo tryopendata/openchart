@@ -34,11 +34,12 @@ import { getSparklinePad, NO_REFERENCE_RESERVE, outsideBudget } from '../layout/
 import type { MeasureFn } from '../layout/plan';
 import { createMeasureFn } from '../layout/plan';
 import { resolveChromeLayout } from '../layout/shared';
-import { scopeTooltipContent } from '../tooltips/metadata';
 import { compilePreparedChart } from './chart';
+import { compileFacetedLayer } from './faceted-layer';
 import type { InternalCompileOptions, LeafContext } from './internal-options';
 import { buildLayerA11y } from './layer-accessibility';
 import { type DomainSources, type LayerDocument, layerDiagnosticRouter } from './layer-diagnostics';
+import { appendLayerMarks } from './layer-marks';
 import { sharePositions } from './layer-scales';
 import { type PreparedChart, prepareCheckedChart } from './prepare';
 import { resolveCompileTheme } from './theme-sources';
@@ -66,41 +67,6 @@ function holdReports(options: InternalCompileOptions) {
       for (const diagnostic of diagnostics) options.onDiagnostic?.(diagnostic);
     },
   };
-}
-
-/**
- * Paint order controls interaction IDs; authored leaf order controls identity.
- * Copy each leaf's descriptors instead of rebuilding them with the primary
- * encoding, which would replace its formats and transformed observations.
- */
-function appendLayerMarks(
-  layout: ChartLayout,
-  leafIndex: number,
-  marks: Mark[],
-  tooltips: ChartLayout['tooltipDescriptors'],
-  sourceMarks = layout.marks,
-): void {
-  const scope = `layer:${leafIndex}:`;
-  for (const [index, mark] of sourceMarks.entries()) {
-    const content = layout.tooltipDescriptors.get(`${mark.type}-${index}`);
-    if (content)
-      tooltips.set(
-        `${mark.type}-${marks.length}`,
-        scopeTooltipContent(content, { layer: `layer:${leafIndex}` }),
-      );
-    if (mark.type === 'line' || mark.type === 'area')
-      for (const point of mark.dataPoints ?? [])
-        if (point.tooltip)
-          point.tooltip = scopeTooltipContent(point.tooltip, { layer: `layer:${leafIndex}` });
-    const key = `${scope}${mark.type}:${mark.key !== undefined ? `key:${mark.key}` : `index:${index}`}`;
-    marks.push({
-      ...mark,
-      key,
-      ...((mark.type === 'line' || mark.type === 'area') && mark.pointKeys
-        ? { pointKeys: mark.pointKeys.map((pointKey) => `${scope}${pointKey}`) }
-        : {}),
-    });
-  }
 }
 
 function drawLeaf(
@@ -168,19 +134,36 @@ export function compileLayer(
     ...(sparklinePad ? { sparklinePad } : {}),
   };
 
-  const independent = spec.resolve?.scale?.y === 'independent';
+  // In a faceted layer the scale policy describes the panels, never two axes in one plot.
+  const faceted = leaves.some(({ encoding: { facet, row, column } }) => facet ?? row ?? column);
+  const independent = !faceted && spec.resolve?.scale?.y === 'independent';
   const prepared = leaves.map((leaf, index) => {
     const input =
       index === 0 || independent
-        ? buildPrimarySpec([leaf], spec)
+        ? {
+            ...buildPrimarySpec([leaf], spec),
+            // The panels' policy and the grid's fixed height belong to the figure.
+            ...(faceted ? { resolve: spec.resolve, height: spec.height ?? leaf.height } : {}),
+          }
         : {
             ...leaf,
             hiddenSeries: spec.hiddenSeries ?? leaf.hiddenSeries,
             locale: spec.locale ?? leaf.locale,
             legend: spec.legend ?? leaf.legend,
+            ...(faceted ? { resolve: spec.resolve } : {}),
           };
     return prepareCheckedChart(input, layerOptions);
   });
+  if (faceted)
+    return compileFacetedLayer(
+      prepared.map((leaf, index) => ({
+        prepared: leaf,
+        theme: mergeThemeConfig(spec.theme, leaves[index].theme) ?? {},
+        zIndex: leaves[index].zIndex ?? index,
+      })),
+      layerOptions,
+      diagnostics,
+    );
   const shared = sharePositions(prepared, independent);
   if (independent) {
     const layout = compileLayerIndependent(
@@ -698,7 +681,9 @@ function compileLayerIndependent(
     { layout: layout1, leafIndex: 1, sourceMarks: taggedMarks1, zIndex: z1 },
   ].sort((a, b) => a.zIndex - b.zIndex);
   for (const layer of layers) {
-    appendLayerMarks(layer.layout, layer.leafIndex, marks, mergedTooltips, layer.sourceMarks);
+    const { tooltipDescriptors } = layer.layout;
+    const source = { marks: layer.sourceMarks, tooltipDescriptors };
+    appendLayerMarks(source, layer.leafIndex, marks, mergedTooltips);
   }
 
   return {

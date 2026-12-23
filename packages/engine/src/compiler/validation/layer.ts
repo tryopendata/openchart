@@ -6,6 +6,7 @@ import type { ColumnSources } from './chart';
 import { isSpecObject } from './collect';
 import { validateSpecDimensions } from './dimensions';
 import { validateFrame } from './frame';
+import { type PanelModes, panelModes, validateLayerFacets } from './layer-facet';
 import { type ResolutionLeaf, validateSharedPositions } from './layer-resolution';
 import { validateLayerLeaf } from './layer-scope';
 import { validateLayerLegends } from './legend';
@@ -13,22 +14,11 @@ import { validateLayerLegends } from './legend';
 /** Validate the authored layer hierarchy and inherited inputs before flattening. */
 export function validateLayerSpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
   const leaves: ResolutionLeaf[] = [];
-  validateLayer(spec, errors, '', leaves, independentY(spec), new Map());
-  validateLayerResolution(spec, leaves, errors);
+  const panels = panelModes(spec);
+  validateLayer(spec, errors, '', leaves, !panels && independentY(spec), new Map());
+  validateLayerResolution(spec, leaves, errors, panels);
+  validateLayerFacets(spec, leaves, errors);
   validateLayerLegends(spec, leaves, errors);
-  if (leaves.length < 2) return;
-  for (const leaf of leaves) {
-    for (const channel of ['facet', 'row', 'column']) {
-      const owner = leaf.scope.channels.get(channel);
-      if (owner !== undefined)
-        errors.push({
-          path: owner + jsonPointer('encoding', channel),
-          code: 'INVALID_VALUE',
-          message: 'Faceted panels cannot render more than one layer.',
-          suggestion: 'Use one faceted mark or split the layers into separate figures.',
-        });
-    }
-  }
 }
 
 function validateLayer(
@@ -144,6 +134,7 @@ function validateResolutionPolicy(
   path: string,
   errors: ValidationError[],
   independent = false,
+  panels?: PanelModes,
 ) {
   if (!isSpecObject(node.resolve)) return;
   for (const group of ['scale', 'axis', 'legend']) {
@@ -151,8 +142,15 @@ function validateResolutionPolicy(
     if (!isSpecObject(requests)) continue;
     for (const [channel, mode] of Object.entries(requests)) {
       if (mode !== 'shared' && mode !== 'independent') continue;
-      const y = group !== 'legend' && channel === 'y';
-      const expected = y && independent ? 'independent' : 'shared';
+      const position = group !== 'legend' && (channel === 'x' || channel === 'y');
+      // Panels choose their own position scales, and their axes follow.
+      if (panels && position && group === 'scale' && !path) continue;
+      const expected =
+        panels && position && !path
+          ? panels[channel]
+          : position && channel === 'y' && independent
+            ? 'independent'
+            : 'shared';
       if (path ? mode === 'shared' && expected === 'shared' : mode === expected) continue;
       errors.push({
         code: 'INVALID_VALUE',
@@ -173,9 +171,10 @@ function validateLayerResolution(
   root: Record<string, unknown>,
   leaves: ResolutionLeaf[],
   errors: ValidationError[],
+  panels: PanelModes,
 ) {
-  const independent = independentY(root);
-  validateResolutionPolicy(root, '', errors, independent);
+  const independent = !panels && independentY(root);
+  validateResolutionPolicy(root, '', errors, independent, panels);
   if (independent && leaves.length !== 2)
     errors.push({
       code: 'INVALID_VALUE',
