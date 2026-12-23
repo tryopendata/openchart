@@ -76,6 +76,24 @@ describe('xOffset and yOffset suggestions', () => {
   const ordinal = '"color": {"field":"yr","type":"ordinal"}';
   const byYear = { x: { field: 'c' }, y: { field: 'v' }, xOffset: { field: 'yr' } };
   it.each<[string, Input]>([
+    ['no color', {}],
+    ['a color without the unit', { color: { field: 'd', type: 'ordinal' } }],
+  ])("keeps the offset's time unit with %s", (_name, extra) => {
+    const dated = rows.map((row) => ({ ...row, d: `${row.yr}-03-0${row.v}` }));
+    const xOffset = { field: 'd', timeUnit: 'year' };
+    const { suggestion, fixed } = paste({
+      mark: 'bar',
+      data: dated,
+      encoding: { x, y, xOffset, ...extra },
+    });
+    expect(suggestion).toContain('"timeUnit":"year"');
+    expect(arrangement(fixed)).toEqual(GROUPED);
+    const { entries } = compileChart(fixed as unknown as ChartSpec, { width: 640, height: 400 })
+      .legend as { entries: { label: string }[] };
+    expect(entries.map(({ label }) => label)).toEqual(['2023', '2024']);
+  });
+
+  it.each<[string, Input]>([
     ['an array of rows', { data: rows }],
     ['wrapped rows', { data: { values: rows } }],
     [
