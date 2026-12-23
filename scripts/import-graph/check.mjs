@@ -2,7 +2,7 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { dynamicCycles, eagerCycles } from './cycles.mjs';
-import { PACKAGE_PREFIX, scanImports } from './scan.mjs';
+import { isTestSource, PACKAGE_PREFIX, scanImports } from './scan.mjs';
 
 /** The OpenChart packages each package may import, lowest first. */
 const ALLOWED = {
@@ -38,7 +38,10 @@ function ownershipProblem(edge) {
       return `own-package-name: ${owner} must not import itself by package name\n${importLine(edge)}\n  Instead: import the module by its relative path inside packages/${owner}/src.`;
     return `package-direction: ${owner} must not import ${packageName}\n${importLine(edge)}\n${directionAdvice(owner)}`;
   }
-  if (!to || to.startsWith(`packages/${owner}/`)) return undefined;
+  if (!to) return undefined;
+  if (edge.kind !== 'type' && isTestSource(to))
+    return `test-source: production code must not load a test or fixture file\n${importLine(edge)}\n    -> ${to}\n  Instead: move what both need into a production module. The check does not read test files.`;
+  if (to.startsWith(`packages/${owner}/`)) return undefined;
   const [, target] = /^packages\/([^/]+)\//.exec(to) ?? [];
   const advice = allowed.includes(target)
     ? `  Instead: import it from '${PACKAGE_PREFIX}${target}', which must export it.`

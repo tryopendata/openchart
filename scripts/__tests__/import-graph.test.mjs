@@ -81,6 +81,37 @@ const violations = [
     ],
   },
   {
+    name: 'a require() of a higher package',
+    sources: { 'engine/src/legacy.ts': "const lib = require('@opendata-ai/openchart-vanilla');" },
+    problem: [
+      'package-direction: engine must not import vanilla',
+      "  packages/engine/src/legacy.ts:1 imports '@opendata-ai/openchart-vanilla'",
+      ENGINE_ADVICE,
+    ],
+  },
+  {
+    name: 'an import assignment of a higher package',
+    sources: { 'engine/src/legacy.ts': "import lib = require('@opendata-ai/openchart-vanilla');" },
+    problem: [
+      'package-direction: engine must not import vanilla',
+      "  packages/engine/src/legacy.ts:1 imports '@opendata-ai/openchart-vanilla'",
+      ENGINE_ADVICE,
+    ],
+  },
+  {
+    name: 'production code that loads a fixture, which could hide a forbidden import',
+    sources: {
+      'engine/src/chart.ts': "import './__test-fixtures__/host';",
+      'engine/src/__test-fixtures__/host.ts': "import '@opendata-ai/openchart-vanilla';",
+    },
+    problem: [
+      'test-source: production code must not load a test or fixture file',
+      "  packages/engine/src/chart.ts:1 imports './__test-fixtures__/host'",
+      '    -> packages/engine/src/__test-fixtures__/host.ts',
+      '  Instead: move what both need into a production module. The check does not read test files.',
+    ],
+  },
+  {
     name: 'a relative path into a package the importer may use',
     sources: {
       'core/src/color.ts': 'export const ink = 1;',

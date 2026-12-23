@@ -37,7 +37,8 @@ Each package re-exports core types for consumer convenience, so users typically 
 - Import a sibling package by its name (`@opendata-ai/openchart-core`). A path that leaves the package folder fails, even toward an allowed package, and so does a tsconfig alias that does the same.
 - Type-only imports follow the same table.
 - Modules must not import one another at startup. The check prints the shortest cycle with the line of each import. Type-only imports do not count. A cycle that closes through an `import()` is printed as a notice and does not fail.
-- Within the engine, `compile.ts` picks between a static map frame and playback. The map frame compilers (`geo/compile-geo-map.ts`, `tilemap/compile-tilemap.ts`) take only types from `playback/`.
+- Within the engine, `compile.ts` picks between a static map frame and playback. Playback imports the map frame compilers (`geo/compile-geo-map.ts`, `tilemap/compile-tilemap.ts`), so they must not import the playback coordinator back.
+- Production code must not load a test or fixture file, because the check does not read those.
 
 Each failure names the file and line, the rule and what to import instead. The rules are in `scripts/import-graph/check.mjs`. Test folders and `*.test`, `*.spec`, `*.bench` and `*.test-support` files are left out; the list is at the top of `scripts/import-graph/scan.mjs`.
 

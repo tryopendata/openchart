@@ -9,7 +9,7 @@ import ts from 'typescript';
 
 const SOURCE = /\.(?:[cm]?[jt]sx?|svelte|vue)$/;
 const COMPONENT = /\.(?:svelte|vue)$/;
-/** Test-only sources. They may import across packages, and no published entry loads them. */
+/** Test-only sources. They may import across packages, so production code must not load them. */
 const EXCLUDED_FOLDERS = new Set(['__tests__', '__test-fixtures__', '__typechecks__']);
 const EXCLUDED_FILES = /\.(?:test|spec|bench|test-support)\.[^.]+$/;
 // An HTML comment is matched first so a commented-out script block is skipped.
@@ -29,6 +29,11 @@ export const PACKAGE_PREFIX = '@opendata-ai/openchart-';
  * @property {string} [packageName] Sibling package folder, when it is imported by package name.
  * @property {string} [to] Target path for every other import that leads to a workspace path.
  */
+
+/** Whether a workspace path is a test or fixture source, which the scan leaves out. */
+export function isTestSource(path) {
+  return EXCLUDED_FILES.test(path) || path.split('/').some((part) => EXCLUDED_FOLDERS.has(part));
+}
 
 function sourceFiles(folder) {
   return readdirSync(folder, { withFileTypes: true })
