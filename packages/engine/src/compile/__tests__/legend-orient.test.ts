@@ -279,6 +279,16 @@ describe('a layered legend placed by orient', () => {
   });
 });
 
+it('lets a figure orient replace a layer position, as a figure position does', () => {
+  const build: Build = (at) => ({
+    data: rows,
+    encoding: { x, y, color },
+    legend: at('bottom'),
+    layer: [{ mark: 'point', legend: { position: 'top' } }],
+  });
+  for (const width of WIDTHS) expect(positions(agreed(build, width, chart))).toEqual(['bottom']);
+});
+
 it('writes a layered orient as position in the normalized spec', () => {
   const layered = (at: (placement: string) => Spec) => ({
     data: rows,
@@ -298,7 +308,12 @@ it('writes a layered orient as position in the normalized spec', () => {
     legend: at('bottom'),
     layer: [{ mark: 'point' }],
   });
-  for (const build of [layered, figure]) {
+  const inherited = (at: (placement: string) => Spec) => ({
+    data: rows,
+    encoding: { x, y, color: { ...color, legend: at('bottom') } },
+    layer: [{ mark: 'point' }],
+  });
+  for (const build of [layered, figure, inherited]) {
     const { spec } = compile(build(orient));
     expect(spec).toEqual(compile(build(position)).spec);
     expect(JSON.stringify(spec)).not.toContain('"orient"');
