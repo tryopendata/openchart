@@ -25,9 +25,15 @@ A ranking reads fastest when the longest bar is first. `sort: "-x"` on the categ
 
 ## Grouped bars
 
-Add a `color` channel to split each category into series. Bars stack by default; `stack: null` on the value channel places the series side by side instead, which suits comparing series against each other rather than reading totals. This example uses columns because the categories are years.
+Add a `color` channel to split each category into series. Bars stack by default; `stack: "group"` on the value channel places the series side by side instead, which suits comparing series against each other rather than reading totals. This example uses columns because the categories are years.
 
 <Demo id="comparison/bar-grouped" />
+
+## Overlaid bars
+
+`stack: "overlay"` draws the series from one baseline in the same band, which suits a value against its earlier or planned level. The longest bar paints first, so the shorter one is always visible, and the tooltip lists both.
+
+<Demo id="comparison/bar-overlay" />
 
 ## Stacked bars
 

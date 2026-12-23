@@ -111,7 +111,7 @@ const groupedColumnsSpec: ChartSpec = {
     y: {
       field: 'capacity',
       type: 'quantitative',
-      stack: null,
+      stack: 'group',
       axis: { title: 'Capacity added (GW)' },
     },
     color: { field: 'type', type: 'nominal' },
@@ -130,6 +130,28 @@ const groupedColumnsSpec: ChartSpec = {
   chrome: {
     title: 'Solar Is Running Away With the Energy Transition',
     subtitle: 'Global renewable capacity additions by source, 2019-2023 (gigawatts)',
+    source: renewableCapacityAdditions.source,
+    byline: 'Chart: OpenChart',
+  },
+};
+
+const overlaidColumnsSpec: ChartSpec = {
+  animation: true,
+  mark: 'bar',
+  data: renewableCapacityAdditions.data.filter(({ year }) => year === '2019' || year === '2023'),
+  encoding: {
+    x: { field: 'type', type: 'nominal' },
+    y: {
+      field: 'capacity',
+      type: 'quantitative',
+      stack: 'overlay',
+      axis: { title: 'Capacity added (GW)' },
+    },
+    color: { field: 'year', type: 'nominal' },
+  },
+  chrome: {
+    title: 'Solar Additions More Than Tripled in Four Years',
+    subtitle: 'Global renewable capacity additions by source, 2019 and 2023 (gigawatts)',
     source: renewableCapacityAdditions.source,
     byline: 'Chart: OpenChart',
   },
@@ -430,6 +452,13 @@ export const BarAndColumn = () => (
         description="Compare a few series side by side when absolute values (not composition) are the point."
         spec={groupedColumnsSpec}
         height={440}
+      />
+      <Demo
+        id="overlaid-columns"
+        title="Overlaid columns"
+        description="Draw two series from one baseline in the same band to compare a value with its earlier or planned level."
+        spec={overlaidColumnsSpec}
+        height={420}
       />
     </Section>
 

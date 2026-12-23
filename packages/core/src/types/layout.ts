@@ -507,6 +507,11 @@ export interface RectMark extends MarkMetadata {
   stackGroup?: string;
   /** Position of this segment within its stack group (0, 1, 2...). Set by engine for stacked bars. */
   stackPos?: number;
+  /**
+   * Band shared by overlaid bars (the category). Set only for `stack: 'overlay'`, where
+   * the bars of a band share a baseline and paint longest first.
+   */
+  overlayGroup?: string;
   /** Which y-scale produced this mark ('y' = left, 'y2' = right). */
   yScale?: 'y' | 'y2';
 }

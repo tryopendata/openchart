@@ -3,12 +3,12 @@ const NESTED_CHANNEL_KEYS = ['axis', 'scale'];
 
 export function mergeEncoding<T extends object>(
   base: T,
-  bpEnc: Record<string, Record<string, unknown> | undefined>,
+  bpEnc: Record<string, object | undefined>,
 ): T {
   const mergedEncoding = { ...base } as Record<string, Record<string, unknown> | undefined>;
   for (const channel of Object.keys(bpEnc)) {
     const baseCh = mergedEncoding[channel];
-    const bpCh = bpEnc[channel];
+    const bpCh = bpEnc[channel] as Record<string, unknown> | undefined;
     if (
       !baseCh ||
       typeof baseCh !== 'object' ||

@@ -147,7 +147,7 @@ When a bar or column chart has a `color` encoding, values are **stacked by defau
 
 ### Grouped (side-by-side) bars
 
-Set `stack: null` on the quantitative channel to disable stacking and place bars side-by-side:
+Set `stack: 'group'` on the quantitative channel to place the series side by side in each category:
 
 ```ts
 const spec = {
@@ -158,12 +158,70 @@ const spec = {
     y: {
       field: "capacity",
       type: "quantitative",
-      stack: null, // grouped, not stacked
+      stack: "group",
     },
     color: { field: "source", type: "nominal" },
   },
 };
 ```
+
+Every series gets a slot in every category, so a missing value leaves its slot empty. Slots follow the order the series first appear in the data; reorder the rows to change it. `stack: null` and `stack: false` draw the same chart.
+
+### Overlaid bars
+
+Set `stack: 'overlay'` to draw the series from one baseline in the full width of the band, for example a plan behind its result or this year in front of last year:
+
+```ts
+const spec = {
+  mark: "bar",
+  data: [
+    { team: "Design", series: "Plan", hours: 30 },
+    { team: "Design", series: "Actual", hours: 42 },
+    { team: "Build", series: "Plan", hours: 64 },
+    { team: "Build", series: "Actual", hours: 48 },
+  ],
+  encoding: {
+    x: { field: "team", type: "nominal" },
+    y: { field: "hours", type: "quantitative", stack: "overlay" },
+    color: { field: "series", type: "nominal" },
+  },
+};
+```
+
+The longest bar in each category paints first, so a shorter bar is never covered. Equal bars paint in legend order, the last series on top. Negative bars run the other way from zero and are ordered among themselves. Fills are 75% opaque so an equal bar behind still shows; `mark.fillOpacity` replaces that value. The tooltip lists every series in the category, and the keyboard reaches each bar.
+
+A value label sits on the part of its bar that no shorter bar covers and hides when that part is too small. Overlays suit two or three series. Use groups for more.
+
+Overlays need a nominal or ordinal `color`. They cannot be combined with `mark.mirror`, a second endpoint (`x2`/`y2`) on a category bar, or `encoding.time`. If several rows share a category and series, each draws its own bar, so aggregate them first.
+
+### From a Vega-Lite grouped bar
+
+Vega-Lite places grouped bars with `xOffset` or `yOffset`. OpenChart has neither channel and reports an error with the translation. Remove the offset, put its field on `color`, and set `stack: 'group'` on the value channel. In a layered chart, set it in the bar layer's own `encoding`, because other marks reject it. An offset's `sort` or `scale.domain` has no equivalent, so put the rows in that order:
+
+```jsonc
+// Vega-Lite
+{
+  "mark": "bar",
+  "encoding": {
+    "x": { "field": "category", "type": "nominal" },
+    "y": { "field": "value", "type": "quantitative" },
+    "xOffset": { "field": "group", "type": "nominal" },
+    "color": { "field": "group", "type": "nominal" }
+  }
+}
+
+// OpenChart
+{
+  "mark": "bar",
+  "encoding": {
+    "x": { "field": "category", "type": "nominal" },
+    "y": { "field": "value", "type": "quantitative", "stack": "group" },
+    "color": { "field": "group", "type": "nominal" }
+  }
+}
+```
+
+`stack: null` differs between the two: Vega-Lite overlaps the bars, which is `stack: 'overlay'` here, and OpenChart groups them.
 
 ### Normalized (100%) stacked
 
@@ -181,12 +239,20 @@ encoding: {
 
 ### All stack values
 
-| Value                       | Behavior                              |
-| --------------------------- | ------------------------------------- |
-| `undefined` / `true` / `'zero'` | Stack from zero baseline (default) |
-| `null` / `false`            | No stacking (grouped/dodged)          |
-| `'normalize'`               | Normalize to fraction of total (0-1)  |
-| `'center'`                  | Center around zero (streamgraph)      |
+For a category with A = 4 and B = 7:
+
+| Value | Category bars | Value axis covers | Areas |
+| --- | --- | --- | --- |
+| omitted | Stacked from zero when a category holds several rows. | 11 | Stacked from zero |
+| `'zero'` / `true` | Stacked from zero, negative values below it. | 11 | Stacked from zero |
+| `'normalize'` | Each stack scaled to a share of its total. Totals must not be negative. | 0 to 1 | Shares of each total |
+| `'center'` | Stacked around the middle of the total. Totals must not be negative. | −5.5 to 5.5 | Streamgraph |
+| `'group'` / `null` / `false` | Side by side in the band. | 7 | `null` and `false` overlap; `'group'` is an error |
+| `'overlay'` | One baseline and band, longest painted first. | 7 | An error; use `null` |
+
+[Histogram](#histogram) bars overlap when `stack` is omitted, `'overlay'` says the same thing, and `'group'` is an error because each bar spans its bin.
+
+A breakpoint can change the arrangement: `overrides: { compact: { encoding: { y: { stack: "zero" } } } }`.
 
 ---
 

@@ -1,5 +1,6 @@
 /** Series identification uses two independent surfaces: legend and endpoint column. */
 
+import { isStackMode, resolveBarArrangement } from '../charts/bar/arrangement';
 import type { NormalizedChartSpec } from '../compiler/types';
 
 /** Result of the suppression resolution. */
@@ -83,8 +84,7 @@ export function isStackedColumn(spec: NormalizedChartSpec): boolean {
     !!x &&
     ['nominal', 'ordinal', 'temporal'].includes(x.type) &&
     y?.type === 'quantitative' &&
-    y.stack !== null &&
-    y.stack !== false &&
+    isStackMode(resolveBarArrangement(spec.encoding).mode) &&
     seriesField(spec) !== undefined
   );
 }

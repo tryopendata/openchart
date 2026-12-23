@@ -13,9 +13,11 @@ Both add a `color` channel to a [bar](/docs/comparison/bar/) or [column](/docs/c
 
 ## Grouped columns
 
-Bars stack by default. `stack: null` on the value channel places the series side by side instead. Solar's lead over wind and hydro is easy to read here because every series starts at the same baseline.
+Bars stack by default. `stack: "group"` on the value channel places the series side by side instead. Solar's lead over wind and hydro is easy to read here because every series starts at the same baseline.
 
 <Demo id="comparison/grouped-columns" />
+
+Vega-Lite places these bars with `xOffset`. To translate one, remove the offset, put its field on `color` and set `stack: "group"` on the value channel. When two series only need comparing with each other, `stack: "overlay"` draws them [from one baseline in one band](/docs/comparison/bar/#overlaid-bars).
 
 ## Stacked columns
 
@@ -40,7 +42,7 @@ On a horizontal stack, `labels.density: "all"` prints a value on every segment. 
 | Field | What it does |
 | --- | --- |
 | `encoding.color` | Splits each category into series by the field's values. |
-| `encoding.y.stack` | On a column chart, `null` groups the series side by side, `"zero"` stacks them from zero and `"normalize"` stacks them to full length. |
+| `encoding.y.stack` | On a column chart, `"group"` places the series side by side (so does `null`), `"overlay"` draws them from one baseline in the same band, `"zero"` stacks them from zero and `"normalize"` stacks them to full length. |
 | `encoding.x.stack` | The same setting on a horizontal bar chart, where the value is on `x`. |
 | `encoding.*.axis` | `title` names the axis and `format` sets how its ticks print. |
 | `labels.density` | `"all"` requests a label for every segment. Labels that cannot fit stay hidden. `"none"` turns them all off. |

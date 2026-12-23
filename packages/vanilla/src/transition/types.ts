@@ -16,11 +16,13 @@ import type {
  * Snapshot of in-flight tween geometry, keyed by mark key.
  * Used for interruption retargeting: the next transition starts from
  * whatever position the previous transition had reached. Area crossfades
- * also carry their visible outgoing paints into the next fade.
+ * also carry their visible outgoing paints into the next fade. A faceted
+ * chart keeps its marks in one snapshot per panel, keyed by facet value,
+ * because panels repeat mark keys.
  */
 export type GeometrySnapshot = Map<string, SnapshotGeometry> & {
-  facetAreas?: Map<string, Map<string, AreaSnapshot>>;
-  areaGhosts?: Map<string | undefined, AreaGhostPaint[]>;
+  panels?: Map<string, GeometrySnapshot>;
+  areaGhosts?: AreaGhostPaint[];
 };
 
 export interface AreaSnapshot {
@@ -172,7 +174,6 @@ export interface AreaTween {
   hasStroke: boolean;
   fromOpacity?: number;
   toOpacity?: number;
-  facetKey?: string;
   stackFade?: boolean;
   /** Top strokes and dots that fade with a reordered stack's bands. */
   opacityPeers?: SVGElement[];
@@ -196,7 +197,6 @@ export interface AreaGhostTween {
   kind: 'exit';
   el: SVGElement;
   mark: Mark;
-  facetKey?: string;
   /** Crossfade ghosts use the enter clock and never delay surviving marks. */
   crossfade: boolean;
   fromOpacity: number;

@@ -5,6 +5,7 @@
 import { jsonPointer, MARK_TYPES } from '@opendata-ai/openchart-core';
 import { inheritLayer, type LayerScope } from '../layer-scope';
 import type { ValidationError } from '../types';
+import { offsetProblems } from './bar-offsets';
 import { validateChartSpec } from './chart';
 import { isSpecObject } from './collect';
 import { layerChildError, validateLayerSpec } from './layer';
@@ -50,6 +51,8 @@ function chartRepairs(
           'Use a structured predicate such as { field: "amount", gt: 0 }.',
         );
     });
+  for (const { path, message, suggestion } of offsetProblems(spec, prefix, effective))
+    repair(path, message, suggestion);
   if (authoredMarkType(spec.mark) === 'rule' && effective.encoding) {
     for (const axis of ['x', 'y']) {
       const channel = effective.encoding[axis];

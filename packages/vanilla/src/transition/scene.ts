@@ -3,8 +3,23 @@ import type { GeometrySnapshot } from './types';
 
 /** Sample only when requested. No spatial index or DOM measurement per frame. */
 export function sampleLayout(layout: ChartLayout, snapshot?: GeometrySnapshot): ChartLayout {
-  if (!snapshot?.size) return layout;
-  const marks = layout.marks.map((mark): Mark => {
+  if (layout.facet && snapshot?.panels) {
+    const panels = layout.facet.panels.map((panel) => ({
+      ...panel,
+      marks: sampleMarks(panel.marks, snapshot.panels?.get(panel.key)),
+    }));
+    return {
+      ...layout,
+      marks: panels.flatMap((panel) => panel.marks),
+      facet: { ...layout.facet, panels },
+    };
+  }
+  return snapshot?.size ? { ...layout, marks: sampleMarks(layout.marks, snapshot) } : layout;
+}
+
+function sampleMarks(marks: Mark[], snapshot?: GeometrySnapshot): Mark[] {
+  if (!snapshot?.size) return marks;
+  return marks.map((mark): Mark => {
     const geometry = mark.key ? snapshot.get(mark.key) : undefined;
     if (!geometry) return mark;
     if (
@@ -43,5 +58,4 @@ export function sampleLayout(layout: ChartLayout, snapshot?: GeometrySnapshot): 
       return { ...mark, ...geometry, r: geometry.r ?? mark.r };
     return mark;
   });
-  return { ...layout, marks };
 }

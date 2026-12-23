@@ -577,8 +577,8 @@
       "reason": "Expose the documented chromeLayout setting already supported by Sankey and bar list."
     },
     {
-      "change": "~ declaration core:ChartSpecOverride d78780d5e6e3 -> 77d3a3c4e301",
-      "reason": "Permit an existing channel to switch its data field and type at a breakpoint. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+      "change": "~ declaration core:ChartSpecOverride d78780d5e6e3 -> 300738338fdb",
+      "reason": "Permit an existing channel to switch its data field and type at a breakpoint. Let a breakpoint change stack on x and y, including the bar values \"group\" and \"overlay\"."
     },
     {
       "change": "~ declaration core:DensityEncoding b975f3f8f7e6 -> 07e7db815c7c",
@@ -593,12 +593,12 @@
       "reason": "Apply a layer-level chrome height budget to the assembled chart."
     },
     {
-      "change": "~ declaration core:chart.schema.json#ChartSpecOverride 8d96100f8d66 -> ac2e92680313",
-      "reason": "Permit an existing channel to switch its data field and type at a breakpoint. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+      "change": "~ declaration core:chart.schema.json#ChartSpecOverride 8d96100f8d66 -> 90fddf12a74a",
+      "reason": "Permit an existing channel to switch its data field and type at a breakpoint. Let a breakpoint change stack on x and y, including the bar values \"group\" and \"overlay\"."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#ChartSpecOverride 8d96100f8d66 -> ac2e92680313",
-      "reason": "Permit an existing channel to switch its data field and type at a breakpoint. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+      "change": "~ declaration core:vizspec.schema.json#ChartSpecOverride 8d96100f8d66 -> 90fddf12a74a",
+      "reason": "Permit an existing channel to switch its data field and type at a breakpoint. Let a breakpoint change stack on x and y, including the bar values \"group\" and \"overlay\"."
     },
     {
       "change": "~ declaration core:vizspec.schema.json#GraphAnimationConfig 829249ab2ae6 -> d9a0a522031d",
@@ -5521,7 +5521,7 @@
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:chart.schema.json#DensityEncoding<DataRow> 6f06ec242f6c -> 1c2d42537a4d",
+      "change": "~ declaration core:chart.schema.json#DensityEncoding<DataRow> 6f06ec242f6c -> 5f1fa3e3392b",
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
@@ -5649,7 +5649,7 @@
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#DensityEncoding<DataRow> 6f06ec242f6c -> 1c2d42537a4d",
+      "change": "~ declaration core:vizspec.schema.json#DensityEncoding<DataRow> 6f06ec242f6c -> 5f1fa3e3392b",
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
@@ -5793,8 +5793,8 @@
       "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks."
     },
     {
-      "change": "~ declaration vanilla:ChartInstance 6d38359cea3e -> d3d53125549b",
-      "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks."
+      "change": "~ declaration vanilla:ChartInstance 6d38359cea3e -> afec55c92d87",
+      "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks. A transition snapshot keeps the marks of each facet panel in its own map."
     },
     {
       "change": "~ declaration vanilla:ReaderController 907a2f3fa739 -> 3e18bf1d1695",
@@ -6009,7 +6009,7 @@
       "reason": "Add variancep, stdevp, sampleVariance and sampleStdev beside the unchanged variance and stdev."
     },
     {
-      "change": "~ declaration core:EncodingChannel 3e1a84975233 -> 906f3897fcf1",
+      "change": "~ declaration core:EncodingChannel 3e1a84975233 -> dfbb8ee14e57",
       "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
     },
     {
@@ -6021,7 +6021,7 @@
       "reason": "Add variancep, stdevp, sampleVariance and sampleStdev beside the unchanged variance and stdev."
     },
     {
-      "change": "~ declaration core:chart.schema.json#EncodingChannel<DataRow> 35101c6ca492 -> 333c8923141f",
+      "change": "~ declaration core:chart.schema.json#EncodingChannel<DataRow> 35101c6ca492 -> ad22ac2f88d0",
       "reason": "Allow omitted field types that the compiler infers from observed values. Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
     },
     {
@@ -6033,20 +6033,24 @@
       "reason": "Add variancep, stdevp, sampleVariance and sampleStdev beside the unchanged variance and stdev."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#EncodingChannel 35101c6ca492 -> aa272d9bc546",
+      "change": "~ declaration core:vizspec.schema.json#EncodingChannel 35101c6ca492 -> 2d440f7f2abe",
       "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#EncodingChannel<DataRow> 35101c6ca492 -> 333c8923141f",
+      "change": "~ declaration core:vizspec.schema.json#EncodingChannel<DataRow> 35101c6ca492 -> ad22ac2f88d0",
       "reason": "Allow omitted field types that the compiler infers from observed values. Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#RaceEncoding 83dd4010f7d6 -> dee2f1012bf9",
+      "change": "~ declaration core:vizspec.schema.json#RaceEncoding 83dd4010f7d6 -> 573699cbf1d6",
       "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
     },
     {
       "change": "~ declaration core:vizspec.schema.json#TimeUnitTransform 5429434ab035 -> ca96e7de7761",
       "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "~ declaration core:RectMark 324862097336 -> f1ac68916c11",
+      "reason": "Expose the band overlaid bars share, for paint order and transitions."
     }
   ]
 }

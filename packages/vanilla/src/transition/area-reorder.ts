@@ -93,9 +93,8 @@ export function buildAreaGhostTweens(args: {
   container: SVGElement;
   defs: SVGElement | null;
   ghostGradientMap: Map<string, string>;
-  facetKey?: string;
 }): AreaGhostTween[] {
-  const { prevMarks, outgoing, carried, container, defs, ghostGradientMap, facetKey } = args;
+  const { prevMarks, outgoing, carried, container, defs, ghostGradientMap } = args;
   const stackOpacity = new Map(
     outgoing.flatMap(({ previous, opacity, stackFade }) =>
       stackFade ? [[previous, opacity] as const] : [],
@@ -153,7 +152,6 @@ export function buildAreaGhostTweens(args: {
         kind: 'exit',
         el,
         mark,
-        facetKey,
         crossfade,
         fromOpacity: opacity,
         toOpacity: 0,

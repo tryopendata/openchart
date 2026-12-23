@@ -354,6 +354,10 @@ intent everywhere in the library; sort explicitly if you want a gap ranking.
 **Parliament.** Seat knockout stroke 0.75px in the background. Majority
 line label uses `colors.axis`.
 
+**Overlaid bars.** `stack: 'overlay'` bars fill at 0.75, higher than a
+histogram's 0.55, because the shorter bar must still match its legend color
+over a longer one. The longest bar in a band paints first.
+
 **Histogram and density.** Overlapping distributions are the default, not
 grouped or stacked ones: a binned axis exists to compare shapes, and dodging
 separates the very thing you're reading. Overlap costs opacity (histogram
@@ -398,7 +402,8 @@ pointer is within 18px (`EMPHASIS_PROXIMITY_PX`) of that series' point.
 Beyond it the crosshair and tooltip still track, but nothing dims, so
 crossing the chart doesn't re-dim it on every pass. Snap dot radius is
 4.5px. Stacked bar and (non-normalized) stacked area tooltips get a `Total`
-row equal to the formatted stack sum.
+row equal to the formatted stack sum. An overlaid band lists every series in
+legend order with the hovered bar's row emphasized.
 
 **Legend** (`packages/vanilla/src/renderers/legend.ts`,
 `interactions/legend-interaction.ts`). Entries are `role="button"` with

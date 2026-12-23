@@ -402,7 +402,7 @@ Use `bar` for vertical columns. Use ordinal for the x-axis since periods are dis
 }
 ```
 
-For a year-over-year comparison, put the year on `color` and set `stack: null` on the value channel to compare years side by side.
+For a year-over-year comparison, put the year on `color` and set `stack: "group"` on the value channel to compare years side by side, or `stack: "overlay"` to draw both years from one baseline.
 
 ```json
 {
@@ -419,7 +419,7 @@ For a year-over-year comparison, put the year on `color` and set `stack: null` o
   ],
   "encoding": {
     "x": { "field": "quarter", "type": "ordinal" },
-    "y": { "field": "sales", "type": "quantitative", "stack": null, "axis": { "format": "$,.1f", "title": "Revenue ($B)" } },
+    "y": { "field": "sales", "type": "quantitative", "stack": "group", "axis": { "format": "$,.1f", "title": "Revenue ($B)" } },
     "color": { "field": "year", "type": "nominal" }
   },
   "chrome": {

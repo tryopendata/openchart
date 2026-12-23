@@ -35,9 +35,11 @@ import {
   groupByField,
   valueEndCorners,
 } from '../utils';
+import { isStackMode, resolveBarArrangement } from './arrangement';
 import { barIdentityKey } from './identity-key';
 import type { BarLabelPlan } from './label-plan';
 import { LABEL_FONT_SIZE } from './labels';
+import { overlayBars } from './overlay';
 import { applyBarPaint } from './paint';
 
 /**
@@ -154,6 +156,7 @@ export function computeBarMarks(
   const isSequentialColor = colorEnc?.type === 'quantitative';
 
   let marks: RectMark[];
+  let overlaid = false;
 
   // If no color encoding, or sequential color (value-based gradient), render simple bars
   if (!colorField || isSequentialColor) {
@@ -172,17 +175,28 @@ export function computeBarMarks(
   } else {
     // Color encoding present: decide between colored simple bars vs stacked
     const categoryGroups = groupByField(spec.data, yChannel.field);
+    const { mode } = resolveBarArrangement(encoding);
     const needsStacking =
       grouping?.multipleRows ||
-      xChannel.stack === 'normalize' ||
-      xChannel.stack === 'center' ||
+      mode === 'normalize' ||
+      mode === 'center' ||
       Array.from(categoryGroups.values()).some((rows) => rows.length > 1);
 
-    if (needsStacking) {
-      // stack: undefined/true/'zero'/'normalize'/'center' -> stacked (default); null/false -> grouped
-      const stackEnabled = xChannel.stack !== null && xChannel.stack !== false;
-
-      if (!stackEnabled) {
+    overlaid = mode === 'overlay';
+    if (overlaid) {
+      marks = computeColoredBars(
+        measuredData,
+        xChannel.field,
+        yChannel.field,
+        colorField,
+        xScale,
+        yScale,
+        bandwidth,
+        baseline,
+        scales,
+      );
+    } else if (needsStacking) {
+      if (!isStackMode(mode)) {
         marks = computeGroupedBars(
           measuredData,
           xChannel.field,
@@ -198,13 +212,6 @@ export function computeBarMarks(
           grouping?.order,
         );
       } else {
-        const stackMode =
-          xChannel.stack === 'normalize'
-            ? 'normalize'
-            : xChannel.stack === 'center'
-              ? 'center'
-              : 'zero';
-
         marks = computeStackedBars(
           measuredData,
           xChannel.field,
@@ -215,7 +222,7 @@ export function computeBarMarks(
           bandwidth,
           baseline,
           scales,
-          stackMode,
+          mode,
         );
       }
     } else {
@@ -237,6 +244,7 @@ export function computeBarMarks(
   // Stamp identity keys for data-update transitions
   const categoryField = yChannel.field;
   stampBarKeys(marks, categoryField, colorField);
+  if (overlaid) marks = overlayBars(marks, categoryField, scales, spec.markDef.fillOpacity);
 
   applyBarPaint(marks, spec.markDef, theme);
 

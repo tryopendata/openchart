@@ -500,9 +500,8 @@ const r1g: Rule = /* @__PURE__ */ closedObject({
   rule: { o: [/* @__PURE__ */ closedObject({ color: r1b, width: r1, thickness: r1 }), r1a] },
   seriesStrategy: { e: ['palette', 'accent-neutral'] },
 });
-const r1h: Rule = { e: ['radius', 'area'] };
-const r1i: Rule = { e: ['quantitative', 'temporal', 'nominal', 'ordinal'] };
-const r1j: Rule = /* @__PURE__ */ closedObject({
+const r1h: Rule = { e: ['quantitative', 'temporal', 'nominal', 'ordinal'] };
+const r1i: Rule = /* @__PURE__ */ closedObject({
   title: r3,
   format: r3,
   tickCount: r1,
@@ -537,8 +536,20 @@ const r1j: Rule = /* @__PURE__ */ closedObject({
   labelField: r3,
   tickPosition: { e: ['inline', 'gutter'] },
 });
-const r1k: Rule = { c: false };
-const sg: RuleProperties = { field: r3, type: r1i };
+const r1j: Rule = { c: false };
+const r1k: Rule = { e: ['radius', 'area'] };
+const r1l: Rule = {
+  o: [
+    r9,
+    { c: 'zero' },
+    { c: 'normalize' },
+    { c: 'center' },
+    { c: 'group' },
+    { c: 'overlay' },
+    r1a,
+  ],
+};
+const sg: RuleProperties = { field: r3, type: r1h };
 const si: RuleProperties = {
   domain: { o: [r13, rl] },
   domainMin: r1,
@@ -576,28 +587,30 @@ const sj: RuleProperties = {
   constant: r1,
 };
 const sh: RuleProperties = {
-  axis: { o: [r1j, r1k] },
+  axis: { o: [r1i, r1j] },
   scale: /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties(si, sj)),
 };
-const r1l: Rule = /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties(sg, sh));
-const r1m: Rule = { e: ['fluid', 'subtle'] };
-const r1n: Rule = /* @__PURE__ */ closedObject({ stiffness: r1, damping: r1, mass: r1 });
-const r1o: Rule = { e: ['smooth', 'snappy', 'gentle'] };
-const r1p: Rule = {
+const r1m: Rule = /* @__PURE__ */ closedObject(
+  /* @__PURE__ */ joinProperties(sg, sh, { stack: r1l }),
+);
+const r1n: Rule = { e: ['fluid', 'subtle'] };
+const r1o: Rule = /* @__PURE__ */ closedObject({ stiffness: r1, damping: r1, mass: r1 });
+const r1p: Rule = { e: ['smooth', 'snappy', 'gentle'] };
+const r1q: Rule = {
   o: [/* @__PURE__ */ closedObject({ delay: r1, order: { e: ['index', 'value', 'reverse'] } }), r9],
 };
-const r1q: Rule = { e: ['visible', 'mount'] };
-const sk: RuleProperties = { duration: r1, ease: r1o };
-const r1r: Rule = {
+const r1r: Rule = { e: ['visible', 'mount'] };
+const sk: RuleProperties = { duration: r1, ease: r1p };
+const r1s: Rule = {
   o: [
     r9,
-    r1m,
+    r1n,
     /* @__PURE__ */ closedObject({
-      preset: r1m,
+      preset: r1n,
       enter: {
         o: [
           /* @__PURE__ */ closedObject(
-            /* @__PURE__ */ joinProperties({ spring: r1n }, sk, { stagger: r1p, trigger: r1q }),
+            /* @__PURE__ */ joinProperties({ spring: r1o }, sk, { stagger: r1q, trigger: r1r }),
           ),
           r9,
         ],
@@ -605,7 +618,7 @@ const r1r: Rule = {
       update: {
         o: [
           /* @__PURE__ */ closedObject(
-            /* @__PURE__ */ joinProperties({ spring: r1n }, sk, { stagger: r1p, maxMarks: r1 }),
+            /* @__PURE__ */ joinProperties({ spring: r1o }, sk, { stagger: r1q, maxMarks: r1 }),
           ),
           r9,
         ],
@@ -613,7 +626,7 @@ const r1r: Rule = {
       exit: {
         o: [
           /* @__PURE__ */ closedObject(
-            /* @__PURE__ */ joinProperties({ spring: r1n }, sk, { stagger: r1p }),
+            /* @__PURE__ */ joinProperties({ spring: r1o }, sk, { stagger: r1q }),
           ),
           r9,
         ],
@@ -622,34 +635,34 @@ const r1r: Rule = {
     }),
   ],
 };
-const r1s: Rule = { e: ['full', 'sparkline'] };
-const r1t: Rule = /* @__PURE__ */ closedObject({
+const r1t: Rule = { e: ['full', 'sparkline'] };
+const r1u: Rule = /* @__PURE__ */ closedObject({
   encoding: /* @__PURE__ */ closedObject({
-    size: /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ sizeUnit: r1h }, sg, sh)),
-    x: r1l,
-    y: r1l,
-    color: r1l,
+    color: /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties(sg, sh)),
+    size: /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ sizeUnit: r1k }, sg, sh)),
+    x: r1m,
+    y: r1m,
   }),
   chrome: ru,
   labels: r16,
   endpointLabels: r18,
   legend: r17,
   annotations: r14,
-  animation: r1r,
-  display: r1s,
+  animation: r1s,
+  display: r1t,
   watermark: r9,
   crosshair: r9,
 });
-const r1u: Rule = { e: ['shared', 'independent'] };
-const sl: RuleProperties = { color: r1u, size: r1u };
-const r1v: Rule = /* @__PURE__ */ closedObject({
-  scale: /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ x: r1u, y: r1u }, sl)),
-  axis: /* @__PURE__ */ closedObject({ x: r1u, y: r1u }),
+const r1v: Rule = { e: ['shared', 'independent'] };
+const sl: RuleProperties = { color: r1v, size: r1v };
+const r1w: Rule = /* @__PURE__ */ closedObject({
+  scale: /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ x: r1v, y: r1v }, sl)),
+  axis: /* @__PURE__ */ closedObject({ x: r1v, y: r1v }),
   legend: /* @__PURE__ */ closedObject(sl),
 });
-const r1w: Rule = {
+const r1x: Rule = {
   o: [
-    r1k,
+    r1j,
     /* @__PURE__ */ closedObject({
       format: r3,
       position: { e: ['auto', 'center', 'top-right', 'bottom-left'] },
@@ -664,8 +677,8 @@ const sn: RuleProperties = {
   autoplay: { o: [{ c: 'visible' }, r9] },
   controls: r9,
 };
-const r1x: Rule = /* @__PURE__ */ closedObject(
-  /* @__PURE__ */ joinProperties(sm, sn, { period: r1w, labels: rl, trails: { o: [r9, rl] } }),
+const r1y: Rule = /* @__PURE__ */ closedObject(
+  /* @__PURE__ */ joinProperties(sm, sn, { period: r1x, labels: rl, trails: { o: [r9, rl] } }),
 );
 const so: RuleProperties = { chrome: ru, chromeLayout: { e: ['subtract', 'grow'] } };
 const sp: RuleProperties = { title: rv, subtitle: r3 };
@@ -674,7 +687,7 @@ const sr: readonly string[] = ['label', 'value'];
 const ss: RuleProperties = { annotations: r14, labels: r16, legend: r17 };
 const st: RuleProperties = { theme: r1g, locale: r3, watermark: r9 };
 const su: readonly string[] = ['x', 'y'];
-const r1y: Rule = /* @__PURE__ */ closedObject(
+const r1z: Rule = /* @__PURE__ */ closedObject(
   /* @__PURE__ */ joinProperties(
     { mark: r0, encoding: r0, frame: r2, fields: r4, data: r6, transform: rr },
     so,
@@ -705,8 +718,8 @@ const r1y: Rule = /* @__PURE__ */ closedObject(
           opacity: r1,
         }),
       },
-      overrides: /* @__PURE__ */ closedObject({ compact: r1t, medium: r1t, full: r1t }),
-      animation: r1r,
+      overrides: /* @__PURE__ */ closedObject({ compact: r1u, medium: r1u, full: r1u }),
+      animation: r1s,
       crosshair: r9,
       seriesSearch: { o: [r9, /* @__PURE__ */ closedObject({ placeholder: r3 })] },
       youDrawIt: /* @__PURE__ */ closedObject(
@@ -719,14 +732,14 @@ const r1y: Rule = /* @__PURE__ */ closedObject(
         },
         ['from'],
       ),
-      display: r1s,
-      resolve: r1v,
+      display: r1t,
+      resolve: r1w,
       zIndex: r1,
-      playback: r1x,
+      playback: r1y,
     },
   ),
 );
-const r1z: Rule = { c: 'errorbar' };
+const r20: Rule = { c: 'errorbar' };
 const sv: RuleProperties = {
   stops: {
     t: 32,
@@ -736,7 +749,7 @@ const sv: RuleProperties = {
   y1: r1,
 };
 const sw: readonly string[] = ['gradient', 'stops'];
-const r20: Rule = {
+const r21: Rule = {
   o: [
     /* @__PURE__ */ closedObject(
       /* @__PURE__ */ joinProperties({ gradient: { c: 'linear' } }, sv, { x2: r1, y2: r1 }),
@@ -758,36 +771,36 @@ const sx: RuleProperties = {
   filled: r9,
   opacity: r1,
   fillOpacity: r1,
-  fill: { o: [r3, r20] },
+  fill: { o: [r3, r21] },
   stroke: r3,
   strokeWidth: r1,
   tooltip: { t: 3 },
   clip: r9,
   fillPattern: { e: ['auto', 'none'] },
 };
-const r21: Rule = {
+const r22: Rule = {
   o: [
-    r1z,
-    /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ ticks: r9, type: r1z }, sx), sb),
+    r20,
+    /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ ticks: r9, type: r20 }, sx), sb),
   ],
 };
-const r22: Rule = /* @__PURE__ */ closedObject({ value: r3 }, ['value']);
-const r23: Rule = {
-  o: [/* @__PURE__ */ closedObject({ type: r1i, format: r3, field: r3 }, s0), r22],
+const r23: Rule = /* @__PURE__ */ closedObject({ value: r3 }, ['value']);
+const r24: Rule = {
+  o: [/* @__PURE__ */ closedObject({ type: r1h, format: r3, field: r3 }, s0), r23],
 };
-const r24: Rule = /* @__PURE__ */ closedObject(
+const r25: Rule = /* @__PURE__ */ closedObject(
   /* @__PURE__ */ joinProperties(si, { scheme: r3, reverse: r9 }, sj),
 );
-const r25: Rule = { c: 'ascending' };
-const r26: Rule = { c: 'descending' };
+const r26: Rule = { c: 'ascending' };
+const r27: Rule = { c: 'descending' };
 const sy: RuleProperties = {
   interval: {
     o: [{ c: 'day' }, { c: 'week' }, { c: 'month' }, { c: 'quarter' }, { c: 'year' }, r1],
   },
   aggregate: rn,
-  axis: { o: [r1j, r1k, r1a] },
-  scale: r24,
-  stack: { o: [r9, { c: 'zero' }, { c: 'normalize' }, { c: 'center' }, r1a] },
+  axis: { o: [r1i, r1j, r1a] },
+  scale: r25,
+  stack: r1l,
   bin: { o: [r9, ri] },
   timeUnit: {
     o: [
@@ -797,8 +810,8 @@ const sy: RuleProperties = {
   },
   sort: {
     o: [
-      r25,
       r26,
+      r27,
       r1a,
       { c: 'x' },
       { c: '-x' },
@@ -813,22 +826,22 @@ const sy: RuleProperties = {
   format: r3,
   highlight: rm,
 };
-const r27: Rule = {
+const r28: Rule = {
   t: 64,
   p: /* @__PURE__ */ joinProperties(sg, sy),
   x: 1,
   o: [{ r: s0 }, { p: { aggregate: { c: 'count' } }, r: ['aggregate'] }],
 };
-const r28: Rule = /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties(sg, sy), s0);
-const r29: Rule = { o: [r3, r1, r9, r1a, r20] };
-const r2a: Rule = /* @__PURE__ */ closedObject(
-  /* @__PURE__ */ joinProperties({ test: rf, value: r29 }, sg),
+const r29: Rule = /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties(sg, sy), s0);
+const r2a: Rule = { o: [r3, r1, r9, r1a, r21] };
+const r2b: Rule = /* @__PURE__ */ closedObject(
+  /* @__PURE__ */ joinProperties({ test: rf, value: r2a }, sg),
   ['test'],
 );
-const sz: RuleProperties = { condition: { o: [r2a, { t: 32, i: r2a }] }, value: r29 };
-const r2b: Rule = /* @__PURE__ */ closedObject(sz, ['condition']);
-const r2c: Rule = { o: [r28, r2b, /* @__PURE__ */ closedObject({ value: r29 }, ['value'])] };
-const r2d: Rule = /* @__PURE__ */ closedObject(
+const sz: RuleProperties = { condition: { o: [r2b, { t: 32, i: r2b }] }, value: r2a };
+const r2c: Rule = /* @__PURE__ */ closedObject(sz, ['condition']);
+const r2d: Rule = { o: [r29, r2c, /* @__PURE__ */ closedObject({ value: r2a }, ['value'])] };
+const r2e: Rule = /* @__PURE__ */ closedObject(
   {
     field: r3,
     type: { e: ['nominal', 'ordinal'] },
@@ -837,39 +850,39 @@ const r2d: Rule = /* @__PURE__ */ closedObject(
   },
   s0,
 );
-const s10: RuleProperties = { description: r23, x: r27, y: r27 };
+const s10: RuleProperties = { description: r24, x: r28, y: r28 };
 const s11: RuleProperties = {
   size: {
     o: [
-      /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ sizeUnit: r1h }, sg, sy), s0),
-      /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ sizeUnit: r1h }, sz), [
+      /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ sizeUnit: r1k }, sg, sy), s0),
+      /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ sizeUnit: r1k }, sz), [
         'condition',
       ]),
-      /* @__PURE__ */ closedObject({ sizeUnit: r1h, value: r29 }, ['value']),
+      /* @__PURE__ */ closedObject({ sizeUnit: r1k, value: r2a }, ['value']),
     ],
   },
-  detail: r28,
-  key: r28,
-  x2: r28,
-  y2: r28,
-  opacity: r2c,
-  strokeDash: r28,
-  angle: r28,
-  text: r28,
-  tooltip: { o: [r27, { t: 32, i: r27 }] },
-  theta: r28,
-  facet: r2d,
-  row: r2d,
-  column: r2d,
+  detail: r29,
+  key: r29,
+  x2: r29,
+  y2: r29,
+  opacity: r2d,
+  strokeDash: r29,
+  angle: r29,
+  text: r29,
+  tooltip: { o: [r28, { t: 32, i: r28 }] },
+  theta: r29,
+  facet: r2e,
+  row: r2e,
+  column: r2e,
 };
-const r2e: Rule = /* @__PURE__ */ closedObject(
-  /* @__PURE__ */ joinProperties(s10, { color: r2c }, s11),
+const r2f: Rule = /* @__PURE__ */ closedObject(
+  /* @__PURE__ */ joinProperties(s10, { color: r2d }, s11),
   su,
 );
-const r2f: Rule = { c: 'arc' };
-const r2g: Rule = {
+const r2g: Rule = { c: 'arc' };
+const r2h: Rule = {
   o: [
-    r2f,
+    r2g,
     /* @__PURE__ */ closedObject(
       /* @__PURE__ */ joinProperties(
         {
@@ -878,7 +891,7 @@ const r2g: Rule = {
           startAngle: r1,
           endAngle: r1,
           centerLabel: rv,
-          type: r2f,
+          type: r2g,
         },
         sx,
       ),
@@ -886,51 +899,51 @@ const r2g: Rule = {
     ),
   ],
 };
-const r2h: Rule = { o: [r28, r2b] };
-const r2i: Rule = { c: 'line' };
+const r2i: Rule = { o: [r29, r2c] };
+const r2j: Rule = { c: 'line' };
 const s12: RuleProperties = {
   point: { o: [r9, { c: 'transparent' }, { c: 'endpoints' }, { c: 'last' }, { c: 'first' }] },
   interpolate: {
     e: ['linear', 'monotone', 'step', 'step-before', 'step-after', 'basis', 'cardinal', 'natural'],
   },
 };
-const r2j: Rule = {
+const r2k: Rule = {
   o: [
-    r2i,
-    /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties(s12, { type: r2i }, sx), sb),
+    r2j,
+    /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties(s12, { type: r2j }, sx), sb),
   ],
 };
-const r2k: Rule = { c: 'bar' };
-const r2l: Rule = { o: [r1, { c: 'pill' }] };
-const s13: RuleProperties = { orient: { e: ['horizontal', 'vertical'] }, cornerRadius: r2l };
-const r2m: Rule = {
+const r2l: Rule = { c: 'bar' };
+const r2m: Rule = { o: [r1, { c: 'pill' }] };
+const s13: RuleProperties = { orient: { e: ['horizontal', 'vertical'] }, cornerRadius: r2m };
+const r2n: Rule = {
   o: [
-    r2k,
+    r2l,
     /* @__PURE__ */ closedObject(
-      /* @__PURE__ */ joinProperties(s13, { mirror: r9, type: r2k }, sx),
+      /* @__PURE__ */ joinProperties(s13, { mirror: r9, type: r2l }, sx),
       sb,
     ),
   ],
 };
-const r2n: Rule = /* @__PURE__ */ closedObject(
-  /* @__PURE__ */ joinProperties(s10, { color: r2c }, s11, { time: r28 }),
+const r2o: Rule = /* @__PURE__ */ closedObject(
+  /* @__PURE__ */ joinProperties(s10, { color: r2d }, s11, { time: r29 }),
   su,
 );
-const r2o: Rule = { c: 'area' };
-const r2p: Rule = {
+const r2p: Rule = { c: 'area' };
+const r2q: Rule = {
   o: [
-    r2o,
-    /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties(s12, { type: r2o }, sx), sb),
+    r2p,
+    /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties(s12, { type: r2p }, sx), sb),
   ],
 };
-const r2q: Rule = /* @__PURE__ */ closedObject(
+const r2r: Rule = /* @__PURE__ */ closedObject(
   /* @__PURE__ */ joinProperties(sg, { sort: rp }),
   s0,
 );
-const r2r: Rule = { c: 'point' };
-const r2s: Rule = {
+const r2s: Rule = { c: 'point' };
+const r2t: Rule = {
   o: [
-    r2r,
+    r2s,
     /* @__PURE__ */ closedObject(
       /* @__PURE__ */ joinProperties(
         {
@@ -942,8 +955,8 @@ const r2s: Rule = {
               ),
             ],
           },
-          sizeUnit: r1h,
-          type: r2r,
+          sizeUnit: r1k,
+          type: r2s,
         },
         sx,
       ),
@@ -951,19 +964,19 @@ const r2s: Rule = {
     ),
   ],
 };
-const r2t: Rule = { c: 'circle' };
-const r2u: Rule = {
-  o: [r2t, /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ type: r2t }, sx), sb)],
+const r2u: Rule = { c: 'circle' };
+const r2v: Rule = {
+  o: [r2u, /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ type: r2u }, sx), sb)],
 };
-const r2v: Rule = { c: 'lollipop' };
-const r2w: Rule = {
-  o: [r2v, /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ type: r2v }, sx), sb)],
+const r2w: Rule = { c: 'lollipop' };
+const r2x: Rule = {
+  o: [r2w, /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ type: r2w }, sx), sb)],
 };
-const r2x: Rule = { c: 'beeswarm' };
-const r2y: Rule = /* @__PURE__ */ closedObject(
-  /* @__PURE__ */ joinProperties(s10, { color: r2c }, s11),
+const r2y: Rule = { c: 'beeswarm' };
+const r2z: Rule = /* @__PURE__ */ closedObject(
+  /* @__PURE__ */ joinProperties(s10, { color: r2d }, s11),
 );
-const r2z: Rule = {
+const r30: Rule = {
   o: [
     r11,
     /* @__PURE__ */ closedObject(
@@ -975,27 +988,27 @@ const r2z: Rule = {
     ),
   ],
 };
-const r30: Rule = { c: 'waffle' };
-const r31: Rule = {
+const r31: Rule = { c: 'waffle' };
+const r32: Rule = {
   o: [r1, /* @__PURE__ */ closedObject({ threshold: r1, label: r3 }, ['threshold'])],
 };
-const r32: Rule = {
+const r33: Rule = {
   o: [
-    r30,
+    r31,
     /* @__PURE__ */ closedObject(
       /* @__PURE__ */ joinProperties(
-        { units: r1, columns: r1, other: r31, cornerRadius: r2l, type: r30 },
+        { units: r1, columns: r1, other: r32, cornerRadius: r2m, type: r31 },
         sx,
       ),
       sb,
     ),
   ],
 };
-const r33: Rule = /* @__PURE__ */ closedObject(
-  /* @__PURE__ */ joinProperties(s10, { color: r2h }, s11),
+const r34: Rule = /* @__PURE__ */ closedObject(
+  /* @__PURE__ */ joinProperties(s10, { color: r2i }, s11),
   ['color'],
 );
-const r34: Rule = {
+const r35: Rule = {
   o: [
     rx,
     /* @__PURE__ */ closedObject(
@@ -1008,46 +1021,46 @@ const r34: Rule = {
     ),
   ],
 };
-const r35: Rule = { c: 'tick' };
-const r36: Rule = {
-  o: [r35, /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ type: r35 }, sx), sb)],
+const r36: Rule = { c: 'tick' };
+const r37: Rule = {
+  o: [r36, /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ type: r36 }, sx), sb)],
 };
-const r37: Rule = { c: 'rect' };
-const r38: Rule = {
+const r38: Rule = { c: 'rect' };
+const r39: Rule = {
   o: [
-    r37,
+    r38,
     /* @__PURE__ */ closedObject(
-      /* @__PURE__ */ joinProperties({ cornerRadius: r2l, type: r37 }, sx),
+      /* @__PURE__ */ joinProperties({ cornerRadius: r2m, type: r38 }, sx),
       sb,
     ),
   ],
 };
-const r39: Rule = { c: 'rule' };
-const r3a: Rule = { c: 'calendar' };
-const r3b: Rule = {
+const r3a: Rule = { c: 'rule' };
+const r3b: Rule = { c: 'calendar' };
+const r3c: Rule = {
   o: [
-    r3a,
+    r3b,
     /* @__PURE__ */ closedObject(
       /* @__PURE__ */ joinProperties(
-        { weekStart: { e: ['monday', 'sunday'] }, cellRadius: r1, type: r3a },
+        { weekStart: { e: ['monday', 'sunday'] }, cellRadius: r1, type: r3b },
         sx,
       ),
       sb,
     ),
   ],
 };
-const r3c: Rule = { c: 'parliament' };
-const r3d: Rule = { o: [r1, { c: 'auto' }] };
-const r3e: Rule = {
+const r3d: Rule = { c: 'parliament' };
+const r3e: Rule = { o: [r1, { c: 'auto' }] };
+const r3f: Rule = {
   o: [
-    r3c,
+    r3d,
     /* @__PURE__ */ closedObject(
       /* @__PURE__ */ joinProperties(
         {
           shape: { c: 'hemicycle' },
-          seatRadius: r3d,
+          seatRadius: r3e,
           majorityLine: { o: [r9, /* @__PURE__ */ closedObject({ seats: r1, label: r3 })] },
-          type: r3c,
+          type: r3d,
         },
         sx,
       ),
@@ -1055,24 +1068,24 @@ const r3e: Rule = {
     ),
   ],
 };
-const r3f: Rule = { c: 'histogram' };
-const r3g: Rule = {
+const r3g: Rule = { c: 'histogram' };
+const r3h: Rule = {
   o: [
-    r3f,
+    r3g,
     /* @__PURE__ */ closedObject(
-      /* @__PURE__ */ joinProperties(s13, { binCount: r1, normalize: r9, type: r3f }, sx),
+      /* @__PURE__ */ joinProperties(s13, { binCount: r1, normalize: r9, type: r3g }, sx),
       sb,
     ),
   ],
 };
-const r3h: Rule = { c: 'density' };
-const r3i: Rule = {
+const r3i: Rule = { c: 'density' };
+const r3j: Rule = {
   o: [
-    r3h,
+    r3i,
     /* @__PURE__ */ closedObject(
       /* @__PURE__ */ joinProperties(
         s12,
-        { bandwidth: r1, cumulative: r9, steps: r1, type: r3h },
+        { bandwidth: r1, cumulative: r9, steps: r1, type: r3i },
         sx,
       ),
       sb,
@@ -1083,38 +1096,38 @@ const s14: readonly string[] = ['data', 'encoding', 'mark'];
 const s15: RuleProperties = {
   mark: {
     o: [
-      r2x,
+      r2y,
       /* @__PURE__ */ closedObject(
-        /* @__PURE__ */ joinProperties({ sizeUnit: r1h, type: r2x }, sx),
+        /* @__PURE__ */ joinProperties({ sizeUnit: r1k, type: r2y }, sx),
         sb,
       ),
     ],
   },
-  encoding: r2y,
+  encoding: r2z,
 };
 const s16: RuleProperties = {
   mark: {
-    o: [r39, /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ type: r39 }, sx), sb)],
+    o: [r3a, /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties({ type: r3a }, sx), sb)],
   },
-  encoding: r2y,
+  encoding: r2z,
 };
 const s17: RuleProperties = {
-  description: r23,
-  x: r27,
+  description: r24,
+  x: r28,
   y: /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties(sg, sy)),
-  color: r2c,
+  color: r2d,
 };
-const r3j: Rule = {
+const r3k: Rule = {
   o: [
-    { all: [r1y, /* @__PURE__ */ openObject({ mark: r21, encoding: r2e }, s14)] },
+    { all: [r1z, /* @__PURE__ */ openObject({ mark: r22, encoding: r2f }, s14)] },
     {
       all: [
-        r1y,
+        r1z,
         /* @__PURE__ */ openObject(
           {
-            mark: r2g,
+            mark: r2h,
             encoding: /* @__PURE__ */ closedObject(
-              /* @__PURE__ */ joinProperties(s10, { color: r2h }, s11),
+              /* @__PURE__ */ joinProperties(s10, { color: r2i }, s11),
               ['theta', 'color'],
             ),
           },
@@ -1122,16 +1135,16 @@ const r3j: Rule = {
         ),
       ],
     },
-    { all: [r1y, /* @__PURE__ */ openObject({ mark: r2j, encoding: r2e }, s14)] },
-    { all: [r1y, /* @__PURE__ */ openObject({ mark: r2m, encoding: r2n }, s14)] },
+    { all: [r1z, /* @__PURE__ */ openObject({ mark: r2k, encoding: r2f }, s14)] },
+    { all: [r1z, /* @__PURE__ */ openObject({ mark: r2n, encoding: r2o }, s14)] },
     {
       all: [
-        r1y,
+        r1z,
         /* @__PURE__ */ openObject(
           {
-            mark: r2p,
+            mark: r2q,
             encoding: /* @__PURE__ */ closedObject(
-              /* @__PURE__ */ joinProperties(s10, { color: r2c }, s11, { order: r2q }),
+              /* @__PURE__ */ joinProperties(s10, { color: r2d }, s11, { order: r2r }),
               su,
             ),
           },
@@ -1139,20 +1152,20 @@ const r3j: Rule = {
         ),
       ],
     },
-    { all: [r1y, /* @__PURE__ */ openObject({ mark: r2s, encoding: r2n }, s14)] },
-    { all: [r1y, /* @__PURE__ */ openObject({ mark: r2u, encoding: r2n }, s14)] },
-    { all: [r1y, /* @__PURE__ */ openObject({ mark: r2w, encoding: r2n }, s14)] },
-    { all: [r1y, /* @__PURE__ */ openObject(s15, s14)] },
-    { all: [r1y, /* @__PURE__ */ openObject({ mark: r2z, encoding: r2e }, s14)] },
-    { all: [r1y, /* @__PURE__ */ openObject({ mark: r32, encoding: r33 }, s14)] },
+    { all: [r1z, /* @__PURE__ */ openObject({ mark: r2t, encoding: r2o }, s14)] },
+    { all: [r1z, /* @__PURE__ */ openObject({ mark: r2v, encoding: r2o }, s14)] },
+    { all: [r1z, /* @__PURE__ */ openObject({ mark: r2x, encoding: r2o }, s14)] },
+    { all: [r1z, /* @__PURE__ */ openObject(s15, s14)] },
+    { all: [r1z, /* @__PURE__ */ openObject({ mark: r30, encoding: r2f }, s14)] },
+    { all: [r1z, /* @__PURE__ */ openObject({ mark: r33, encoding: r34 }, s14)] },
     {
       all: [
-        r1y,
+        r1z,
         /* @__PURE__ */ openObject(
           {
-            mark: r34,
+            mark: r35,
             encoding: /* @__PURE__ */ closedObject(
-              /* @__PURE__ */ joinProperties(s10, { color: r2c }, s11),
+              /* @__PURE__ */ joinProperties(s10, { color: r2d }, s11),
               ['text'],
             ),
           },
@@ -1160,17 +1173,17 @@ const r3j: Rule = {
         ),
       ],
     },
-    { all: [r1y, /* @__PURE__ */ openObject({ mark: r36, encoding: r2e }, s14)] },
-    { all: [r1y, /* @__PURE__ */ openObject({ mark: r38, encoding: r2e }, s14)] },
-    { all: [r1y, /* @__PURE__ */ openObject(s16, s14)] },
+    { all: [r1z, /* @__PURE__ */ openObject({ mark: r37, encoding: r2f }, s14)] },
+    { all: [r1z, /* @__PURE__ */ openObject({ mark: r39, encoding: r2f }, s14)] },
+    { all: [r1z, /* @__PURE__ */ openObject(s16, s14)] },
     {
       all: [
-        r1y,
+        r1z,
         /* @__PURE__ */ openObject(
           {
-            mark: r3b,
+            mark: r3c,
             encoding: /* @__PURE__ */ closedObject(
-              /* @__PURE__ */ joinProperties(s10, { color: r28 }, s11),
+              /* @__PURE__ */ joinProperties(s10, { color: r29 }, s11),
               ['x', 'color'],
             ),
           },
@@ -1178,15 +1191,15 @@ const r3j: Rule = {
         ),
       ],
     },
-    { all: [r1y, /* @__PURE__ */ openObject({ mark: r3e, encoding: r33 }, s14)] },
+    { all: [r1z, /* @__PURE__ */ openObject({ mark: r3f, encoding: r34 }, s14)] },
     {
       all: [
-        r1y,
+        r1z,
         /* @__PURE__ */ openObject(
           {
-            mark: r3g,
+            mark: r3h,
             encoding: /* @__PURE__ */ closedObject(
-              /* @__PURE__ */ joinProperties(s10, { color: r2c }, s11),
+              /* @__PURE__ */ joinProperties(s10, { color: r2d }, s11),
               ['x'],
             ),
           },
@@ -1196,12 +1209,12 @@ const r3j: Rule = {
     },
     {
       all: [
-        r1y,
+        r1z,
         /* @__PURE__ */ openObject(
           {
-            mark: r3i,
+            mark: r3j,
             encoding: /* @__PURE__ */ closedObject(
-              /* @__PURE__ */ joinProperties(s17, s11, { order: r2q }),
+              /* @__PURE__ */ joinProperties(s17, s11, { order: r2r }),
               ['x'],
             ),
           },
@@ -1211,69 +1224,69 @@ const r3j: Rule = {
     },
   ],
 };
-const r3k: Rule = /* @__PURE__ */ closedObject(
-  /* @__PURE__ */ joinProperties(s10, { color: r2h }, s11),
-);
 const r3l: Rule = /* @__PURE__ */ closedObject(
-  /* @__PURE__ */ joinProperties(s10, { color: r2c }, s11, { time: r28 }),
+  /* @__PURE__ */ joinProperties(s10, { color: r2i }, s11),
+);
+const r3m: Rule = /* @__PURE__ */ closedObject(
+  /* @__PURE__ */ joinProperties(s10, { color: r2d }, s11, { time: r29 }),
 );
 const s18: readonly string[] = ['mark'];
-const r3m: Rule = {
+const r3n: Rule = {
   o: [
     {
       o: [
-        { all: [r1y, /* @__PURE__ */ openObject({ mark: r21, encoding: r2y }, s18)] },
-        { all: [r1y, /* @__PURE__ */ openObject({ mark: r2g, encoding: r3k }, s18)] },
-        { all: [r1y, /* @__PURE__ */ openObject({ mark: r2j, encoding: r2y }, s18)] },
-        { all: [r1y, /* @__PURE__ */ openObject({ mark: r2m, encoding: r3l }, s18)] },
+        { all: [r1z, /* @__PURE__ */ openObject({ mark: r22, encoding: r2z }, s18)] },
+        { all: [r1z, /* @__PURE__ */ openObject({ mark: r2h, encoding: r3l }, s18)] },
+        { all: [r1z, /* @__PURE__ */ openObject({ mark: r2k, encoding: r2z }, s18)] },
+        { all: [r1z, /* @__PURE__ */ openObject({ mark: r2n, encoding: r3m }, s18)] },
         {
           all: [
-            r1y,
+            r1z,
             /* @__PURE__ */ openObject(
               {
-                mark: r2p,
+                mark: r2q,
                 encoding: /* @__PURE__ */ closedObject(
-                  /* @__PURE__ */ joinProperties(s10, { color: r2c }, s11, { order: r2q }),
+                  /* @__PURE__ */ joinProperties(s10, { color: r2d }, s11, { order: r2r }),
                 ),
               },
               s18,
             ),
           ],
         },
-        { all: [r1y, /* @__PURE__ */ openObject({ mark: r2s, encoding: r3l }, s18)] },
-        { all: [r1y, /* @__PURE__ */ openObject({ mark: r2u, encoding: r3l }, s18)] },
-        { all: [r1y, /* @__PURE__ */ openObject({ mark: r2w, encoding: r3l }, s18)] },
-        { all: [r1y, /* @__PURE__ */ openObject(s15, s18)] },
-        { all: [r1y, /* @__PURE__ */ openObject({ mark: r2z, encoding: r2y }, s18)] },
-        { all: [r1y, /* @__PURE__ */ openObject({ mark: r32, encoding: r3k }, s18)] },
-        { all: [r1y, /* @__PURE__ */ openObject({ mark: r34, encoding: r2y }, s18)] },
-        { all: [r1y, /* @__PURE__ */ openObject({ mark: r36, encoding: r2y }, s18)] },
-        { all: [r1y, /* @__PURE__ */ openObject({ mark: r38, encoding: r2y }, s18)] },
-        { all: [r1y, /* @__PURE__ */ openObject(s16, s18)] },
+        { all: [r1z, /* @__PURE__ */ openObject({ mark: r2t, encoding: r3m }, s18)] },
+        { all: [r1z, /* @__PURE__ */ openObject({ mark: r2v, encoding: r3m }, s18)] },
+        { all: [r1z, /* @__PURE__ */ openObject({ mark: r2x, encoding: r3m }, s18)] },
+        { all: [r1z, /* @__PURE__ */ openObject(s15, s18)] },
+        { all: [r1z, /* @__PURE__ */ openObject({ mark: r30, encoding: r2z }, s18)] },
+        { all: [r1z, /* @__PURE__ */ openObject({ mark: r33, encoding: r3l }, s18)] },
+        { all: [r1z, /* @__PURE__ */ openObject({ mark: r35, encoding: r2z }, s18)] },
+        { all: [r1z, /* @__PURE__ */ openObject({ mark: r37, encoding: r2z }, s18)] },
+        { all: [r1z, /* @__PURE__ */ openObject({ mark: r39, encoding: r2z }, s18)] },
+        { all: [r1z, /* @__PURE__ */ openObject(s16, s18)] },
         {
           all: [
-            r1y,
+            r1z,
             /* @__PURE__ */ openObject(
               {
-                mark: r3b,
+                mark: r3c,
                 encoding: /* @__PURE__ */ closedObject(
-                  /* @__PURE__ */ joinProperties(s10, { color: r28 }, s11),
+                  /* @__PURE__ */ joinProperties(s10, { color: r29 }, s11),
                 ),
               },
               s18,
             ),
           ],
         },
-        { all: [r1y, /* @__PURE__ */ openObject({ mark: r3e, encoding: r3k }, s18)] },
-        { all: [r1y, /* @__PURE__ */ openObject({ mark: r3g, encoding: r2y }, s18)] },
+        { all: [r1z, /* @__PURE__ */ openObject({ mark: r3f, encoding: r3l }, s18)] },
+        { all: [r1z, /* @__PURE__ */ openObject({ mark: r3h, encoding: r2z }, s18)] },
         {
           all: [
-            r1y,
+            r1z,
             /* @__PURE__ */ openObject(
               {
-                mark: r3i,
+                mark: r3j,
                 encoding: /* @__PURE__ */ closedObject(
-                  /* @__PURE__ */ joinProperties(s17, s11, { order: r2q }),
+                  /* @__PURE__ */ joinProperties(s17, s11, { order: r2r }),
                 ),
               },
               s18,
@@ -1282,21 +1295,21 @@ const r3m: Rule = {
         },
       ],
     },
-    () => r3o,
+    () => r3p,
   ],
 };
-const r3n: Rule = { t: 32, i: r3m };
-const r3o: Rule = /* @__PURE__ */ closedObject(
+const r3o: Rule = { t: 32, i: r3n };
+const r3p: Rule = /* @__PURE__ */ closedObject(
   /* @__PURE__ */ joinProperties(
     {
       chromeLayout: { e: ['grow', 'subtract'] },
-      display: r1s,
+      display: r1t,
       a11y: rw,
       frame: r2,
-      layer: r3n,
+      layer: r3o,
       data: r6,
       encoding: /* @__PURE__ */ closedObject(
-        /* @__PURE__ */ joinProperties(s10, { color: r2c }, s11, { time: r28, order: r2q }),
+        /* @__PURE__ */ joinProperties(s10, { color: r2d }, s11, { time: r29, order: r2r }),
       ),
       transform: rr,
       chrome: ru,
@@ -1307,20 +1320,20 @@ const r3o: Rule = /* @__PURE__ */ closedObject(
     ss,
     { responsive: r19 },
     st,
-    { resolve: r1v, hiddenSeries: rl, endpointLabels: r18, animation: r1r },
+    { resolve: r1w, hiddenSeries: rl, endpointLabels: r18, animation: r1s },
   ),
   ['layer'],
 );
-const r3p: Rule = /* @__PURE__ */ closedObject({ description: r3 });
-const r3q: Rule = { c: 'table' };
-const r3r: Rule = { t: 64, a: r3 };
-const r3s: Rule = /* @__PURE__ */ closedObject(
+const r3q: Rule = /* @__PURE__ */ closedObject({ description: r3 });
+const r3r: Rule = { c: 'table' };
+const r3s: Rule = { t: 64, a: r3 };
+const r3t: Rule = /* @__PURE__ */ closedObject(
   /* @__PURE__ */ joinProperties(
     {
-      a11y: r3p,
+      a11y: r3q,
       mobileLayout: { e: ['cards', 'priority', 'scroll'] },
       fields: r4,
-      type: r3q,
+      type: r3r,
       data: r5,
       columns: {
         t: 32,
@@ -1348,7 +1361,7 @@ const r3s: Rule = /* @__PURE__ */ closedObject(
             ),
             flag: r9,
             delta: { o: [r9, /* @__PURE__ */ closedObject({ invert: r9 })] },
-            categoryColors: r3r,
+            categoryColors: r3s,
             autoAssign: r9,
           },
           ['key'],
@@ -1370,31 +1383,31 @@ const r3s: Rule = /* @__PURE__ */ closedObject(
       ]),
       totalRow: { o: [r9, /* @__PURE__ */ closedObject({ label: r3 })] },
       responsive: r9,
-      animation: r1r,
+      animation: r1s,
     },
   ),
   ['type', 'data', 'columns'],
 );
-const r3t: Rule = /* @__PURE__ */ closedObject(
+const r3u: Rule = /* @__PURE__ */ closedObject(
   /* @__PURE__ */ joinProperties(sg, {
-    scale: r24,
-    sort: { o: [r25, r26, r1a, rl] },
+    scale: r25,
+    sort: { o: [r26, r27, r1a, rl] },
     highlight: rm,
   }),
   s0,
 );
-const r3u: Rule = /* @__PURE__ */ closedObject({
+const r3v: Rule = /* @__PURE__ */ closedObject({
   fill: r3,
   radius: r1,
   strokeWidth: r1,
   stroke: r3,
   alwaysShowLabel: r9,
 });
-const r3v: Rule = {
-  o: [/* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties(sk, { spring: r1n })), r9],
+const r3w: Rule = {
+  o: [/* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties(sk, { spring: r1o })), r9],
 };
 const s19: RuleProperties = { theme: r1g, locale: r3 };
-const r3w: Rule = /* @__PURE__ */ closedObject(
+const r3x: Rule = /* @__PURE__ */ closedObject(
   /* @__PURE__ */ joinProperties(
     {
       type: { c: 'graph' },
@@ -1404,14 +1417,14 @@ const r3w: Rule = /* @__PURE__ */ closedObject(
         i: /* @__PURE__ */ openObject({ source: r3, target: r3 }, ['source', 'target']),
       },
       encoding: /* @__PURE__ */ closedObject({
-        nodeColor: r3t,
-        nodeSize: r3t,
-        nodeOpacity: r3t,
-        edgeColor: r3t,
-        edgeWidth: r3t,
-        edgeStyle: r3t,
-        nodeLabel: r3t,
-        nodeLabelPriority: r3t,
+        nodeColor: r3u,
+        nodeSize: r3u,
+        nodeOpacity: r3u,
+        edgeColor: r3u,
+        edgeWidth: r3u,
+        edgeStyle: r3u,
+        nodeLabel: r3u,
+        nodeLabelPriority: r3u,
       }),
       layout: /* @__PURE__ */ closedObject(
         {
@@ -1429,8 +1442,8 @@ const r3w: Rule = /* @__PURE__ */ closedObject(
         },
         sb,
       ),
-      nodeOverrides: { t: 64, a: r3u },
-      seedNode: { o: [r3, /* @__PURE__ */ closedObject({ id: r3, style: r3u }, ['id'])] },
+      nodeOverrides: { t: 64, a: r3v },
+      seedNode: { o: [r3, /* @__PURE__ */ closedObject({ id: r3, style: r3v }, ['id'])] },
       chrome: ru,
       annotations: r14,
     },
@@ -1443,14 +1456,14 @@ const r3w: Rule = /* @__PURE__ */ closedObject(
             enter: {
               o: [
                 /* @__PURE__ */ closedObject(
-                  /* @__PURE__ */ joinProperties(sk, { spring: r1n, stagger: r9, trigger: r1q }),
+                  /* @__PURE__ */ joinProperties(sk, { spring: r1o, stagger: r9, trigger: r1r }),
                 ),
                 r9,
               ],
             },
-            update: r3v,
-            exit: r3v,
-            camera: { o: [/* @__PURE__ */ closedObject({ duration: r3d, ease: r1o }), r9] },
+            update: r3w,
+            exit: r3w,
+            camera: { o: [/* @__PURE__ */ closedObject({ duration: r3e, ease: r1p }), r9] },
             hover: { o: [/* @__PURE__ */ closedObject(sk), r9] },
           }),
         ],
@@ -1471,28 +1484,28 @@ const r3w: Rule = /* @__PURE__ */ closedObject(
   ),
   ['type', 'nodes', 'edges'],
 );
-const r3x: Rule = /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties(sg, sy), [
+const r3y: Rule = /* @__PURE__ */ closedObject(/* @__PURE__ */ joinProperties(sg, sy), [
   'field',
   'type',
 ]);
-const r3y: Rule = { o: [r3x, { t: 32, i: r3x }] };
-const r3z: Rule = { e: ['auto', 'left', 'right'] };
-const r40: Rule = /* @__PURE__ */ closedObject({
+const r3z: Rule = { o: [r3y, { t: 32, i: r3y }] };
+const r40: Rule = { e: ['auto', 'left', 'right'] };
+const r41: Rule = /* @__PURE__ */ closedObject({
   chrome: ru,
-  other: r31,
+  other: r32,
   nodeSort: rl,
-  nodeLabelAlign: r3z,
+  nodeLabelAlign: r40,
   nodePadding: r1,
 });
-const s1a: RuleProperties = { color: r3x, tooltip: r3y };
+const s1a: RuleProperties = { color: r3y, tooltip: r3z };
 const s1b: readonly string[] = ['type', 'data', 'encoding'];
-const r41: Rule = /* @__PURE__ */ closedObject(
+const r42: Rule = /* @__PURE__ */ closedObject(
   /* @__PURE__ */ joinProperties(
     {
       type: { c: 'sankey' },
       data: r5,
       encoding: /* @__PURE__ */ closedObject(
-        /* @__PURE__ */ joinProperties({ source: r3x, target: r3x, value: r3x }, s1a),
+        /* @__PURE__ */ joinProperties({ source: r3y, target: r3y, value: r3y }, s1a),
         ['source', 'target', 'value'],
       ),
       nodeWidth: r1,
@@ -1501,39 +1514,39 @@ const r41: Rule = /* @__PURE__ */ closedObject(
       iterations: r1,
       linkStyle: { e: ['gradient', 'source', 'target', 'neutral'] },
       linkOpacity: r1,
-      other: r31,
-      nodeLabelAlign: r3z,
+      other: r32,
+      nodeLabelAlign: r40,
       nodeSort: rl,
     },
     so,
     { legend: r17 },
     st,
-    { animation: r1r, overrides: /* @__PURE__ */ closedObject({ compact: r40, medium: r40 }) },
+    { animation: r1s, overrides: /* @__PURE__ */ closedObject({ compact: r41, medium: r41 }) },
   ),
   s1b,
 );
-const r42: Rule = /* @__PURE__ */ closedObject(
+const r43: Rule = /* @__PURE__ */ closedObject(
   /* @__PURE__ */ joinProperties(
     {
       type: { c: 'tilemap' },
       data: { o: [{ t: 64, a: { t: 29 } }, r5] },
       encoding: /* @__PURE__ */ closedObject(
-        /* @__PURE__ */ joinProperties({ state: r3x, value: r3x }, s1a, { time: r3x }),
+        /* @__PURE__ */ joinProperties({ state: r3y, value: r3y }, s1a, { time: r3y }),
         ['state', 'value'],
       ),
       palette: { e: ['blue', 'green', 'orange', 'purple', 'teal'] },
-      colors: r3r,
+      colors: r3s,
     },
     so,
     sq,
     { legend: r17 },
     st,
-    { animation: r1r, valueFormat: r3, playback: r1x },
+    { animation: r1s, valueFormat: r3, playback: r1y },
   ),
   ['type', 'data'],
 );
-const r43: Rule = { t: 32, i: ry };
-const r44: Rule = {
+const r44: Rule = { t: 32, i: ry };
+const r45: Rule = {
   e: [
     'albersUsa',
     'mercator',
@@ -1545,24 +1558,24 @@ const r44: Rule = {
     'naturalEarth1',
   ],
 };
-const r45: Rule = {
+const r46: Rule = {
   o: [
-    r44,
+    r45,
     /* @__PURE__ */ closedObject(
-      { type: r44, rotate: { o: [rh, { t: 32, i: r1, n: 3, m: 3 }] }, parallels: rh, center: rh },
+      { type: r45, rotate: { o: [rh, { t: 32, i: r1, n: 3, m: 3 }] }, parallels: rh, center: rh },
       sb,
     ),
   ],
 };
 const s1c: RuleProperties = { minZoom: r1, maxZoom: r1 };
-const s1d: RuleProperties = { text: r3x, textPriority: r3x };
-const s1e: RuleProperties = { data: r5, longitude: r3x, latitude: r3x };
-const s1f: RuleProperties = { size: r3x, color: { o: [r3x, r22] } };
+const s1d: RuleProperties = { text: r3y, textPriority: r3y };
+const s1e: RuleProperties = { data: r5, longitude: r3y, latitude: r3y };
+const s1f: RuleProperties = { size: r3y, color: { o: [r3y, r23] } };
 const s1g: RuleProperties = { viewId: r3, layerId: r3 };
-const r46: Rule = /* @__PURE__ */ closedObject(
+const r47: Rule = /* @__PURE__ */ closedObject(
   /* @__PURE__ */ joinProperties(
     {
-      a11y: r3p,
+      a11y: r3q,
       fields: r4,
       type: { c: 'map' },
       geo: /* @__PURE__ */ closedObject(
@@ -1585,12 +1598,12 @@ const r46: Rule = /* @__PURE__ */ closedObject(
               {
                 id: r3,
                 label: r3,
-                featureIds: r43,
+                featureIds: r44,
                 placement: { e: ['bottom-left', 'bottom-right'] },
                 width: r1,
-                projection: r45,
+                projection: r46,
                 removeFromMain: r9,
-                pointIds: r43,
+                pointIds: r44,
               },
               ['id', 'label', 'featureIds', 'placement', 'width'],
             ),
@@ -1598,15 +1611,15 @@ const r46: Rule = /* @__PURE__ */ closedObject(
           features: r0,
           rewind: r9,
           idField: r3,
-          projection: r45,
+          projection: r46,
           focus: {
             o: [
               {
                 o: [
                   r3,
                   r1,
-                  r43,
-                  /* @__PURE__ */ closedObject({ features: { o: [r3, r1, r43] }, padding: r1 }, [
+                  r44,
+                  /* @__PURE__ */ closedObject({ features: { o: [r3, r1, r44] }, padding: r1 }, [
                     'features',
                   ]),
                   /* @__PURE__ */ closedObject(
@@ -1635,7 +1648,7 @@ const r46: Rule = /* @__PURE__ */ closedObject(
       ),
       data: r5,
       encoding: /* @__PURE__ */ closedObject(
-        /* @__PURE__ */ joinProperties({ key: r3x, color: r3x }, s1d, { tooltip: r3y, time: r3x }),
+        /* @__PURE__ */ joinProperties({ key: r3y, color: r3y }, s1d, { tooltip: r3z, time: r3y }),
       ),
     },
     so,
@@ -1646,22 +1659,22 @@ const r46: Rule = /* @__PURE__ */ closedObject(
       points: /* @__PURE__ */ closedObject(
         /* @__PURE__ */ joinProperties(
           s1e,
-          { feature: r3x },
+          { feature: r3y },
           s1f,
-          { shape: { o: [{ e: ['circle', 'square', 'diamond', 'triangle', 'spike'] }, r3x] } },
+          { shape: { o: [{ e: ['circle', 'square', 'diamond', 'triangle', 'spike'] }, r3y] } },
           s1d,
-          { tooltip: r3y, key: r3x, opacity: r1, time: r3x },
+          { tooltip: r3z, key: r3y, opacity: r1, time: r3y },
         ),
         ['data'],
       ),
       lines: /* @__PURE__ */ closedObject(
         /* @__PURE__ */ joinProperties(
           s1e,
-          { longitude2: r3x, latitude2: r3x, feature: r3x, feature2: r3x },
+          { longitude2: r3y, latitude2: r3y, feature: r3y, feature2: r3y },
           s1f,
-          { key: r3x, curve: { e: ['arc', 'straight', 'great-circle'] }, arrow: r9, bundle: r9 },
+          { key: r3y, curve: { e: ['arc', 'straight', 'great-circle'] }, arrow: r9, bundle: r9 },
           s1d,
-          { opacity: r1, tooltip: r3y },
+          { opacity: r1, tooltip: r3z },
         ),
         ['data'],
       ),
@@ -1678,7 +1691,7 @@ const r46: Rule = /* @__PURE__ */ closedObject(
                     ['id', 'kind'],
                   ),
                   /* @__PURE__ */ closedObject(
-                    /* @__PURE__ */ joinProperties(s1g, { kind: r2r, id: ry }),
+                    /* @__PURE__ */ joinProperties(s1g, { kind: r2s, id: ry }),
                     ['id', 'kind'],
                   ),
                   /* @__PURE__ */ closedObject(
@@ -1701,26 +1714,26 @@ const r46: Rule = /* @__PURE__ */ closedObject(
           ['id', 'anchor', 'text'],
         ),
       },
-      animation: r1r,
-      playback: r1x,
+      animation: r1s,
+      playback: r1y,
     },
   ),
   ['type', 'geo', 'data', 'encoding'],
 );
-const r47: Rule = /* @__PURE__ */ closedObject(
+const r48: Rule = /* @__PURE__ */ closedObject(
   /* @__PURE__ */ joinProperties(
     {
       type: { c: 'barlist' },
       data: r5,
       encoding: /* @__PURE__ */ closedObject(
         /* @__PURE__ */ joinProperties(
-          { description: r23, group: r3x, label: r3x, value: r3x, subtitle: r3x },
+          { description: r24, group: r3y, label: r3y, value: r3y, subtitle: r3y },
           s1a,
         ),
         sr,
       ),
       sort: { e: ['descending', 'ascending', null] },
-      height: r3d,
+      height: r3e,
       annotations: {
         t: 32,
         i: /* @__PURE__ */ closedObject(
@@ -1731,21 +1744,21 @@ const r47: Rule = /* @__PURE__ */ closedObject(
       labels: /* @__PURE__ */ closedObject(sf),
       a11y: rw,
       barHeight: r1,
-      cornerRadius: r2l,
+      cornerRadius: r2m,
       maxItems: r1,
     },
     so,
     st,
-    { animation: r1r },
+    { animation: r1s },
   ),
   s1b,
 );
-const r48: Rule = /* @__PURE__ */ closedObject(
-  /* @__PURE__ */ joinProperties({ type: r1i, field: r3 }, sy),
+const r49: Rule = /* @__PURE__ */ closedObject(
+  /* @__PURE__ */ joinProperties({ type: r1h, field: r3 }, sy),
   s0,
 );
-const r49: Rule = /* @__PURE__ */ closedObject({ format: r3 });
-const r4a: Rule = /* @__PURE__ */ closedObject(
+const r4a: Rule = /* @__PURE__ */ closedObject({ format: r3 });
+const r4b: Rule = /* @__PURE__ */ closedObject(
   /* @__PURE__ */ joinProperties(
     {
       type: { c: 'race' },
@@ -1755,11 +1768,11 @@ const r4a: Rule = /* @__PURE__ */ closedObject(
           { e: ['bar', 'line', 'table'] },
           {
             o: [
-              /* @__PURE__ */ closedObject({ type: r2k, cornerRadius: r1 }, sb),
-              /* @__PURE__ */ closedObject({ type: r2i, window: { e: ['reveal', 'all'] } }, sb),
+              /* @__PURE__ */ closedObject({ type: r2l, cornerRadius: r1 }, sb),
+              /* @__PURE__ */ closedObject({ type: r2j, window: { e: ['reveal', 'all'] } }, sb),
               /* @__PURE__ */ closedObject(
                 {
-                  type: r3q,
+                  type: r3r,
                   columns: { t: 32, i: { e: ['rank', 'change', 'name', 'bar', 'value', 'share'] } },
                 },
                 sb,
@@ -1777,12 +1790,12 @@ const r4a: Rule = /* @__PURE__ */ closedObject(
             ),
             s0,
           ),
-          key: r48,
+          key: r49,
           value: /* @__PURE__ */ closedObject(
             /* @__PURE__ */ joinProperties({ type: { c: 'quantitative' }, field: r3 }, sy),
             s0,
           ),
-          color: { o: [r48, r22] },
+          color: { o: [r49, r23] },
           label: /* @__PURE__ */ closedObject(
             /* @__PURE__ */ joinProperties({ type: { c: 'nominal' }, field: r3 }, sy),
             s0,
@@ -1805,35 +1818,35 @@ const r4a: Rule = /* @__PURE__ */ closedObject(
             },
           },
           sn,
-          { period: { o: [r1k, r49] }, summary: { e: ['sum', false] } },
+          { period: { o: [r1j, r4a] }, summary: { e: ['sum', false] } },
         ),
       ),
       playback: /* @__PURE__ */ closedObject(
-        /* @__PURE__ */ joinProperties(sm, sn, { period: r1w }),
+        /* @__PURE__ */ joinProperties(sm, sn, { period: r1x }),
       ),
       chrome: ru,
     },
     s19,
     { a11y: rw, watermark: r9 },
     sq,
-    { labels: r49, animation: r1r },
+    { labels: r4a, animation: r1s },
   ),
   ['type', 'data', 'mark', 'encoding'],
 );
-const r4b: Rule = { t: 8, lo: 0, hi: 9007199254740991 };
-const r4c: Rule = { t: 16, re: /\S/u };
-const r4d: Rule = { t: 30 };
-const r4e: Rule = {
+const r4c: Rule = { t: 8, lo: 0, hi: 9007199254740991 };
+const r4d: Rule = { t: 16, re: /\S/u };
+const r4e: Rule = { t: 30 };
+const r4f: Rule = {
   o: [
-    /* @__PURE__ */ closedObject({ field: r4c, equal: r4d }, ['field', 'equal']),
-    /* @__PURE__ */ closedObject({ field: r4c, oneOf: { t: 32, i: r4d, n: 1 } }, [
+    /* @__PURE__ */ closedObject({ field: r4d, equal: r4e }, ['field', 'equal']),
+    /* @__PURE__ */ closedObject({ field: r4d, oneOf: { t: 32, i: r4e, n: 1 } }, [
       'field',
       'oneOf',
     ]),
   ],
 };
-const r4f: Rule = /* @__PURE__ */ closedObject({
-  transform: { t: 32, i: /* @__PURE__ */ closedObject({ filter: r4e }, ['filter']), n: 1, m: 1 },
+const r4g: Rule = /* @__PURE__ */ closedObject({
+  transform: { t: 32, i: /* @__PURE__ */ closedObject({ filter: r4f }, ['filter']), n: 1, m: 1 },
   encoding: /* @__PURE__ */ closedObject({
     x: /* @__PURE__ */ closedObject(
       { scale: /* @__PURE__ */ closedObject({ domain: rj }, ['domain']) },
@@ -1849,30 +1862,30 @@ const r4f: Rule = /* @__PURE__ */ closedObject({
       ['scale'],
     ),
   }),
-  annotations: { t: 32, i: /* @__PURE__ */ closedObject({ ref: r4c, visible: r9 }, ['ref']) },
+  annotations: { t: 32, i: /* @__PURE__ */ closedObject({ ref: r4d, visible: r9 }, ['ref']) },
 });
-const r4g: Rule = { t: 32, i: () => r4i, n: 1 };
-const r4h: Rule = /* @__PURE__ */ closedObject({ and: r4g }, ['and']);
-const r4i: Rule = {
+const r4h: Rule = { t: 32, i: () => r4j, n: 1 };
+const r4i: Rule = /* @__PURE__ */ closedObject({ and: r4h }, ['and']);
+const r4j: Rule = {
   o: [
-    r4e,
-    /* @__PURE__ */ closedObject({ field: r4c, lt: r1 }, ['field', 'lt']),
-    /* @__PURE__ */ closedObject({ field: r4c, lte: r1 }, ['field', 'lte']),
-    /* @__PURE__ */ closedObject({ field: r4c, gt: r1 }, ['field', 'gt']),
-    /* @__PURE__ */ closedObject({ field: r4c, gte: r1 }, ['field', 'gte']),
-    /* @__PURE__ */ closedObject({ field: r4c, range: rh }, ['field', 'range']),
-    /* @__PURE__ */ closedObject({ field: r4c, valid: r9 }, ['field', 'valid']),
-    r4h,
+    r4f,
+    /* @__PURE__ */ closedObject({ field: r4d, lt: r1 }, ['field', 'lt']),
+    /* @__PURE__ */ closedObject({ field: r4d, lte: r1 }, ['field', 'lte']),
+    /* @__PURE__ */ closedObject({ field: r4d, gt: r1 }, ['field', 'gt']),
+    /* @__PURE__ */ closedObject({ field: r4d, gte: r1 }, ['field', 'gte']),
+    /* @__PURE__ */ closedObject({ field: r4d, range: rh }, ['field', 'range']),
+    /* @__PURE__ */ closedObject({ field: r4d, valid: r9 }, ['field', 'valid']),
+    r4i,
   ],
 };
-const r4j: Rule = {
+const r4k: Rule = {
   t: 64,
   p: {
     version: { c: 1 },
     start: { e: ['manual', 'visible'] },
     intro: {
       t: 64,
-      p: { style: { e: ['none', 'fade', 'draw'] }, durationMs: r4b, spec: r4f },
+      p: { style: { e: ['none', 'fade', 'draw'] }, durationMs: r4c, spec: r4g },
       r: ['style', 'durationMs'],
       x: 1,
       f: { p: { style: { c: 'none' } } },
@@ -1883,12 +1896,12 @@ const r4j: Rule = {
       i: {
         o: [
           /* @__PURE__ */ closedObject(
-            /* @__PURE__ */ joinProperties({ id: r4c }, s7, { type: rx }, s8, { text: r4c }, s9),
+            /* @__PURE__ */ joinProperties({ id: r4d }, s7, { type: rx }, s8, { text: r4d }, s9),
             ['id', 'text', 'type', 'x', 'y'],
           ),
           {
             t: 64,
-            p: /* @__PURE__ */ joinProperties({ id: r4c }, s7, sc),
+            p: /* @__PURE__ */ joinProperties({ id: r4d }, s7, sc),
             r: ['id', 'type'],
             x: 1,
             o: [{ r: ['x1', 'x2'] }, { r: ['y1', 'y2'] }],
@@ -1896,13 +1909,13 @@ const r4j: Rule = {
           },
           {
             t: 64,
-            p: /* @__PURE__ */ joinProperties({ id: r4c }, s7, sd, s8, se),
+            p: /* @__PURE__ */ joinProperties({ id: r4d }, s7, sd, s8, se),
             r: ['id', 'type'],
             x: 1,
             one: [{ r: ['x'] }, { r: ['y'] }],
           },
           /* @__PURE__ */ closedObject(
-            /* @__PURE__ */ joinProperties({ id: r4c, point: r4i, type: rx, text: r4c }, s9, s7),
+            /* @__PURE__ */ joinProperties({ id: r4d, point: r4j, type: rx, text: r4d }, s9, s7),
             ['id', 'point', 'text', 'type'],
           ),
         ],
@@ -1913,11 +1926,11 @@ const r4j: Rule = {
       i: /* @__PURE__ */ closedObject(
         {
           id: { t: 16, re: /\S/u, no: { c: 'intro' } },
-          name: r4c,
-          atMs: r4b,
-          durationMs: r4b,
+          name: r4d,
+          atMs: r4c,
+          durationMs: r4c,
           ease: { e: ['smooth', 'gentle'] },
-          spec: r4f,
+          spec: r4g,
         },
         ['id', 'atMs', 'durationMs', 'spec'],
       ),
@@ -1932,14 +1945,14 @@ const r4j: Rule = {
 };
 
 export {
-  r3j as chart,
-  r3o as layer,
-  r3s as table,
-  r3w as graph,
-  r41 as sankey,
-  r42 as tileMap,
-  r46 as map,
-  r47 as barList,
-  r4a as race,
-  r4j as sequence,
+  r3k as chart,
+  r3p as layer,
+  r3t as table,
+  r3x as graph,
+  r42 as sankey,
+  r43 as tileMap,
+  r47 as map,
+  r48 as barList,
+  r4b as race,
+  r4k as sequence,
 };

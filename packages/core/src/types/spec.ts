@@ -746,7 +746,8 @@ export interface EncodingChannel<TData extends DataRow = DataRow> {
    *
    * Vega-Lite accepts `'zero' | 'normalize' | 'center' | null`. OpenChart adds
    * `true` (sugar for `'zero'`) and `false` (sugar for `null`) so callers can
-   * write `stack: true` / `stack: false` without learning the string forms.
+   * write `stack: true` / `stack: false` without learning the string forms,
+   * plus `'group'` and `'overlay'` to name how bars share a category.
    * The string forms are still the canonical input — the boolean shorthand is
    * normalized to the matching string before reaching layout.
    *
@@ -755,10 +756,15 @@ export interface EncodingChannel<TData extends DataRow = DataRow> {
    * - 'normalize': stack and normalize to fraction of total (0-1 per category)
    * - 'center': center stacks around zero (streamgraph style)
    * - null | false: no stacking -- renders grouped/dodged (bar) or overlap (area)
+   * - 'group': bars only -- series sit side by side in each category
+   * - 'overlay': bars only -- series share one baseline and the full band, with
+   *   the longest bar painted first so a shorter bar is never covered
    *
    * **Defaults differ by chart type:**
    * - **Bar/Column**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use
-   *   `stack: null` (or `false`) for grouped/side-by-side bars.
+   *   `stack: 'group'` for side-by-side bars. `null` and `false` also group
+   *   them, unlike Vega-Lite, where `null` overlaps them: that is `'overlay'`.
+   * - **Binned bar (histogram)**: defaults to `'overlay'`. Bins cannot be grouped.
    * - **Area**: defaults to stacked (`'zero'`), Vega-Lite aligned. Use
    *   `stack: null` (or `false`) to opt into overlap rendering, where each
    *   series renders as a translucent gradient band anchored at the
@@ -766,14 +772,14 @@ export interface EncodingChannel<TData extends DataRow = DataRow> {
    * - **Line**: stacking is not applied (lines always overlap).
    *
    * @example
-   * // Grouped horizontal bars (opt-out; default is stacked):
-   * "x": { "field": "revenue", "type": "quantitative", "stack": null }
+   * // Grouped horizontal bars (default is stacked):
+   * "x": { "field": "revenue", "type": "quantitative", "stack": "group" }
    *
    * @example
    * // Overlap area (opt-out; default is stacked):
    * "y": { "field": "value", "type": "quantitative", "stack": null }
    */
-  stack?: boolean | 'zero' | 'normalize' | 'center' | null;
+  stack?: boolean | 'zero' | 'normalize' | 'center' | 'group' | 'overlay' | null;
   /**
    * Encoding-level bin shorthand (Vega-Lite aligned).
    * When set, auto-generates a BinTransform during normalization and updates
@@ -2020,6 +2026,11 @@ interface ChannelOverride {
   scale?: Omit<ScaleConfig, 'scheme' | 'reverse'>;
 }
 
+/** A position channel can also change how its bars or areas stack. */
+interface PositionChannelOverride extends ChannelOverride {
+  stack?: EncodingChannel['stack'];
+}
+
 /**
  * Breakpoint-conditional overrides for chart specs.
  *
@@ -2028,10 +2039,13 @@ interface ChannelOverride {
  * when the container matches the breakpoint.
  */
 export interface ChartSpecOverride {
-  /** Change a field or its type and patch axis or scale settings at this breakpoint. */
+  /**
+   * Change a field or its type, patch axis or scale settings, or change how a
+   * position channel stacks at this breakpoint.
+   */
   encoding?: {
-    [K in 'x' | 'y' | 'color']?: ChannelOverride;
-  } & { size?: ChannelOverride & SizeUnitOption };
+    [K in 'x' | 'y']?: PositionChannelOverride;
+  } & { color?: ChannelOverride; size?: ChannelOverride & SizeUnitOption };
   /** Override editorial chrome at this breakpoint. */
   chrome?: Chrome;
   /** Override label configuration at this breakpoint. */

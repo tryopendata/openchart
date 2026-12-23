@@ -113,7 +113,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | `packages/engine/src/charts/__tests__` | The chart registry, post-processing, knockout colors and shared utilities. |
 | `packages/engine/src/charts/_shared` | Mark metadata, beside its module. |
 | `packages/engine/src/charts/_shared/__tests__` | Density and highlight filters. |
-| `packages/engine/src/charts/bar/__tests__` | Bar marks: compute, stacking, mirror layout, value labels (`label*`, `bar-label-rows`), capacity, ranking, gradients and theme fonts. |
+| `packages/engine/src/charts/bar/__tests__` | Bar marks: compute, stacking, mirror layout, value labels (`label*`, `bar-label-rows`), capacity, ranking, gradients and theme fonts, arrangement (`bar-arrangement`) |
 | `packages/engine/src/charts/beeswarm/__tests__` | Beeswarm compute and dodge. |
 | `packages/engine/src/charts/binned-bar/__tests__` | Binned bar compute. |
 | `packages/engine/src/charts/calendar/__tests__` | Calendar compute. |
