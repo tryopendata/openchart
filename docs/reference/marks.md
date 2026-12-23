@@ -23,7 +23,7 @@ Use the values in the first column for `mark`. These are the position and groupi
 | `bar` | nominal, ordinal or temporal | quantitative | Vertical columns. A binned quantitative x can also give both bin edges. |
 | `point` | quantitative | quantitative | Scatter plot. Add quantitative size for bubbles. |
 | `point` | quantitative | nominal or ordinal | Strip plot. Swap x and y for a vertical strip. |
-| `lollipop`, `circle` | quantitative | nominal or ordinal | Dots on stems. Categorical color can connect dots in a category. Neither accepts `mark.size` or `encoding.size`. |
+| `lollipop`, `circle` | quantitative | nominal or ordinal | Dots on stems. Use [`point`](#point-lollipop-or-circle) for dots alone. Categorical color can connect dots in a category. Neither accepts `mark.size` or `encoding.size`. |
 | `beeswarm` | quantitative or categorical | quantitative or categorical | Supply a quantitative axis. The other axis can split the swarm into lanes. |
 | `range` | quantitative or categorical | quantitative or categorical | Add x2 or y2 on the quantitative axis. Choose dumbbells, arrows or floating bars. |
 | `errorbar` | quantitative, categorical or temporal | quantitative, categorical or temporal | Supply quantitative bounds on x and x2 or y and y2. The other axis must be categorical or temporal. |
@@ -45,6 +45,66 @@ Point charts omit the fitted line by default. Use `mark: { type: "point", trendl
 **size channel**: Mark size. Creates bubble charts when applied to scatter. Maps a quantitative field to the dot **radius in pixels**, area-proportionally (sqrt curve); the default range is [3, 30] and `scale.range` overrides it in radius px. A constant lives at `mark.size`, also a radius (default 5, typical 2-12). Note this differs from Vega-Lite, where point `size` is an **area** in px²: a VL size of 110 is `mark.size: 6` here (r = √(area/π)); validation rejects radii above 50 with the conversion.
 
 For [separate lines of the same color](../agent-patterns.md#9-grouped-lines-without-color), map the series to `color` with a one-color range.
+
+## Point, lollipop or circle
+
+| Mark | Draws | Use it for |
+| --- | --- | --- |
+| `point` | Dots alone | Strip plots, scatter plots, and any axis that starts away from zero. You control the radius. |
+| `lollipop` | Dots on stems from zero, or dots joined by a line when a categorical color splits each category | Comparing amounts by distance from zero, and pairs of values per category. |
+| `circle` | The same drawing as `lollipop` | Saved charts. New charts should name `point` or `lollipop`. |
+
+In Vega-Lite, `circle` is a filled dot without a stem. In OpenChart that drawing is `point`. The `dotChart()` builder returns `mark: "circle"`, so it draws stems.
+
+`lollipop` and `circle` differ in two defaults. A lollipop draws the x axis line and hides a legend that repeats the y categories. A circle does the opposite.
+
+Both accept `encoding.time`. Playback draws their dots without stems. Set `key` to the same field as `y`, and leave out categorical color.
+
+### Migrate circle to lollipop
+
+`migrateCircleMarks` rewrites the stemmed `circle` marks in a chart or layer to `lollipop`. It works on a copy and adds the axis and legend settings that keep the drawing the same.
+
+```ts
+import { migrateCircleMarks } from "@opendata-ai/openchart-engine";
+
+const saved = {
+  mark: "circle",
+  data: [{ team: "Blue", wins: 8 }, { team: "Gold", wins: 5 }],
+  encoding: {
+    x: { field: "wins", type: "quantitative" },
+    y: { field: "team", type: "nominal" },
+  },
+};
+
+const { spec, valid, repairs, errors, notices } = migrateCircleMarks(saved);
+// spec.mark is "lollipop" and spec.encoding.x.axis is { domain: false }
+```
+
+Read `notices` before you store the result. There are three kinds:
+
+- A chart shown in a container under 200px tall hides an x axis that has no settings. The added setting makes the axis appear there. If the chart runs that small, delete `encoding.x.axis` from the migrated copy, or keep the original.
+- A mark that can't keep its drawing stays a `circle`. This happens when a chart switches between full and sparkline display at different widths, and in faceted sparklines.
+- Every circle stays as it is when the document has errors. Fix `errors` and run the migration again.
+
+The mark's name changes with the mark. Generated alt text starts with "Lollipop chart" instead of "Dot plot", and dots carry `data-mark="lollipop"`. Update any CSS or tests that select `data-mark="circle"`. Dot keys, values and labels stay the same.
+
+If the chart was meant to show dots alone, change the mark to `point` yourself. The migration can't tell which drawing the author wanted.
+
+You can run the migration again without further changes. To undo it, store `repairs` with the chart and apply them in reverse:
+
+```js
+function rollBack(spec, repairs) {
+  const copy = structuredClone(spec);
+  for (const { path, from } of [...repairs].reverse()) {
+    const keys = path.slice(1).split("/");
+    const last = keys.pop();
+    const owner = keys.reduce((node, key) => node[key], copy);
+    if (from === undefined) delete owner[last];
+    else owner[last] = from;
+  }
+  return copy;
+}
+```
 
 ---
 

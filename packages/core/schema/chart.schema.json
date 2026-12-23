@@ -7097,7 +7097,7 @@
         "y"
       ],
       "additionalProperties": false,
-      "description": "Encoding for circle marks (dot plots).\n- `x`: required (quantitative)\n- `y`: required (nominal/ordinal — the category axis)"
+      "description": "Encoding for circle marks: dots on stems, drawn like `lollipop`. Prefer `point` for dots alone and `lollipop` for dots on stems.\n- `x`: required (quantitative)\n- `y`: required (nominal/ordinal — the category axis)"
     },
     "LollipopEncoding<DataRow>": {
       "type": "object",
@@ -7213,6 +7213,10 @@
         "column": {
           "$ref": "#/definitions/FacetChannel%3CDataRow%3E",
           "description": "Column facet channel: partitions data into side-by-side panels. Each unique value of the column field produces one panel, arranged in a single row when the width allows; panels that would fall below the minimum panel width wrap onto further rows. `columns` caps the panels per row. Shares the y-axis scale by default; x-axis is independent. Mutually exclusive with `facet` and `row`."
+        },
+        "time": {
+          "$ref": "#/definitions/EncodingChannel%3CDataRow%3E",
+          "description": "Playback field. Each distinct value is one period, and the chart animates through them with the shared `playback` controls. Temporal and quantitative periods sort by value; ordinal periods follow `sort` or first-seen order."
         }
       },
       "required": [
@@ -8936,7 +8940,7 @@
         },
         "playback": {
           "$ref": "#/definitions/PlaybackConfig",
-          "description": "Playback timing, controls and period label for a chart with `encoding.time` (point, circle and bar marks). Ignored with a warning when the chart has no time channel."
+          "description": "Playback timing, controls and period label for a chart with `encoding.time` (point, circle, lollipop and bar marks). Ignored with a warning when the chart has no time channel."
         }
       }
     },

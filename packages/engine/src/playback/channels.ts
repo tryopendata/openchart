@@ -134,7 +134,7 @@ export interface PlaybackIdentity {
 }
 
 /**
- * The identity of each row: `encoding.key` for points and circles, and for bars the
+ * The identity of each row: `encoding.key` for points, circles and lollipops, and for bars the
  * `color|category` key the bar renderers stamp, so matrix keys match the marks' keys.
  * Returns undefined when the spec names no identity, which validation already rejects.
  */

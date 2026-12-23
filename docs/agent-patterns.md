@@ -721,7 +721,7 @@ For the number of sales, replace `x` with `{ "aggregate": "count", "type": "quan
 
 ## 11. Dots on stems
 
-Use `lollipop` to compare distances from zero. The older `circle` mark also draws stems. Neither accepts `mark.size` or `encoding.size`. Use `point` when you need to control the radius.
+Use `lollipop` to compare distances from zero. The older `circle` mark also draws stems. See [Point, lollipop or circle](reference/marks.md#point-lollipop-or-circle) for the differences and a migration. Neither accepts `mark.size` or `encoding.size`. Use `point` when you need to control the radius.
 
 ```json
 {

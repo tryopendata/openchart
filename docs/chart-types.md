@@ -242,11 +242,11 @@ const spec = {
 
 ## Dot plot
 
-Comparing values across categories with emphasis on individual data points rather than bar length. `mark: "circle"` draws a thin stem from zero to each dot, so keep the axis at zero. For dots alone on an axis that starts above zero, use `mark: "point"` with a nominal `y` (no trend line is drawn on a category axis by default).
+Comparing values across categories with emphasis on individual data points rather than bar length. Use `mark: "point"` with a nominal `y` for dots alone, including on an axis that starts above zero (no trend line is drawn on a category axis by default). For a thin stem from zero to each dot, use [`lollipop`](#lollipop). The older `circle` mark draws those stems too. [Point, lollipop or circle](reference/marks.md#point-lollipop-or-circle) compares the three and shows how to migrate saved charts.
 
 ```ts
 const spec = {
-  mark: "circle",
+  mark: "point",
   data: [
     { city: "New York", minutes: 40.6 },
     { city: "Chicago", minutes: 33.5 },
@@ -261,7 +261,7 @@ const spec = {
 };
 ```
 
-Add a `color` encoding to group dots by category. Use diverging data (positive and negative values) for lollipop-style charts.
+Add a `color` encoding to group dots by category.
 
 **Live examples**: [Simple dot plot](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#dot-plot) | [Colored dots](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#dot-plot) | [Diverging lollipop](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#lollipop) | [Dumbbell chart](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#dumbbell)
 
@@ -269,7 +269,7 @@ Add a `color` encoding to group dots by category. Use diverging data (positive a
 
 ## Lollipop
 
-Dots connected to a zero baseline by thin stems. It uses less ink than bars, which helps on a long list; the stems are lengths, so keep the axis at zero. Uses `mark: "lollipop"`, a semantic alias for the dot renderer.
+Dots connected to a zero baseline by thin stems. It uses less ink than bars, which helps on a long list; the stems are lengths, so keep the axis at zero. Uses `mark: "lollipop"`.
 
 ```ts
 const spec = {

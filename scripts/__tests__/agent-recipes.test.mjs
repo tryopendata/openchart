@@ -164,6 +164,23 @@ function revenue({ marks, a11y, tooltipDescriptors }, spec) {
   ]);
 }
 
+function salaries(layout, spec) {
+  observations('point', ['salary', 'dept'])(layout, spec);
+  const { marks } = layout;
+  assert.deepEqual(marks.map((m) => m.data), spec.data);
+  const rows = Map.groupBy(marks, (m) => m.data.dept);
+  assert.equal(new Set(marks.map((m) => m.cy)).size, rows.size, 'one row per department');
+  for (const [dept, dots] of rows)
+    assert.equal(new Set(dots.map((m) => m.cy)).size, 1, `${dept} shares a row`);
+  const [first, second] = marks;
+  const scale = (first.cx - second.cx) / (first.data.salary - second.data.salary);
+  for (const { cx, data } of marks)
+    assert.ok(Math.abs(cx - first.cx - scale * (data.salary - first.data.salary)) < 1e-6);
+  const svg = renderStaticSVG(spec, { ...size, idPrefix: 'salaries' });
+  assert.deepEqual(svg.match(/data-mark="\w+"/g), spec.data.map(() => 'data-mark="point"'));
+  assert.doesNotMatch(svg, /Stem for/);
+}
+
 function stems({ marks }) {
   const dotsAndStems = marks.map(({ type, data }) => [type, data.team, data.wins].join(' '));
   assert.deepEqual(dotsAndStems, ['rect Blue 8', 'point Blue 8', 'rect Gold 5', 'point Gold 5']);
@@ -223,7 +240,7 @@ const checks = [
   ['4 life expectancy', bubbles],
   ['5 monthly highs', observations('rect', ['month', 'high'])],
   ['5 quarterly comparisons', quarters],
-  ['6 strip plot', observations('point', ['salary', 'dept'])],
+  ['6 strip plot', salaries],
   ['7 population table', population, compileTable],
   ['8 annotated prices', bitcoin],
   ['9 stock paths', stocks],

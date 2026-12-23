@@ -29,11 +29,17 @@ On the dot mark, a categorical `color` field switches the chart to dumbbell mode
 
 <Demo id="comparison/lollipop-dumbbell" />
 
+## Lollipop, point or circle
+
+Use `"lollipop"` when the distance from zero matters and `"point"` for dots alone. The older `"circle"` mark draws stems too, unlike a circle in Vega-Lite. To move saved charts from `"circle"` to `"lollipop"` with the same drawing, run [`migrateCircleMarks`](/docs/spec/marks/#migrate-circle-to-lollipop).
+
+A lollipop chart can also play through periods with `encoding.time`. [Playback](/docs/change-over-time/playback/) draws the dots without stems. Set `key` to the same field as `y`, and leave out categorical `color`.
+
 ## Fields that matter
 
 | Field | What it does |
 | --- | --- |
-| `mark` | `"lollipop"` and `"circle"` draw dots on stems. |
+| `mark` | `"lollipop"` draws dots on stems. |
 | `encoding.x` | The value channel. Required, `type: "quantitative"`. |
 | `encoding.y` | The category channel. Required, `type: "nominal"` or `"ordinal"`. |
 | `encoding.color` | A categorical field switches to dumbbell mode (dots joined per category, no stems); a quantitative field colors the dots on a sequential scale and keeps the stems. |

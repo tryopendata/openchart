@@ -248,6 +248,7 @@ export { resolveGeoOverlay } from './geo/overlay-layout';
 export { pointShapeBounds, pointShapeContains, pointShapePath } from './geo/point-shapes';
 export type { GeoReaderIndex, GeoReaderRecord } from './geo/reader-index';
 export { buildGeoReaderIndex, queryGeoReaderRecords } from './geo/reader-index';
+export { migrateCircleMarks } from './migration/circle-marks';
 export type { SpecRepair } from './migration/v8';
 export { migrateSpecV8 } from './migration/v8';
 export type { MigrationOptions, MigrationResult } from './migration/v9';

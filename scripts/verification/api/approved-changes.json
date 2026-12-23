@@ -533,6 +533,14 @@
       "reason": "Expose the v9 document preflight and its opt-in, reversible repair report."
     },
     {
+      "change": "+ @opendata-ai/openchart-engine value migrateCircleMarks",
+      "reason": "Rewrite saved circle marks as lollipop on a copy, with the axis and legend settings that keep the drawing the same."
+    },
+    {
+      "change": "~ declaration core:LollipopEncoding 965b3cd33625 -> 5ed0b035a82b",
+      "reason": "Lollipop charts accept a playback time channel, as circle charts do."
+    },
+    {
       "change": "+ @opendata-ai/openchart-engine value migrateSpecV10",
       "reason": "Repair saved v9 callout offsets once and flag uncertain positions for visual review."
     },
@@ -5533,8 +5541,8 @@
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
     },
     {
-      "change": "~ declaration core:chart.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:chart.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> 09950d4bd43f",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. Lollipop charts also accept a playback time channel."
     },
     {
       "change": "~ declaration core:chart.schema.json#ParliamentEncoding<DataRow> e6dc2a94e4aa -> 530acaed2b12",
@@ -5657,8 +5665,8 @@
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> 6b395e4232d2",
-      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf."
+      "change": "~ declaration core:vizspec.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> 09950d4bd43f",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. Lollipop charts also accept a playback time channel."
     },
     {
       "change": "~ declaration core:vizspec.schema.json#ParliamentEncoding<DataRow> e6dc2a94e4aa -> 530acaed2b12",
