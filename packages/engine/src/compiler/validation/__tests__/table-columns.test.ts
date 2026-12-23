@@ -257,3 +257,23 @@ describe('table columns with chart names', () => {
     expect(pasted(error.suggestion)).toEqual({ key: 'title', label: 'Book' });
   });
 });
+
+it.each([
+  [
+    { field: 'revenue', label: null, title: 'Sales' },
+    { key: 'revenue', label: 'Sales' },
+  ],
+  [
+    { field: 'revenue', axis: { title: 'Sales', format: '$,.0f', grid: false } },
+    { key: 'revenue', label: 'Sales', format: '$,.0f' },
+  ],
+  [
+    { field: 'revenue', title: 'Net', format: '.1f', axis: { title: 'Sales', format: '$,.0f' } },
+    { key: 'revenue', label: 'Net', format: '.1f' },
+  ],
+])('repairs %j into a column that validates', (column, corrected) => {
+  const { errors } = validateSpec(table([column]));
+  const field = errors.find(({ path }) => path === '/columns/0/field');
+  expect(pasted(field?.suggestion)).toEqual(corrected);
+  expect(validateSpec(table([corrected])).errors).toEqual([]);
+});

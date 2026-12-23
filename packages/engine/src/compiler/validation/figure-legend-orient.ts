@@ -2,9 +2,7 @@
  * Check a figure legend's `orient` against the color keys the figure draws, including layers that
  * share one legend and channels a breakpoint changes. Reads the copy `readLegendOrients` makes.
  */
-import { jsonPointer } from '@opendata-ai/openchart-core';
 import { mergeEncoding } from '../../compile/merge-encoding';
-import { describeValue } from '../authored/issues';
 import type { ValidationError } from '../types';
 import { isSpecObject } from './collect';
 import type { ResolutionLeaf } from './layer-resolution';
@@ -41,75 +39,27 @@ export function checkFigureOrient(spec: Input, errors: ValidationError[]): void 
   if (rightGradient(spec.legend, color)) errors.push(rightGradientError('/legend'));
 }
 
-// The figure's legend replaces a layer's, so check it against every layer at every breakpoint.
-function checkFigureOverLeaves(root: Input, leaves: ResolutionLeaf[], errors: ValidationError[]) {
+/** Check a figure legend's `orient` against the color of every layer at every breakpoint. */
+export function checkFigureOverLeaves(
+  root: Input,
+  leaves: ResolutionLeaf[],
+  errors: ValidationError[],
+): void {
   if (!isSpecObject(root.legend)) return;
-  for (const { node, scope, path, columns } of leaves) {
+  for (const { node, scope, columns } of leaves) {
     const mark = isSpecObject(node.mark) ? node.mark.type : node.mark;
     const base = scope.encoding;
     if (!base || !columns) continue;
-    const overrides = isSpecObject(node.overrides) ? Object.entries(node.overrides) : [];
-    for (const [name, patch] of [['', {}], ...overrides] as [string, unknown][]) {
+    const overrides = isSpecObject(node.overrides) ? Object.values(node.overrides) : [];
+    for (const patch of [{}, ...overrides]) {
       if (!isSpecObject(patch)) continue;
       const change = isSpecObject(patch.legend) ? patch.legend : {};
       const encoding = isSpecObject(patch.encoding)
         ? mergeEncoding(base, patch.encoding as Record<string, Input>)
         : base;
       const { color } = resolveChannelTypes(encoding as Input, columns, mark as never);
-      if (!rightGradient({ ...root.legend, ...change }, color)) continue;
-      const authored = change.orient !== undefined;
-      errors.push(
-        rightGradientError(
-          authored ? `${path}${jsonPointer('overrides', name)}/legend` : '/legend',
-        ),
-      );
+      if (rightGradient({ ...root.legend, ...change }, color))
+        errors.push(rightGradientError('/legend'));
     }
   }
-}
-
-/** Report a layer's `orient` that another legend setting in the figure would discard. */
-function checkDiscardedOrients(root: Input, leaves: ResolutionLeaf[], errors: ValidationError[]) {
-  const figure = isSpecObject(root.legend) ? root.legend : undefined;
-  if (figure?.show === false) return;
-  const scale = isSpecObject(root.resolve) ? root.resolve.scale : undefined;
-  const independent = isSpecObject(scale) && scale.y === 'independent';
-  let first: { legend: Input; path: string } | undefined;
-  for (const { node, scope, path } of leaves) {
-    const { legend } = node;
-    if (!isSpecObject(legend) || legend.position === undefined) continue;
-    if (figure) {
-      if (legend.orient !== undefined && legend.position !== figure.position)
-        errors.push(
-          invalid(
-            `${path}/legend/orient`,
-            "The figure's legend settings replace this layer's.",
-            `Set legend.position: ${describeValue(legend.position)} on the figure and remove this one.`,
-          ),
-        );
-      continue;
-    }
-    // Independent y scales draw one key per layer.
-    if (independent || legend.show === false || !drawsKey(scope.encoding?.color)) continue;
-    first ??= { legend, path };
-    if (legend.position === first.legend.position) continue;
-    const owner = legend.orient !== undefined ? { legend, path } : first;
-    if (owner.legend.orient === undefined) continue;
-    errors.push(
-      invalid(
-        `${owner.path}/legend/orient`,
-        `The layers share one color legend, which cannot be both ${describeValue(first.legend.position)} and ${describeValue(legend.position)}.`,
-        'Set legend.position once on the figure.',
-      ),
-    );
-  }
-}
-
-/** Check each `orient` in a layer document against the one legend the figure draws. */
-export function checkLayerOrients(
-  root: Input,
-  leaves: ResolutionLeaf[],
-  errors: ValidationError[],
-): void {
-  checkFigureOverLeaves(root, leaves, errors);
-  checkDiscardedOrients(root, leaves, errors);
 }

@@ -1,7 +1,7 @@
 /**
  * Repairs for table columns written with chart names: an encoding's `field` and `title` where a
- * column takes `key` and `label`. Every repair carries the whole corrected column, so applying it
- * loses no other setting.
+ * column takes `key` and `label`. Every repair carries the whole corrected column, with an axis title
+ * and format moved to the column, so applying it loses no setting a table has.
  */
 import { jsonPointer } from '@opendata-ai/openchart-core';
 import type { ValidationError } from '../types';
@@ -40,9 +40,12 @@ function resolveKey(column: Input, columns: string[]): { key: string; note: stri
 }
 
 function correctedColumn(column: Input, key: string): string {
-  const { key: _key, field: _field, label, title, ...settings } = column;
-  const text = label === undefined ? title : label;
-  return JSON.stringify({ key, ...(typeof text === 'string' && { label: text }), ...settings });
+  const { key: _key, field: _field, label, title, axis, ...settings } = column;
+  const from = isSpecObject(axis) ? axis : {};
+  const text = [label, title, from.title].find((name) => typeof name === 'string');
+  if (settings.format === undefined && typeof from.format === 'string')
+    settings.format = from.format;
+  return JSON.stringify({ key, ...(text !== undefined && { label: text }), ...settings });
 }
 
 /** Errors for the chart names one column uses, in the order `field`, `title`. */

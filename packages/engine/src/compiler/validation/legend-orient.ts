@@ -1,6 +1,7 @@
 /**
- * Check `legend.orient`, the authoring alias of `legend.position`, where it was written. An
- * `orient` the figure cannot honor is an error, never a fallback placement.
+ * Check `legend.orient`, the authoring alias of `legend.position`, where it was written. A layer's
+ * own `legend` takes only `position`: Vega-Lite has no such block, and one layer rarely decides
+ * where a shared key goes.
  */
 import { jsonPointer } from '@opendata-ai/openchart-core';
 import { LEGEND_ORIENTS, mapLegends } from '../../compile/legend-orient';
@@ -54,6 +55,21 @@ function orientError(legend: Input, path: string, map = false): ValidationError 
   );
 }
 
+/** The error in an `orient` written on a layer or its override, rather than on a channel. */
+function layerOrientError(path: string, group: boolean): ValidationError {
+  return group
+    ? invalid(
+        `${path}/orient`,
+        'A nested layer group does not place a legend.',
+        'Set legend.position on the figure or on one of the layers.',
+      )
+    : invalid(
+        `${path}/orient`,
+        "A layer's legend settings take position, not orient.",
+        'Set legend.position on the figure, or on this layer when it owns the key.',
+      );
+}
+
 /**
  * Copy a chart document for the semantic checks with each `orient` readable as `position`, and
  * report the ones that are wrong on their own. The copy keeps `orient` beside `position`, so a
@@ -71,21 +87,15 @@ export function readLegendOrients(
     const { orient, position } = legend;
     // An override that sets neither spelling keeps the inherited one.
     if (orient === undefined && position === undefined) return legend;
-    const error = orientError(legend, path);
+    let error = orientError(legend, path);
+    if (!error && prefix && orient !== undefined && !path.startsWith(`${prefix}/encoding/`))
+      error = layerOrientError(path, Array.isArray(spec.layer));
     if (error) errors.push(error);
     if (error || typeof orient !== 'string') return { ...legend, orient: undefined };
     if (position === undefined) aliased.add(path);
     return { ...legend, position: orient };
   });
   if (!Array.isArray(spec.layer)) return out;
-  if (prefix && isSpecObject(spec.legend) && spec.legend.orient !== undefined)
-    errors.push(
-      invalid(
-        `${prefix}/legend/orient`,
-        'A nested layer group does not place a legend.',
-        'Set legend.position on the figure or on one of the layers.',
-      ),
-    );
   const layer = spec.layer.map((child: unknown, index: number) =>
     isSpecObject(child)
       ? readLegendOrients(child, errors, aliased, prefix + jsonPointer('layer', index))

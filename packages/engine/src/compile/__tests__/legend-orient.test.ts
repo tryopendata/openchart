@@ -239,15 +239,18 @@ describe('a layered legend placed by orient', () => {
       legend: at('bottom'),
       layer: [{ mark: 'point' }, { layer: [{ mark: 'line' }] }],
     }),
-    'one layer': (at) => ({
+    'the color channel of a layer': (at) => ({
       data: rows,
       encoding: { x, y },
-      layer: [{ mark: 'line', encoding: { color }, legend: at('bottom') }],
+      layer: [{ mark: 'line', encoding: { color: { ...color, legend: at('bottom') } } }],
     }),
-    'a nested leaf': (at) => ({
+    'the second layer to use color': (at) => ({
       data: rows,
       encoding: { x, y, color },
-      layer: [{ layer: [{ mark: 'point', legend: at('bottom') }, { mark: 'point' }] }],
+      layer: [
+        { mark: 'line' },
+        { layer: [{ mark: 'point', encoding: { color: { ...color, legend: at('bottom') } } }] },
+      ],
     }),
     'an inherited color channel': (at) => ({
       data: rows,
@@ -255,21 +258,6 @@ describe('a layered legend placed by orient', () => {
         {
           encoding: { x, y, color: { ...color, legend: at('bottom') } },
           layer: [{ mark: 'point' }, { mark: 'point' }],
-        },
-      ],
-    }),
-    'a layer override': (at) => ({
-      data: rows,
-      encoding: { x, y, color },
-      legend: { position: 'top' },
-      layer: [
-        {
-          mark: 'point',
-          overrides: {
-            compact: { legend: at('bottom') },
-            medium: { legend: at('bottom') },
-            full: { legend: at('bottom') },
-          },
         },
       ],
     }),
@@ -297,8 +285,6 @@ it('writes a layered orient as position in the normalized spec', () => {
       {
         mark: 'point',
         encoding: { color: { ...color, legend: at('bottom') } },
-        legend: at('bottom'),
-        overrides: { compact: { legend: at('bottom') } },
       },
     ],
   });

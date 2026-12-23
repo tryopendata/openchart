@@ -2,11 +2,13 @@
 
 import { inferFieldType, jsonPointer } from '@opendata-ai/openchart-core';
 import { hasSizeKey } from '../../compile/channel-legend';
+import type { Columns } from '../../transforms/columns';
 import { describeValue } from '../authored/issues';
 import type { ValidationError } from '../types';
 import { isSpecObject } from './collect';
-import { checkFigureOrient, checkLayerOrients } from './figure-legend-orient';
+import { checkFigureOrient, checkFigureOverLeaves } from './figure-legend-orient';
 import type { ResolutionLeaf } from './layer-resolution';
+import { resolveChannelTypes } from './position-types';
 
 type Input = Record<string, unknown>;
 
@@ -122,17 +124,24 @@ export function validateChannelLegends(spec: Input, errors: ValidationError[]): 
   }
 }
 
+function colorType(color: Input, columns: Columns | undefined, mark: unknown): unknown {
+  if (color.type !== undefined || !columns) return color.type;
+  const name = isSpecObject(mark) ? mark.type : mark;
+  return (resolveChannelTypes({ color }, columns, name as never).color as Input).type;
+}
+
 /** Check the single color position shared by visible layer keys at each channel's author. */
 export function validateLayerLegends(
   root: Input,
   leaves: ResolutionLeaf[],
   errors: ValidationError[],
 ): void {
-  checkLayerOrients(root, leaves, errors);
+  checkFigureOverLeaves(root, leaves, errors);
   const figure = isSpecObject(root.legend) ? root.legend : undefined;
   if (figure?.show === false) return;
   const shared: Input = { position: figure?.position, offset: figure?.offset };
-  for (const { node, scope, path } of leaves) {
+  let gradient = false;
+  for (const { node, scope, path, columns } of leaves) {
     const color = scope.encoding?.color;
     if (!isSpecObject(color) || color.legend === null) continue;
     const key = isSpecObject(color.legend) ? color.legend : undefined;
@@ -141,7 +150,15 @@ export function validateLayerLegends(
     if (key) {
       const owner = scope.channels.get('color') ?? path;
       checkSharedPlacement(key, shared, `${owner}/encoding/color/legend`, errors);
+      if (gradient && key.orient !== undefined && shared.position === undefined)
+        invalid(
+          errors,
+          `${owner}/encoding/color/legend/orient`,
+          'An earlier layer places the shared quantitative color legend.',
+          'Set legend.position on the figure.',
+        );
     }
+    gradient ||= colorType(color, columns, node.mark) === 'quantitative';
     shared.position ??= leaf?.position ?? key?.position;
     shared.offset ??= leaf?.offset ?? key?.offset;
   }

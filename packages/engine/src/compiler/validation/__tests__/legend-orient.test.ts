@@ -256,35 +256,17 @@ describe('a gradient key on the right', () => {
       },
       '/legend/orient',
     ],
-    [
-      'a layer',
-      {
-        ...layered,
-        layer: [{ mark: 'point', encoding: { color: ramp }, legend: { orient: 'right' } }],
-      },
-      '/layer/0/legend/orient',
-    ],
-    [
-      'a layer override',
-      {
-        ...layered,
-        legend: { position: 'top' },
-        layer: [
-          {
-            mark: 'point',
-            encoding: { color: ramp },
-            overrides: { compact: { legend: { orient: 'right' } } },
-          },
-        ],
-      },
-      '/layer/0/overrides/compact/legend/orient',
-    ],
   ])('is rejected on %s', (_name, spec, path) => {
     expect(reported(spec)).toEqual([[path, RAMP, RAMP_FIX]]);
   });
 });
 
 describe('placements that disagree', () => {
+  const LAYER = [
+    "A layer's legend settings take position, not orient.",
+    'Set legend.position on the figure, or on this layer when it owns the key.',
+  ] as const;
+
   it('names orient on the color channel that disagrees with the figure', () => {
     const spec = {
       ...points,
@@ -337,30 +319,55 @@ describe('placements that disagree', () => {
 
   it.each([
     [
-      'a layer under a figure legend',
+      'a layer without a color key',
       {
         data,
-        encoding,
-        legend: { columns: 2 },
-        layer: [{ mark: 'point', legend: { orient: 'bottom' } }],
-      },
-      '/layer/0/legend/orient',
-      "The figure's legend settings replace this layer's.",
-      'Set legend.position: "bottom" on the figure and remove this one.',
-    ],
-    [
-      'the second of two layers',
-      {
-        data,
-        encoding,
+        encoding: { x, y },
         layer: [
-          { mark: 'point', legend: { position: 'top' } },
+          { mark: 'point', encoding: { color } },
           { mark: 'line', legend: { orient: 'bottom' } },
         ],
       },
       '/layer/1/legend/orient',
-      'The layers share one color legend, which cannot be both "top" and "bottom".',
-      'Set legend.position once on the figure.',
+      ...LAYER,
+    ],
+    [
+      'a layer override under a figure legend',
+      {
+        data,
+        encoding,
+        legend: { orient: 'top' },
+        layer: [
+          { mark: 'line', overrides: { compact: { legend: { orient: 'bottom' } } } },
+          { mark: 'point' },
+        ],
+      },
+      '/layer/0/overrides/compact/legend/orient',
+      ...LAYER,
+    ],
+    [
+      'a layer that also sets the same position',
+      {
+        data,
+        encoding,
+        layer: [{ mark: 'point', legend: { position: 'top', orient: 'top' } }],
+      },
+      '/layer/0/legend/orient',
+      ...LAYER,
+    ],
+    [
+      'the color channel of a layer after a gradient key',
+      {
+        data,
+        encoding: { x, y, color: { field: 'v' } },
+        layer: [
+          { mark: 'line' },
+          { mark: 'point', encoding: { color: { ...ramp, legend: { orient: 'bottom' } } } },
+        ],
+      },
+      '/layer/1/encoding/color/legend/orient',
+      'An earlier layer places the shared quantitative color legend.',
+      'Set legend.position on the figure.',
     ],
     [
       'a nested layer group',
