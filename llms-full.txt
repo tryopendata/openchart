@@ -1189,7 +1189,7 @@ These changes follow rc.2. A successful validation checks the authored input. It
 - **Row identity.** When switching to a histogram or density curve, remove any inherited `encoding.key` that identifies a source row. A bin can contain many rows, and a density sample represents a position on a fitted curve. The compiler reports `/encoding/key/field` if a key disappears during aggregation. Keep the original IDs in your source data.
 - **Order and derived columns.** Authored transforms run in order, then encoding bins and time units, then inline grouping. If your transform needs a bin edge, declare a bin transform first. Calculate fields that read wide columns such as sales before a fold replaces those columns. When combining a recipe with your own transforms, keep only the fold you intend to run. Sorting by another channel uses its reducer on the transformed observations before series splits. A filtered-out category disappears unless the scale has an explicit domain. Verify both wide and narrow views when a breakpoint changes a field or scale.
 - **Inspecting sorted charts.** A derived sort such as `x.sort: "-y"` no longer writes the ordered categories into `compile(spec).spec.encoding.x.scale.domain`. Read `compileChart(spec, options).axes.x?.ticks.map(tick => tick.label)` for the labels shown in the rendered order. In a chart with A = 1 and B = 6, that order is B, A. An explicit scale domain stays in the authored spec.
-- **Layers.** Use `compileChart` for the entire figure. The inspection API `compile` warns and returns the first normalized leaf. Check that shared categories and dates align. Resolve conflicting domains and sort directions. Independent y axes require exactly two leaves. In a layer with `facet`, `row` or `column`, every layer now draws in each panel, all layers need the same facet definition, and `resolve.scale` controls sharing between panels.
+- **Layers.** Use `compileChart` for the entire figure. The inspection API `compile` warns and returns the first normalized leaf. Check that shared categories and dates align. Resolve conflicting domains and sort directions. Independent y axes, or independent x axes, require exactly two leaves. In a layer with `facet`, `row` or `column`, every layer now draws in each panel, all layers need the same facet definition, and `resolve.scale` controls sharing between panels.
 - **Marks and keys.** Use `mark: {type: "range", style: "bar"}` for an interval between two quantitative endpoints on a category. Check both endpoints. A channel's `legend: null` hides only its own key. Set `legend.show: false` to hide every key. Inspect bars with translucent fills because color alpha, fill opacity and overall opacity now multiply.
 - **Shared keys.** Quantitative color and size now use values across layers. Check any explicit color domain against your data. Give a size range two nonnegative pixel values, such as `[3, 20]`, or omit it. Facets with independent color or size no longer display a single key for that channel.
 - **Regression.** For an ordinary scatter plot whose fitted line you want to retain, use `mark: {type: "point", trendline: true}` or add `trendline: true` to its mark object. Check layers, facets and sequence steps individually. Leave categorical points, time charts and explicit opt-outs alone. The fit is over rendered points in screen coordinates.
@@ -2173,7 +2173,7 @@ Use `compileChart(input, options)` or `compileLayer(input, options)` to draw eve
 | `responsive`   | `boolean \| ResponsiveConfig` | `undefined` | Same as `ChartSpec.responsive`. When omitted, the first leaf's value applies.                 |
 | `theme`        | `ThemeConfig`                | `undefined` | Theme overrides.                                                                              |
 | `watermark`    | `boolean`                    | `true`      | Whether to show the watermark. Defaults to `true`; auto-hides when the container is under 200px tall unless explicitly set. |
-| `resolve`      | `ResolveConfig`              | `undefined` | Shared by default. Only y can be independent. See [Resolution](#resolution).                           |
+| `resolve`      | `ResolveConfig`              | `undefined` | Shared by default. Either y or x can be independent. See [Resolution](#resolution). |
 | `hiddenSeries` | `string[]`                   | `undefined` | Series names to hide from rendering.                                                          |
 | `animation`    | `AnimationSpec`              | on | Animation configuration. On by default; `false` disables it. See [Animation](./animation.md#animation-1). |
 
@@ -2185,7 +2185,55 @@ Root `labels` likewise controls the composed figure. A parent labels object with
 
 Shared positions use one pixel mapping across the transformed layers. Categories follow the first layer's order, then unseen categories in layer order. An overlay on a bar uses the band center. A shared temporal domain spans the layers. An explicit domain controls the shared scale. Conflicting domains, transforms on the scale or explicit orders fail validation.
 
-OpenChart supports a subset of [Vega-Lite resolution](https://vega.github.io/vega-lite/docs/resolve.html). With exactly two leaf charts sharing compatible x channels, set `resolve: { scale: { y: "independent" } }` at the root for two y axes. An explicit `resolve.axis.y` must agree. Independent x, color, size and legend policies are unsupported.
+OpenChart supports a subset of [Vega-Lite resolution](https://vega.github.io/vega-lite/docs/resolve.html). Either y or x can be independent, never both, and the layer must flatten to exactly two leaf charts. Set it at the root. An explicit `resolve.axis` for the same channel must agree. Independent color, size and legend policies are unsupported.
+
+`resolve: { scale: { y: "independent" } }` draws two y axes over one compatible x. The first leaf uses the left axis and the second the right.
+
+#### Independent x
+
+`resolve: { scale: { x: "independent" } }` draws two x axes over one compatible y. The first leaf uses the bottom axis and the second the top. Each leaf keeps its own x type, domain, `sort`, `nice`, `reverse` and breakpoint overrides, and equal y values land on the same height.
+
+```ts
+const spec = {
+  data: readings, // rows of { depth, temperature, salinity }
+  resolve: { scale: { x: 'independent' } },
+  encoding: { y: { field: 'depth', type: 'quantitative', scale: { reverse: true } } },
+  layer: [
+    {
+      mark: { type: 'point', fill: '#c2410c' },
+      encoding: {
+        x: {
+          field: 'temperature',
+          type: 'quantitative',
+          axis: { title: 'Temperature (°C)', labelColor: '#c2410c' },
+        },
+      },
+    },
+    {
+      mark: { type: 'point', fill: '#0e7490' },
+      encoding: {
+        x: {
+          field: 'salinity',
+          type: 'quantitative',
+          axis: { title: 'Salinity (PSU)', labelColor: '#0e7490' },
+        },
+      },
+    },
+  ],
+};
+```
+
+Title both axes, and match each `axis.labelColor` to its marks. The top axis draws no gridlines, since they would cross the bottom axis's at unrelated values. Y tick labels sit in the gutter unless you set `axis.tickPosition`. When neither linear x axis sets a domain or `reverse` and both ranges contain zero, the two zeros line up.
+
+Tooltips, keyboard labels and the reader's table use the x field of the mark's own layer. On two line layers, the crosshair follows the line nearest the pointer and lists that layer's values only. The left and right arrow keys move along one layer, and up and down switch layers.
+
+These fail validation, with the error at the setting to change:
+
+- `x` and `y` both independent, or a third leaf.
+- `axis.orient: "top"` on the first leaf's x, or `"bottom"` on the second's. Reorder `layer` to swap the axes.
+- Any annotation with an x position. It has no field to say which axis it means. A `refline` or `range` that sets only y values is fine.
+
+Use it for one measure over two periods, or two readings taken at the same depths or for the same categories. Where the two sets of marks cross depends on the domains, so it says nothing about the data. If readers would compare the two measures with each other, split them into [panels](#facets) instead: put the measure name in a `column` channel and set `resolve.scale.x` to `"independent"`. Both versions are on the [Layers page](https://openchart.steamfield.io/docs/composition/layers/).
 
 A quantitative color key covers the visible observations across layers. Size uses a shared scale for marks with the same size mapping. For example, two point layers compare areas on the same scale, even with independent y axes. For each shared color or size setting, the first explicit value in layer order wins. Use the same units across layers.
 
@@ -2193,7 +2241,7 @@ A quantitative color key covers the visible observations across layers. Size use
 
 Put `facet`, `row` or `column` in the root `encoding` to draw every layer in each panel. Layers can have their own data as long as it carries the facet field. A panel appears for each value found in any layer, and a layer with no rows for a panel draws nothing there. Panels sort by value. With `sort: null` they follow the first layer's data, then values found only in later layers.
 
-`resolve.scale.x` and `resolve.scale.y` set sharing between panels, with the [defaults for each facet channel](encoding.md#faceting). Layers inside a panel always share both scales, so `resolve.scale.y: "independent"` warns when the layers measure different fields. An independent axis is left out of a panel with no values for it. The first layer supplies the axes and annotations.
+`resolve.scale.x` and `resolve.scale.y` set sharing between panels, with the [defaults for each facet channel](encoding.md#faceting). Layers inside a panel always share both scales, so `resolve.scale.y: "independent"` warns when the layers measure different fields, and `resolve.scale.x: "independent"` fails validation when they do. An independent axis is left out of a panel with no values for it. The first layer supplies the axes and annotations.
 
 These fail validation, with the error at the setting to change:
 
@@ -7133,7 +7181,7 @@ const spec = {
 ```
 
 **How it works:**
-- All layers share scales by default. The engine unions data from all layers to compute a single domain.
+- All layers share scales by default. The engine unions data from all layers to compute a single domain. Two layers can each have their own y axis or [their own x axis](reference/layer-spec.md#independent-x).
 - Parent-level `data` and `encoding` are inherited by children that don't define their own. Child channels override parent channels on the same key.
 - `chrome`, `legend`, `annotations`, and `labels` are set at the parent level.
 

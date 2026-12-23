@@ -6049,8 +6049,44 @@
       "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
     },
     {
-      "change": "~ declaration core:RectMark 324862097336 -> f1ac68916c11",
-      "reason": "Expose the band overlaid bars share, for paint order and transitions."
+      "change": "~ declaration core:RectMark 324862097336 -> 96d74215dc59",
+      "reason": "Expose the band overlaid bars share, for paint order and transitions, and the x axis a bar reads against."
+    },
+    {
+      "change": "~ declaration core:AreaMark b7e3d20a9c6a -> 52893e55719c",
+      "reason": "Name the x axis a mark reads against, for layers with independent x scales."
+    },
+    {
+      "change": "~ declaration core:ChartLayout 70cea476fa96 -> 1e817ba09a78",
+      "reason": "Expose the top x axis and its pointer inverse for two layers with independent x scales."
+    },
+    {
+      "change": "~ declaration core:ElementRef 585f4659a2ea -> 446f591bd91c",
+      "reason": "Add 'x2' so the top x axis can be selected."
+    },
+    {
+      "change": "~ declaration core:LineMark e7ff692a5115 -> 29855fea6030",
+      "reason": "Name the x axis a mark reads against, for layers with independent x scales."
+    },
+    {
+      "change": "~ declaration core:PointMark 65b7c68e8afb -> 5f48912b3c5a",
+      "reason": "Name the x axis a mark reads against, for layers with independent x scales."
+    },
+    {
+      "change": "~ declaration core:RuleMarkLayout a36e86ce8df2 -> 23f97e5d83c2",
+      "reason": "Name the x axis a mark reads against, for layers with independent x scales."
+    },
+    {
+      "change": "~ declaration core:TextMarkLayout 8020044c6352 -> 055ec5c5246b",
+      "reason": "Name the x axis a mark reads against, for layers with independent x scales."
+    },
+    {
+      "change": "~ declaration core:TickMarkLayout 76a6aa1a7145 -> 5389ab847550",
+      "reason": "Name the x axis a mark reads against, for layers with independent x scales."
+    },
+    {
+      "change": "~ declaration core:elementRef d07a050d1ff3 -> d9725d569852",
+      "reason": "Accept 'x2' for the top x axis."
     }
   ]
 }

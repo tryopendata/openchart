@@ -48,6 +48,7 @@ const stories: Array<{ name: string; slug: string; query?: string; note?: string
   { name: 'static-barlist-reference-line', slug: 'static--barlist--reference-line' },
   { name: 'temporal-columns', slug: 'bar--temporal-columns' },
   { name: 'overlaid-bars', slug: 'bar--overlaid-bars' },
+  { name: 'independent-x', slug: 'layers--independent-x' },
   { name: 'static-aligned-pair', slug: 'static--aligned-pair' },
   { name: 'stats-horizontal-intervals', slug: 'testing--static-stats-grammar--horizontal-intervals' },
   { name: 'stats-vertical-intervals', slug: 'testing--static-stats-grammar--vertical-intervals' },

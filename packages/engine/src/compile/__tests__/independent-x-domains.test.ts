@@ -22,8 +22,7 @@ const days = (year: number) => [
 
 describe('independent x domains', () => {
   it('fits each unpinned measure to its own rows without reaching for zero', () => {
-    const scale = { nice: false, zero: false };
-    expect(domains(two(q('speed', { scale }), q('price', { scale })))).toEqual([
+    expect(domains(two(q('speed'), q('price')))).toEqual([
       [4, 7],
       [200, 400],
     ]);

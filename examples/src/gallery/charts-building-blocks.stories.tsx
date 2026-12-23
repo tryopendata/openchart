@@ -1,7 +1,7 @@
 /**
  * Charts / Building Blocks — the primitives, each doing the job it's for.
  *
- * Seven demos across three sections. Every demo leads with the *use case* (label
+ * Nine demos across three sections. Every demo leads with the *use case* (label
  * points directly, draw a reference line, show a distribution) rather than the
  * primitive in isolation — a mark is not a use case, and a chart nobody would
  * ship teaches nobody anything. Same Demo-card infra and shared-data rules as
@@ -14,6 +14,7 @@ import { useState } from 'react';
 import { Demo, GalleryPage, Section } from '../components';
 import {
   collegeFinances,
+  eggPricesMonthly,
   incomeDistribution,
   nycTemperatureRange,
   referenceRates,
@@ -313,7 +314,38 @@ const temporalDualAxisSpec: LayerSpec = {
 };
 
 // ---------------------------------------------------------------------------
-// 7. Spans — x2/y2 range encoding
+// 7. Two x axes: the same measure over two periods, lined up at the peak
+// ---------------------------------------------------------------------------
+
+const eggSpike = (title: string, color: string, from: string, to: string) => ({
+  mark: { type: 'line' as const, stroke: color, strokeWidth: 2.5 },
+  data: eggPricesMonthly.data.filter(({ date }) => date >= from && date <= to),
+  encoding: {
+    x: { field: 'date', type: 'temporal' as const, axis: { title, labelColor: color } },
+    y: {
+      field: 'eggs_per_dozen',
+      type: 'quantitative' as const,
+      axis: { title: 'Price per dozen', format: '$.0f' },
+    },
+  },
+});
+
+const twoXAxesSpec: LayerSpec = {
+  animation: true,
+  chrome: {
+    title: 'Egg Prices Peaked $1.40 Higher in 2025 Than in 2023',
+    subtitle: 'Average price of a dozen large eggs over two 24-month spans, lined up at the peak',
+    source: eggPricesMonthly.source,
+  },
+  resolve: { scale: { x: 'independent' } },
+  layer: [
+    eggSpike('January 2022 to December 2023', BLUE, '2022-01-01', '2023-12-01'),
+    eggSpike('March 2024 to February 2026', ORANGE, '2024-03-01', '2026-02-01'),
+  ],
+};
+
+// ---------------------------------------------------------------------------
+// 8. Spans — x2/y2 range encoding
 // ---------------------------------------------------------------------------
 
 const tempRange = nycTemperatureRange.data.map((d) => ({ ...d, band: 'Daily range' }));
@@ -340,7 +372,7 @@ const spanSpec: ChartSpec = {
 };
 
 // ---------------------------------------------------------------------------
-// 7. Interactive — compose a layer, toggle it live
+// 9. Interactive — compose a layer, toggle it live
 // ---------------------------------------------------------------------------
 
 const scatterLayer: ChartSpec = {
@@ -462,7 +494,7 @@ export const BuildingBlocks = () => (
     <Section
       id="composition"
       title="Composition"
-      lede="A LayerSpec stacks marks. Share the scales for a combo chart, or resolve y independently for a dual axis."
+      lede="A LayerSpec stacks marks. Share the scales for a combo chart, or resolve y or x independently for a dual axis."
     >
       <Demo
         id="layered"
@@ -483,6 +515,13 @@ export const BuildingBlocks = () => (
         title="Dual axis on a shared time axis"
         description="When x is temporal and the two series cover different spans, the engine unions the x-domain so both render against one Jan–Dec axis. The NPS line starts in July and lands on the right half — not stretched full-width — so it stays aligned with the revenue line's mid-year point."
         spec={temporalDualAxisSpec}
+        height={460}
+      />
+      <Demo
+        id="two-x-axes"
+        title="Two periods, two x axes"
+        description="resolve.scale.x = 'independent' gives each layer its own x axis over one price axis. The first layer reads against the bottom dates and the second against the top, so two spikes two years apart can be compared month by month."
+        spec={twoXAxesSpec}
         height={460}
       />
     </Section>

@@ -820,7 +820,7 @@ const spec = {
 ```
 
 **How it works:**
-- All layers share scales by default. The engine unions data from all layers to compute a single domain.
+- All layers share scales by default. The engine unions data from all layers to compute a single domain. Two layers can each have their own y axis or [their own x axis](reference/layer-spec.md#independent-x).
 - Parent-level `data` and `encoding` are inherited by children that don't define their own. Child channels override parent channels on the same key.
 - `chrome`, `legend`, `annotations`, and `labels` are set at the parent level.
 
