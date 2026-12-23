@@ -56,7 +56,7 @@ Put `facet`, `row` or `column` in the root `encoding` to draw every layer in eac
 
 `resolve.scale.x` and `resolve.scale.y` set sharing between panels, with the [defaults for each facet channel](encoding.md#faceting). Layers inside a panel always share both scales. The first layer supplies the axes and annotations.
 
-These fail validation, with the error at the facet channel or the setting named:
+These fail validation, with the error at the setting to change:
 
 - A layer without the facet, or with a different field, channel, `sort` or `columns`.
 - A second y axis inside the panels, including `axis.orient` on one layer.

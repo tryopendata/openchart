@@ -4,9 +4,11 @@ import {
   getBreakpoint,
   jsonPointer,
   type MarkType,
+  type ResolveConfig,
   type ResolveMode,
 } from '@opendata-ai/openchart-core';
 import { mergeEncoding } from '../../compile/merge-encoding';
+import { panelResolution } from '../../compile/panel-resolution';
 import type { ValidationError } from '../types';
 import { isSpecObject } from './collect';
 import type { ResolutionLeaf } from './layer-resolution';
@@ -55,11 +57,8 @@ export function panelModes(root: Input): PanelModes {
   const nodes = [...treeNodes(root)].map(({ node }) => node);
   const name = nodes.map(({ encoding }) => facetName(encoding)).find(Boolean);
   if (!name || nodes.filter((node) => !Array.isArray(node.layer)).length < 2) return undefined;
-  const scale: Input =
-    isSpecObject(root.resolve) && isSpecObject(root.resolve.scale) ? root.resolve.scale : {};
-  const mode = (axis: 'x' | 'y', split: FacetName) =>
-    (scale[axis] ?? (name === split ? 'independent' : 'shared')) as ResolveMode;
-  return { x: mode('x', 'column'), y: mode('y', 'row') };
+  const resolve = isSpecObject(root.resolve) ? (root.resolve as ResolveConfig) : undefined;
+  return panelResolution(resolve, name === 'facet' ? 'wrap' : name);
 }
 
 interface PanelSplit {
@@ -148,29 +147,44 @@ function checkSplits(leaves: ResolutionLeaf[]): ValidationError | undefined {
     : undefined;
 }
 
+interface Unsupported {
+  label: string;
+  /** The setting, relative to the object that holds it. */
+  path: string;
+  suggestion: string;
+}
+
 /** Settings that a panel holding several marks cannot draw. */
-function unsupportedSetting(node: Input): { label: string; suggestion: string } | undefined {
+function unsupportedSetting(node: Input): Unsupported | undefined {
   const mark = isSpecObject(node.mark) ? node.mark : { type: node.mark };
   if (typeof mark.type === 'string' && !PANEL_MARKS.has(mark.type))
     return {
       label: `the ${mark.type} mark`,
+      path: isSpecObject(node.mark) ? '/mark/type' : '/mark',
       suggestion: `Use one of ${[...PANEL_MARKS].join(', ')}, or facet the ${mark.type} chart on its own.`,
     };
   if (mark.mirror === true)
     return {
       label: 'mirrored bars',
+      path: '/mark/mirror',
       suggestion: 'Remove mark.mirror, or facet the mirrored bars on their own.',
     };
   if (node.youDrawIt)
     return {
       label: 'youDrawIt',
+      path: '/youDrawIt',
       suggestion: 'Remove youDrawIt, or use it on a line chart without panels.',
     };
   if (node.display === 'sparkline')
-    return { label: 'the sparkline display', suggestion: 'Remove display or the facet channel.' };
+    return {
+      label: 'the sparkline display',
+      path: '/display',
+      suggestion: 'Remove display or the facet channel.',
+    };
   if (isSpecObject(node.labels) && node.labels.placement !== undefined)
     return {
       label: 'labels.placement',
+      path: '/labels/placement',
       suggestion: 'Remove labels.placement, or facet the bars on their own.',
     };
   return undefined;
@@ -182,8 +196,7 @@ export function validateLayerFacets(
   leaves: ResolutionLeaf[],
   errors: ValidationError[],
 ): void {
-  const splits = leaves.flatMap((leaf) => splitOf(leaf) ?? []);
-  if (leaves.length < 2 || !splits.length) return;
+  if (leaves.length < 2 || !leaves.some(splitOf)) return;
   const split = checkSplits(leaves);
   if (split) errors.push(split);
   for (const breakpoint of [undefined, 'compact', 'medium', 'full'] as const) {
@@ -205,7 +218,7 @@ export function validateLayerFacets(
       if (unsupported)
         errors.push({
           code: 'INVALID_VALUE',
-          path: splits[0].path,
+          path: owner + unsupported.path,
           message: `Faceted layers cannot draw ${unsupported.label} (${owner || 'the root layer'}).`,
           suggestion: unsupported.suggestion,
         });
