@@ -525,6 +525,14 @@
       "reason": "Expose the v9 document preflight and its opt-in, reversible repair report."
     },
     {
+      "change": "+ @opendata-ai/openchart-engine value migrateCircleMarks",
+      "reason": "Rewrite saved circle marks as lollipop on a copy, with the axis and legend settings that keep the drawing the same."
+    },
+    {
+      "change": "~ declaration core:LollipopEncoding 965b3cd33625 -> 5ed0b035a82b",
+      "reason": "Lollipop charts accept a playback time channel, as circle charts do."
+    },
+    {
       "change": "+ @opendata-ai/openchart-engine value migrateRaceTiming",
       "reason": "Moves a saved race's timing options from race to playback on a copy."
     },
@@ -5537,7 +5545,7 @@
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:chart.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> b0d2b0ce5cb1",
+      "change": "~ declaration core:chart.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> c4c8e8318427",
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
@@ -5665,7 +5673,7 @@
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
-      "change": "~ declaration core:vizspec.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> b0d2b0ce5cb1",
+      "change": "~ declaration core:vizspec.schema.json#LollipopEncoding<DataRow> 2b639299f7c5 -> c4c8e8318427",
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {

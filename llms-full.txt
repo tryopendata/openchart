@@ -84,7 +84,7 @@ Common MarkDef options:
 - **bar**: put a category on y for horizontal bars or x for columns. Swap channels to change orientation. A conflicting `orient` fails. Use `{ type: "range", style: "bar" }` for a floating interval by category. Bar fill alpha multiplies color alpha, `fillOpacity` and `opacity`.
 - **arc**: `innerRadius` (>0 -> donut), `outerRadius`, `startAngle` / `endAngle` (radians; e.g. `startAngle: -Math.PI/2, endAngle: Math.PI/2` for a half-donut).
 - **point**: use a categorical axis for a strip plot. Size is a radius in pixels. For scatter plots, `trendline: true` or a styling object requests a least-squares fit in screen coordinates. Omitted or false means no fit. Omit it during playback.
-- **lollipop**: dots on stems. Neither `lollipop` nor `circle` accepts `mark.size` or `encoding.size`.
+- **lollipop**: dots on stems. Use it for new charts instead of `circle`, which draws the same stems, and use `point` for dots alone. `migrateCircleMarks(spec)` from the engine rewrites saved circles. Neither `lollipop` nor `circle` accepts `mark.size` or `encoding.size`.
 - **range**: `style` ("dumbbell" | "arrow" | "bar").
 - **filled marks (bar/area/arc)**: `fillPattern` ("auto" | "none"). "auto" layers a per-series SVG pattern for color-vision-safe distinction.
 
@@ -166,7 +166,7 @@ Categorical colors use swatches. Quantitative color can use a gradient or a step
 
 ### Play across periods
 
-Use `encoding.time` on a point, circle or bar. Points and circles need a stable `encoding.key`. Keep one observation per identity and period. Use `playback` for timing, for example `playback: { step: 1000, autoplay: false }`. For timed aggregates use an explicit transform grouped by period and identity.
+Use `encoding.time` on a point, circle, lollipop or bar. All but bars need a stable `encoding.key`. Keep one observation per identity and period. Use `playback` for timing, for example `playback: { step: 1000, autoplay: false }`. For timed aggregates use an explicit transform grouped by period and identity.
 
 ## Transforms
 
@@ -1916,7 +1916,7 @@ All builders accept field names as strings (auto-infer type from data) or full `
 | `columnChart`  | `(data, x, y, options?)`            | `ChartSpec` with `mark: 'bar'`. x nominal, y quantitative            |
 | `pieChart`     | `(data, category, value, options?)` | `ChartSpec` with `mark: 'arc'`. category -> color, value -> y        |
 | `donutChart`   | `(data, category, value, options?)` | `ChartSpec` with `mark: { type: 'arc', innerRadius: 40 }`. category -> color, value -> y |
-| `dotChart`     | `(data, x, y, options?)`            | `ChartSpec` with `mark: 'circle'`                                    |
+| `dotChart`     | `(data, x, y, options?)`            | `ChartSpec` with `mark: 'circle'`, which draws stems. In your own spec, use [`point` or `lollipop`](reference/marks.md#point-lollipop-or-circle). |
 | `scatterChart` | `(data, x, y, options?)`            | `ChartSpec` with `mark: 'point'`                                     |
 | `dataTable`    | `(data, options?)`                  | `TableSpec`. Auto-generates columns from data keys if none provided. |
 
@@ -2505,7 +2505,7 @@ Use the values in the first column for `mark`. These are the position and groupi
 | `bar` | nominal, ordinal or temporal | quantitative | Vertical columns. A binned quantitative x can also give both bin edges. |
 | `point` | quantitative | quantitative | Scatter plot. Add quantitative size for bubbles. |
 | `point` | quantitative | nominal or ordinal | Strip plot. Swap x and y for a vertical strip. |
-| `lollipop`, `circle` | quantitative | nominal or ordinal | Dots on stems. Categorical color can connect dots in a category. Neither accepts `mark.size` or `encoding.size`. |
+| `lollipop`, `circle` | quantitative | nominal or ordinal | Dots on stems. Use [`point`](#point-lollipop-or-circle) for dots alone. Categorical color can connect dots in a category. Neither accepts `mark.size` or `encoding.size`. |
 | `beeswarm` | quantitative or categorical | quantitative or categorical | Supply a quantitative axis. The other axis can split the swarm into lanes. |
 | `range` | quantitative or categorical | quantitative or categorical | Add x2 or y2 on the quantitative axis. Choose dumbbells, arrows or floating bars. |
 | `errorbar` | quantitative, categorical or temporal | quantitative, categorical or temporal | Supply quantitative bounds on x and x2 or y and y2. The other axis must be categorical or temporal. |
@@ -2527,6 +2527,83 @@ Point charts omit the fitted line by default. Use `mark: { type: "point", trendl
 **size channel**: Sizes the dots of `point` and `beeswarm` marks. A quantitative field makes a bubble chart: values map to radii along a square-root curve, from 3 to 30 px on points and 2 to 10 px on beeswarms, and `scale.range` replaces those ends. Write a constant as `mark.size` or `size: { value }` (default 5 on points, 4 on beeswarms, typical 2-12). A `condition` picks between constants. These numbers are radii in px unless `sizeUnit: "area"` sits beside them. See [Point sizes and units](./encoding.md#point-sizes-and-units).
 
 For [separate lines of the same color](../agent-patterns.md#9-grouped-lines-without-color), map the series to `color` with a one-color range.
+
+## Point, lollipop or circle
+
+| Mark | Draws | Use it for |
+| --- | --- | --- |
+| `point` | Dots alone | Strip plots, scatter plots, and any axis that starts away from zero. You control the radius. |
+| `lollipop` | Dots on stems from zero, or dots joined by a line when a categorical color splits each category | Comparing amounts by distance from zero, and pairs of values per category. |
+| `circle` | The same drawing as `lollipop` | Saved charts. New charts should name `point` or `lollipop`. |
+
+In Vega-Lite, `circle` is a filled dot without a stem. In OpenChart that drawing is `point`. The `dotChart()` builder returns `mark: "circle"`, so it draws stems.
+
+`lollipop` and `circle` differ in two defaults. A lollipop draws the x axis line and hides a legend that repeats the y categories. A circle does the opposite.
+
+Both accept `encoding.time`. Playback draws their dots without stems or connecting lines.
+
+### Migrate circle to lollipop
+
+`migrateCircleMarks` rewrites the stemmed `circle` marks in a chart or layer to `lollipop`. It works on a copy and adds the axis and legend settings that keep the drawing the same.
+
+```ts
+import { migrateCircleMarks } from "@opendata-ai/openchart-engine";
+
+const saved = {
+  mark: "circle",
+  data: [{ team: "Blue", wins: 8 }, { team: "Gold", wins: 5 }],
+  encoding: {
+    x: { field: "wins", type: "quantitative" },
+    y: { field: "team", type: "nominal" },
+  },
+};
+
+const { spec, valid, repairs, errors, notices } = migrateCircleMarks(saved);
+// spec.mark is "lollipop" and spec.encoding.x.axis is { domain: false }
+```
+
+Read `notices` before you store the result. There are three kinds:
+
+- A chart shown in a container under 200px tall hides an x axis that has no settings. The added setting makes the axis appear there. If the chart is always that short, delete `encoding.x.axis` from the migrated copy. If it is shown at both heights, keep the original: without the setting, a lollipop draws an x axis line at 200px and taller.
+- Some marks stay a `circle`. The migration doesn't convert a chart that switches between full and sparkline display at different widths, but you can [convert it by hand](#convert-a-chart-that-switches-display). A faceted sparkline can't keep its spacing as a lollipop.
+- Every circle stays as it is when the document has errors. Fix `errors` and run the migration again.
+
+The mark's name changes with the mark. Generated alt text starts with "Lollipop chart" instead of "Dot plot", and dots carry `data-mark="lollipop"`. Update any CSS or tests that select `data-mark="circle"`. Dot keys, values and labels stay the same.
+
+#### Convert a chart that switches display
+
+Change the mark to `lollipop`, then add the axis and legend settings only to the breakpoints with full display. This chart is a sparkline at compact widths:
+
+```json
+{
+  "mark": "lollipop",
+  "overrides": {
+    "compact": { "display": "sparkline" },
+    "medium": { "encoding": { "x": { "axis": { "domain": false } } }, "legend": { "show": true } },
+    "full": { "encoding": { "x": { "axis": { "domain": false } } }, "legend": { "show": true } }
+  }
+}
+```
+
+Leave out `legend` unless `color` repeats the `y` categories and the chart has no legend settings. If the chart already has `encoding.x.axis` settings, add `domain: false` there instead of in the overrides. The note about containers under 200px tall applies here too.
+
+If the chart was meant to show dots alone, change the mark to `point` yourself. The migration can't tell which drawing the author wanted.
+
+You can run the migration again without further changes. To undo it, store `repairs` with the chart and apply them in reverse:
+
+```js
+function rollBack(spec, repairs) {
+  const copy = structuredClone(spec);
+  for (const { path, from } of [...repairs].reverse()) {
+    const keys = path.slice(1).split("/");
+    const last = keys.pop();
+    const owner = keys.reduce((node, key) => node[key], copy);
+    if (from === undefined) delete owner[last];
+    else owner[last] = from;
+  }
+  return copy;
+}
+```
 
 ---
 
@@ -6477,11 +6554,11 @@ const spec = {
 
 ## Dot plot
 
-Comparing values across categories with emphasis on individual data points rather than bar length. `mark: "circle"` draws a thin stem from zero to each dot, so keep the axis at zero. For dots alone on an axis that starts above zero, use `mark: "point"` with a nominal `y` (no trend line is drawn on a category axis by default).
+Comparing values across categories with emphasis on individual data points rather than bar length. Use `mark: "point"` with a nominal `y` for dots alone, including on an axis that starts above zero (no trend line is drawn on a category axis by default). For a thin stem from zero to each dot, use [`lollipop`](#lollipop). The older `circle` mark draws those stems too. [Point, lollipop or circle](reference/marks.md#point-lollipop-or-circle) compares the three and shows how to migrate saved charts.
 
 ```ts
 const spec = {
-  mark: "circle",
+  mark: "point",
   data: [
     { city: "New York", minutes: 40.6 },
     { city: "Chicago", minutes: 33.5 },
@@ -6496,7 +6573,7 @@ const spec = {
 };
 ```
 
-Add a `color` encoding to group dots by category. Use diverging data (positive and negative values) for lollipop-style charts.
+Add a `color` encoding to group dots by category.
 
 **Live examples**: [Simple dot plot](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#dot-plot) | [Colored dots](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#dot-plot) | [Diverging lollipop](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#lollipop) | [Dumbbell chart](https://tryopendata.github.io/openchart/?story=charts--scatter-and-distribution#dumbbell)
 
@@ -6504,7 +6581,7 @@ Add a `color` encoding to group dots by category. Use diverging data (positive a
 
 ## Lollipop
 
-Dots connected to a zero baseline by thin stems. It uses less ink than bars, which helps on a long list; the stems are lengths, so keep the axis at zero. Uses `mark: "lollipop"`, a semantic alias for the dot renderer.
+Dots connected to a zero baseline by thin stems. It uses less ink than bars, which helps on a long list; the stems are lengths, so keep the axis at zero. Uses `mark: "lollipop"`.
 
 ```ts
 const spec = {

@@ -5,6 +5,8 @@
  * are overlays (playback/overlays.ts), not part of the marks.
  */
 import type { DataRow, Mark, MeasureTextFn } from '@opendata-ai/openchart-core';
+import { serializeKeyValue } from '../../compiler/keys';
+import { channelField } from '../../playback/channels';
 import type { FrameMark, FrozenChartFrame } from '../../playback/chart-types';
 import type { FrameSampler } from '../../playback/frame-sampler';
 import type { TestedCategories } from '../../playback/tested-categories';
@@ -17,7 +19,8 @@ export type FrameDrawer = (rows: DataRow[]) => Map<string, Mark>;
 
 /**
  * A drawer bound to the frozen frame. Marks without a key are left out, since frames are
- * matched to the DOM by key only. `measureText` is the compile's own, so text-sized layout
+ * matched to the DOM by key only. A point takes the row's `encoding.key` value, because the dot
+ * renderer names its marks by color and category instead. `measureText` is the compile's own, so text-sized layout
  * (a pyramid's gutter) matches the frozen axes, which were placed with it.
  *
  * @throws {Error} If the engine has no renderer for the selected frame key.
@@ -30,6 +33,7 @@ export function createFrameDrawer(
   const { spec } = frame;
   const rendererKey = resolveRendererKey(spec.markType, spec.encoding, spec.markDef);
   const renderer = requireChartRenderer(rendererKey);
+  const keyField = channelField(spec.encoding.key);
   return (rows) => {
     const marks = renderer(
       { ...spec, data: rows },
@@ -43,6 +47,11 @@ export function createFrameDrawer(
     );
     const byKey = new Map<string, Mark>();
     for (const mark of marks) {
+      if (mark.type === 'point' && keyField) {
+        const key = serializeKeyValue(mark.data[keyField]);
+        byKey.set(key, { ...mark, key });
+        continue;
+      }
       const key = 'key' in mark ? mark.key : undefined;
       if (key === undefined) continue;
       byKey.set(key, mark);

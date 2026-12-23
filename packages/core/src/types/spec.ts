@@ -2154,7 +2154,8 @@ export interface PointEncoding<TData extends DataRow = DataRow> extends Encoding
 }
 
 /**
- * Encoding for circle marks (dot plots).
+ * Encoding for circle marks: dots on stems, drawn like `lollipop`. Prefer `point`
+ * for dots alone and `lollipop` for dots on stems.
  * - `x`: required (quantitative)
  * - `y`: required (nominal/ordinal — the category axis)
  */
@@ -2178,6 +2179,13 @@ export interface CircleEncoding<TData extends DataRow = DataRow> extends Encodin
 export interface LollipopEncoding<TData extends DataRow = DataRow> extends Encoding<TData> {
   x: EncodingChannel<TData>;
   y: EncodingChannel<TData>;
+  /**
+   * Playback field. Each distinct value is one period, and the chart animates
+   * through them with the shared `playback` controls. Temporal and
+   * quantitative periods sort by value; ordinal periods follow `sort` or
+   * first-seen order.
+   */
+  time?: EncodingChannel<TData>;
 }
 
 /**
@@ -2521,7 +2529,7 @@ interface BaseChartSpec<TData extends DataRow = DataRow> {
   zIndex?: number;
   /**
    * Playback timing, controls and period label for a chart with
-   * `encoding.time` (point, circle and bar marks). Ignored with a warning
+   * `encoding.time` (point, circle, lollipop and bar marks). Ignored with a warning
    * when the chart has no time channel.
    */
   playback?: PlaybackConfig;

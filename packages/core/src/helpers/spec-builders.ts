@@ -351,7 +351,12 @@ export function donutChart(
 }
 
 /**
- * Create a dot chart spec (strip plot / dot plot).
+ * Create a dot plot spec with a stem from zero to each dot.
+ *
+ * The spec uses `mark: 'circle'`. With a categorical color, a line connects the
+ * dots in each category instead. To choose the drawing in your own spec, use
+ * `mark: 'point'` for dots alone, such as a strip plot, or `mark: 'lollipop'`
+ * for dots on stems.
  *
  * @param data - Array of data rows.
  * @param x - X-axis field (quantitative or temporal).

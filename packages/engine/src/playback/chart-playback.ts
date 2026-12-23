@@ -1,6 +1,6 @@
 /**
  * Chart playback compile: matrix, frozen frame, base layout and the per-frame functions for
- * point, circle and bar charts with `encoding.time`.
+ * point, circle, lollipop and bar charts with `encoding.time`.
  */
 import type {
   ChartInput,
@@ -46,7 +46,7 @@ import { createTrailsAt, resolveTrailKeys } from './trails';
 function requireIdentity(identity: PlaybackIdentity | undefined, spec: ChartSpec) {
   if (identity) return identity;
   throw new Error(
-    `Playback found no identity for '${specMarkType(spec)}' marks: points and circles need encoding.key, bars an x/y category. Time validation should have rejected this spec.`,
+    `Playback found no identity for '${specMarkType(spec)}' marks: points, circles and lollipops need encoding.key, bars an x/y category. Time validation should have rejected this spec.`,
   );
 }
 

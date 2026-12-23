@@ -164,7 +164,7 @@ Common MarkDef options:
 - **bar**: put a category on y for horizontal bars or x for columns. Swap channels to change orientation. A conflicting \`orient\` fails. Use \`{ type: "range", style: "bar" }\` for a floating interval by category. Bar fill alpha multiplies color alpha, \`fillOpacity\` and \`opacity\`.
 - **arc**: \`innerRadius\` (>0 -> donut), \`outerRadius\`, \`startAngle\` / \`endAngle\` (radians; e.g. \`startAngle: -Math.PI/2, endAngle: Math.PI/2\` for a half-donut).
 - **point**: use a categorical axis for a strip plot. Size is a radius in pixels. For scatter plots, \`trendline: true\` or a styling object requests a least-squares fit in screen coordinates. Omitted or false means no fit. Omit it during playback.
-- **lollipop**: dots on stems. Neither \`lollipop\` nor \`circle\` accepts \`mark.size\` or \`encoding.size\`.
+- **lollipop**: dots on stems. Use it for new charts instead of \`circle\`, which draws the same stems, and use \`point\` for dots alone. \`migrateCircleMarks(spec)\` from the engine rewrites saved circles. Neither \`lollipop\` nor \`circle\` accepts \`mark.size\` or \`encoding.size\`.
 - **range**: \`style\` ("dumbbell" | "arrow" | "bar").
 - **filled marks (bar/area/arc)**: \`fillPattern\` ("auto" | "none"). "auto" layers a per-series SVG pattern for color-vision-safe distinction.
 
@@ -226,7 +226,7 @@ Categorical colors use swatches. Quantitative color can use a gradient or a step
 
 ### Play across periods
 
-Use \`encoding.time\` on a point, circle or bar. Points and circles need a stable \`encoding.key\`. Keep one observation per identity and period. Use \`playback\` for timing, for example \`playback: { step: 1000, autoplay: false }\`. For timed aggregates use an explicit transform grouped by period and identity.
+Use \`encoding.time\` on a point, circle, lollipop or bar. All but bars need a stable \`encoding.key\`. Keep one observation per identity and period. Use \`playback\` for timing, for example \`playback: { step: 1000, autoplay: false }\`. For timed aggregates use an explicit transform grouped by period and identity.
 
 ## Transforms
 
