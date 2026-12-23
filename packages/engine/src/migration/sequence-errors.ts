@@ -4,6 +4,7 @@
  */
 import { encodePointerToken, type SequenceDiagnostic } from '@opendata-ai/openchart-core';
 import type { ValidationError, ValidationErrorCode } from '../compiler/types';
+import { validateSequence } from '../sequence/validate';
 import { hasEntryAt, isPlainRecord } from './document';
 
 const VALIDATION_CODES: ReadonlySet<string> = new Set<ValidationErrorCode>([
@@ -66,4 +67,12 @@ export function sequenceError(diagnostic: SequenceDiagnostic, document: unknown)
       ? 'INVALID_VALUE'
       : 'MISSING_FIELD';
   return { code, path, message: diagnostic.message, suggestion: diagnostic.suggestion };
+}
+
+/** The migration errors of a whole companion document. Empty when it is valid. */
+export function companionErrors(companion: unknown): ValidationError[] {
+  const checked = validateSequence(companion);
+  return checked.ok
+    ? []
+    : checked.diagnostics.map((diagnostic) => sequenceError(diagnostic, companion));
 }

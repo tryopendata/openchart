@@ -6640,7 +6640,7 @@
         }
       },
       "additionalProperties": false,
-      "description": "Playback options for charts and maps with a `time` channel. Fields shared with the race's `race` block have the same names, types and defaults."
+      "description": "Playback options for races, and for charts and maps with a `time` channel. A race accepts every field except `labels` and `trails`, and ignores `period.position`."
     },
     "PlaybackPeriodPosition": {
       "type": "string",

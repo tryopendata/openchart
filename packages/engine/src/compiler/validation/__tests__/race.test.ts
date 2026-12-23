@@ -407,7 +407,14 @@ describe('race spec validation', () => {
       '/race/duraton',
       'INVALID_VALUE',
       'Unknown race option "duraton"',
-      'Check the option name and keep its value. Did you mean "duration"?',
+      'Did you mean "duration"? Set playback.duration to this value and remove race.duraton.',
+    );
+    expectError(
+      { race: { swop: 0 } },
+      '/race/swop',
+      'INVALID_VALUE',
+      'Unknown race option "swop"',
+      'Check the option name and keep its value. Did you mean "swap"?',
     );
   });
 
@@ -417,7 +424,7 @@ describe('race spec validation', () => {
       '/race/pace~1~0',
       'INVALID_VALUE',
       '"pace/~"',
-      'Remove "pace/~"',
+      'Remove "pace/~". Use top, swap, rescale or summary. Timing goes in playback.',
     );
   });
 
