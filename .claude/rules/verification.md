@@ -28,7 +28,7 @@ bun run remote "bun run build && cd site && bunx astro build && node scripts/e2e
 `scripts/remote.mjs` syncs the working tree to a host in `.rr.yaml`, installs dependencies and runs the command from the repo root. Runs queue while a host is busy, and the exit code is the command's own. When rr isn't installed or those hosts aren't set up, it runs the command on this machine. When rr is set up but no host answers, it fails: say so, and don't count it as a pass.
 
 These stay on this machine:
-- Checks that need git, since the remote copy has no `.git`: `bun run test:scripts` and the API inventory check.
+- Checks that need git, since the remote copy has no `.git`: `bun run test:scripts` and the API inventory check. Run `bun run build` here first, because they read `dist/` and a remote build doesn't send it back.
 - `bun run test:visual`, because the committed baselines are per platform.
 - `lint`, `typecheck` and a run of one test file.
 

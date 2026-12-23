@@ -26,6 +26,13 @@ test('commands go to rr when every project host is set up', () => {
   assert.equal(localReason({}, listing([...hosts, 'another'])), null);
 });
 
+test('a slow rr is not taken for a missing one', () => {
+  assert.equal(
+    localReason({}, () => undefined),
+    null,
+  );
+});
+
 for (const { name, env = {}, read, reason } of [
   { name: 'without rr', read: () => null, reason: /not installed/ },
   { name: 'when rr knows only other hosts', read: listing(['laptop']), reason: /no host named/ },
@@ -65,6 +72,10 @@ for (const command of [
   'bun run build && bun run test > out.log 2>&1',
   'cd packages/engine && bun run test',
   'bunx vitest run',
+  'bun run test -- --reporter dot',
+  'bun run remote "bun run build" && bun run test',
+  'OPENCHART_LOCAL=1 bun run build && bun run test',
+  '(cd site && make e2e)',
   'bun run test:static',
   'bun run test:invariants',
   'bunx playwright test --project=invariants',
@@ -84,6 +95,9 @@ for (const command of [
   'bun run test:visual',
   'bun run typecheck && bun run lint',
   'git commit -m "Speed up bun run test"',
+  "printf '%s' 'Example; bun run test; done'",
+  "cat > notes.md <<'EOF'\nbun run test\nEOF",
+  'bun run test -- --reporter dot packages/engine/src/compile',
 ]) {
   test(`the hook allows here: ${command}`, () => assert.equal(heavyPart(command), null));
 }

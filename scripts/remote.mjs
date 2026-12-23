@@ -20,9 +20,16 @@ export function projectHosts(yaml) {
   return [...block.matchAll(/^\s*-\s*([\w.-]+)/gm)].map(([, name]) => name);
 }
 
-/** What `rr host list` prints, or null when rr isn't installed or can't read its config. */
+/**
+ * What `rr host list` prints, null when rr isn't installed or can't read its config, or
+ * undefined when it doesn't answer in time.
+ */
 function listHosts() {
-  const { status, stdout } = spawnSync('rr', ['host', 'list'], { encoding: 'utf8', timeout: 5000 });
+  const { status, stdout, error } = spawnSync('rr', ['host', 'list'], {
+    encoding: 'utf8',
+    timeout: 5000,
+  });
+  if (error?.code === 'ETIMEDOUT') return undefined;
   return status === 0 ? stdout : null;
 }
 
@@ -30,12 +37,14 @@ function listHosts() {
  * Why commands have to run on this machine, or null when rr can take them.
  *
  * @param env - Environment to read `CI` and `OPENCHART_LOCAL` from.
- * @param readHosts - Returns the output of `rr host list`, or null without a working rr.
+ * @param readHosts - Returns the output of `rr host list`, null without a working rr, or
+ *   undefined when rr is there but didn't answer. rr then has to report the problem itself.
  */
 export function localReason(env = process.env, readHosts = listHosts) {
   if (env.CI) return 'this is CI';
   if (env.OPENCHART_LOCAL === '1') return 'OPENCHART_LOCAL=1';
   const output = readHosts();
+  if (output === undefined) return null;
   if (output === null) return 'rr is not installed or has no config';
   let known;
   try {

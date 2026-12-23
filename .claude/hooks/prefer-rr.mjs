@@ -7,8 +7,8 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { localReason } from '../../scripts/remote.mjs';
 
-/** Commands that hand the work to rr, or say on purpose that it runs here. */
-const PLACED = /\brr (?:run|exec)\b|\bbun run remote\b|scripts\/remote\.mjs|\bOPENCHART_LOCAL=1\b/;
+/** Test runner options whose value is a separate word, so that word is not a test filter. */
+const VALUE_OPTIONS = /\s--?(?:reporter|project|config|c|pool|shard|maxWorkers|environment)\s+[^-\s]\S*/g;
 
 /** Full suites and browser runs. A run that names a test file or filter is allowed here. */
 const HEAVY = [
@@ -19,16 +19,31 @@ const HEAVY = [
   /^node (?:site\/)?scripts\/e2e\.mjs\b/,
 ];
 
-/** The first part of a shell command that should run through rr, or null. */
-export function heavyPart(command) {
-  if (PLACED.test(command)) return null;
-  const parts = command.split(/&&|\|\||[;|\n]/).map((part) =>
-    part
-      .replace(/(?:\s*(?:\d*>>?\s*&?\S+|&))+\s*$/, '')
-      .trim()
-      .replace(/^(?:\w+=\S*\s+)+/, ''),
-  );
-  return parts.find((part) => HEAVY.some((pattern) => pattern.test(part))) ?? null;
+/** The commands of a shell line. Separators inside quotes and heredoc bodies don't split it. */
+function commandsOf(line) {
+  const code = line.replace(/<<-?\s*(['"]?)(\w+)\1([^\n]*)\n[\s\S]*?(?:\n\s*\2(?=\n|$)|$)/g, '$3');
+  const words = code.match(/\\[\s\S]|'[^']*'|"(?:\\[\s\S]|[^"\\])*"|&&|\|\||[;|\n]|[\s\S]/g) ?? [];
+  const commands = [''];
+  for (const word of words) {
+    if (/^(?:&&|\|\||[;|\n])$/.test(word)) commands.push('');
+    else commands[commands.length - 1] += word;
+  }
+  return commands;
+}
+
+/** The first command in a shell line that should run through rr, or null. */
+export function heavyPart(line) {
+  for (const command of commandsOf(line)) {
+    const bare = command
+      .replace(/^[\s({]+/, '')
+      .replace(/[\s)}]+$/, '')
+      .replace(/(?:\s*(?:\d*>>?\s*&?\S+|&))+\s*$/, '');
+    const [assignments] = bare.match(/^(?:\w+=\S*\s+)*/);
+    if (/\bOPENCHART_LOCAL=1\b/.test(assignments)) continue;
+    const run = bare.slice(assignments.length);
+    if (HEAVY.some((pattern) => pattern.test(run.replace(VALUE_OPTIONS, '')))) return run;
+  }
+  return null;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
