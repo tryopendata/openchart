@@ -34,6 +34,7 @@ import { getSparklinePad, NO_REFERENCE_RESERVE, outsideBudget } from '../layout/
 import type { MeasureFn } from '../layout/plan';
 import { createMeasureFn } from '../layout/plan';
 import { resolveChromeLayout } from '../layout/shared';
+import { effectiveChannels } from './breakpoint-overrides';
 import { compilePreparedChart } from './chart';
 import { compileFacetedLayer } from './faceted-layer';
 import type { InternalCompileOptions, LeafContext } from './internal-options';
@@ -41,6 +42,7 @@ import { buildLayerA11y } from './layer-accessibility';
 import { type DomainSources, type LayerDocument, layerDiagnosticRouter } from './layer-diagnostics';
 import { appendLayerMarks } from './layer-marks';
 import { sharePositions } from './layer-scales';
+import { warnSharedPanelMeasures, warnUnusedAnnotations } from './layer-warnings';
 import { type PreparedChart, prepareCheckedChart } from './prepare';
 import { resolveCompileTheme } from './theme-sources';
 import { deferWarnings, WARNINGS, warningScope } from './warnings';
@@ -94,6 +96,8 @@ export function compileLayer(
   if (leaves.length === 0) {
     throw new Error('LayerSpec has no leaf chart specs after flattening');
   }
+  const warnings = options[WARNINGS] ?? warningScope(options.onWarn);
+  warnUnusedAnnotations(authored, warnings);
 
   if (leaves.length === 1) {
     const singleSpec = buildPrimarySpec(leaves, spec);
@@ -154,7 +158,16 @@ export function compileLayer(
           };
     return prepareCheckedChart(input, layerOptions);
   });
-  if (faceted)
+  if (faceted) {
+    if (spec.resolve?.scale?.y === 'independent')
+      warnSharedPanelMeasures(
+        leaves.map((leaf, index) => {
+          const input = leaf as unknown as Record<string, unknown>;
+          const { effective } = effectiveChannels(input, prepared[index].breakpoint);
+          return effective as unknown as ChartSpec;
+        }),
+        warnings,
+      );
     return compileFacetedLayer(
       prepared.map((leaf, index) => ({
         prepared: leaf,
@@ -164,6 +177,7 @@ export function compileLayer(
       layerOptions,
       diagnostics,
     );
+  }
   const shared = sharePositions(prepared, independent);
   if (independent) {
     const layout = compileLayerIndependent(
@@ -844,8 +858,8 @@ export function buildPrimarySpec(leaves: ChartSpec[], layerSpec: LayerSpec): Cha
     frame: layerSpec.frame ?? leaves[0].frame,
     animation: layerSpec.animation ?? leaves[0].animation,
     // Annotations come from the parent LayerSpec when present, otherwise
-    // the first flattened leaf's. Later leaves' annotations are silently
-    // dropped. The dual-axis path (compileLayerIndependent) explicitly
+    // the first flattened leaf's. Later leaves' annotations are not drawn,
+    // and `warnUnusedAnnotations` says so. The dual-axis path (compileLayerIndependent) explicitly
     // clears the secondary axis spec's annotations.
     annotations: layerSpec.annotations ?? leaves[0].annotations,
     labels: layerSpec.labels ?? leaves[0].labels,
