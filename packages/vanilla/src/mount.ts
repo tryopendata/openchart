@@ -698,7 +698,7 @@ export function createChart<TData extends DataRow = DataRow>(
     // Shared setDragging callback for all drag handlers
     const setDragging = (dragging: boolean) => {
       if (dragging) {
-        const { width } = sizer.dimensions(currentSpec);
+        const width = sizer.peekWidth(currentSpec);
         playback.pause();
         deferred.startDrag(width);
         return;
@@ -980,7 +980,7 @@ export function createChart<TData extends DataRow = DataRow>(
     // A controlled host may commit the flushed nudge synchronously.
     if (layoutOnly) newSpec = deferred.highlight ?? currentSpec;
     if (!newSpec || typeof newSpec !== 'object') assertChartInput(newSpec);
-    if (deferred.dragging && layoutOnly && deferred.holdReflow(sizer.dimensions(currentSpec).width))
+    if (deferred.dragging && layoutOnly && deferred.holdReflow(sizer.peekWidth(currentSpec)))
       return null;
     const look = layoutOnly
       ? nextLook()

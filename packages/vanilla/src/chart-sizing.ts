@@ -32,6 +32,8 @@ export interface ChartSizer {
   restore(): void;
   /** Container size to compile against. Latches auto-height on first real measure. */
   dimensions(candidate: MountSpec): { width: number; height: number };
+  /** The width `dimensions` would return, without recording a host height no render will use. */
+  peekWidth(candidate: MountSpec): number;
   /**
    * Compile at the container size, growing auto-height figures by their chrome.
    * `compileSpec` replaces `compileChart` for charts (the playback mount compiles
@@ -169,6 +171,15 @@ export function createChartSizer(
     };
   }
 
+  function peekWidth(candidate: MountSpec): number {
+    const [auto, hostHeight, reserved] = [isAutoHeight, lastHostHeight, lastReserved];
+    const { width } = dimensions(candidate);
+    isAutoHeight = auto;
+    lastHostHeight = hostHeight;
+    lastReserved = reserved;
+    return width;
+  }
+
   function compileAt(
     width: number,
     height: number,
@@ -264,6 +275,7 @@ export function createChartSizer(
 
   return {
     dimensions,
+    peekWidth,
     compile,
     rendered,
     report,

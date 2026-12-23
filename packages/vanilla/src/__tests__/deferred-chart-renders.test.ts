@@ -20,6 +20,8 @@ import {
 afterEach(() => {
   destroyCharts();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 const brown = { theme: { chrome: { title: { color: '#724216' } } }, darkMode: 'force' as const };
@@ -185,6 +187,44 @@ describe('work queued during a note drag', () => {
     if (queue !== restyle.queue) expect(read()).toEqual({ ...start, ...shows });
   });
 
+  it('fits the host when its height changes and returns before the release', () => {
+    const m = mountNote();
+    m.drag();
+    m.resize(640, 480);
+    m.resize(640, 420);
+    m.release();
+    expect(m.chart.layout.dimensions).toMatchObject({ width: 640, height: 420 });
+    expect(find(m.host, 'svg').getAttribute('viewBox')).toBe('0 0 640 420');
+  });
+
+  it('fits a host that stops sizing itself to the chart during the drag', () => {
+    vi.useFakeTimers();
+    let observed = () => {};
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          observed = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const container = createHost();
+    // No height of its own until the chart gives it one.
+    container.setSize(640, 0);
+    const m = mountNote({ container, options: { autoResize: true } });
+    const autoHeight = m.chart.layout.dimensions.height;
+    container.setSize(640, autoHeight);
+    m.drag();
+    container.setSize(640, 700);
+    observed();
+    vi.advanceTimersByTime(16);
+    expect(m.chart.layout.dimensions.height).toBe(autoHeight);
+    m.release();
+    expect(m.chart.layout.dimensions.height).toBe(700);
+  });
+
   it.each(works)('draws nothing when the chart is destroyed with $work queued', ({ queue }) => {
     const onLayoutChange = vi.fn();
     const m = mountNote({ options: { onLayoutChange } });
@@ -331,10 +371,9 @@ describe('a drag beside the entrance and late fonts', () => {
     stubPageLayout();
   });
   afterEach(() => {
+    // Destroy under the fake clock and observer the charts were created with.
     destroyCharts();
     setObserverFactory(null);
-    vi.unstubAllGlobals();
-    vi.useRealTimers();
   });
   const playState = (m: Mounted) => find(m.host, 'svg').style.getPropertyValue('--oc-play-state');
 
