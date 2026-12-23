@@ -5769,8 +5769,8 @@
       "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks."
     },
     {
-      "change": "~ declaration vanilla:ChartInstance 6d38359cea3e -> d3d53125549b",
-      "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks."
+      "change": "~ declaration vanilla:ChartInstance 6d38359cea3e -> afec55c92d87",
+      "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks. A transition snapshot keeps the marks of each facet panel in its own map."
     },
     {
       "change": "~ declaration vanilla:ReaderController 907a2f3fa739 -> 3e18bf1d1695",
