@@ -522,7 +522,7 @@ A plain OpenChart host that receives the document reports `"newsroom/boxplot" is
 - Keyboard order follows the layers. You can't group a box with its own median and outliers.
 - CSV export leaves out the raw observations.
 - Click and hover events report the summary row for a box, not the observations behind it.
-- The document follows the [LayerSpec](reference/layer-spec.md) rules, so `facet` and `overrides` are errors. Two boxes can't sit side by side in one category.
+- The recipe takes only x, y and color, so a `facet`, `row` or `column` channel is an error. So is `overrides`, which a [LayerSpec](reference/layer-spec.md) doesn't take at its root. Two boxes can't sit side by side in one category.
 - The custom mark has to be the root of the document. It isn't recognized inside a `layer` array.
 - A category or color column can't share a name with a summary column, such as `boxMedian`. The recipe reports an error at its `field`.
 - Published JSON Schemas and the TypeScript spec types reject the authored document. Your host owns its type.
