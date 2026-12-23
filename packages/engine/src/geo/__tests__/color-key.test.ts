@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { compileGeoMap } from '../../compile';
 import { geoColorKeyPosition } from '../color-key';
-import { compileGeoMap } from '../compile-geo-map';
 
 const topo = {
   type: 'Topology',

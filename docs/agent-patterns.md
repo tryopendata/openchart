@@ -111,7 +111,7 @@ Use `chrome.title` for a headline across visualization families and `axis.title`
 }
 ```
 
-**Multi-series variant:** Add a `color` encoding to split by category. Keep to 5 series max for readability. Use the legend or `endpointLabels` to identify series; legacy line-end labels and manual series-label offsets are removed.
+**Multi-series variant:** Add a `color` encoding to split by category. Keep to 5 series max for readability. Use the legend or `endpointLabels` to identify series; legacy line-end labels and manual series-label offsets are removed. Place a legend with `legend: { position: "bottom" }`. Vega-Lite's `legend: { orient: "bottom" }` gives the same chart for `top`, `right` and `bottom`; other directions are errors.
 
 ```json
 {
@@ -516,6 +516,8 @@ Use `point` for a strip plot. A salary gets one dot on its department's row. For
   "stickyFirstColumn": true
 }
 ```
+
+**From a chart to a table:** a column's `key` is the encoding's `field`, and its `label` is the axis `title`. `{ field: "revenue", type: "quantitative", axis: { title: "Sales" } }` becomes `{ key: "revenue", label: "Sales" }`. Leave out `label` to show the key. Don't rename or drop data columns: `key` must match a row property exactly.
 
 **Visual feature decision guide:**
 

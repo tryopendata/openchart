@@ -1,7 +1,7 @@
 import atlas from 'us-atlas/states-10m.json';
 import { describe, expect, it } from 'vitest';
+import { compileGeoMap } from '../../compile';
 import { validateSpec } from '../../compiler/validate';
-import { compileGeoMap } from '../compile-geo-map';
 
 const OPTIONS = { width: 600, height: 400 };
 const rows = [

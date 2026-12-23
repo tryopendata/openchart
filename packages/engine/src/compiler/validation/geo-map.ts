@@ -7,11 +7,14 @@ import { geoJSONFeatureId, isMapBoundarySource } from '../../geo/feature-source'
 import { isPointShape, POINT_SHAPES } from '../../geo/point-shapes';
 import { PROJECTION_NAMES, resolveDefaultProjection } from '../../geo/projections';
 import { GEO_INSET_MIN_WIDTH } from '../../geo/view-geometry';
+import { checkMap } from '../authored';
 import type { ValidationError } from '../types';
 import { validateSpecDimensions } from './dimensions';
 import { validateGeoMapLines } from './geo-map-lines';
+import { findMisplacedOverlayChannels } from './geo-map-overlay-channels';
 import { validateGeoMapTime } from './geo-time';
 import { checkMapSchemeName, didYouMean, MAP_PALETTE_NAMES } from './helpers';
+import { validateFamilyOrients } from './legend-orient';
 import { fieldNameCode } from './map-channel';
 import { validateMapLayerColor } from './map-layer-color';
 
@@ -384,8 +387,35 @@ function validateGeoMapZoom(zoom: unknown, errors: ValidationError[]): void {
 
 /** Append validation errors for an authored geographic map spec. */
 export function validateGeoMapSpec(spec: Record<string, unknown>, errors: ValidationError[]): void {
+  const misplaced = findMisplacedOverlayChannels(spec);
+  if (misplaced) {
+    // Check the rest as if the channels were in place, so none is also reported missing.
+    const rest: ValidationError[] = [];
+    validateGeoMapSpec(misplaced.corrected, rest);
+    errors.push(...misplaced.errors);
+    for (const error of rest) errors.push({ ...error, path: misplaced.authoredPath(error.path) });
+    // The grammar rejects the whole misplaced object, which hides a fault inside a channel.
+    for (const error of checkMap(misplaced.corrected).errors) {
+      const path = misplaced.authoredPath(error.path);
+      const explained = rest.some(
+        (other) => error.path === other.path || error.path.startsWith(`${other.path}/`),
+      );
+      const parent = (pointer: string) => pointer.slice(0, pointer.lastIndexOf('/'));
+      if (path !== error.path && !explained)
+        errors.push({
+          ...error,
+          path,
+          message: error.message.replace(parent(error.path), parent(path)),
+        });
+    }
+    return;
+  }
   validateSpecDimensions(spec, errors);
   validateGeoMapTime(spec, errors);
+  validateFamilyOrients(spec, errors, {
+    placements: ['top', 'right', 'bottom'],
+    map: true,
+  });
   if (spec.colorKey !== undefined) {
     const key = spec.colorKey;
     if (!key || typeof key !== 'object' || Array.isArray(key))

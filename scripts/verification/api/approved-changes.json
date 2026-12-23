@@ -497,20 +497,12 @@
       "reason": "Accept a closed values wrapper wherever a chart accepts data rows."
     },
     {
-      "change": "~ declaration core:chart.schema.json#EncodingChannel<DataRow> 35101c6ca492 -> ddb08ecd3b9b",
-      "reason": "Allow omitted field types that the compiler infers from observed values."
-    },
-    {
       "change": "~ declaration core:vizspec.schema.json#ChartSpec<DataRow> 24fe61535665 -> 30d24be54a88",
       "reason": "Keep existing definition references as aliases to the canonical authored form."
     },
     {
       "change": "~ declaration core:vizspec.schema.json#ChartSpecBase 37c45c2da24c -> 1b817aab6dd6",
       "reason": "Accept a closed values wrapper wherever a chart accepts data rows."
-    },
-    {
-      "change": "~ declaration core:vizspec.schema.json#EncodingChannel<DataRow> 35101c6ca492 -> ddb08ecd3b9b",
-      "reason": "Allow omitted field types that the compiler infers from observed values."
     },
     {
       "change": "~ declaration core:vizspec.schema.json#LayerSpec<DataRow> ee6292294bb4 -> 0c3bc7b1fcd5",
@@ -5353,6 +5345,10 @@
       "reason": "The reviewed publication palette changes the literal color tuple. Keep the export name and slot order."
     },
     {
+      "change": "~ declaration core:LegendConfig a123bb6bd33b -> 801937a5c19c",
+      "reason": "`legend.orient` is accepted as Vega-Lite's name for `legend.position` for top, right and bottom. `position` is unchanged."
+    },
+    {
       "change": "+ @opendata-ai/openchart-core/internal value colorChannels",
       "reason": "Share named and HSL color parsing with the graph renderer without a second copy of d3-color."
     },
@@ -5565,6 +5561,10 @@
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
     },
     {
+      "change": "~ declaration core:chart.schema.json#LegendConfig 924ec7b6e380 -> 8d8d1138bfbd",
+      "reason": "`legend.orient` is accepted as Vega-Lite's name for `legend.position` for top, right and bottom. `position` is unchanged."
+    },
+    {
       "change": "~ declaration core:isBarListSpec 9aa5e374bd3b -> 28f6107fa35e",
       "reason": "Preserve the original branch for typed inputs. A discriminator alone cannot establish payload shape or an inferred type."
     },
@@ -5687,6 +5687,10 @@
     {
       "change": "~ declaration core:vizspec.schema.json#WaffleEncoding<DataRow> e6dc2a94e4aa -> e70af98c1e33",
       "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#LegendConfig 924ec7b6e380 -> 8d8d1138bfbd",
+      "reason": "`legend.orient` is accepted as Vega-Lite's name for `legend.position` for top, right and bottom. `position` is unchanged."
     },
     {
       "change": "~ declaration engine:ValidationResult 05d6cf2986b5 -> 0c9be85165c3",
@@ -5927,6 +5931,114 @@
     {
       "change": "~ declaration core:vizspec.schema.json#ChartSpec f0cfb356ab1f -> d0dc93a5d65c",
       "reason": "sizeUnit names the unit of authored point and beeswarm sizes: a radius in px (default) or an area in px^2."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core type TimeUnitParams",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core type WeekConvention",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema definition TimeUnitParams",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema definition WeekConvention",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema/chart.schema.json definition TimeUnitParams",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema/chart.schema.json definition WeekConvention",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema/vizspec.schema.json definition TimeUnitParams",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-core/schema/vizspec.schema.json definition WeekConvention",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-react type TimeUnitParams <- core",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-react type WeekConvention <- core",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-svelte type TimeUnitParams <- core",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-svelte type WeekConvention <- core",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vue type TimeUnitParams <- core",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-vue type WeekConvention <- core",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "~ declaration core:AggregateOp f76a76913169 -> 9c93a22a2bb3",
+      "reason": "Add variancep, stdevp, sampleVariance and sampleStdev beside the unchanged variance and stdev."
+    },
+    {
+      "change": "~ declaration core:EncodingChannel 3e1a84975233 -> 906f3897fcf1",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "~ declaration core:TimeUnitTransform fd68b2e3532e -> 3cecc359a7a2",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#AggregateOp 1eb5410d4009 -> 5fc7d67ce985",
+      "reason": "Add variancep, stdevp, sampleVariance and sampleStdev beside the unchanged variance and stdev."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#DensityEncoding<DataRow> 6f06ec242f6c -> a69daa4a53fc",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#EncodingChannel<DataRow> 35101c6ca492 -> 333c8923141f",
+      "reason": "Allow omitted field types that the compiler infers from observed values. Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "~ declaration core:chart.schema.json#TimeUnitTransform 5429434ab035 -> ca96e7de7761",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#AggregateOp 1eb5410d4009 -> 5fc7d67ce985",
+      "reason": "Add variancep, stdevp, sampleVariance and sampleStdev beside the unchanged variance and stdev."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#DensityEncoding<DataRow> 6f06ec242f6c -> a69daa4a53fc",
+      "reason": "Allow omitted field types and matching count tooltips on authored channels. Validate grouping against the effective leaf. Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#EncodingChannel 35101c6ca492 -> aa272d9bc546",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#EncodingChannel<DataRow> 35101c6ca492 -> 333c8923141f",
+      "reason": "Allow omitted field types that the compiler infers from observed values. Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#RaceEncoding 83dd4010f7d6 -> dee2f1012bf9",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
+    },
+    {
+      "change": "~ declaration core:vizspec.schema.json#TimeUnitTransform 5429434ab035 -> ca96e7de7761",
+      "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
     }
   ]
 }

@@ -46,6 +46,7 @@ import {
   validateIntervals,
 } from './position-types';
 import { type TimeValidationContext, validateTimeEncoding } from './time';
+import { channelTimeUnitErrors } from './time-unit';
 import { validateChannelReads, validateTransformOptions } from './transform-fields';
 
 const DATA_FORMS =
@@ -299,6 +300,7 @@ function validateChartBody(
   }
   // Validate provided channels
   for (const [channel, channelSpec] of Object.entries(authored)) {
+    errors.push(...channelTimeUnitErrors(channel, channelSpec));
     // Authored non-area orders are already rejected before layer inheritance.
     if (channel === 'order' && !supportsOrder) continue;
     if (!channelSpec || typeof channelSpec !== 'object') continue;

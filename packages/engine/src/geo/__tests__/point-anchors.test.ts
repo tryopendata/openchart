@@ -10,10 +10,10 @@ import atlas from 'us-atlas/states-10m.json';
 import states from 'us-atlas/states-10m.json';
 import { describe, expect, it } from 'vitest';
 import world from 'world-atlas/countries-50m.json';
+import { compileGeoMap } from '../../compile';
 import type { ValidationError } from '../../compiler/types';
 import { validateGeoMapSpec } from '../../compiler/validation/geo-map';
 import { compileGeoMapPlayback } from '../../playback/map-playback';
-import { compileGeoMap } from '../compile-geo-map';
 import { captureGeoLabelGeometry } from '../label-geometry';
 import { featureAnchor, matchPointRowsToFeatures, pointLocations } from '../point-anchors';
 import { createProjection } from '../projections';
@@ -322,6 +322,15 @@ it('requires both coordinates when feature placement is omitted and suggests fea
   expect(errors.map(({ suggestion }) => suggestion)).toEqual([
     expect.stringMatching(/\bfeature\b/),
     expect.stringMatching(/\bfeature\b/),
+  ]);
+});
+
+it.each([
+  { present: 'longitude', missing: 'latitude', channels: { longitude: coords.longitude } },
+  { present: 'latitude', missing: 'longitude', channels: { latitude: coords.latitude } },
+])('reports only the missing $missing when a point has just $present', ({ missing, channels }) => {
+  expect(pathsAndCodes(pointErrors(channels))).toEqual([
+    { path: `/points/${missing}`, code: 'MISSING_FIELD' },
   ]);
 });
 

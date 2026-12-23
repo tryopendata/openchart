@@ -62,8 +62,13 @@ function changedPath(path: string, patch: Input, legend: unknown): string | unde
   ) {
     return jsonPointer('legend', nested);
   }
-  if (section === 'legend' && record(legend)) return path;
+  // A patch that sets `position` also clears an inherited `orient`, so skip undefined values.
+  if (section === 'legend' && record(legend) && legend[channel] !== undefined) return path;
   const keys = Object.keys(patch).filter((key) => record(patch[key]));
+  if (section === 'legend' && keys.length === 0) {
+    const key = record(legend) ? Object.keys(legend).find((k) => legend[k] !== undefined) : '';
+    return key ? jsonPointer('legend', key) : undefined;
+  }
   const target =
     section === 'encoding' && keys.includes(channel)
       ? channel

@@ -2,9 +2,9 @@ import type { GeoInset, GeoMapSpec } from '@opendata-ai/openchart-core';
 import atlas from 'us-atlas/states-10m.json';
 import states from 'us-atlas/states-10m.json';
 import { describe, expect, it } from 'vitest';
+import { compileGeoMap } from '../../compile';
 import type { ValidationError } from '../../compiler/types';
 import { validateGeoMapSpec } from '../../compiler/validation/geo-map';
-import { compileGeoMap } from '../compile-geo-map';
 
 const rows = [
   { id: 'CA', lon: -120, lat: 37, value: 10 },
@@ -58,9 +58,9 @@ it('counts and lists a point drawn only in an inset without warning that it was 
     points: [['TX', 'CA'], ['PR']],
     count: '3 point markers',
     rows: [
-      ['TX', ''],
-      ['CA', ''],
-      ['PR', ''],
+      ['TX', '100'],
+      ['CA', '10'],
+      ['PR', '80'],
     ],
     dropped: [],
   });
@@ -78,10 +78,10 @@ it('keeps the phase 5 area order when points move to an inset or are drawn twice
     [true, false].map(() => [
       '4 point markers',
       [
-        ['TX', ''],
-        ['HI', ''],
-        ['NY', ''],
-        ['CA', ''],
+        ['TX', '100'],
+        ['HI', '70'],
+        ['NY', '50'],
+        ['CA', '10'],
       ],
     ]),
   );

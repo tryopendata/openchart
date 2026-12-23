@@ -157,3 +157,89 @@ describe('UTC timeUnit and downsample validation', () => {
     ]);
   });
 });
+
+describe('week convention validation', () => {
+  const onTransform = (options: object) => ({
+    ...validLineSpec,
+    transform: [{ timeUnit: 'yearweek', field: 'date', as: 'period', ...options }],
+  });
+  const onChannel = (options: object) => ({
+    ...validLineSpec,
+    encoding: {
+      ...validLineSpec.encoding,
+      x: { field: 'date', type: 'ordinal', timeUnit: { unit: 'yearweek', ...options } },
+    },
+  });
+  const wrongUnit = (label: string, path: string, unit: string) => ({
+    message: `Spec error: ${label}.week needs a week unit (week or yearweek), got "${unit}"`,
+    path: `${path}/week`,
+    code: 'INVALID_VALUE',
+    suggestion: 'Remove week, or change the unit to "yearweek".',
+  });
+  const wrongValue = (label: string, path: string) => ({
+    message: `Spec error: ${label}.week must be "iso" or "sunday"`,
+    path: `${path}/week`,
+    code: 'INVALID_VALUE',
+    suggestion: 'Set week to "iso" for Monday weeks or "sunday" for Sunday weeks.',
+  });
+
+  it.each(['week', 'yearweek'])('accepts both conventions on %s', (unit) => {
+    for (const week of ['iso', 'sunday', undefined]) {
+      expect(validateSpec(onTransform({ timeUnit: unit, week })).errors).toEqual([]);
+      expect(validateSpec(onChannel({ unit, week })).errors).toEqual([]);
+    }
+  });
+
+  it.each(['month', 'yearmonth', 'day', 'year'])('rejects week beside %s', (unit) => {
+    expect(validateSpec(onTransform({ timeUnit: unit, week: 'iso' })).errors).toEqual([
+      wrongUnit('transform[0]', '/transform/0', unit),
+    ]);
+    expect(validateSpec(onChannel({ unit, week: 'sunday' })).errors).toEqual([
+      wrongUnit('encoding.x.timeUnit', '/encoding/x/timeUnit', unit),
+    ]);
+  });
+
+  it.each(['monday', 'ISO', '', null, 0])('rejects week = %j', (week) => {
+    expect(validateSpec(onTransform({ week })).errors).toEqual([
+      wrongValue('transform[0]', '/transform/0'),
+    ]);
+    expect(validateSpec(onChannel({ week })).errors).toEqual([
+      wrongValue('encoding.x.timeUnit', '/encoding/x/timeUnit'),
+    ]);
+  });
+
+  it('checks every option of the channel form at its pointer', () => {
+    const errors = (options: object) =>
+      validateSpec(onChannel(options)).errors.map(({ path, code }) => [path, code]);
+    expect(errors({ unit: 'week', output: 'start' })).toEqual([
+      ['/encoding/x/timeUnit/output', 'INVALID_VALUE'],
+    ]);
+    expect(errors({ utc: 'yes' })).toEqual([['/encoding/x/timeUnit/utc', 'INVALID_TYPE']]);
+    expect(errors({ unit: 'fortnight' })).toEqual([['/encoding/x/timeUnit/unit', 'INVALID_VALUE']]);
+    expect(errors({ unit: undefined })).toEqual([['/encoding/x/timeUnit/unit', 'MISSING_FIELD']]);
+    expect(errors({ start: 'sunday' })).toEqual([['/encoding/x/timeUnit/start', 'INVALID_VALUE']]);
+  });
+
+  it('reports an inherited channel once, at the layer that wrote it, and a tooltip entry by index', () => {
+    const { mark, data, encoding } = validLineSpec;
+    const x = { field: 'date', type: 'ordinal', timeUnit: { unit: 'month', week: 'iso' } };
+    const tooltip = [
+      { field: 'date', type: 'nominal', timeUnit: { unit: 'week', week: 'iso8601' } },
+    ];
+    const layered = {
+      data,
+      encoding: { x },
+      layer: [
+        { mark, encoding: { y: encoding.y } },
+        { layer: [{ mark: 'point', encoding: { y: encoding.y, tooltip } }] },
+      ],
+    };
+    expect(validateSpec(layered).errors).toEqual(
+      expect.arrayContaining([
+        wrongUnit('encoding.x.timeUnit', '/encoding/x/timeUnit', 'month'),
+        wrongValue('encoding.tooltip[0].timeUnit', '/layer/1/layer/0/encoding/tooltip/0/timeUnit'),
+      ]),
+    );
+    expect(validateSpec(layered).errors).toHaveLength(2);
+  });
+});

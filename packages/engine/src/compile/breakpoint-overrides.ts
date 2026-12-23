@@ -11,6 +11,7 @@ import { getBreakpoint } from '@opendata-ai/openchart-core';
 import { normalizeAnnotations } from '../compiler/normalize';
 import type { NormalizedChartSpec } from '../compiler/types';
 import type { InternalCompileOptions } from './internal-options';
+import { expandLegendOrient } from './legend-orient';
 import { mergeInRadii } from './size-units';
 import { WARNINGS } from './warnings';
 
@@ -155,7 +156,8 @@ export function applyBreakpointOverride(
 }
 
 /** Select channels, with point sizes in radii, before expanding bins and allocating aggregate output names. */
-export function effectiveChannels(input: Record<string, unknown>, breakpoint: Breakpoint) {
+export function effectiveChannels(authored: Record<string, unknown>, breakpoint: Breakpoint) {
+  const input = expandLegendOrient(authored);
   const overrides = input.overrides as Partial<Record<string, BreakpointOverride>> | undefined;
   const bp = overrides?.[breakpoint];
   return { effective: mergeInRadii(input, bp?.encoding), bp };
