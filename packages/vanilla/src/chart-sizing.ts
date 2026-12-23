@@ -96,6 +96,8 @@ export function createChartSizer(
   let isAutoHeight: boolean | null = null;
   let lastRenderedWidth: number | null = null;
   let lastRenderedSvgHeight: number | null = null;
+  // Whether that render was auto-height. A host back at its height is auto-height again.
+  let lastRenderedAuto = false;
   let lastHostHeight = FALLBACK_HEIGHT;
   // Strip height reserved at the last measure; the mount's output is SVG plus this.
   let lastReserved = 0;
@@ -132,7 +134,8 @@ export function createChartSizer(
     // (display:none / detached) stays "unknown" — keep re-checking until the
     // container produces a real measurement.
     if (isAutoHeight === null && (rect.width > 0 || rect.height > 0)) {
-      isAutoHeight = rect.height === 0 && rect.width > 0;
+      isAutoHeight =
+        (rect.height === 0 && rect.width > 0) || (lastRenderedAuto && isOwnHeight(rect.height));
     }
     // A min-height host can start with a nonzero box and then grow with its
     // SVG. Do not feed that output height back into chromeLayout: 'grow'.
@@ -248,6 +251,7 @@ export function createChartSizer(
     };
     lastRenderedWidth = layout.dimensions.width;
     lastRenderedSvgHeight = layout.dimensions.height;
+    lastRenderedAuto = auto === true;
   }
 
   function shouldResize(width: number, height: number): boolean {

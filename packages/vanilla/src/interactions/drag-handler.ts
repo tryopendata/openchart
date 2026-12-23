@@ -17,7 +17,8 @@ export function createDragHandler(config: DragConfig): () => void {
   let disposed = false;
 
   function startDrag(startX: number, startY: number): void {
-    cancelActive?.();
+    // A drag that lost its release can belong to another element of this chart.
+    svg.dispatchEvent(new Event('oc-cancel-drag'));
     // Ending the last drag can render, which replaces this handler.
     if (disposed) return;
     config.onStart?.();

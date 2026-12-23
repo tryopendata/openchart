@@ -4,6 +4,7 @@
  */
 import type { ChartSpec } from '@opendata-ai/openchart-core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMouseEvent } from '../__test-fixtures__/dom';
 import { createFakeObserver, stubPageLayout } from '../__test-fixtures__/visibility';
 import { setObserverFactory } from '../visibility';
 import {
@@ -218,7 +219,38 @@ describe('work queued during a note drag', () => {
     expect(find(m.host, 'svg').getAttribute('viewBox')).toBe('0 0 640 420');
   });
 
-  it('fits a host that stops sizing itself to the chart during the drag', () => {
+  it('cancels a drag that lost its release when another note is pressed', () => {
+    const second = { ...noteSpec.annotations![0], id: 'low', x: '2021-01-01', text: 'Low' };
+    const m = mountNote({
+      spec: { ...noteSpec, annotations: [...noteSpec.annotations!, second] } as ChartSpec,
+    });
+    m.drag();
+    const other = m.host.querySelectorAll('.oc-annotation-text')[1];
+    other.dispatchEvent(createMouseEvent('mousedown', 200, 200));
+    document.dispatchEvent(createMouseEvent('mousemove', 220, 210));
+    document.dispatchEvent(createMouseEvent('mouseup', 220, 210));
+    expect(m.edits).toHaveLength(1);
+    expect(JSON.stringify(m.edits[0])).toContain('"low"');
+    expect(JSON.stringify(m.edits[0])).not.toContain('"peak"');
+  });
+
+  it('replaces the SVG for a resize that follows a restyled drag', () => {
+    const m = mountNote();
+    m.drag();
+    m.chart.setTheme(brown);
+    m.release();
+    const svg = find(m.host, 'svg');
+    m.drag();
+    m.resize(640, 480);
+    m.release();
+    expect(m.chart.layout.dimensions.height).toBe(480);
+    expect(find(m.host, 'svg')).not.toBe(svg);
+  });
+
+  it.each([
+    ['fits a host that stops sizing itself to the chart during the drag', false],
+    ['keeps its own height when the host takes a height and drops it during the drag', true],
+  ])('%s', (_name, returns) => {
     vi.useFakeTimers();
     let observed = () => {};
     vi.stubGlobal(
@@ -242,8 +274,13 @@ describe('work queued during a note drag', () => {
     observed();
     vi.advanceTimersByTime(16);
     expect(m.chart.layout.dimensions.height).toBe(autoHeight);
+    if (returns) {
+      container.setSize(640, autoHeight);
+      observed();
+      vi.advanceTimersByTime(16);
+    }
     m.release();
-    expect(m.chart.layout.dimensions.height).toBe(700);
+    expect(m.chart.layout.dimensions.height).toBe(returns ? autoHeight : 700);
   });
 
   it.each(works)('draws nothing when the chart is destroyed with $work queued', ({ queue }) => {

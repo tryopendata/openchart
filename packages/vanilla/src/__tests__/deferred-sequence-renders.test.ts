@@ -112,6 +112,14 @@ describe('work queued during a drag on a sequence-bound chart', () => {
       },
     ],
     ['a resize', (m) => m.resize(640, 480)],
+    [
+      'a theme change and a refresh',
+      (m) => {
+        m.chart.setTheme({ darkMode: 'force' });
+        m.host.style.setProperty('--oc-title-size', '26px');
+        m.chart.refreshTheme();
+      },
+    ],
   ])('keeps a queued highlight when %s follows it', (_name, follow) => {
     const act = (m: Mounted) => {
       m.chart.setHighlight(['North']);
@@ -125,6 +133,15 @@ describe('work queued during a drag on a sequence-bound chart', () => {
     m.release();
     expect(lineOrder(m)).toEqual(['South', 'West', 'North']);
     expect(view(m)).toEqual(view(control));
+  });
+
+  it('keeps an update when a refresh follows it and a highlight', () => {
+    const m = mountBound();
+    m.chart.setHighlight(['North']);
+    m.chart.update({ ...base, chrome: { title: 'Revised rates' } });
+    m.host.style.setProperty('--oc-title-size', '26px');
+    m.chart.refreshTheme();
+    expect(view(m).live.title.slice(0, 2)).toEqual(['Revised rates', '26px']);
   });
 
   it('returns to the starting look when a queued highlight is cleared', () => {
