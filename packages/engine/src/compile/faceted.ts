@@ -62,6 +62,7 @@ import { scopeTooltipContent } from '../tooltips/metadata';
 import { buildChartA11y } from './accessibility';
 import { computeChartScales } from './chart-scales';
 import { assembleFacetLayer, type FacetLeaf } from './facet-leaves';
+import { facetPanelLabel, orderFacetPanels } from './facet-panels';
 import { applyFillPatterns } from './fill-patterns';
 import { type HeightContext, isCompactContainer } from './height-context';
 import { panelResolution } from './panel-resolution';
@@ -142,11 +143,7 @@ export function compileFaceted(
   // Partition data by facet field
   const { facetLayer } = initial.options;
   const groups = groupByField(renderSpec.data, facetChannel.field);
-  const facetValues = facetLayer ? [...facetLayer.keys] : Array.from(groups.keys());
-  if (facetChannel.sort !== null) {
-    const dir = facetChannel.sort === 'descending' ? -1 : 1;
-    facetValues.sort((a, b) => dir * a.localeCompare(b));
-  }
+  const facetValues = orderFacetPanels(facetLayer?.keys ?? [...groups.keys()], facetChannel.sort);
   const effectiveColumns =
     facetDirection === 'column'
       ? (facetChannel.columns ?? facetValues.length)
@@ -565,7 +562,7 @@ export function compileFaceted(
       axes: { x: panelAxes.x, y: panelAxes.y },
       annotations: panelAnnotations,
       header: {
-        text: gridPanel.key,
+        text: facetPanelLabel(gridPanel.key),
         x: facetDirection === 'row' ? gridPanel.area.x : gridPanel.headerPos.x,
         y: gridPanel.headerPos.y,
         fontSize: theme.fonts.sizes.body,

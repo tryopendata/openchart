@@ -164,6 +164,50 @@ describe('compileChart with facet', () => {
     expect(keys).toEqual(['US', 'UK', 'DE']);
   });
 
+  const panelsOf = (values: unknown[], layered: boolean, sort?: null | 'descending') => {
+    const { encoding } = facetSpec;
+    const facet = { field: 'country', type: 'nominal', ...(sort !== undefined && { sort }) };
+    const spec = {
+      data: values.map((country, i) => ({ year: '2020', country, value: i + 1 })),
+      encoding: { ...encoding, facet },
+      ...(layered ? { layer: [{ mark: 'point' }, { mark: 'rule' }] } : { mark: 'point' }),
+    };
+    const layout = compileChart(spec as never, { width: 900, height: 600, onWarn: () => {} });
+    return layout.facet!.panels.map(({ header, marks }) => [
+      header.text,
+      marks.flatMap((m) => (m.type === 'point' ? [m.data.value] : [])),
+    ]);
+  };
+
+  describe.each([
+    ['single chart', false],
+    ['layer', true],
+  ])('panels of a faceted %s', (_name, layered) => {
+    it('sorts numbers by size', () => {
+      expect(panelsOf([10, 2, 9], layered)).toEqual([
+        ['2', [2]],
+        ['9', [3]],
+        ['10', [1]],
+      ]);
+      expect(panelsOf(['Q10', 'Q2'], layered, 'descending')).toEqual([
+        ['Q10', [1]],
+        ['Q2', [2]],
+      ]);
+    });
+
+    it('labels rows without a facet value "No data" and puts them last when sorted', () => {
+      const values = [null, 'North', undefined, 'South'];
+      const missing = ['No data', [1, 3]];
+      expect(panelsOf(values, layered)).toEqual([['North', [2]], ['South', [4]], missing]);
+      expect(panelsOf(values, layered, 'descending')).toEqual([
+        ['South', [4]],
+        ['North', [2]],
+        missing,
+      ]);
+      expect(panelsOf(values, layered, null)).toEqual([missing, ['North', [2]], ['South', [4]]]);
+    });
+  });
+
   it('uses shared scales by default', () => {
     const layout = compileChart(facetSpec, { width: 600, height: 400 });
     expect(layout.facet!.sharedScales).toBe(true);

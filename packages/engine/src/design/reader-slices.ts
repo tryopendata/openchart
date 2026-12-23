@@ -14,6 +14,7 @@ import type {
   ReaderSliceSelection,
   Rect,
 } from '@opendata-ai/openchart-core';
+import { facetPanelKey } from '../compile/facet-panels';
 import { prepareChartSpec } from '../compile/prepare';
 import { finiteNumber } from '../data/finite-number';
 import { resolveFieldFormatter } from '../format/field-format';
@@ -237,7 +238,7 @@ export function buildReaderSliceIndex(
   const panelIndexes: ReaderPanelIndex[] = [];
   for (const panel of panels) {
     const panelRows = data.flatMap((row, index) =>
-      !facetField || String(row[facetField]) === panel.key ? [{ row, index }] : [],
+      !facetField || facetPanelKey(row[facetField]) === panel.key ? [{ row, index }] : [],
     );
     const facetValues = new Map<string, ReaderDomainValue>();
     if (facetField)
