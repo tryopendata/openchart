@@ -42,7 +42,7 @@ A histogram counts how many rows fall in each range. `bin` with `step: 0.5` writ
 | `fold` | Wide to long: one output row per listed column, with key and value fields. |
 | `calculate` | Adds a field from arithmetic on one or two fields, or a field and a constant. |
 | `filter` | Keeps rows matching a predicate: `equal`, `oneOf`, `lt`, `gte`, `range` and more, combined with `and`, `or` and `not`. |
-| `aggregate` | Collapses each group to one row: `sum`, `mean`, `median`, `count`, `min`, `max` and others. |
+| `aggregate` | Collapses each group to one row: `sum`, `mean`, `median`, `count`, `min`, `max` and others. For spread, `stdevp` describes a whole population and `sampleStdev` a sample. |
 | `joinaggregate` | Same ops, but keeps every row and writes the group summary onto each. |
 | `bin` | Writes the range a value falls in, by `step` or `maxbins`. |
 | `window` | Running values in sort order: `cumsum`, `rank`, `lag`, `diff`, `pct_change`. |

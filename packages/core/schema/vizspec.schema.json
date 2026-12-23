@@ -2708,11 +2708,15 @@
         "max",
         "variance",
         "stdev",
+        "variancep",
+        "stdevp",
+        "sampleVariance",
+        "sampleStdev",
         "distinct",
         "q1",
         "q3"
       ],
-      "description": "Aggregate function applied to a field before encoding."
+      "description": "Aggregate function applied to a field before encoding.\n\n`variancep` and `stdevp` describe the values as a whole population (divide by n) and give 0 for one value. `sampleVariance` and `sampleStdev` treat them as a sample (divide by n - 1) and give null below two values. `variance` and `stdev` are the population statistics, unlike in Vega-Lite, where those names mean the sample ones."
     },
     "AxisConfig": {
       "type": "object",

@@ -489,7 +489,14 @@ export type MarkDef =
 /** Data field type, following Vega-Lite conventions. */
 export type FieldType = 'quantitative' | 'temporal' | 'nominal' | 'ordinal';
 
-/** Aggregate function applied to a field before encoding. */
+/**
+ * Aggregate function applied to a field before encoding.
+ *
+ * `variancep` and `stdevp` describe the values as a whole population (divide by n) and give 0
+ * for one value. `sampleVariance` and `sampleStdev` treat them as a sample (divide by n - 1) and
+ * give null below two values. `variance` and `stdev` are the population statistics, unlike in
+ * Vega-Lite, where those names mean the sample ones.
+ */
 export type AggregateOp =
   | 'count'
   | 'sum'
@@ -499,6 +506,10 @@ export type AggregateOp =
   | 'max'
   | 'variance'
   | 'stdev'
+  | 'variancep'
+  | 'stdevp'
+  | 'sampleVariance'
+  | 'sampleStdev'
   | 'distinct'
   | 'q1'
   | 'q3';

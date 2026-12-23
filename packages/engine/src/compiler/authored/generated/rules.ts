@@ -97,7 +97,23 @@ const rk: Rule = {
 const rl: Rule = { t: 32, i: r3 };
 const rm: Rule = { o: [r3, rl] };
 const rn: Rule = {
-  e: ['count', 'sum', 'mean', 'median', 'min', 'max', 'variance', 'stdev', 'distinct', 'q1', 'q3'],
+  e: [
+    'count',
+    'sum',
+    'mean',
+    'median',
+    'min',
+    'max',
+    'variance',
+    'stdev',
+    'variancep',
+    'stdevp',
+    'sampleVariance',
+    'sampleStdev',
+    'distinct',
+    'q1',
+    'q3',
+  ],
 };
 const s1: RuleProperties = { field: r3, as: r3 };
 const s2: readonly string[] = ['op', 'field', 'as'];
