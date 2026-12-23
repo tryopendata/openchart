@@ -83,16 +83,16 @@ These are gzip sizes for a small application built with Vite 8.4.4 from the pack
 
 | Drawn | That factory alone | In the application | Files |
 | --- | --- | --- | --- |
-| Chart | 324 kB | 468 kB | 6 |
-| Table | 85 kB | 394 kB | 4 |
-| Geo map | 208 kB | 468 kB | 6 |
-| Chart sequence | | 478 kB | 6 |
-| One of each on a page | | 492 kB | 9 |
+| Chart | 321 kB | 440 kB | 7 |
+| Table | 79 kB | 365 kB | 4 |
+| Geo map | 209 kB | 408 kB | 8 |
+| Chart sequence | 342 kB | 451 kB | 7 |
+| One of each on a page | | 492 kB | 12 |
 
-A page with one of each downloads the shared files once, so it costs little more than a chart alone. A page that only ever shows a table pays for code it doesn't use. Three things reduce that:
+A page with one of each downloads the shared files once, so it costs about 50 kB more than a chart alone. A page that only ever shows a table pays for code it doesn't use. Three things reduce that:
 
-- If you know the type when you build or publish the page, import that one component in its own build. Entries for several types in the same build still share chunks: the table entry of this application is also 394 kB.
-- Leave out what your documents don't need. Without the migrations each type is about 5 kB smaller, and without sequence playback and its step descriptions about 8 kB.
+- If you know the type when you build or publish the page, import that one component in its own build. Entries for several types in the same build still share chunks: built as four entries, this application still sends 364 kB for a table.
+- Leave out what your documents don't need. Without the migrations each type is about 5 kB smaller, and without sequence playback and its step descriptions 7 to 8 kB.
 - Measure the files a page requests, not the size of its adapter chunk.
 
 This is separate from what `Chart` itself carries. Every mark ships with `Chart` because the spec picks the mark at runtime, however you split the page.

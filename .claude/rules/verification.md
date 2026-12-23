@@ -33,6 +33,8 @@ These stay on this machine:
 - `bun run test:visual`, because the committed baselines are per platform.
 - `lint`, `typecheck` and a run of one test file.
 
+`prod` runs Ubuntu 26.04, which this repo's Playwright has no browser build for. Put `export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64;` in front of `bunx playwright install chromium` and of any browser run there.
+
 `prod` has no `make`, so call the commands behind the site's Makefile targets there. A pipe hides a failing exit code: redirect to a file and print its tail instead.
 
 A `PreToolUse` hook (`.claude/hooks/prefer-rr.mjs`) stops Claude Code from running a full suite here when rr can take it. Prefix a command with `OPENCHART_LOCAL=1` when it has to run here.

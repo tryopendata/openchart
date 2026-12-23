@@ -42,6 +42,7 @@ Error model: the check exits 1 and prints one line per problem, naming the app, 
 
 ### Phase 1: Check a mixed consumer and correct the guide (MVP)
 
+Tag: mixed-consumer-bundles-phase-1
 Demo: `bun run build && bun run check:mixed-consumer` prints the ledger and passes.
 Test cases:
 - Initial closures follow static imports and count a shared file once; the mixed union counts it once across families.
@@ -65,10 +66,32 @@ Decision rule, against the same graph without the change: at least 20% less cold
 
 | Lane | Size | Owns files | Reads | Tests | Model | Status | Branch | Done when |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| a | S | packages/vanilla/tsup.config.ts, scripts/verification/consumers/mixed/limits.mjs, docs/bundle-size.md | contracts | scripts/__tests__/mixed-consumer.test.mjs, scripts/__tests__/packed-consumers.test.mjs | opus | pending | | shipped or held, with the numbers in the Log |
+| a | S | packages/vanilla/tsup.config.ts, scripts/verification/consumers/mixed/limits.mjs, docs/bundle-size.md | contracts | scripts/__tests__/mixed-consumer.test.mjs, scripts/__tests__/packed-consumers.test.mjs | opus | merged | deliver/mixed-bundles | shipped or held, with the numbers in the Log |
 
 Run inline.
 
 ## Log
 
+- Plan critique skipped: the source plan's review of 2026-12-20 was a completed devil's-advocate pass.
+- The fixture is not a workspace. As one, it moved the root's Vitest from Vite 8.3.8 to 8.4.4.
+- Phase 2 shipped the three private roots. Control and candidate are both built from this branch's sources. Sizes are gzip bytes.
+
+  An application's real embed graph:
+
+  | Load | Control | Candidate | Change | Requests |
+  | --- | --- | --- | --- | --- |
+  | Chart | 484,884 | 459,186 | -5.3% | 3 to 6 |
+  | Table | 507,174 | 381,831 | -24.7% | 4 to 4 |
+  | Map | 484,798 | 425,612 | -12.2% | 3 to 8 |
+  | One of each | 509,082 | 502,685 | -1.3% | 6 to 10 |
+  | All emitted JS | 528,696 | 534,804 | +1.2% | |
+
+- Mixed JS missed the 500 KB cap by 2,685 bytes. The same graph was 474,410 bytes on 10.0.0-rc.2 and 491,674 on rc.3, and the control is already over, so growth elsewhere in OpenChart caused it. The maintainer decided to ship, reading the cap as no worse than the build it replaces.
+- Timing, medians of five cold and five warm runs at 100 ms RTT and 1.6 Mbps, and on desktop: slow cold table 4,623 to 4,001 ms, line -123 ms, bar -138 ms, map -278 ms. The mixed page drew 88 ms later and was stable 164 ms sooner. Everything else moved by 32 ms or less. No path broke the 5% or 100 ms rule. Screenshots matched.
+- Timing ran on a pack that also emitted declarations for the private roots. The shipped config leaves those out; its JavaScript gives the same sizes in the application's embed.
+- Against the control pack, the export map, CSS, worker and declaration names are the same. `export-gif.d.ts` differs only in import order.
+- Playwright 1.59.1 has no Chromium build for the Ubuntu 26.04 runner. `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64` installs and runs the 24.04 one.
+
 ## Follow-ups
+
+- An application that budgets its own chunks by name has to update those budgets when it takes this release, because the split renames and adds chunks.

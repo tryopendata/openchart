@@ -5,13 +5,14 @@ const kB = (n) => n * 1024;
 /**
  * Gzip bytes of initial JavaScript by app and family. `mixed` counts every family's files once,
  * as an article with one of each would load them. When a change needs more, raise the entry that
- * failed to the next multiple of 5 kB (1,024 bytes each) above its measurement.
+ * failed to the next multiple of 5 kB (1,024 bytes each) at least 1 kB above its measurement, since
+ * the same source varies by tens of bytes between packs.
  */
 const LIMITS = {
-  reader: { chart: kB(470), table: kB(395), map: kB(470), sequence: kB(480), mixed: kB(495) },
-  'reader without migrations': { chart: kB(465), table: kB(390), map: kB(465), sequence: kB(475), mixed: kB(490) },
-  'reader without playback': { chart: kB(465), table: kB(390), map: kB(465), mixed: kB(475) },
-  pages: { chart: kB(470), table: kB(395), map: kB(470), sequence: kB(480), mixed: kB(495) },
+  reader: { chart: kB(445), table: kB(370), map: kB(410), sequence: kB(455), mixed: kB(495) },
+  'reader without migrations': { chart: kB(440), table: kB(365), map: kB(405), sequence: kB(450), mixed: kB(490) },
+  'reader without playback': { chart: kB(435), table: kB(360), map: kB(405), mixed: kB(475) },
+  pages: { chart: kB(445), table: kB(365), map: kB(410), sequence: kB(455), mixed: kB(495) },
   'chart only': { chart: kB(325) },
   'table only': { table: kB(85) },
   'map only': { map: kB(210) },
