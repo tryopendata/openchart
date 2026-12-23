@@ -14,9 +14,13 @@ export interface DragConfig {
 export function createDragHandler(config: DragConfig): () => void {
   const { element, svg, onMove, onEnd, setDragging, threshold = 3 } = config;
   let cancelActive: (() => void) | undefined;
+  let disposed = false;
 
   function startDrag(startX: number, startY: number): void {
-    cancelActive?.();
+    // A drag that lost its release can belong to another element of this chart.
+    svg.dispatchEvent(new Event('oc-cancel-drag'));
+    // Ending the last drag can render, which replaces this handler.
+    if (disposed) return;
     config.onStart?.();
     setDragging(true);
     const viewBox = svg.viewBox?.baseVal;
@@ -116,6 +120,7 @@ export function createDragHandler(config: DragConfig): () => void {
   element.addEventListener('mousedown', mouseDown);
   element.addEventListener('touchstart', touchStart, { passive: false });
   return () => {
+    disposed = true;
     element.removeEventListener('mousedown', mouseDown);
     element.removeEventListener('touchstart', touchStart);
     cancelActive?.();
