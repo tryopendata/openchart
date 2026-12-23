@@ -59,11 +59,30 @@ function channelInRadii(channel: Input): Input {
   };
 }
 
-/** A patch that writes its own range without a unit writes radii, so it interpolates as radii do. */
-function patchInRadii(patch: Input): Input {
-  const writesRadii =
-    patch.sizeUnit === undefined && isRecord(patch.scale) && patch.scale.range !== undefined;
-  return writesRadii ? { ...patch, [AREA_INTERPOLATION]: false } : channelInRadii(patch);
+/**
+ * Whether a breakpoint's size patch decides how its field interpolates, instead of keeping the
+ * base's way: it names a unit, writes its own range, or adds a field to a base without one.
+ */
+export function patchSetsInterpolation(patch: Input, base: unknown): boolean {
+  return (
+    patch.sizeUnit !== undefined ||
+    (isRecord(patch.scale) && patch.scale.range !== undefined) ||
+    (patch.field !== undefined && !(isRecord(base) && base.field !== undefined))
+  );
+}
+
+/** A patch that decides without naming a unit is in radii, so it interpolates as radii do. */
+function patchInRadii(patch: Input, base: unknown): Input {
+  if (patch.sizeUnit !== undefined || !patchSetsInterpolation(patch, base))
+    return channelInRadii(patch);
+  return { ...patch, [AREA_INTERPOLATION]: false };
+}
+
+/** A field in a patch replaces the base's condition, which would otherwise win over it. */
+function patchedBase(encoding: Input, patch: Input): Input {
+  if (patch.field === undefined || !isRecord(encoding.size)) return encoding;
+  const { condition: _condition, ...size } = encoding.size;
+  return { ...encoding, size };
 }
 
 /** Convert a chart's `mark.size` and `encoding.size` to radii. Returns a spec without units as is. */
@@ -82,9 +101,9 @@ export function mergeInRadii<T extends object>(spec: T, patch: unknown): T {
   const base = withRadii(spec);
   if (!patch) return base;
   const channels = patch as Record<string, Input | undefined>;
-  const encoding = mergeEncoding(((base as Input).encoding ?? {}) as object, {
-    ...channels,
-    ...(isRecord(channels.size) ? { size: patchInRadii(channels.size) } : {}),
-  });
+  const authored = ((base as Input).encoding ?? {}) as Input;
+  if (!isRecord(channels.size)) return { ...base, encoding: mergeEncoding(authored, channels) };
+  const size = patchInRadii(channels.size, authored.size);
+  const encoding = mergeEncoding(patchedBase(authored, size), { ...channels, size });
   return { ...base, encoding };
 }

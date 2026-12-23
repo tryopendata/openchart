@@ -19,6 +19,7 @@ import {
   computeNoteBandHeight,
   defaultNumberFormatter,
   estimateTextWidth,
+  getBreakpoint,
   mergeThemeConfig,
   resolveMarkDef,
   resolveNumberFormatter,
@@ -35,12 +36,13 @@ import type { MeasureFn } from '../layout/plan';
 import { createMeasureFn } from '../layout/plan';
 import { resolveChromeLayout } from '../layout/shared';
 import { scopeTooltipContent } from '../tooltips/metadata';
+import { effectiveChannels } from './breakpoint-overrides';
 import { compilePreparedChart } from './chart';
 import type { InternalCompileOptions, LeafContext } from './internal-options';
 import { buildLayerA11y } from './layer-accessibility';
 import { type DomainSources, type LayerDocument, layerDiagnosticRouter } from './layer-diagnostics';
 import { sharePositions } from './layer-scales';
-import { type PreparedChart, prepareCheckedChart } from './prepare';
+import { applySpecSize, type PreparedChart, prepareCheckedChart } from './prepare';
 import { withRadii } from './size-units';
 import { resolveCompileTheme } from './theme-sources';
 import { deferWarnings, WARNINGS, warningScope } from './warnings';
@@ -104,6 +106,13 @@ function appendLayerMarks(
   }
 }
 
+/** The size channel a leaf draws with at its own width, in radii. */
+function activeSize(leaf: object, options: InternalCompileOptions) {
+  const { width } = applySpecSize(leaf, options);
+  const { effective } = effectiveChannels(leaf as Record<string, unknown>, getBreakpoint(width));
+  return (effective.encoding as NormalizedChartSpec['encoding']).size;
+}
+
 function drawLeaf(
   leaf: PreparedChart,
   options: InternalCompileOptions,
@@ -156,7 +165,7 @@ export function compileLayer(
             const reserve = getSparklinePad({
               markDef: defaults,
               markType: markDef.type,
-              encoding,
+              encoding: { size: activeSize(leaf, options) },
             });
             return {
               left: Math.max(pad.left, reserve.left),

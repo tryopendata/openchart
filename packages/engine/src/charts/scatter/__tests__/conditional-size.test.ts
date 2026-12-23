@@ -110,6 +110,62 @@ describe('conditional point sizes', () => {
     expect([pad(undefined), pad(BIG)]).toEqual([4.5, 20.5]);
   });
 
+  describe('replaced by a field at a breakpoint', () => {
+    const size = { condition: { test: { field: 'x', gte: 2 }, value: 12 }, value: 4 };
+    const patch = { field: 'pop', type: 'quantitative' };
+    const overrides = { full: { encoding: { size: patch } } };
+    const wide = { width: 900, height: 500 };
+
+    it('draw and key the field', () => {
+      const data = [0, 40, 100].map((pop, i) => ({ ...DATA[i], pop }));
+      const layout = compileChart(
+        { mark: 'point', data, encoding: { ...XY, size }, overrides },
+        wide,
+      );
+      expect(radii(layout.marks)).toEqual({
+        a: expect.closeTo(3, 6),
+        b: expect.closeTo(3 + 27 * Math.sqrt(0.4), 6),
+        c: expect.closeTo(30, 6),
+      });
+      const [legend] = layout.legends.filter(({ channel }) => channel === 'size');
+      expect(legend.type === 'size' && legend.circles[0]).toMatchObject({
+        value: 100,
+        radius: expect.closeTo(30, 6),
+      });
+    });
+
+    it('stop reserving sparkline padding for the condition', () => {
+      const big = { ...size, condition: { ...size.condition, value: 40 } };
+      const leaf = { mark: 'point' as const, encoding: { size: big }, overrides };
+      const area = (point: object) =>
+        compileLayer(
+          {
+            data: DATA,
+            encoding: XY,
+            display: 'sparkline',
+            layer: [{ mark: 'line' }, point as never],
+          },
+          wide,
+        ).area;
+      expect(area(leaf)).toEqual(area({ mark: 'point', encoding: { size: patch } }));
+    });
+
+    it('play the field', () => {
+      const spec = bubbleSpec();
+      const drawn = (encoding: object, extra: object = {}) =>
+        compileChartPlayback({ ...spec, encoding, ...extra } as never, {
+          ...compileOptions,
+          ...wide,
+        })
+          .marksAt(1)
+          .map(({ key, mark }) => [key, (mark as PointMark).r]);
+      const conditional = { ...size, condition: { test: { field: 'life', gte: 60 }, value: 12 } };
+      expect(drawn({ ...spec.encoding, size: conditional }, { overrides })).toEqual(
+        drawn(spec.encoding),
+      );
+    });
+  });
+
   it('are evaluated against each playback period', () => {
     // life crosses 60 in different years; no other channel carries it once y reads gdp.
     const spec = bubbleSpec();

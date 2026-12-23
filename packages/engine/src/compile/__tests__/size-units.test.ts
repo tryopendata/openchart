@@ -54,6 +54,9 @@ describe('constant sizes', () => {
   it('keep an authored mark.size in its own unit over a channel value in another', () => {
     const size = { value: 400, sizeUnit: 'area' };
     expect(radii(draw({ type: 'point', size: 7 }, size).marks)).toEqual(all(7));
+    // The expanded document must not label the radius as an area either.
+    const spec = { mark: { type: 'point', size: 7 }, data: DATA, encoding: { ...XY, size } };
+    expect(expandSpecSugar(spec).mark).toEqual({ type: 'point', size: 7 });
   });
 });
 
@@ -161,6 +164,20 @@ describe('breakpoint overrides', () => {
       overrides: { compact: { encoding: { size: patch } } },
     });
     expect(radii(full.marks)).toEqual(close({ a: 4, b: 4 + 16 * Math.sqrt(0.4), c: 20 }));
+  });
+
+  it('read a field that replaces a constant in the unit of the patch', () => {
+    const middle = 3 + 27 * Math.sqrt(0.4);
+    expect(radii(compact({ value: 25, sizeUnit: 'area' }, POP))).toEqual(
+      close({ a: 3, b: middle, c: 30 }),
+    );
+    expect(radii(compact({ value: 25 }, { ...POP, sizeUnit: 'area' }))).toEqual(
+      close({ a: 3, b: Math.sqrt(365.4), c: 30 }),
+    );
+    // A patch that renames a base field keeps the unit of the base.
+    expect(radii(compact(areaBase, { field: 'pop' }))).toEqual(
+      close({ a: circle(100), b: circle(500), c: circle(1100) }),
+    );
   });
 
   it('keep the base range and its curve when only the domain changes', () => {
