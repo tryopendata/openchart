@@ -1,5 +1,5 @@
 /** Compile a layer whose leaves share one facet channel into one grid of panels. */
-import type { ChartLayout, EncodingChannel, ThemeConfig } from '@opendata-ai/openchart-core';
+import type { ChartLayout, ThemeConfig } from '@opendata-ai/openchart-core';
 import { countOverlapFillSeries } from '../charts/line/area';
 import { groupByField } from '../charts/utils';
 import { seriesIdentificationWarnings } from '../compiler/a11y-warnings';
@@ -15,7 +15,7 @@ import { sharePanelPositions, sharePositions } from './layer-scales';
 import { panelResolution } from './panel-resolution';
 import type { PreparedChart } from './prepare';
 import { buildRenderSpec, desugarRowColumn } from './render-spec';
-import { buildSizeScale, sizeScaleDefaultsFor } from './size-scale';
+import { pinSizeDomain } from './size-scale';
 import { applyThemeScheme } from './theme-scheme';
 import { resolveCompileTheme } from './theme-sources';
 import { layoutWarnings, WARNINGS } from './warnings';
@@ -33,19 +33,6 @@ const UNIT_AREA = { x: 0, y: 0, width: 1, height: 1 };
 function withoutFacet(spec: NormalizedChartSpec): NormalizedChartSpec {
   const { facet: _facet, row: _row, column: _column, ...encoding } = spec.encoding;
   return { ...spec, encoding, endpointLabels: false };
-}
-
-/** Keep a radius worth the same value in every panel when only one leaf sizes its marks. */
-function pinSizeDomain(spec: NormalizedChartSpec): NormalizedChartSpec {
-  const size = spec.encoding.size as EncodingChannel | undefined;
-  const defaults = sizeScaleDefaultsFor(spec.markType);
-  if (!size || !('field' in size) || size.scale?.domain || !defaults) return spec;
-  const domain = buildSizeScale(size, spec.data, defaults)?.domain;
-  if (!domain) return spec;
-  return {
-    ...spec,
-    encoding: { ...spec.encoding, size: { ...size, scale: { ...size.scale, domain } } },
-  };
 }
 
 /** Every panel key once, in authored leaf order, then in row order within a leaf. */

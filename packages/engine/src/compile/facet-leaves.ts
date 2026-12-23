@@ -38,14 +38,17 @@ export interface FacetLayer {
 
 /**
  * Build the panel lists and the figure list from the same marks, so a reader reaches exactly
- * what the panels draw. `drawn` holds each panel's marks by authored leaf.
+ * what the panels draw. `drawn` holds each panel's marks by authored leaf. A single chart keeps
+ * its own mark keys.
  */
-export function assembleFacetLayer(
-  { leaves, paintOrder }: FacetLayer,
+export function assemblePanels(
+  leaves: FacetLeaf[],
+  paintOrder: number[],
   panels: FacetPanelLayout[],
   drawn: Mark[][][],
   animation: ResolvedAnimation | undefined,
 ): Pick<ChartLayout, 'marks' | 'tooltipDescriptors'> {
+  // Patterns and entrance order cover every panel at once, so a series looks the same in each.
   for (const [index, { chartSpec, theme }] of leaves.entries()) {
     const marks = drawn.flatMap((panel) => panel[index]);
     applyFillPatterns(marks, chartSpec.markDef, theme);
@@ -60,7 +63,8 @@ export function assembleFacetLayer(
       const marks = drawn[position][index];
       const tooltips = computeTooltipDescriptors(chartSpec, marks, theme.locale);
       const source = { marks, tooltipDescriptors: tooltips };
-      appendLayerMarks(source, index, figure, tooltipDescriptors, panel.key);
+      const layer = leaves.length > 1 ? index : undefined;
+      appendLayerMarks(source, layer, figure, tooltipDescriptors, panel.key);
     }
     panel.marks = figure.slice(start);
   }
