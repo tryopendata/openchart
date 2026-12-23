@@ -1990,7 +1990,7 @@ The fields below describe a standalone chart. The types are in `core/src/types/s
 | `legend` | `LegendConfig` | automatic | Legend position, visibility and truncation. See [Legend](./chrome.md#legend). |
 | `hiddenSeries` | `string[]` | `undefined` | Series hidden by default. Reader legend toggles layer on top and never change it. |
 | `seriesStyles` | `Record<string, SeriesStyle>` | `undefined` | Per-series `lineStyle`, `showPoints`, `strokeWidth` and `opacity`, keyed by the color field value. |
-| `overrides` | `Partial<Record<'compact' \| 'medium' \| 'full', ChartSpecOverride>>` | `undefined` | The active breakpoint patches channels, including nested axis and scale settings, before deriving fields and groups. Validation checks every override. |
+| `overrides` | `Partial<Record<'compact' \| 'medium' \| 'full', ChartSpecOverride>>` | `undefined` | The active breakpoint patches channels, including nested axis and scale settings, before deriving fields and groups. Validation checks every override. [`inspectSpec`](./layer-spec.md#inspect-a-document) lists the patches, or shows the channels one width resolves to. |
 | `crosshair` | `boolean` | `false` | Vertical line that follows the nearest point on line and area charts. |
 | `seriesSearch` | `boolean \| { placeholder? }` | `undefined` | A search input over the color field's values; picking one adds it to the highlight set. Needs a categorical color encoding. |
 | `youDrawIt` | `YouDrawItConfig` | `undefined` | The reader draws the line from `from` onward before the data is revealed. Line marks with one series only. See [YouDrawItConfig](#youdrawitconfig). |
@@ -2154,7 +2154,7 @@ See it: [Layers](https://openchart.steamfield.io/docs/composition/layers/) and [
 
 Use `LayerInput` for authored documents. A child can consist of just `{ mark: "point" }` if it inherits the needed rows and channels. Each leaf must have everything its mark requires after inheritance.
 
-Use `compileChart(input, options)` or `compileLayer(input, options)` to draw every layer. For inspection, `compile(input)` validates every leaf and returns only the first normalized leaf with a warning. The low-level `normalizeSpec` helper expects canonical input and a warnings array. It makes the same projection.
+Use `compileChart(input, options)` or `compileLayer(input, options)` to draw every layer. To see what each layer inherits and where it was written, use [`inspectSpec`](#inspect-a-document). `compile(input)` validates every leaf and returns only the first normalized leaf with a warning. The low-level `normalizeSpec` helper expects canonical input and a warnings array. It makes the same projection.
 
 | Field          | Type                         | Default     | Description                                                                                   |
 | -------------- | ---------------------------- | ----------- | --------------------------------------------------------------------------------------------- |
@@ -2203,7 +2203,7 @@ These fail validation, with the error at the setting to change:
 
 Points always draw as SVG in panels.
 
-**Encoding inheritance:** Parent `encoding` channels are merged into child layers. A child channel overrides the parent on the same key, so you can share `x` across layers while varying `y` and `mark`.
+**Encoding inheritance:** Parent `encoding` channels are merged into child layers. A child channel overrides the parent on the same key, so you can share `x` across layers while varying `y` and `mark`. [`inspectSpec`](#inspect-a-document) reports which layer supplied each property.
 
 ```ts
 const spec = {
@@ -2228,6 +2228,85 @@ const spec = {
   chrome: { title: 'Revenue vs target' },
 };
 ```
+
+## Inspect a document
+
+`inspectSpec(input)` returns what a chart or layer resolves to before layout, with a JSON Pointer to the authored source of each value. Use it to find which layer supplies a field, which step creates a measure and where to write a correction.
+
+```ts
+import { type InspectedChart, type InspectedNode, inspectSpec } from '@opendata-ai/openchart-engine';
+
+const spec = {
+  data: [
+    { month: '2024-01', amount: 120 },
+    { month: '2024-02', amount: 90 },
+  ],
+  encoding: { x: { field: 'month', type: 'ordinal' } },
+  layer: [
+    {
+      transform: [{ calculate: { op: '*', field: 'amount', value: 2 }, as: 'double' }],
+      encoding: { y: { field: 'double', type: 'quantitative' } },
+      layer: [
+        { mark: 'line' },
+        { mark: 'point', overrides: { compact: { encoding: { y: { axis: { tickCount: 3 } } } } } },
+      ],
+    },
+  ],
+};
+
+function charts(node: InspectedNode): InspectedChart[] {
+  return node.kind === 'chart' ? [node] : node.children.flatMap(charts);
+}
+
+const result = inspectSpec(spec, { width: 360 });
+if (!result.valid) throw new Error(result.errors.map((error) => error.path).join(', '));
+
+for (const { pointer, mark, channels, fields } of charts(result.root)) {
+  console.log(pointer, mark.authored);
+  console.log('  x is set at', channels.x?.origins['/field'].pointer);
+  console.log('  y is set at', channels.y?.origins['/field'].pointer);
+  console.log('  y ticks are set at', channels.y?.origins['/axis/tickCount']?.pointer);
+  for (const field of fields) console.log(`  ${field.field} comes from`, field.pointer);
+}
+```
+
+It prints:
+
+```text
+/layer/0/layer/0 line
+  x is set at /encoding/x/field
+  y is set at /layer/0/encoding/y/field
+  y ticks are set at undefined
+  month comes from /data
+  double comes from /layer/0/transform/0
+/layer/0/layer/1 point
+  x is set at /encoding/x/field
+  y is set at /layer/0/encoding/y/field
+  y ticks are set at /layer/0/layer/1/overrides/compact/encoding/y/axis/tickCount
+  month comes from /data
+  double comes from /layer/0/transform/0
+```
+
+`result.root` is a `layer` node with `children` in authored order, or a `chart` node. A chart node has:
+
+| Field | Description |
+| --- | --- |
+| `pointer` | The chart's place in the document. The root is `''`. |
+| `data` | The `pointer` and `count` of the source rows. Rows are never copied, so the result stays small for large data. |
+| `mark` | `authored` is the type as written. `definition` is the mark that draws, such as `bar` for a `histogram`. It includes constants from channels such as `color: { value: "red" }`. |
+| `channels` | Each effective channel's `definition`, and the `origins` of its properties keyed by pointer within it, such as `/field` or `/axis/title`. |
+| `fields` | Each column a channel's `field` names. A source column points at the rows. A `derived` one points at the transform or shorthand that creates it. |
+| `transforms` | Inherited steps from the root down, then the chart's own, then steps generated by `bin`, `timeUnit`, `aggregate` or a mark. |
+| `breakpoint` | The breakpoint used, when you asked for a size. |
+| `overrides` | Without a size, each breakpoint's `patch`, its `pointer` and the `pointers` of the properties it sets. |
+
+An origin with `derived: true` marks a value the compiler worked out, such as an inferred type. Its pointer names the authored value behind it: the `aggregate` for a generated field name, or the field for an inferred type.
+
+Without a second argument, `channels` holds the base channels and no breakpoint is chosen. Pass `{ width }` in pixels or `{ breakpoint: "compact" }` to merge the matching patch. If the root or the chart itself sets a `width`, that decides, as it does when the chart is drawn.
+
+An invalid or cyclic document returns `{ valid: false, errors, root: null }` with the same errors as [`validateSpec`](json-schema.md#validation). `inspectSpec` doesn't throw and doesn't change its input. Tables, maps, graphs, sankeys, tile maps, bar lists and races return an error at `/type`, because they have no layers or inherited channels.
+
+No transform runs, so some results come only from `compileChart`: errors that depend on transformed rows, scale domains fitted to the data, sorted category order and theme colors. Figure settings such as `chrome` and `legend` aren't in the tree. The figure inheritance rules above describe how they resolve. `compile(input).spec` still returns only the first leaf, and `flattenLayers` returns merged leaves without origins.
 
 ---
 
@@ -6262,6 +6341,8 @@ if (result.valid) {
   for (const error of result.errors) console.error(error.path, error.suggestion);
 }
 ```
+
+To see what a valid chart or layer resolves to, with a pointer to the source of each value, use [`inspectSpec`](layer-spec.md#inspect-a-document).
 
 ### ValidationError
 

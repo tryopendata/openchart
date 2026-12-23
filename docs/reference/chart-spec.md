@@ -44,7 +44,7 @@ The fields below describe a standalone chart. The types are in `core/src/types/s
 | `legend` | `LegendConfig` | automatic | Legend position, visibility and truncation. See [Legend](./chrome.md#legend). |
 | `hiddenSeries` | `string[]` | `undefined` | Series hidden by default. Reader legend toggles layer on top and never change it. |
 | `seriesStyles` | `Record<string, SeriesStyle>` | `undefined` | Per-series `lineStyle`, `showPoints`, `strokeWidth` and `opacity`, keyed by the color field value. |
-| `overrides` | `Partial<Record<'compact' \| 'medium' \| 'full', ChartSpecOverride>>` | `undefined` | The active breakpoint patches channels, including nested axis and scale settings, before deriving fields and groups. Validation checks every override. |
+| `overrides` | `Partial<Record<'compact' \| 'medium' \| 'full', ChartSpecOverride>>` | `undefined` | The active breakpoint patches channels, including nested axis and scale settings, before deriving fields and groups. Validation checks every override. [`inspectSpec`](./layer-spec.md#inspect-a-document) lists the patches, or shows the channels one width resolves to. |
 | `crosshair` | `boolean` | `false` | Vertical line that follows the nearest point on line and area charts. |
 | `seriesSearch` | `boolean \| { placeholder? }` | `undefined` | A search input over the color field's values; picking one adds it to the highlight set. Needs a categorical color encoding. |
 | `youDrawIt` | `YouDrawItConfig` | `undefined` | The reader draws the line from `from` onward before the data is revealed. Line marks with one series only. See [YouDrawItConfig](#youdrawitconfig). |
