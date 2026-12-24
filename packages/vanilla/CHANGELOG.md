@@ -1,5 +1,51 @@
 # Changelog
 
+## [10.0.0-rc.4](https://github.com/tryopendata/openchart/compare/core-v10.0.0-rc.3...core-v10.0.0-rc.4) (2026-12-24)
+
+### Added
+
+- Aggregates `variancep`, `stdevp`, `sampleVariance` and `sampleStdev` name their divisor. The sample forms are null below two values. `variance` and `stdev` keep their population values ([#225](https://github.com/tryopendata/openchart/issues/225)).
+- `timeUnit` takes `week: 'iso' | 'sunday'`, and the channel shorthand accepts `{ unit, week, utc, output }`. Omitting `week` changes nothing ([#226](https://github.com/tryopendata/openchart/issues/226)).
+- Layered specs can use `facet`, `row` or `column`. Every layer draws in each panel, and `resolve.scale.x` and `resolve.scale.y` control sharing between panels ([#224](https://github.com/tryopendata/openchart/issues/224)).
+- `migrateRaceTiming` moves a saved race's timing options from `race` to `playback` on a copy ([#230](https://github.com/tryopendata/openchart/issues/230)).
+- `sizeUnit: 'area'` on point and beeswarm marks and on `encoding.size` takes sizes in px², including Vega-Lite's numbers ([#227](https://github.com/tryopendata/openchart/issues/227)).
+- `migrateCircleMarks` rewrites saved `circle` marks as `lollipop` on a copy and adds the axis and legend settings that keep the drawing the same ([#229](https://github.com/tryopendata/openchart/issues/229)).
+- `lollipop` accepts `encoding.time`, as `circle` does ([#229](https://github.com/tryopendata/openchart/issues/229)).
+- Bars accept `stack: 'group'` and `stack: 'overlay'`. Errors for `xOffset` and `yOffset` give the `stack: 'group'` form, and breakpoint overrides can change `stack` on x and y ([#228](https://github.com/tryopendata/openchart/issues/228)).
+- `@opendata-ai/openchart-engine/generation` builds a compact bar and line schema from the host's field names, decodes a model's response, attaches the rows and runs `validateSpec`. Formats for Anthropic and OpenAI follow their published rules; live checks have not been run ([#233](https://github.com/tryopendata/openchart/issues/233)).
+- `inspectSpec(input, { width } | { breakpoint })` returns every leaf of a chart or layer with its effective channels, mark, transforms and columns, and a JSON Pointer to the authored source of each value ([#236](https://github.com/tryopendata/openchart/issues/236)).
+- Two layers can have separate x axes with `resolve: { scale: { x: 'independent' } }`. The first layer uses the bottom axis and the second the top ([#234](https://github.com/tryopendata/openchart/issues/234)).
+
+### Changed
+
+- `legend.orient` is accepted as Vega-Lite's name for `legend.position` on figures and on color and size channels, for `top`, `right` and `bottom`. Other directions, and an `orient` that contradicts `position`, are errors ([#237](https://github.com/tryopendata/openchart/issues/237)).
+- Facet panels sort numbers by size, and rows without a facet value sit under a "No value" header.
+- Annotations on a later layer warn that they are not drawn.
+- Map errors for `points.encoding`, `lines.encoding` and overlay coordinates in `encoding` list the channels to paste onto the layer ([#231](https://github.com/tryopendata/openchart/issues/231)).
+- Negative constant point sizes fail validation. They drew nothing before.
+- Pages that load charts, tables and maps on demand share less JavaScript between them. In one application, a table's first load fell 25% (gzip), a map's 12% and a chart's 5%. Those loads can request more files, and chunk file names change.
+
+### Deprecated
+
+- The timing options in `race` still work. Write them in `playback` instead ([#230](https://github.com/tryopendata/openchart/issues/230)).
+
+### Fixed
+
+- The calendar color key, sized text marks and the sparkline trend color skip missing values instead of reading them as 0.
+- `timeUnit` on a channel in a tooltip list is applied. It was accepted and ignored.
+- A table column written with `field` and `title` gets an error that carries the corrected column, with `key` and `label` ([#232](https://github.com/tryopendata/openchart/issues/232)).
+- Stack totals in facet tooltips cover one panel instead of all of them.
+- Marks removed on an update fade out in their own facet panel.
+- Edit mode: a highlight queued during a drag on a sequence-bound chart survives a later theme change, the chart fits a host whose height changed and returned during a drag, and a press after a lost release no longer emits a stale edit.
+- The map's accessible table lists point sizes when points have no color field.
+- Conditional `encoding.size` draws on point and beeswarm marks, a breakpoint `size.field` replaces a base condition, and beeswarms use `mark.size` and constant sizes.
+- Timed `circle` charts play when color is categorical or `encoding.key` differs from the y field. They stayed on the last period.
+- Updating a faceted chart moves each panel's marks and labels from their own last position. Panels that shared mark keys could settle on another panel's values.
+- Category bars with `stack: 'normalize'` on the category channel show a Total tooltip row, because they stack from zero.
+- `stack` on the binned axis of a bar chart no longer stretches that axis.
+
+See the [v10 migration guide](https://github.com/tryopendata/openchart/blob/core-v10.0.0-rc.4/docs/migrating-v10.md) before upgrading saved figures.
+
 ## [10.0.0-rc.3](https://github.com/tryopendata/openchart/compare/core-v10.0.0-rc.2...core-v10.0.0-rc.3) (2026-12-21)
 
 ### Breaking changes
