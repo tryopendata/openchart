@@ -55,15 +55,15 @@ Review calls to `registerChartRenderer` against the [renderer key table](../pack
 
 Keep the disposer returned by registration and call it in `finally` or when the owner unmounts. Re-registering a saved function leaves older registrations live. Disposing the newest restores the previous active renderer. The deprecated `clearRenderers()` clears all overrides for that module instance and preserves built-ins. Avoid request-specific registrations on an SSR server where concurrent requests share the module.
 
-## Install the release candidate
+## Install v10
 
 Keep your v9 lockfile and original saved documents so you can roll back. For a React app that imports the migration helper from the engine, run
 
 ```sh
-npm install --save-exact @opendata-ai/openchart-react@10.0.0-rc.4 @opendata-ai/openchart-engine@10.0.0-rc.4
+npm install --save-exact @opendata-ai/openchart-react@10.0.0 @opendata-ai/openchart-engine@10.0.0
 ```
 
-Use the same version for `@opendata-ai/openchart-core`, `@opendata-ai/openchart-vanilla`, `@opendata-ai/openchart-vue` and `@opendata-ai/openchart-svelte` if you import them. The `next` tag moves with each prerelease. An unversioned install still selects v9. For editors, use the [matching v10 JSON schema](https://unpkg.com/@opendata-ai/openchart-core@10.0.0-rc.4/schema/vizspec.schema.json).
+Use the same version for `@opendata-ai/openchart-core`, `@opendata-ai/openchart-vanilla`, `@opendata-ai/openchart-vue` and `@opendata-ai/openchart-svelte` if you import them. For editors, use the [matching v10 JSON schema](https://unpkg.com/@opendata-ai/openchart-core@10.0.0/schema/vizspec.schema.json).
 
 ## Check saved charts before upgrading
 
@@ -121,7 +121,7 @@ The published schema checks structure. A valid structure can still fail `validat
 
 Set a race's timing in the top-level `playback` block, the same block that times charts and maps with a `time` channel. That covers `duration`, `step`, `gaps`, `holdEnd`, `loop`, `autoplay`, `controls` and `period`. Keep `top`, `swap`, `rescale` and `summary` in `race`. The timing options in `race` are deprecated. They still work in v10, and an unchanged saved race plays as it did.
 
-`migrateRaceTiming` moves them on a copy. It needs `@opendata-ai/openchart-engine` 10.0.0-rc.4 or later.
+`migrateRaceTiming` moves them on a copy. It needs `@opendata-ai/openchart-engine` 10.0.0 or later.
 
 ```ts
 import { migrateRaceTiming } from '@opendata-ai/openchart-engine';

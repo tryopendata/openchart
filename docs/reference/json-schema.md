@@ -26,7 +26,7 @@ See it: [Generating specs](../generating-specs.md) uses the schema as a tool def
 import vizSchema from "@opendata-ai/openchart-core/schema" with { type: "json" };
 ```
 
-Use the schema from the exact version you deploy. For example, `https://unpkg.com/@opendata-ai/openchart-core@10.0.0-rc.2/schema/vizspec.schema.json` is the historical rc.2 schema. A schema checks structure. Only runtime validation can check the supplied rows, transform order and effective channels.
+Use the schema from the exact version you deploy. For example, `https://unpkg.com/@opendata-ai/openchart-core@10.0.0/schema/vizspec.schema.json` is the 10.0.0 schema. A schema checks structure. Only runtime validation can check the supplied rows, transform order and effective channels.
 
 ## Validation
 

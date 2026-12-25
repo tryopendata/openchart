@@ -14,7 +14,7 @@ See it: [Frameworks](../integration-guide.md) shows the same chart in React, Vue
 ## Install
 
 ```bash
-npm install @opendata-ai/openchart-react@next
+npm install @opendata-ai/openchart-react
 ```
 
 React 18 or later is a peer dependency. Import the stylesheet once, in your app's entry module:

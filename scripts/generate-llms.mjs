@@ -85,12 +85,12 @@ const body = `# openchart
 ## Install
 
 \`\`\`bash
-npm install @opendata-ai/openchart-react@next    # React
-npm install @opendata-ai/openchart-vue@next      # Vue 3
-npm install @opendata-ai/openchart-svelte@next   # Svelte 5
-npm install @opendata-ai/openchart-vanilla@next  # Vanilla JS / any framework
-npm install @opendata-ai/openchart-core@next     # Types + JSON Schema
-npm install @opendata-ai/openchart-engine@next   # Validation and layout
+npm install @opendata-ai/openchart-react # React
+npm install @opendata-ai/openchart-vue # Vue 3
+npm install @opendata-ai/openchart-svelte # Svelte 5
+npm install @opendata-ai/openchart-vanilla # Vanilla JS / any framework
+npm install @opendata-ai/openchart-core # Types + JSON Schema
+npm install @opendata-ai/openchart-engine # Validation and layout
 \`\`\`
 
 ## Core concept

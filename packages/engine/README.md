@@ -5,7 +5,7 @@ Headless compiler for OpenChart. Takes a spec (plain JSON), validates it, and pr
 ## Install
 
 ```bash
-npm install @opendata-ai/openchart-engine@next
+npm install @opendata-ai/openchart-engine
 ```
 
 You typically don't install this directly. The framework packages (`openchart-react`, `openchart-vue`, `openchart-svelte`) and the vanilla adapter include it as a dependency.

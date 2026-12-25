@@ -5,7 +5,7 @@ DOM rendering adapter for OpenChart. Creates SVG charts, HTML tables, and canvas
 ## Install
 
 ```bash
-npm install @opendata-ai/openchart-vanilla@next
+npm install @opendata-ai/openchart-vanilla
 ```
 
 You typically don't install this directly unless you're working without a framework. The framework packages (`openchart-react`, `openchart-vue`, `openchart-svelte`) include it as a dependency and wrap it with lifecycle management.

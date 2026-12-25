@@ -16,16 +16,16 @@ For field-by-field type details, see the [spec reference](spec-reference.md). Fo
 
 ```bash
 # React 18 or later
-npm install @opendata-ai/openchart-react@next
+npm install @opendata-ai/openchart-react
 
 # Vue 3.3 or later
-npm install @opendata-ai/openchart-vue@next
+npm install @opendata-ai/openchart-vue
 
 # Svelte 5
-npm install @opendata-ai/openchart-svelte@next
+npm install @opendata-ai/openchart-svelte
 
 # Plain JavaScript
-npm install @opendata-ai/openchart-vanilla@next
+npm install @opendata-ai/openchart-vanilla
 ```
 
 Each package depends on `@opendata-ai/openchart-core` and `@opendata-ai/openchart-engine`, so you don't install those separately.

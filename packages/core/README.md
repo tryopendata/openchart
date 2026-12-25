@@ -7,7 +7,7 @@ This is the foundation package. It has no DOM dependencies and runs in any JavaS
 ## Install
 
 ```bash
-npm install @opendata-ai/openchart-core@next
+npm install @opendata-ai/openchart-core
 ```
 
 ## Spec builders

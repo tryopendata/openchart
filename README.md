@@ -16,10 +16,10 @@ Because a chart is a JSON document, OpenChart works well as a render target for 
 
 ## Quick start
 
-These examples target the v10 release candidate. [Migrating from v9](docs/migrating-v10.md) covers saved specs, import changes and how to pin `10.0.0-rc.1`.
+Upgrading from v9? [Migrating to v10](docs/migrating-v10.md) covers saved specs and import changes.
 
 ```bash
-npm install @opendata-ai/openchart-react@next
+npm install @opendata-ai/openchart-react
 ```
 
 ```tsx
@@ -99,18 +99,16 @@ Tables are a first-class visualization type with heatmaps, sparklines, inline ba
 
 ## Installation
 
-| Use case | Install v10 |
+| Use case | Install |
 | --- | --- |
-| React | `npm install @opendata-ai/openchart-react@next` |
-| Vue 3 | `npm install @opendata-ai/openchart-vue@next` |
-| Svelte 5 | `npm install @opendata-ai/openchart-svelte@next` |
-| Vanilla JS / any framework | `npm install @opendata-ai/openchart-vanilla@next` |
-| Types and schema | `npm install @opendata-ai/openchart-core@next` |
-| Headless compiler | `npm install @opendata-ai/openchart-engine@next` |
+| React | `npm install @opendata-ai/openchart-react` |
+| Vue 3 | `npm install @opendata-ai/openchart-vue` |
+| Svelte 5 | `npm install @opendata-ai/openchart-svelte` |
+| Vanilla JS / any framework | `npm install @opendata-ai/openchart-vanilla` |
+| Types and schema | `npm install @opendata-ai/openchart-core` |
+| Headless compiler | `npm install @opendata-ai/openchart-engine` |
 
 Each package re-exports the types you need, so you typically only install one.
-
-The `next` tag follows release candidates. A plain install still selects stable v9.
 
 ## Documentation
 

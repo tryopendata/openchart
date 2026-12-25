@@ -15,16 +15,16 @@ Install the package for your framework:
 
 ```bash
 # React
-bun add @opendata-ai/openchart-react@next
+bun add @opendata-ai/openchart-react
 
 # Vue 3
-bun add @opendata-ai/openchart-vue@next
+bun add @opendata-ai/openchart-vue
 
 # Svelte 5
-bun add @opendata-ai/openchart-svelte@next
+bun add @opendata-ai/openchart-svelte
 
 # Vanilla JS
-bun add @opendata-ai/openchart-vanilla@next
+bun add @opendata-ai/openchart-vanilla
 ```
 
 Each framework package pulls in `core` and `engine` as dependencies. You don't need to install them separately.
@@ -590,7 +590,7 @@ Graphs render on canvas (not SVG) and use a force simulation to position nodes. 
 If you're not using React, install the vanilla package directly:
 
 ```bash
-bun add @opendata-ai/openchart-vanilla@next
+bun add @opendata-ai/openchart-vanilla
 ```
 
 ### Chart

@@ -6,6 +6,84 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [10.0.0] - 2026-12-25
+
+Stable v10 release. Upgrade the OpenChart packages you use together and review [the v10 migration guide](https://github.com/tryopendata/openchart/blob/core-v10.0.0/docs/migrating-v10.md) before upgrading saved figures. This entry includes the changes from all four release candidates since 9.18.1.
+
+### Breaking changes
+
+- Upgrade the OpenChart packages you use together. The [v10 migration guide](https://github.com/tryopendata/openchart/blob/core-v10.0.0/docs/migrating-v10.md) covers the 25 retired root exports, the import audit and the supported layout and geometry APIs.
+- Validation now reports unrecognized fields and invalid values at their authored paths. Run `migrateSpecV9` on copies of saved documents and review its proposed repairs.
+- Standalone image exports refuse unresolved page colors with `UNRESOLVED_PAINT`. Provide concrete colors or a fallback inside `var()`. Invalid option theme leaves fall back individually and can report diagnostics.
+- `validateSpec` returns the original document in `spec` after `valid` succeeds. The `normalized` property is removed. Use `ChartInput`, `LayerInput` and `VizInput` for wrapped rows, inferred types and inherited layers. Family guards on unknown records only identify the discriminator.
+- Inline measures now group observations. Sorts use the records left by authored transforms. Check totals, bin edges, category order, and any field consumed after grouping. The compiler rejects ambiguous aggregate bars, unsupported intervals, incompatible scales, and invalid window offsets.
+- Scatter fits require `mark.trendline: true` or a configuration object. Bar fill opacity multiplies the existing paint alpha and mark opacity. Channel legends hide independently.
+- `registerChartRenderer` accepts reachable keys and returns a disposer. `clearRenderers` clears overrides and retains built-ins. Ordinary warnings recur on the next operation, even when the callback is reused.
+
+### Added
+
+- Publishers can set [CSS variables](https://github.com/tryopendata/openchart/blob/core-v10.0.0/docs/theme-roles.md) on an ancestor and pass the same resolved defaults to headless renders through `hostTheme`. Live instances observe class, style and data changes. Call `refreshTheme()` after changing stylesheet rules.
+- React, Vue and Svelte apply theme changes in place and retain the last accepted view through rejected updates. React supports `onInvalidSpec` for editors that handle rejections.
+- Aggregates `variancep`, `stdevp`, `sampleVariance` and `sampleStdev` name their divisor. The sample forms are null below two values. `variance` and `stdev` keep their population values ([#225](https://github.com/tryopendata/openchart/issues/225)).
+- `timeUnit` takes `week: 'iso' | 'sunday'`, and the channel shorthand accepts `{ unit, week, utc, output }`. Omitting `week` changes nothing ([#226](https://github.com/tryopendata/openchart/issues/226)).
+- Layered specs can use `facet`, `row` or `column`. Every layer draws in each panel, and `resolve.scale.x` and `resolve.scale.y` control sharing between panels ([#224](https://github.com/tryopendata/openchart/issues/224)).
+- `migrateRaceTiming` moves a saved race's timing options from `race` to `playback` on a copy ([#230](https://github.com/tryopendata/openchart/issues/230)).
+- `sizeUnit: 'area'` on point and beeswarm marks and on `encoding.size` takes sizes in px², including Vega-Lite's numbers ([#227](https://github.com/tryopendata/openchart/issues/227)).
+- `migrateCircleMarks` rewrites saved `circle` marks as `lollipop` on a copy and adds the axis and legend settings that keep the drawing the same ([#229](https://github.com/tryopendata/openchart/issues/229)).
+- `lollipop` accepts `encoding.time`, as `circle` does ([#229](https://github.com/tryopendata/openchart/issues/229)).
+- Bars accept `stack: 'group'` and `stack: 'overlay'`. Errors for `xOffset` and `yOffset` give the `stack: 'group'` form, and breakpoint overrides can change `stack` on x and y ([#228](https://github.com/tryopendata/openchart/issues/228)).
+- `@opendata-ai/openchart-engine/generation` builds a compact bar and line schema from the host's field names, decodes a model's response, attaches the rows and runs `validateSpec`. Formats for Anthropic and OpenAI follow their published rules; live checks have not been run ([#233](https://github.com/tryopendata/openchart/issues/233)).
+- `inspectSpec(input, { width } | { breakpoint })` returns every leaf of a chart or layer with its effective channels, mark, transforms and columns, and a JSON Pointer to the authored source of each value ([#236](https://github.com/tryopendata/openchart/issues/236)).
+- Two layers can have separate x axes with `resolve: { scale: { x: 'independent' } }`. The first layer uses the bottom axis and the second the top ([#234](https://github.com/tryopendata/openchart/issues/234)).
+
+### Changed
+
+- The default headline uses Schibsted Grotesk at 700 with Inter and system fallbacks. Subtitles start at 15px and axis labels at 13px. The categorical palettes and blue ramp now have separate light and dark colors.
+- Rankings align measured values when space permits. Narrow figures fit labels and axes to the available width. Range labels clear line peaks and keep their displayed position on the first edit.
+- Wrapped facet grids with a shared x scale draw the x axis only on the lowest panel in each column, as row facets already did. A panel above an empty slot in a ragged last row keeps its axis. Rows without an axis no longer reserve space for one, so panels sit closer together ([#219](https://github.com/tryopendata/openchart/issues/219)). Set `resolve.scale.x: "independent"` to give every panel its own axis.
+- A `column` facet honors `columns` as the number of panels per row. Without it, panels stay in one row until they would fall under the 200px minimum width, then wrap. Validation reports a `columns` value on a `column` facet that isn't a positive integer, as it does for `facet` ([#218](https://github.com/tryopendata/openchart/issues/218)).
+- Callouts wrap at 14 em and align their leaders with a line of text or the edge of the block. Top and bottom anchors now align to an edge. Run `migrateSpecV10` once on original v9 documents with saved callout offsets and review the [migration notices](https://github.com/tryopendata/openchart/blob/core-v10.0.0/docs/migrating-v10.md#annotations).
+- Callouts pick up the color of a nearby line or area. Scatter rings leave the point visible. Numbered notes keep the marker and repeat the number beside the note.
+- Reference lines default to round dots on quantitative scales and solid strokes on other scales. Horizontal labels sit at a clear end. Vertical labels share rows above the plot with narrow range labels. Automatic labels no longer cover the rule with a plate or draw a connector.
+- Ranges use a neutral tint and a top-left label. Set `fillPattern: 'hatch'` for diagonal stripes. SVG draws the shading behind gridlines and marks unless the range sets `zIndex`. Canvas charts keep the previous order.
+- `legend.orient` is accepted as Vega-Lite's name for `legend.position` on figures and on color and size channels, for `top`, `right` and `bottom`. Other directions, and an `orient` that contradicts `position`, are errors ([#237](https://github.com/tryopendata/openchart/issues/237)).
+- Facet panels sort numbers by size, and rows without a facet value sit under a "No value" header.
+- Annotations on a later layer warn that they are not drawn.
+- Map errors for `points.encoding`, `lines.encoding` and overlay coordinates in `encoding` list the channels to paste onto the layer ([#231](https://github.com/tryopendata/openchart/issues/231)).
+- Negative constant point sizes fail validation. They drew nothing before.
+- Pages that load charts, tables and maps on demand share less JavaScript between them. In one application, a table's first load fell 25% (gzip), a map's 12% and a chart's 5%. Those loads can request more files, and chunk file names change.
+
+### Deprecated
+
+- The timing options in `race` still work. Write them in `playback` instead ([#230](https://github.com/tryopendata/openchart/issues/230)).
+
+### Fixed
+
+- Legends wrap within their frame. Crowded pie and donut labels stay on the side of their slice, with leaders pointing to the corresponding slice.
+- Grouped bar values stay on their own rows. Stacked bar domains account for separate facets and playback periods.
+- Waffle and parliament descriptions report the units and seats drawn. Point transitions continue from the current opacity when interrupted.
+- Faceted charts no longer leave extra blank space between the bottom row's axis and the source line ([#221](https://github.com/tryopendata/openchart/issues/221)).
+- A facet grid that grows to fit its panels grows to exactly the 100px panel minimum. Before this fix, panels could end up a few pixels under the minimum, and a hidden x axis still added height to every row. Auto-height browser mounts no longer add their own estimate on top of the engine's growth ([#220](https://github.com/tryopendata/openchart/issues/220)).
+- Searching a paginated table announces the number of matches across all pages, not just the current page ([#216](https://github.com/tryopendata/openchart/issues/216)).
+- Annotation edits target the active breakpoint override. Moving a label out of a row preserves its dropped position. Dragging a shaded range moves its label and keeps the interval fixed.
+- `compileChart` renders the complete layer. Shared axes align categories, band centers and temporal positions. Prepared observations are reused during measurement, including independent y layouts.
+- Validation identifies the original field for inherited and overridden errors. Reference lines require one coordinate. Recommendation inputs are checked before composing charts.
+- Chart mounts keep the accepted rows and sequence when an edit fails. Resizing and exporting continue to use those rows. A rejected edit also preserves reader pins.
+- Shared quantitative keys use the same values as their marks. Independent facet scales omit the corresponding figure key. Accessibility tables include observations from later layers.
+- Playback preserves category ranks and resolves tooltip values and legend toggles against the active frame.
+- The calendar color key, sized text marks and the sparkline trend color skip missing values instead of reading them as 0.
+- `timeUnit` on a channel in a tooltip list is applied. It was accepted and ignored.
+- A table column written with `field` and `title` gets an error that carries the corrected column, with `key` and `label` ([#232](https://github.com/tryopendata/openchart/issues/232)).
+- Stack totals in facet tooltips cover one panel instead of all of them.
+- Marks removed on an update fade out in their own facet panel.
+- Edit mode: a highlight queued during a drag on a sequence-bound chart survives a later theme change, the chart fits a host whose height changed and returned during a drag, and a press after a lost release no longer emits a stale edit.
+- The map's accessible table lists point sizes when points have no color field.
+- Conditional `encoding.size` draws on point and beeswarm marks, a breakpoint `size.field` replaces a base condition, and beeswarms use `mark.size` and constant sizes.
+- Timed `circle` charts play when color is categorical or `encoding.key` differs from the y field. They stayed on the last period.
+- Updating a faceted chart moves each panel's marks and labels from their own last position. Panels that shared mark keys could settle on another panel's values.
+- Category bars with `stack: 'normalize'` on the category channel show a Total tooltip row, because they stack from zero.
+- `stack` on the binned axis of a bar chart no longer stretches that axis.
+
 ## [10.0.0-rc.4] - 2026-12-23
 
 ### Added

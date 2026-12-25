@@ -14,7 +14,7 @@ See it: [Frameworks](../integration-guide.md) shows the same chart in React, Vue
 ## Install
 
 ```bash
-npm install @opendata-ai/openchart-svelte@next
+npm install @opendata-ai/openchart-svelte
 ```
 
 Svelte 5 is a peer dependency; the components use runes and don't run on Svelte 4. Import the stylesheet once, in your root layout or entry module:
