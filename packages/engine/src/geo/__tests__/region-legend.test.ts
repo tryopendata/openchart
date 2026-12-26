@@ -665,6 +665,37 @@ describe('static map key semantics and measured frame', () => {
       'share',
     );
   });
+  it.each([
+    '.0%',
+    '$,.0f',
+  ])('draws a unit line only for a supplied unit, not for format %s', (format) => {
+    const compile = (colorFormat: string, unit?: string) =>
+      compileGeoMap(
+        {
+          type: 'map',
+          geo: { features: MINI_TOPO },
+          data: [
+            { id: '06', value: 0.1 },
+            { id: '48', value: 0.6 },
+          ],
+          encoding: {
+            key: { field: 'id', type: 'nominal' },
+            color: { field: 'value', title: 'Change', type: 'quantitative', format: colorFormat },
+          },
+          ...(unit ? { fields: { value: { unit } } } : {}),
+        },
+        DEFAULT_OPTIONS,
+      );
+    const rows = (layout: ReturnType<typeof compile>) =>
+      layout.continuousLegend!.textRows?.map((row) => [row.role, row.text]);
+    const symbol = compile(format);
+    expect(rows(symbol)).toEqual([['title', 'Change']]);
+    expect(symbol.area).toEqual(compile('.1f').area);
+    expect(rows(compile(format, 'share'))).toEqual([
+      ['title', 'Change'],
+      ['unit', 'share'],
+    ]);
+  });
   it('gives categorical keys supplied names while retaining category text', () => {
     const layout = compileGeoMap(
       {

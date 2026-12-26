@@ -67,6 +67,17 @@ export interface SVGExportOptions {
 export interface PNGExportOptions extends SVGExportOptions {
   /** DPI scaling factor. Defaults to 2 for retina-quality output. */
   dpi?: number;
+  /**
+   * Concrete CSS color painted behind the chart, which draws its own background on top.
+   * JPG falls back to the chart's background, then white. PNG and WebP keep the chart's
+   * alpha when omitted.
+   */
+  backgroundColor?: string;
+  /**
+   * Color space of the encoded file. Defaults to `display-p3` where the browser supports it,
+   * otherwise `srgb`. Use `srgb` when the file goes somewhere that drops color profiles.
+   */
+  colorSpace?: 'srgb' | 'display-p3';
 }
 
 /** Options for the lossy raster formats. */
@@ -257,15 +268,20 @@ function supportsDisplayP3(): boolean {
 }
 
 /**
- * Create a 2D context in the widest color space the runtime supports. A
- * display-p3 canvas is what makes toBlob embed the profile. Callers that read
- * pixels back for a non-color-managed sink (GIF quantization) must NOT rely on
- * this — they must read back in sRGB explicitly.
+ * Create a 2D context in the widest color space the runtime supports, unless
+ * the caller asks for sRGB. A display-p3 canvas is what makes toBlob embed the
+ * profile. Callers that read pixels back for a non-color-managed sink (GIF
+ * quantization) must NOT rely on the default — they must read back in sRGB
+ * explicitly.
  */
-function getExportContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
-  const ctx = supportsDisplayP3()
-    ? canvas.getContext('2d', { colorSpace: 'display-p3' })
-    : canvas.getContext('2d');
+function getExportContext(
+  canvas: HTMLCanvasElement,
+  colorSpace?: PNGExportOptions['colorSpace'],
+): CanvasRenderingContext2D {
+  const ctx =
+    colorSpace !== 'srgb' && supportsDisplayP3()
+      ? canvas.getContext('2d', { colorSpace: 'display-p3' })
+      : canvas.getContext('2d');
   if (!ctx) {
     throw new Error('Canvas 2D context not available');
   }
@@ -280,14 +296,15 @@ function getExportContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D {
  * canvas, and hands the canvas back once painted. The caller decides how to
  * read the result (toBlob for PNG, JPG and WebP, getImageData for GIF frames).
  *
- * An optional `prepare` hook runs before drawing the image, used by JPG export
- * to fill an opaque background so transparency doesn't render as black.
+ * An optional `prepare` hook runs before drawing the image, used to paint a
+ * background behind the chart.
  *
  * @param svgString - Serialized SVG markup (should already carry width/height).
  * @param width - Logical width in CSS pixels.
  * @param height - Logical height in CSS pixels.
  * @param dpi - Device pixel ratio scaling factor.
  * @param prepare - Optional pre-draw hook receiving the scaled 2D context.
+ * @param colorSpace - Canvas color space. Defaults to Display P3 where supported.
  * @returns A Promise resolving to the painted canvas.
  */
 export function rasterizeSVGToCanvas(
@@ -296,6 +313,7 @@ export function rasterizeSVGToCanvas(
   height: number,
   dpi: number,
   prepare?: (ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) => void,
+  colorSpace?: PNGExportOptions['colorSpace'],
 ): Promise<HTMLCanvasElement> {
   if (!width || !height) {
     throw new Error(`SVG has zero dimensions (width=${width}, height=${height})`);
@@ -305,7 +323,7 @@ export function rasterizeSVGToCanvas(
   canvas.width = width * dpi;
   canvas.height = height * dpi;
 
-  const ctx = getExportContext(canvas);
+  const ctx = getExportContext(canvas, colorSpace);
 
   prepare?.(ctx, canvas);
   ctx.scale(dpi, dpi);
@@ -380,17 +398,52 @@ function canvasToBlob(
   });
 }
 
-/** Prepare, rasterize and encode an SVG element: the one pipeline behind every raster format. */
+/** Whether a canvas can parse `color`. An unusable `fillStyle` is ignored, keeping the last one. */
+function isCanvasColor(ctx: CanvasRenderingContext2D, color: string): boolean {
+  ctx.fillStyle = '#000000';
+  ctx.fillStyle = color;
+  const overBlack = ctx.fillStyle;
+  ctx.fillStyle = '#ffffff';
+  ctx.fillStyle = color;
+  return ctx.fillStyle === overBlack;
+}
+
+/**
+ * Prepare, rasterize and encode an SVG element: the one pipeline behind every raster format.
+ * `fallbackBackground` is painted first, for a format that can't carry alpha.
+ */
 async function exportRaster(
   svgElement: SVGElement,
   format: RasterFormat,
   options: LossyExportOptions | undefined,
-  prepare?: (ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) => void,
+  fallbackBackground?: string,
 ): Promise<Blob> {
   const dpi = options?.dpi ?? 2;
   const shouldEmbed = options?.embedFonts ?? true;
   const { svgString, width, height } = await prepareRasterSVG(svgElement, shouldEmbed, options);
-  const canvas = await rasterizeSVGToCanvas(svgString, width, height, dpi, prepare);
+  // Runs before ctx.scale, so fills use the raw canvas size.
+  const paintBackground = (ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement) => {
+    const fill = (color: string) => {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, cv.width, cv.height);
+    };
+    if (fallbackBackground) fill(fallbackBackground);
+    const requested = options?.backgroundColor;
+    if (!requested) return;
+    if (isCanvasColor(ctx, requested)) fill(requested);
+    else
+      console.warn(
+        `[openchart] Export backgroundColor "${requested}" is not a concrete CSS color and was ignored.`,
+      );
+  };
+  const canvas = await rasterizeSVGToCanvas(
+    svgString,
+    width,
+    height,
+    dpi,
+    paintBackground,
+    options?.colorSpace,
+  );
   return canvasToBlob(canvas, format, format === 'png' ? undefined : (options?.quality ?? 0.92));
 }
 
@@ -401,7 +454,7 @@ async function exportRaster(
  * Set `embedFonts: false` to skip font embedding for faster exports.
  *
  * @param svgElement - The rendered SVG element.
- * @param options - Optional DPI scaling and font embedding.
+ * @param options - Optional DPI scaling, background, color space, and font embedding.
  * @returns A Promise resolving to the PNG Blob.
  */
 export async function exportPNG(svgElement: SVGElement, options?: PNGExportOptions): Promise<Blob> {
@@ -412,32 +465,26 @@ export async function exportPNG(svgElement: SVGElement, options?: PNGExportOptio
  * Render an SVG element to a JPEG Blob via a canvas.
  *
  * Same pipeline as exportPNG but outputs JPEG with configurable quality.
- * The canvas is filled with the chart's background color before drawing
- * to avoid transparent backgrounds rendering as black in JPEG format.
+ * The canvas is filled with the chart's background color (under any
+ * `backgroundColor`) before drawing to avoid transparent backgrounds rendering as black in JPEG format.
  *
  * @param svgElement - The rendered SVG element.
- * @param options - Optional DPI scaling, JPEG quality, and font embedding.
+ * @param options - Optional DPI scaling, JPEG quality, background, color space, and font embedding.
  * @returns A Promise resolving to the JPEG Blob.
  */
 export async function exportJPG(svgElement: SVGElement, options?: JPGExportOptions): Promise<Blob> {
-  const backgroundColor = getSVGBackgroundColor(svgElement);
-  // Fill an opaque background before drawing so transparency doesn't render
-  // as black in the JPEG. Runs before ctx.scale, so use the raw canvas size.
-  return exportRaster(svgElement, 'jpg', options, (ctx, cv) => {
-    ctx.fillStyle = backgroundColor;
-    ctx.fillRect(0, 0, cv.width, cv.height);
-  });
+  return exportRaster(svgElement, 'jpg', options, getSVGBackgroundColor(svgElement));
 }
 
 /**
  * Render an SVG element to a WebP Blob via a canvas.
  *
- * Same pipeline as exportPNG, so a transparent background stays transparent,
- * with lossy quality like exportJPG. Rejects with
+ * Same pipeline as exportPNG, so a transparent background stays transparent
+ * unless `backgroundColor` is set, with lossy quality like exportJPG. Rejects with
  * {@link ExportFormatUnsupportedError} in browsers that cannot encode WebP (Safari).
  *
  * @param svgElement - The rendered SVG element.
- * @param options - Optional DPI scaling, WebP quality, and font embedding.
+ * @param options - Optional DPI scaling, WebP quality, background, color space, and font embedding.
  * @returns A Promise resolving to the WebP Blob.
  */
 export async function exportWEBP(

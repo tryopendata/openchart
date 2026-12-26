@@ -46,6 +46,19 @@ const pngBlob = await table.export("png");
 
 Table CSV export respects the current sort and search state but exports all rows (ignores pagination), so you get the full filtered dataset.
 
+### Background and color space
+
+PNG, JPG and WebP export take `backgroundColor` and `colorSpace` on every instance that exports them, including table PNG.
+
+```ts
+const emailPng = await chart.export("png", { backgroundColor: "#ffffff", colorSpace: "srgb" });
+```
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `backgroundColor` | none for PNG and WebP; the chart's background, then white, for JPG | Color painted behind the chart. The chart still draws its own background on top, so this shows through a transparent or translucent one. Use an opaque color to get an opaque file. It takes a concrete CSS color; a `var()` reference or an invalid color logs a warning and is ignored. |
+| `colorSpace` | `'display-p3'` where the browser supports it, otherwise `'srgb'` | Color space of the pixels in the file. Display P3 files carry a color profile and match the chart on wide-gamut screens. Use `'srgb'` when the file goes through something that strips profiles, such as an email or newsletter service, or its colors come out desaturated. |
+
 ### Supplied export fonts
 
 Pass `fonts` to SVG-with-fonts, PNG, JPG or WebP export when the font bytes are available to your application. A supplied family, weight and style takes precedence over page stylesheets. `format` defaults to `'woff2'`, `style` to `'normal'`, and `weight` to `400`.

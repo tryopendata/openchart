@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [10.0.1] - 2026-12-26
+
+### Added
+
+- PNG, JPG and WebP exports take `backgroundColor`, painted behind the chart, and `colorSpace: 'srgb' | 'display-p3'`. Together they produce an opaque sRGB file for email and newsletters. Output is unchanged when neither is set ([#257](https://github.com/tryopendata/openchart/issues/257)).
+
+### Fixed
+
+- Map legends no longer print `%` or `$` on its own line when the symbol comes from the channel's `format`. The labels already show it. A unit supplied in `fields` still prints ([#258](https://github.com/tryopendata/openchart/issues/258)).
+- The table pagination row lines up with the cells above it at every density and in the cards and priority layouts ([#259](https://github.com/tryopendata/openchart/issues/259)).
+
 ## [10.0.0] - 2026-12-25
 
 Stable v10 release. Upgrade the OpenChart packages you use together and review [the v10 migration guide](https://github.com/tryopendata/openchart/blob/core-v10.0.0/docs/migrating-v10.md) before upgrading saved figures. This entry includes the changes from all four release candidates since 9.18.1.

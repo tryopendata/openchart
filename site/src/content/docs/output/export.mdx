@@ -38,6 +38,16 @@ save(new Blob([chart.export("csv")], { type: "text/csv" }), "chart.csv");
 
 The demos name each file after the demo, such as `output-export-range.svg`. In React, Vue and Svelte the `useChart` hook or composable returns the chart instance, and its `export` method is the same.
 
+## Images for email
+
+A chart with a transparent background exports as a transparent PNG, and most browsers write it in the Display P3 color space. An email or newsletter usually needs a solid background and plain sRGB colors:
+
+```ts title="email-export.ts"
+const png = await chart.export("png", { backgroundColor: "#ffffff", colorSpace: "srgb" });
+```
+
+JPG and WebP take the same two options.
+
 ## Other formats
 
 `chart.export("svg-with-fonts")` embeds the fonts, so the file renders the same on a machine without them. `chart.export("gif")` turns the entrance into an animated GIF for newsletters and other pages that block video and embedded charts; it needs the optional `gifenc` package. The [Export API reference](/docs/api/export/) covers both, with their options. To make SVGs on a server or at build time, with no browser, use `renderStaticSVG` from [static rendering](/docs/get-started/static-rendering/).
@@ -59,7 +69,7 @@ const first = renderStaticSVG(spec, { t: 0 });
 | Call | What it returns |
 | --- | --- |
 | `chart.export("svg")` | The chart as an SVG string, finished and without animation. |
-| `chart.export("png", { dpi })` | A promise of a PNG `Blob`. `dpi` scales the image; the default is 2. |
+| `chart.export("png", { dpi })` | A promise of a PNG `Blob`. `dpi` scales the image; the default is 2. `backgroundColor` paints behind the chart, and `colorSpace: "srgb"` writes sRGB instead of Display P3. |
 | `chart.export("csv")` | The chart's data as comma-separated text with a header row. |
 | `chart.export("svg-with-fonts")` | A promise of an SVG string with its fonts embedded. |
 | `chart.export("gif", { loop })` | A promise of an animated GIF `Blob` of the entrance. |

@@ -40,7 +40,7 @@ export interface TableExportInput {
  *
  * @param input - The table's spec, width, state and mount options.
  * @param format - `svg` resolves to SVG text; `png` resolves to a PNG blob.
- * @param exportOptions - Raster `dpi`, font embedding and which state to draw.
+ * @param exportOptions - Raster `dpi`, background and color space, font embedding and which state to draw.
  * @returns SVG text for `svg`, a PNG blob for `png`.
  * @throws Rejects with an `Error` when the table has not drawn, or when rasterizing the PNG fails.
  */
@@ -54,12 +54,16 @@ export async function exportTable(
       `Table export to ${format} failed: the table has not drawn. Export after the table mounts and before destroy().`,
     );
   const options = staticOptions(input, input.state, exportOptions.state ?? 'current');
-  const { svg } = renderStaticTableParts(input.spec, options, defaultElementFactory);
+  const { svg, theme } = renderStaticTableParts(input.spec, options, defaultElementFactory);
   await inlineImages(svg);
   if (exportOptions.embedFonts ?? true) await embedFonts(svg, exportOptions);
   if (format === 'svg') return exportSVG(svg);
+  // Tables draw an opaque surface even for a transparent theme. A requested background goes
+  // behind the theme's own one, as it does for charts, so draw that one instead.
+  if (exportOptions.backgroundColor)
+    svg.querySelector('.oc-table-background')?.setAttribute('fill', theme.colors.background);
   try {
-    return await exportPNG(svg, { dpi: exportOptions.dpi, embedFonts: false });
+    return await exportPNG(svg, { ...exportOptions, embedFonts: false });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`Table PNG export failed while rasterizing the SVG: ${reason}`, {

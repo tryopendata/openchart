@@ -237,7 +237,8 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 12px 0 4px;
+    /* The sides match the cells' inline padding; each layout that changes one changes both. */
+    padding: 12px 16px 4px;
     font-size: 13px;
     color: var(--_oc-text-secondary);
 
@@ -400,6 +401,10 @@
       font-size: 11px;
     }
 
+    & .oc-table-pagination {
+      padding-inline: 12px;
+    }
+
     & .oc-table-bar-fill {
       top: 5px;
       bottom: 5px;
@@ -411,6 +416,10 @@
     & td {
       padding: 16px 20px;
       line-height: 24px;
+    }
+
+    & .oc-table-pagination {
+      padding-inline: 20px;
     }
 
     & .oc-table-bar-fill {
@@ -636,6 +645,10 @@
     & .oc-table-sparkline {
       width: 100%;
     }
+
+    & .oc-table-pagination {
+      padding-inline: 12px;
+    }
   }
 
   /* ---------------------------------------------------------------------------
@@ -687,6 +700,9 @@
     & td {
       /* biome-ignore lint/complexity/noImportantStyles: responsive mode overrides authored desktop inline column widths. */
       width: auto !important;
+      padding-inline: 8px;
+    }
+    & .oc-table-pagination {
       padding-inline: 8px;
     }
     & th {

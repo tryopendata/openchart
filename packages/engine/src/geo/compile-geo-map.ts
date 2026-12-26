@@ -377,21 +377,6 @@ function categoricalPointEntries(
   return [...colors, ...[...shapes].map(([label, shape]) => ({ label, color: shapeFill, shape }))];
 }
 
-/**
- * Legend title: what the colors mean, plus the unit the format implies.
- * A key with bare numbers on it is the single most common newsroom map defect.
- */
-function legendTitleFor(colorEncoding: EncodingChannel): string | undefined {
-  const base = colorEncoding.title ?? colorEncoding.field;
-  if (!base) return undefined;
-  const format = colorEncoding.format;
-  if (typeof format === 'string') {
-    if (format.includes('%')) return `${base} (%)`;
-    if (format.includes('$')) return `${base} ($)`;
-  }
-  return base;
-}
-
 function hasRegionGeometry(geometry: GeoJSON.Geometry | null): boolean {
   return (
     geometry?.type === 'Polygon' ||
@@ -1411,7 +1396,7 @@ function compileGeoMapImpl(
         ...[colorEncoding, legendPointColor].flatMap((channel) =>
           channel
             ? [
-                measureSideCategory(legendTitleFor(channel) ?? '', theme.fonts.weights.medium),
+                measureSideCategory(channel.title ?? channel.field, theme.fonts.weights.medium),
                 ...collectCategories(
                   channel.type === 'quantitative'
                     ? []

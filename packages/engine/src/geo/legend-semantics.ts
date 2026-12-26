@@ -137,23 +137,17 @@ export function classIntervalText(
   return `${format(lower)} inclusive to ${format(upper)} exclusive`;
 }
 
-/** Supplied field semantics give the static key a readable name and unit. */
+/**
+ * Supplied field semantics give the static key a readable name and unit. A `%` or `$` in the
+ * format is not a unit here: the key's formatted labels already show it.
+ */
 export function mapLegendCaptionCandidate(
   channel: import('@opendata-ai/openchart-core').EncodingChannel,
   metadata?: import('@opendata-ai/openchart-core').FieldMetadata,
 ): { title: string; unit?: string } {
-  const format = channel.format;
-  const formatUnit =
-    typeof format === 'string'
-      ? format.includes('%')
-        ? '%'
-        : format.includes('$')
-          ? '$'
-          : undefined
-      : undefined;
   return {
     title: channel.title ?? metadata?.label ?? channel.field,
-    unit: metadata?.unit ?? formatUnit,
+    unit: metadata?.unit,
   };
 }
 
