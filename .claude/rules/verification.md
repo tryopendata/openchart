@@ -37,4 +37,4 @@ These stay on this machine:
 
 `prod` has no `make`, so call the commands behind the site's Makefile targets there. A pipe hides a failing exit code: redirect to a file and print its tail instead.
 
-A `PreToolUse` hook (`.claude/hooks/prefer-rr.mjs`) stops Claude Code from running a full suite here when rr can take it. Prefix a command with `OPENCHART_LOCAL=1` when it has to run here.
+A `PreToolUse` hook (`.claude/hooks/prefer-rr.mjs`) stops Claude Code and Codex from running a full suite here when rr can take it. Prefix a command with `OPENCHART_LOCAL=1` when it has to run here.
