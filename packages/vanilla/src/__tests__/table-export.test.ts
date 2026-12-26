@@ -174,6 +174,26 @@ describe('table export', () => {
     }
   });
 
+  it('ignores an export theme in the PNG, which would restyle the table as a chart', async () => {
+    const { table } = mount(spec);
+    const { theme } = compileTable(spec, { width: WIDTH, height: 400, darkMode: true });
+    const canvas = stubCanvas2D();
+    const rasterized: Blob[] = [];
+    const createURL = vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      rasterized.push(blob as Blob);
+      throw new Error('stop after SVG preparation');
+    });
+    try {
+      for (const options of [{}, { theme }])
+        await expect(table.export('png', options)).rejects.toThrow(/rasterizing/);
+      const [plain, themed] = await Promise.all(rasterized.map((blob) => blob.text()));
+      expect(canonical(themed)).toEqual(canonical(plain));
+    } finally {
+      createURL.mockRestore();
+      canvas.restore();
+    }
+  });
+
   it("leaves export('csv') unchanged", () => {
     const { table } = mount(spec);
     const csv = table.export('csv');

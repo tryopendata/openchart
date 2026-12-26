@@ -303,7 +303,7 @@ function getExportContext(
  * @param width - Logical width in CSS pixels.
  * @param height - Logical height in CSS pixels.
  * @param dpi - Device pixel ratio scaling factor.
- * @param prepare - Optional pre-draw hook receiving the scaled 2D context.
+ * @param prepare - Optional pre-draw hook receiving the 2D context before it is scaled.
  * @param colorSpace - Canvas color space. Defaults to Display P3 where supported.
  * @returns A Promise resolving to the painted canvas.
  */
@@ -398,14 +398,26 @@ function canvasToBlob(
   });
 }
 
-/** Whether a canvas can parse `color`. An unusable `fillStyle` is ignored, keeping the last one. */
-function isCanvasColor(ctx: CanvasRenderingContext2D, color: string): boolean {
-  ctx.fillStyle = '#000000';
-  ctx.fillStyle = color;
-  const overBlack = ctx.fillStyle;
-  ctx.fillStyle = '#ffffff';
-  ctx.fillStyle = color;
-  return ctx.fillStyle === overBlack;
+/**
+ * The requested export background, or undefined when there is none or a canvas can't parse it.
+ * An unusable color logs a warning, so the export matches one without the option.
+ */
+export function usableBackground(color: string | undefined): string | undefined {
+  if (!color) return undefined;
+  const ctx = document.createElement('canvas').getContext('2d');
+  // Without a canvas the export itself reports the problem.
+  if (!ctx) return color;
+  // A canvas ignores a fillStyle it can't parse and keeps the last one.
+  const parsedOver = (previous: string) => {
+    ctx.fillStyle = previous;
+    ctx.fillStyle = color;
+    return ctx.fillStyle;
+  };
+  if (parsedOver('#000000') === parsedOver('#ffffff')) return color;
+  console.warn(
+    `[openchart] Export backgroundColor "${color}" is not a concrete CSS color and was ignored.`,
+  );
+  return undefined;
 }
 
 /**
@@ -421,27 +433,20 @@ async function exportRaster(
   const dpi = options?.dpi ?? 2;
   const shouldEmbed = options?.embedFonts ?? true;
   const { svgString, width, height } = await prepareRasterSVG(svgElement, shouldEmbed, options);
-  // Runs before ctx.scale, so fills use the raw canvas size.
-  const paintBackground = (ctx: CanvasRenderingContext2D, cv: HTMLCanvasElement) => {
-    const fill = (color: string) => {
-      ctx.fillStyle = color;
-      ctx.fillRect(0, 0, cv.width, cv.height);
-    };
-    if (fallbackBackground) fill(fallbackBackground);
-    const requested = options?.backgroundColor;
-    if (!requested) return;
-    if (isCanvasColor(ctx, requested)) fill(requested);
-    else
-      console.warn(
-        `[openchart] Export backgroundColor "${requested}" is not a concrete CSS color and was ignored.`,
-      );
-  };
+  const fills = [fallbackBackground, usableBackground(options?.backgroundColor)];
   const canvas = await rasterizeSVGToCanvas(
     svgString,
     width,
     height,
     dpi,
-    paintBackground,
+    (ctx, cv) => {
+      // Runs before ctx.scale, so fills use the raw canvas size.
+      for (const color of fills) {
+        if (!color) continue;
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, cv.width, cv.height);
+      }
+    },
     options?.colorSpace,
   );
   return canvasToBlob(canvas, format, format === 'png' ? undefined : (options?.quality ?? 0.92));

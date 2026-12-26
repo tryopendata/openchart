@@ -33,6 +33,10 @@ const families = [
 
 type Pixel = number[];
 
+/** WebKit's canvas cannot encode WebP. */
+const encodable = (formats: readonly string[], browserName: string) =>
+  formats.filter((format) => browserName !== 'webkit' || format !== 'webp');
+
 /** Export with each option set and return the stored corner pixel, ignoring any color profile. */
 async function corners(
   page: import('@playwright/test').Page,
@@ -63,7 +67,8 @@ async function corners(
           const blob = await view.export(format as 'png', { ...option, embedFonts: false });
           const bitmap = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
           const context = new OffscreenCanvas(1, 1).getContext('2d')!;
-          context.drawImage(bitmap, 0, 0);
+          // Past the outermost pixels, which a fractional export height can blend.
+          context.drawImage(bitmap, -2, -2);
           result[format].push([...context.getImageData(0, 0, 1, 1).data]);
         }
       }
@@ -80,12 +85,12 @@ function expectPixel(actual: Pixel, expected: Pixel) {
     expect(Math.abs(actual[i] - channel), `${actual} vs ${expected}`).toBeLessThanOrEqual(3);
 }
 
-for (const { factory, spec, formats } of families) {
+for (const { factory, spec, formats: allFormats } of families) {
   test(`${factory} paints backgroundColor and writes the requested color space`, async ({
     page,
     browserName,
   }) => {
-    test.skip(browserName === 'webkit', 'WebKit cannot encode WebP');
+    const formats = encodable(allFormats, browserName);
     const result = await corners(page, {
       factory,
       spec,
@@ -98,8 +103,9 @@ for (const { factory, spec, formats } of families) {
     });
     for (const format of formats) {
       expectPixel(result[format][0], [255, 0, 0, 255]);
-      // sRGB red in Display P3 coordinates.
-      expectPixel(result[format][1], [234, 51, 35, 255]);
+      // sRGB red in Display P3 coordinates. WebKit applies the file's profile even when told
+      // not to, so there it reads back as sRGB red.
+      expectPixel(result[format][1], browserName === 'webkit' ? [255, 0, 0, 255] : [234, 51, 35, 255]);
     }
   });
 }
@@ -108,25 +114,44 @@ test('the background shows through a translucent chart, and invalid colors are i
   page,
   browserName,
 }) => {
-  test.skip(browserName === 'webkit', 'WebKit cannot encode WebP');
+  const formats = encodable(['png', 'jpg', 'webp'], browserName);
   const warnings: string[] = [];
   page.on('console', (message) => message.type() === 'warning' && warnings.push(message.text()));
   const result = await corners(page, {
     factory: 'createChart',
     spec: chart,
     background: 'rgba(0,0,0,0.6)',
-    formats: ['png', 'jpg', 'webp'],
+    formats,
     options: [
       { colorSpace: 'srgb' },
       { colorSpace: 'srgb', backgroundColor: '#ffffff' },
       { colorSpace: 'srgb', backgroundColor: 'var(--page)' },
     ],
   });
-  for (const format of ['png', 'jpg', 'webp']) {
+  for (const format of formats) {
     const [plain, white, invalid] = result[format];
     expectPixel(plain, format === 'jpg' ? [0, 0, 0, 255] : [0, 0, 0, 153]);
     expectPixel(white, [102, 102, 102, 255]);
     expect(invalid).toEqual(plain);
   }
-  expect(warnings.filter((text) => text.includes('backgroundColor "var(--page)"'))).toHaveLength(3);
+  expect(warnings.filter((text) => text.includes('backgroundColor "var(--page)"'))).toHaveLength(
+    formats.length,
+  );
+});
+
+test('a transparent table keeps its opaque surface without a usable backgroundColor', async ({ page }) => {
+  const { png } = await corners(page, {
+    factory: 'createTable',
+    spec: table,
+    background: 'transparent',
+    formats: ['png'],
+    options: [
+      { colorSpace: 'srgb' },
+      { colorSpace: 'srgb', backgroundColor: 'var(--page)' },
+    ],
+  });
+  expect(png).toEqual([
+    [255, 255, 255, 255],
+    [255, 255, 255, 255],
+  ]);
 });

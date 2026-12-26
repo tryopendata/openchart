@@ -5,7 +5,7 @@
  */
 
 import type { TableSpec } from '@opendata-ai/openchart-core';
-import { embedFonts, exportPNG, exportSVG } from './export';
+import { embedFonts, exportPNG, exportSVG, usableBackground } from './export';
 import { inlineImages } from './image-inline';
 import { defaultElementFactory } from './renderers/svg-dom';
 import { resolveDarkMode } from './resolve-dark-mode';
@@ -60,10 +60,16 @@ export async function exportTable(
   if (format === 'svg') return exportSVG(svg);
   // Tables draw an opaque surface even for a transparent theme. A requested background goes
   // behind the theme's own one, as it does for charts, so draw that one instead.
-  if (exportOptions.backgroundColor)
+  const backgroundColor = usableBackground(exportOptions.backgroundColor);
+  if (backgroundColor)
     svg.querySelector('.oc-table-background')?.setAttribute('fill', theme.colors.background);
   try {
-    return await exportPNG(svg, { ...exportOptions, embedFonts: false });
+    return await exportPNG(svg, {
+      dpi: exportOptions.dpi,
+      backgroundColor,
+      colorSpace: exportOptions.colorSpace,
+      embedFonts: false,
+    });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`Table PNG export failed while rasterizing the SVG: ${reason}`, {
