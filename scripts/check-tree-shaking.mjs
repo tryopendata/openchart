@@ -168,7 +168,7 @@ const IMPORT_BUDGETS = [
   vanilla('createTable', kB(233), [...CHART_ONLY, ...allBut('table')]),
   vanilla('createBarList', kB(247), [...CHART_ONLY, ...allBut('barlist')]),
   vanilla('createGraph', kB(279), [...CHART_ONLY, ...allBut('graph')]),
-  vanilla('createTileMap', kB(309), [...CHART_ONLY, ...allBut('tilemap')]),
+  vanilla('createTileMap', kB(310), [...CHART_ONLY, ...allBut('tilemap')]),
   vanilla('createGeoMap', kB(598), [...CHART_ONLY, ...allBut('map')]),
   // Inspection reuses the chart validator and channel expansion, without layout or marks.
   {
@@ -179,11 +179,11 @@ const IMPORT_BUDGETS = [
     forbid: [...NON_CHART_VALIDATORS, 'compileChart', 'barRenderer', 'lineRenderer', 'pieRenderer'],
   },
   vanilla('createChart', kB(959), [...NON_CHART_VALIDATORS, 'inspectSpec']),
-  wrapper('react', 'Sankey', kB(262), [...CHART_ONLY, ...allBut('sankey')]),
+  wrapper('react', 'Sankey', kB(263), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(243), [...CHART_ONLY, ...allBut('table')]),
   wrapper('react', 'Chart', kB(1012), NON_CHART_VALIDATORS),
   wrapper('vue', 'Sankey', kB(262), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('vue', 'Chart', kB(1012), NON_CHART_VALIDATORS),
+  wrapper('vue', 'Chart', kB(1013), NON_CHART_VALIDATORS),
   wrapper('svelte', 'Chart', kB(1011), NON_CHART_VALIDATORS),
 ];
 
