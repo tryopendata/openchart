@@ -6187,6 +6187,10 @@
     {
       "change": "+ @opendata-ai/openchart-engine/generation type OpenAIFormat",
       "reason": "Compact chart schemas for model output, built from host-supplied field names. Kept apart from the engine root so renderers never carry them."
+    },
+    {
+      "change": "~ declaration vanilla:PNGExportOptions 7052ce7021a2 -> 8f77cabb520d",
+      "reason": "Adds optional `backgroundColor` and `colorSpace` to PNG, JPG and WebP export (#257). Output is unchanged when neither is set."
     }
   ]
 }
