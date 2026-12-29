@@ -13,6 +13,36 @@ test.describe("motion bench", () => {
   const markCount = (page: Page) =>
     section(page).locator('.motion-chart svg:not(.demo-static) [class*="oc-mark"]').count();
 
+  test("the payroll chart keeps its space while the live chart replaces the still", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    const bench = section(page).locator(".motion-bench-layout");
+    // The live root can spend a frame empty before it draws. Check the swap
+    // itself as well as the final height so a collapse and rebound cannot hide.
+    const heights = await bench.evaluateHandle((element) => {
+      const height = () => element.querySelector(".motion-chart")?.clientHeight ?? 0;
+      const initial = height();
+      const seen = new Set([initial]);
+      const observer = new MutationObserver(() => seen.add(height()));
+      observer.observe(element, { childList: true, subtree: true });
+      return () => {
+        observer.disconnect();
+        seen.add(height());
+        return { initial, seen: [...seen] };
+      };
+    });
+    await bench.scrollIntoViewIfNeeded();
+    const live = bench.locator(".motion-chart svg:not(.demo-static)").first();
+    await expect(live).toBeVisible();
+    const { initial, seen } = await heights.evaluate((read) => read());
+    expect(initial).toBeGreaterThan(0);
+    expect(seen).toEqual([initial]);
+    expect(await live.evaluate((svg) => svg.getBoundingClientRect().height)).toBeLessThanOrEqual(
+      initial,
+    );
+  });
+
   async function stepThroughTheYear(page: Page) {
     await hydrated(section(page));
     await expect(
