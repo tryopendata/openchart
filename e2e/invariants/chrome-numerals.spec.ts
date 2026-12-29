@@ -112,9 +112,9 @@ test('the live measurer follows loaded faces, numeric variants and tracking', as
       return {text,weight,variant,spacing,expected,actual};
     });
     await Promise.resolve();
-    return {early,results,leaked:document.querySelector('body > svg:not(:first-child)')!==null};
+    return { early, results, remaining: [...document.body.children].map((node) => node.localName) };
   },{moduleURL: fromWorkspace('packages/vanilla/src/measure-text.ts'),fontURL:fromWorkspace('packages/vanilla/src/__test-fixtures__/static-png/InterVariable.woff2')});
-  expect(measured.leaked).toBe(false);
+  expect(measured.remaining).toEqual(['svg']);
   const [ones,eights,normal]=measured.results;
   expect(ones.actual).not.toBeCloseTo(measured.early,1);
   expect(ones.actual).toBeCloseTo(eights.actual,1);
