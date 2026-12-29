@@ -1,5 +1,11 @@
 # Changelog
 
+## [10.0.2](https://github.com/tryopendata/openchart/compare/core-v10.0.1...core-v10.0.2) (2026-12-29)
+
+### Fixed
+
+- Large charts with numeric labels resize faster after the entrance animation. The renderer reuses one hidden SVG to measure the labels in each layout pass.
+
 ## [10.0.1](https://github.com/tryopendata/openchart/compare/core-v10.0.0...core-v10.0.1) (2026-12-26)
 
 ### Added
