@@ -149,9 +149,12 @@ export function MotionReplay({ children }: MotionReplayProps) {
         </p>
       ) : null}
 
-      <LiveChart spec={spec} mountKey={mountKey} className="motion-chart" onMounted={onMounted}>
-        {children}
-      </LiveChart>
+      {/* Keep the stage sized while the still gives way to an empty chart root. */}
+      <div className="motion-chart">
+        <LiveChart spec={spec} mountKey={mountKey} className="h-full" onMounted={onMounted}>
+          {children}
+        </LiveChart>
+      </div>
 
       <p className="motion-reduced">
         The library follows the reader's reduced-motion setting. With it on, these controls still

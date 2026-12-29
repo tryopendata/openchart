@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [10.0.2] - 2026-12-29
+
+### Fixed
+
+- Large charts with numeric labels resize faster after the entrance animation. The renderer reuses one hidden SVG to measure the labels in each layout pass.
+
 ## [10.0.1] - 2026-12-26
 
 ### Added
