@@ -34,8 +34,8 @@ function createShapedWidth(doc: Document) {
       // A chart can mount on the body. Readers and exports must never find
       // the measuring SVG when they look up the chart in that container.
       const host = doc.createElement('span');
-      host.style.cssText =
-        'all:initial;position:fixed;contain:strict;visibility:hidden;white-space:pre';
+      // Leave whitespace at its initial value so SVG collapses it as it does in chart labels.
+      host.style.cssText = 'all:initial;position:fixed;contain:strict;visibility:hidden';
       svg = host.attachShadow({ mode: 'closed' }).appendChild(doc.createElementNS(ns, 'svg'));
       doc.body.append(host);
       queueMicrotask(() => {

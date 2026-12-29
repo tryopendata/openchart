@@ -86,7 +86,7 @@ test('Inter chrome is proportional and negative axis ticks stay tabular', async 
 });
 
 test('the live measurer follows loaded faces, numeric variants and tracking', async ({ page }) => {
-  await page.route('**/__metrics', route => route.fulfill({contentType:'text/html', body:'<!doctype html><body><svg><text id="reference" style="white-space:pre"></text></svg></body>'}));
+  await page.route('**/__metrics', route => route.fulfill({contentType:'text/html', body:'<!doctype html><body><svg></svg></body>'}));
   await page.goto('/__metrics');
   const measured=await page.evaluate(async({moduleURL,fontURL})=>{
     const {createMeasureText}:typeof import('../../packages/vanilla/src/measure-text')=await import(moduleURL);
@@ -95,14 +95,19 @@ test('the live measurer follows loaded faces, numeric variants and tracking', as
     const early=measure('111111',24,700,undefined,'tabular-nums').width;
     const font=new FontFace(family,await (await fetch(fontURL)).arrayBuffer(),{weight:'100 900'});
     document.fonts.add(await font.load());
-    const reference=document.querySelector<SVGTextElement>('#reference')!;
+    const svg = document.querySelector('svg')!;
     const rows = [
       ['111111',700,'tabular-nums',0], ['888888',700,'tabular-nums',0],
       ['111111',700,'normal',0], ['AV 18',400,'normal',-0.6],
       ['A\u0301V 18',400,'normal',-0.6], ['office',700,'normal',2],
       ['office',700,'normal',-1], ['office',400,'normal',-1],
+      ['Q1  2024',400,'tabular-nums',0], [' Q1 ',400,'normal',0],
+      ['Net\t  sales',400,'normal',1], ['1\u00a0\u00a0000',400,'tabular-nums',0],
     ] as const;
     const results=rows.map(([text,weight,variant,spacing])=>{
+      // WebKit can retain the previous label's metrics when a text node is restyled.
+      const reference = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      svg.append(reference);
       reference.textContent=text;
       reference.style.font=`${weight} 24px ${family}`;
       reference.style.fontVariantNumeric=variant;
