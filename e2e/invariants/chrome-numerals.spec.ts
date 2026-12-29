@@ -137,16 +137,20 @@ test('a large batch of numeric labels attaches one measuring SVG in its own docu
     const widthOf = (i: number) =>
       measure('District ' + i, 13, 400, undefined, 'tabular-nums').width;
     const widths = Array.from({ length: 1200 }, (_, i) => widthOf(i));
-    const attached = additions.takeRecords().flatMap((record) => [...record.addedNodes]);
-    additions.disconnect();
+    const attachments = () =>
+      additions.takeRecords().flatMap((record) => [...record.addedNodes].map((node) => node.nodeName));
+    const firstPass = attachments();
     const textAfterLayout = doc.body.textContent;
     await Promise.resolve();
     const empty = doc.body.childElementCount === 0;
     const repeated = widths.every((width, i) => width > 0 && widthOf(i) === width);
+    const secondPass = attachments();
+    additions.disconnect();
     await Promise.resolve();
     return {
       textAfterLayout,
-      attached: attached.map((node) => node.nodeName),
+      firstPass,
+      secondPass,
       empty,
       repeated,
       remaining: doc.body.childElementCount,
@@ -155,10 +159,54 @@ test('a large batch of numeric labels attaches one measuring SVG in its own docu
   }, fromWorkspace('packages/vanilla/src/measure-text.ts'));
   expect(batches).toEqual({
     textAfterLayout: '',
-    attached: ['svg'],
+    firstPass: ['SPAN'],
+    secondPass: ['SPAN'],
     empty: true,
     repeated: true,
     remaining: 0,
     outer: 0,
   });
+});
+
+test('a reader on the document body restores its pin on the chart during numeric layout', async ({ page }) => {
+  await page.route('**/__body-reader', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><body></body>' }),
+  );
+  await page.goto('/__body-reader');
+  const pin = await page.evaluate(async ({ mountURL, readerURL }) => {
+    const { createChart }: typeof import('../../packages/vanilla/src/mount') = await import(mountURL);
+    const { createReader }: typeof import('../../packages/vanilla/src/reader') = await import(readerURL);
+    const spec: import('@opendata-ai/openchart-core').ChartSpec = {
+      mark: 'line',
+      animation: false,
+      data: [{ year: 2024, sales: 12 }, { year: 2025, sales: 18 }],
+      encoding: {
+        x: { field: 'year', type: 'ordinal' },
+        y: { field: 'sales', type: 'quantitative' },
+      },
+    };
+    const host = document.body;
+    host.style.cssText = 'width: 600px; height: 400px';
+    const chart = createChart(host, spec, { autoResize: false });
+    const reader = createReader(host, chart, spec, () => {}, { mode: 'slices' });
+    try {
+      host.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+      const slice = reader.selection.preview!;
+      reader.setSelection({ ...reader.selection, preview: null, pinned: [slice] });
+      await Promise.resolve();
+      const guide = host.querySelector('svg.oc-chart .oc-reader-guides');
+      return {
+        selected: reader.selection.pinned[0].x.value,
+        drawn: guide?.querySelector('line')?.getAttribute('data-reader-slice') === slice.key,
+        label: guide?.querySelector('text')?.textContent,
+      };
+    } finally {
+      reader.destroy();
+      chart.destroy();
+    }
+  }, {
+    mountURL: fromWorkspace('packages/vanilla/src/mount.ts'),
+    readerURL: fromWorkspace('packages/vanilla/src/reader.ts'),
+  });
+  expect(pin).toEqual({ selected: 2024, drawn: true, label: 'A' });
 });

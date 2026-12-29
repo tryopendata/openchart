@@ -30,29 +30,26 @@ function createShapedWidth(doc: Document) {
 
     // Attaching an SVG per label forces layout across the page. Share it for
     // this synchronous layout pass, even when the caller has no mount to destroy.
-    if (!svg) {
-      const probe = doc.createElementNS(ns, 'svg');
-      probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;width:0;height:0';
-      svg = probe;
+    if (!svg?.isConnected) {
+      // A chart can mount on the body. Readers and exports must never find
+      // the measuring SVG when they look up the chart in that container.
+      const host = doc.createElement('span');
+      host.style.cssText =
+        'all:initial;position:fixed;contain:strict;visibility:hidden;white-space:pre';
+      svg = host.attachShadow({ mode: 'closed' }).appendChild(doc.createElementNS(ns, 'svg'));
+      doc.body.append(host);
       queueMicrotask(() => {
-        probe.remove();
+        host.remove();
         svg = undefined;
       });
     }
-    run.style.cssText = 'all:initial;white-space:pre;visibility:hidden';
     run.style.font = font;
     run.style.fontVariantNumeric = numeric;
     run.style.letterSpacing = spacing ? `${spacing}px` : 'normal';
     run.textContent = text;
-    svg.append(run);
-    if (svg.parentNode !== doc.body) doc.body.append(svg);
-    try {
-      const width = run.getComputedTextLength();
-      return width > 0 ? width : undefined;
-    } finally {
-      // A synchronous text query must see only the labels in the chart.
-      run.remove();
-    }
+    svg.replaceChildren(run);
+    const width = run.getComputedTextLength();
+    return width > 0 ? width : undefined;
   };
 }
 
