@@ -18,27 +18,37 @@ const DEFAULT_FONT_FAMILY = 'Inter, sans-serif';
 const BODY_WEIGHT = 400;
 // A ready promise may settle without its identity or the number of faces changing.
 const faceGenerations = /* @__PURE__ */ new WeakMap<FontFaceSet, number>();
-// Variant and spacing are CSS shaping features. Canvas does not expose
-// font-variant-numeric, so use a text run in the owning document when needed.
-function shapedWidth(doc: Document, text: string, font: string, numeric: string, spacing: number) {
+
+/** Measure numeric variants and tracking that canvas can't reproduce. */
+function createShapedWidth(doc: Document) {
   const ns = 'http://www.w3.org/2000/svg';
-  const run = doc.createElementNS(ns, 'text');
-  if (!doc.body || typeof run.getComputedTextLength !== 'function') return undefined;
-  const svg = doc.createElementNS(ns, 'svg');
-  svg.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;width:0;height:0';
-  run.style.cssText = 'all:initial;white-space:pre;visibility:hidden';
-  run.style.font = font;
-  run.style.fontVariantNumeric = numeric;
-  run.style.letterSpacing = spacing ? `${spacing}px` : 'normal';
-  run.textContent = text;
-  svg.append(run);
-  doc.body.append(svg);
-  try {
+  let svg: SVGSVGElement | undefined;
+
+  return (text: string, font: string, numeric: string, spacing: number) => {
+    const run = doc.createElementNS(ns, 'text');
+    if (!doc.body || typeof run.getComputedTextLength !== 'function') return undefined;
+
+    // Attaching an SVG per label forces layout across the page. Share it for
+    // this synchronous layout pass, even when the caller has no mount to destroy.
+    if (!svg) {
+      const probe = doc.createElementNS(ns, 'svg');
+      probe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;width:0;height:0';
+      svg = probe;
+      queueMicrotask(() => {
+        probe.remove();
+        svg = undefined;
+      });
+    }
+    run.style.cssText = 'all:initial;white-space:pre;visibility:hidden';
+    run.style.font = font;
+    run.style.fontVariantNumeric = numeric;
+    run.style.letterSpacing = spacing ? `${spacing}px` : 'normal';
+    run.textContent = text;
+    svg.replaceChildren(run);
+    if (svg.parentNode !== doc.body) doc.body.append(svg);
     const width = run.getComputedTextLength();
     return width > 0 ? width : undefined;
-  } finally {
-    svg.remove();
-  }
+  };
 }
 
 /** Cache measurements for one mount and face generation, with a bounded working set. */
@@ -47,6 +57,7 @@ export function createMeasureText(
   doc: Document | undefined = typeof document === 'undefined' ? undefined : document,
 ): MeasureTextFn {
   let ctx: CanvasRenderingContext2D | null | undefined;
+  const shapedWidth = doc && createShapedWidth(doc);
   const widths = new Map<string, number>();
   let faces: Promise<FontFaceSet> | undefined;
   let count: number | undefined;
@@ -66,8 +77,8 @@ export function createMeasureText(
     const key = JSON.stringify([font, numeric, spacing, text]);
     let width = widths.get(key);
     if (width === undefined) {
-      if (doc && (spacing || (numeric !== undefined && /\d/.test(text)))) {
-        width = shapedWidth(doc, text, font, numeric ?? 'normal', spacing);
+      if (shapedWidth && (spacing || (numeric !== undefined && /\d/.test(text)))) {
+        width = shapedWidth(text, font, numeric ?? 'normal', spacing);
       }
       if (width === undefined) {
         if (ctx === undefined) ctx = doc?.createElement('canvas').getContext('2d') ?? null;

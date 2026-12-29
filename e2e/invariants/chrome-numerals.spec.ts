@@ -111,6 +111,7 @@ test('the live measurer follows loaded faces, numeric variants and tracking', as
       const actual=measure(text,24,weight,undefined,variant,spacing).width;
       return {text,weight,variant,spacing,expected,actual};
     });
+    await Promise.resolve();
     return {early,results,leaked:document.querySelector('body > svg:not(:first-child)')!==null};
   },{moduleURL: fromWorkspace('packages/vanilla/src/measure-text.ts'),fontURL:fromWorkspace('packages/vanilla/src/__test-fixtures__/static-png/InterVariable.woff2')});
   expect(measured.leaked).toBe(false);
@@ -119,4 +120,36 @@ test('the live measurer follows loaded faces, numeric variants and tracking', as
   expect(ones.actual).toBeCloseTo(eights.actual,1);
   expect(ones.actual).toBeGreaterThan(normal.actual);
   for (const row of measured.results) expect(Math.abs(row.actual-row.expected),JSON.stringify(row)).toBeLessThan(0.2);
+});
+
+test('a large batch of numeric labels attaches one measuring SVG in its own document', async ({ page }) => {
+  await page.route('**/__batch', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html><iframe></iframe>' }),
+  );
+  await page.goto('/__batch');
+  const batches = await page.evaluate(async (url) => {
+    const { createMeasureText }: typeof import('../../packages/vanilla/src/measure-text') =
+      await import(url);
+    const doc = document.querySelector('iframe')!.contentDocument!;
+    const measure = createMeasureText('sans-serif', doc);
+    const additions = new MutationObserver(() => {});
+    additions.observe(doc.body, { childList: true });
+    const widthOf = (i: number) =>
+      measure('District ' + i, 13, 400, undefined, 'tabular-nums').width;
+    const widths = Array.from({ length: 1200 }, (_, i) => widthOf(i));
+    const attached = additions.takeRecords().flatMap((record) => [...record.addedNodes]);
+    additions.disconnect();
+    await Promise.resolve();
+    const empty = doc.body.childElementCount === 0;
+    const repeated = widths.every((width, i) => width > 0 && widthOf(i) === width);
+    await Promise.resolve();
+    return {
+      attached: attached.map((node) => node.nodeName),
+      empty,
+      repeated,
+      remaining: doc.body.childElementCount,
+      outer: document.querySelectorAll('svg').length,
+    };
+  }, fromWorkspace('packages/vanilla/src/measure-text.ts'));
+  expect(batches).toEqual({ attached: ['svg'], empty: true, repeated: true, remaining: 0, outer: 0 });
 });
