@@ -139,11 +139,13 @@ test('a large batch of numeric labels attaches one measuring SVG in its own docu
     const widths = Array.from({ length: 1200 }, (_, i) => widthOf(i));
     const attached = additions.takeRecords().flatMap((record) => [...record.addedNodes]);
     additions.disconnect();
+    const textAfterLayout = doc.body.textContent;
     await Promise.resolve();
     const empty = doc.body.childElementCount === 0;
     const repeated = widths.every((width, i) => width > 0 && widthOf(i) === width);
     await Promise.resolve();
     return {
+      textAfterLayout,
       attached: attached.map((node) => node.nodeName),
       empty,
       repeated,
@@ -151,5 +153,12 @@ test('a large batch of numeric labels attaches one measuring SVG in its own docu
       outer: document.querySelectorAll('svg').length,
     };
   }, fromWorkspace('packages/vanilla/src/measure-text.ts'));
-  expect(batches).toEqual({ attached: ['svg'], empty: true, repeated: true, remaining: 0, outer: 0 });
+  expect(batches).toEqual({
+    textAfterLayout: '',
+    attached: ['svg'],
+    empty: true,
+    repeated: true,
+    remaining: 0,
+    outer: 0,
+  });
 });

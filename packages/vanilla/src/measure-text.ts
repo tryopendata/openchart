@@ -44,10 +44,15 @@ function createShapedWidth(doc: Document) {
     run.style.fontVariantNumeric = numeric;
     run.style.letterSpacing = spacing ? `${spacing}px` : 'normal';
     run.textContent = text;
-    svg.replaceChildren(run);
+    svg.append(run);
     if (svg.parentNode !== doc.body) doc.body.append(svg);
-    const width = run.getComputedTextLength();
-    return width > 0 ? width : undefined;
+    try {
+      const width = run.getComputedTextLength();
+      return width > 0 ? width : undefined;
+    } finally {
+      // A synchronous text query must see only the labels in the chart.
+      run.remove();
+    }
   };
 }
 
