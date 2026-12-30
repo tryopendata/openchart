@@ -13,7 +13,7 @@ const VALUE_OPTIONS = /\s--?(?:reporter|project|config|c|pool|shard|maxWorkers|e
 /** Full suites and browser runs. A run that names a test file or filter is allowed here. */
 const HEAVY = [
   /^(?:bun run test(?::coverage)?|(?:bunx |npx )?vitest run)(?:\s+-\S+)*$/,
-  /^bun run test:(?:static|invariants|perf|packed-browser)\b/,
+  /^bun run test:(?:static|invariants|browser|perf|packed-browser)\b/,
   /^(?:bunx |npx )(?:--no-install )?playwright test\b(?!.*(?:visual|update-snapshots))/,
   /^make (?:-C \S+ )?(?:e2e|build|test)\b/,
   /^node (?:site\/)?scripts\/e2e\.mjs\b/,

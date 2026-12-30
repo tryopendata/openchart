@@ -79,6 +79,7 @@ for (const command of [
   "cat <<'END-DOC'\nnotes\nEND-DOC\nbun run test",
   'bun run test:static',
   'bun run test:invariants',
+  'bun run test:browser',
   'bunx playwright test --project=invariants',
   'cd site && make e2e',
   'PORT_E2E=4390 node scripts/e2e.mjs landing.spec.ts',

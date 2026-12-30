@@ -1,16 +1,17 @@
 # OpenChart agent notes
 
-Instructions for coding agents that load AGENTS.md (Codex and others). Claude Code reads
-`.claude/CLAUDE.md`, which holds the package layout, commands and conventions; read it first.
-Then use `docs/codebase-map.md` to find files and functions instead of exploring, and
-`docs/architecture.md` for the compile pipeline and theme resolution. `docs/test-map.md` says
-where each feature's tests live and which runner discovers them. `CONVENTIONS.md` predates
-the move to Biome and six packages; where it disagrees with `.claude/CLAUDE.md`, the latter wins.
+Codex should read `.claude/CLAUDE.md` first for the package layout and conventions.
+Search `docs/codebase-map.md` (156 KB) by feature or function name instead of reading it whole.
+If the map is wrong or missing something you needed, update it in the same change.
+See `docs/architecture.md` for the package dependencies, compile pipeline, registry pattern and
+theme resolution. `docs/test-map.md` says where each feature's tests live and which runner
+discovers them. `CONVENTIONS.md` predates the move to Biome and six packages. Where it
+disagrees with `.claude/CLAUDE.md`, the latter wins.
 
-Path-scoped rules live in `.claude/rules/`. Read the ones that cover your change before editing:
+Rules live in `.claude/rules/`. Read the ones that cover your change before editing:
 `testing.md` (tests, layout sweeps), `svg-animation.md` (entrances, resize, transitions),
 `error-handling.md`, `spec-grammar.md` (spec field names), `visual-regression.md` and
-`visual-verification.md` (rendering changes), `verification.md`, `frontend/` (adapters).
+`visual-verification.md` (rendering changes), `verification.md`, `releasing.md` and `frontend/` (adapters).
 
 ## Commands
 
@@ -19,13 +20,17 @@ Run from the repo root. `bun install` first in a fresh worktree.
 | Command | What it does |
 | --- | --- |
 | `bun run build` | Build every package in dependency order; adapters and examples need it |
+| `bun run dev` | Start the Ladle dev server for examples |
 | `bun run test` | Vitest across packages; `bun run test -- <path>` for one file |
 | `bun run remote "<command>"` | Run a command on another machine through rr, or here when rr isn't set up |
 | `bun run lint` | Biome over packages and examples |
-| `bun run typecheck` | Every package (svelte uses svelte-check) and the examples |
+| `bun run typecheck` | `tsc --noEmit` across packages and examples (svelte uses svelte-check) |
 | `bun run check:generated` | Schema, llms, token and motion CSS outputs match their generators |
 | `bun run test:visual` | Playwright screenshot baselines, for rendering changes (see `visual-regression.md`) |
 | `bun run test:invariants` | Playwright layout invariants across viewports |
+| `bun run test:browser` | Run CI's Chromium accessibility and layout invariant projects with four workers |
+
+To test or typecheck one package, run `bun run test` or `bun run typecheck` from its directory (e.g. `packages/core`).
 
 Run full suites and browser tests through rr with `bun run remote "<command>"`. It uses the hosts in `.rr.yaml`, or this machine when rr isn't set up. `.claude/rules/verification.md` says what stays local.
 
@@ -46,7 +51,8 @@ A change is done when test, lint, typecheck and build pass (`.claude/rules/verif
   `render()` and restore it after (`interactions/mark-navigation.ts`). Table keeps the focused
   cell, search focus, selection and pending query. Graph keeps its camera, interaction manager
   and surviving selection. Chart rebuilds its tooltip and interaction wiring each render but keeps
-  series search and you-draw-it controllers and re-arms a waiting entrance.
+  the hovered mark (`interactions/mark-hover.ts`) and the series search and you-draw-it controllers.
+  It re-arms a waiting entrance. Wiring cleanup never calls `onMarkLeave`.
 - Chart defers renders during a drag (`pendingRender` in `mount.ts`, flushed when the drag ends),
   and `update`, `setInteraction` and `replayEntrance` cancel a drag first. Code that changes what
   a chart render does covers the deferred path too.
@@ -69,7 +75,6 @@ A change is done when test, lint, typecheck and build pass (`.claude/rules/verif
   default, never throw or render garbage.
 - Generated files (schema, llms, token and motion CSS) are never edited by hand; change the
   generator and run it.
-- When the codebase map is wrong or missing something you needed, update it in the same change.
 
 ## Code Review Rules
 

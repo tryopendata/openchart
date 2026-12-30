@@ -1,8 +1,3 @@
----
-paths:
-  - "**/*"
----
-
 # Verification
 
 Always verify:
@@ -19,21 +14,22 @@ Before merging a branch to main, also run what CI runs beyond that gate, or main
 
 ## Where to run it
 
-Run full suites, their builds and browser tests through rr:
+Run full suites, their builds and browser tests through rr. On Linux the browser commands use Playwright's Ubuntu 24.04 build because there's none for Ubuntu 26.04 on `prod`.
 
 ```bash
 bun run remote "bun run build && bun run test"
-bun run remote "bun run build && cd site && bunx astro build && node scripts/e2e.mjs"
+bun run remote "if [ \$(uname) = Linux ]; then export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64; fi; bun run build && bunx playwright install chromium --only-shell && bun run test:browser"
+bun run remote "if [ \$(uname) = Linux ]; then export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64; fi; bun run build && cd site && bunx astro build && bunx playwright install chromium && node scripts/e2e.mjs --workers=4"
 ```
 
-`scripts/remote.mjs` syncs the working tree to a host in `.rr.yaml`, installs dependencies and runs the command from the repo root. Runs queue while a host is busy, and the exit code is the command's own. When rr isn't installed or those hosts aren't set up, it runs the command on this machine. When rr is set up but no host answers, it fails: say so, and don't count it as a pass.
+rr tries `prod` first and syncs the working tree only after it locks a host. Set the timeout to cover the wait and the run. rr installs dependencies, runs the command from the repo root and returns its exit code.
+
+`scripts/remote.mjs` runs locally if rr or the hosts in `.rr.yaml` aren't set up. If they're configured but no host answers, report the failure.
 
 These stay on this machine:
 - Checks that need git, since the remote copy has no `.git`: `bun run test:scripts` and the API inventory check. Run `bun run build` here first, because they read `dist/` and a remote build doesn't send it back.
 - `bun run test:visual`, because the committed baselines are per platform.
 - `lint`, `typecheck` and a run of one test file.
-
-`prod` runs Ubuntu 26.04, which this repo's Playwright has no browser build for. Put `export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64;` in front of `bunx playwright install chromium` and of any browser run there.
 
 `prod` has no `make`, so call the commands behind the site's Makefile targets there. A pipe hides a failing exit code: redirect to a file and print its tail instead.
 
