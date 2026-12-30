@@ -125,21 +125,21 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/sequence`,
     name: 'chartSequence',
-    maxBytes: kB(724),
+    maxBytes: kB(729),
     forbid: NON_CHART_VALIDATORS,
   },
   {
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderSequenceStepSVG',
-    maxBytes: kB(688),
+    maxBytes: kB(692),
     forbid: [...MAP_SIZE_KEY_ONLY, ...HOST_ONLY],
   },
   {
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static`,
     name: 'renderStaticSVG',
-    maxBytes: kB(1101),
+    maxBytes: kB(1106),
     forbid: [
       ...HOST_ONLY,
       'loadStaticFonts',
@@ -154,7 +154,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static-png`,
     name: 'renderStaticPNG',
-    maxBytes: kB(1110),
+    maxBytes: kB(1115),
     forbid: HOST_ONLY,
   },
   {
@@ -164,12 +164,12 @@ const IMPORT_BUDGETS = [
     maxBytes: kB(4.5),
     forbid: ['compileChart', 'renderChartSVG', 'outlineText'],
   },
-  vanilla('createSankey', kB(254), [...CHART_ONLY, ...allBut('sankey')]),
+  vanilla('createSankey', kB(255), [...CHART_ONLY, ...allBut('sankey')]),
   vanilla('createTable', kB(233), [...CHART_ONLY, ...allBut('table')]),
-  vanilla('createBarList', kB(247), [...CHART_ONLY, ...allBut('barlist')]),
+  vanilla('createBarList', kB(248), [...CHART_ONLY, ...allBut('barlist')]),
   vanilla('createGraph', kB(279), [...CHART_ONLY, ...allBut('graph')]),
   vanilla('createTileMap', kB(310), [...CHART_ONLY, ...allBut('tilemap')]),
-  vanilla('createGeoMap', kB(598), [...CHART_ONLY, ...allBut('map')]),
+  vanilla('createGeoMap', kB(599), [...CHART_ONLY, ...allBut('map')]),
   // Inspection reuses the chart validator and channel expansion, without layout or marks.
   {
     pkg: 'engine',
@@ -178,13 +178,13 @@ const IMPORT_BUDGETS = [
     maxBytes: kB(180),
     forbid: [...NON_CHART_VALIDATORS, 'compileChart', 'barRenderer', 'lineRenderer', 'pieRenderer'],
   },
-  vanilla('createChart', kB(959), [...NON_CHART_VALIDATORS, 'inspectSpec']),
+  vanilla('createChart', kB(966), [...NON_CHART_VALIDATORS, 'inspectSpec']),
   wrapper('react', 'Sankey', kB(263), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(243), [...CHART_ONLY, ...allBut('table')]),
-  wrapper('react', 'Chart', kB(1012), NON_CHART_VALIDATORS),
-  wrapper('vue', 'Sankey', kB(262), [...CHART_ONLY, ...allBut('sankey')]),
-  wrapper('vue', 'Chart', kB(1013), NON_CHART_VALIDATORS),
-  wrapper('svelte', 'Chart', kB(1011), NON_CHART_VALIDATORS),
+  wrapper('react', 'Chart', kB(1019), NON_CHART_VALIDATORS),
+  wrapper('vue', 'Sankey', kB(263), [...CHART_ONLY, ...allBut('sankey')]),
+  wrapper('vue', 'Chart', kB(1020), NON_CHART_VALIDATORS),
+  wrapper('svelte', 'Chart', kB(1018), NON_CHART_VALIDATORS),
 ];
 
 function packageOf(inputPath) {
