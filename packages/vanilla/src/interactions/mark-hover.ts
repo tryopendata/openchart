@@ -37,6 +37,10 @@ export function createMarkHover(
   /** Identity of the hovered mark, which a re-render keeps while its element changes. */
   let hovered: string | null = null;
 
+  function find(identity: string): MarkTarget | undefined {
+    for (const mark of scene?.marks.values() ?? []) if (mark.identity === identity) return mark;
+  }
+
   function leave(): void {
     if (hovered === null) return;
     hovered = null;
@@ -44,18 +48,14 @@ export function createMarkHover(
   }
 
   function enter(markId: string, event: MouseEvent): void {
-    const mark = scene?.marks.get(markId);
-    if (!mark) {
-      leave();
-      return;
-    }
-    if (mark.identity === hovered) return;
-    const payload = markEvent(container, mark, event);
+    const identity = scene?.marks.get(markId)?.identity;
+    if (identity && identity === hovered) return;
     leave();
-    // The host can destroy the chart from its leave callback.
-    if (!scene) return;
+    // The host can update or destroy the chart from its leave callback.
+    const mark = identity && find(identity);
+    if (!mark) return;
     hovered = mark.identity;
-    handlers.onMarkHover?.(payload);
+    handlers.onMarkHover?.(markEvent(container, mark, event));
   }
 
   function markIdAt(event: MouseEvent): string | null {
@@ -101,9 +101,7 @@ export function createMarkHover(
           : null;
     },
     settle() {
-      if (hovered === null) return;
-      for (const mark of scene?.marks.values() ?? []) if (mark.identity === hovered) return;
-      leave();
+      if (hovered !== null && !find(hovered)) leave();
     },
     enter,
     leave,

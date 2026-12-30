@@ -58,6 +58,21 @@ describe('mark series', () => {
       expect(marks.map((item) => item.seriesKey)).toEqual(marks.map(() => 'A'));
     });
 
+  it.each(['bar', 'point', 'waffle'] as const)('is blank on a %s without a category', (mark) => {
+    const layout = compileChart(
+      {
+        mark,
+        data: [data[0], { ...data[1], category: null }],
+        encoding: {
+          ...(mark === 'waffle' ? { theta: quantitative } : { x: temporal, y: quantitative }),
+          color: nominal,
+        },
+      } as Parameters<typeof compileChart>[0],
+      options,
+    );
+    expect(new Set(layout.marks.map((item) => item.seriesKey))).toEqual(new Set(['A', '']));
+  });
+
   it('stays unset when color measures a value', () => {
     const layout = compileChart(
       { mark: 'rect', data, encoding: { x: nominal, y: temporal, color: quantitative } },

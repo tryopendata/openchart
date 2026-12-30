@@ -132,6 +132,14 @@ describe('wireCanvasInteractions', () => {
       expect(onMarkClick).not.toHaveBeenCalled();
     });
 
+    it('still reports leaving a point hovered before the suspension', () => {
+      layer.setInteractionSuspended(false);
+      pointer(layer.canvas, 'pointermove', 100, 100);
+      layer.setInteractionSuspended(true);
+      pointer(layer.canvas, 'pointerleave', 0, 0);
+      expect(onMarkLeave).toHaveBeenCalledTimes(1);
+    });
+
     it('ignores pointerleave: does not hide the tooltip mid-animation', () => {
       pointer(layer.canvas, 'pointerleave', 0, 0);
       expect(tooltipManager.hide).not.toHaveBeenCalled();
@@ -149,7 +157,7 @@ describe('wireCanvasInteractions', () => {
       expect(tooltipManager.show).toHaveBeenCalledWith(expect.anything(), 100, 100);
       expect(onMarkHover).toHaveBeenCalledTimes(1);
       expect(onMarkHover).toHaveBeenCalledWith(
-        expect.objectContaining({ position: { x: 100, y: 100 } }),
+        expect.objectContaining({ position: { x: 100, y: 100 }, series: undefined }),
       );
       expect(layer.state.hoverIndex).toBe(0);
 

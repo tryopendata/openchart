@@ -5592,7 +5592,7 @@ Updating the chart from a hover callback is safe: the mark stays hovered as long
 | Field      | Type                       | Description                                                                                      |
 | ---------- | -------------------------- | ------------------------------------------------------------------------------------------------ |
 | `datum`    | `DataRow`                  | The data row associated with the mark. For line/area marks, this is the first row of the series. |
-| `series`   | `string \| undefined`      | Series identifier for multi-series charts. Matches the color encoding field value.               |
+| `series`   | `string \| undefined`      | The mark's value in the color field (or a colorless line's dash field), or `''` for a row without one. `undefined` when neither groups the marks. |
 | `position` | `{ x: number, y: number }` | Click/hover position relative to the chart container.                                            |
 | `event`    | `MouseEvent`               | The raw browser MouseEvent.                                                                      |
 

@@ -4,9 +4,8 @@
  * In SVG mode each mark is its own element and the browser does hit-testing for
  * us (`interactions/tooltip-events.ts`, `interactions/chart-events.ts`). Canvas
  * has no elements, so listeners live on the canvas itself and hit-testing goes
- * through the layer's quadtree. Payload shapes are reproduced from
- * `chart-events.ts` rather than imported: that module walks `[data-mark-id]`
- * elements, which don't exist here.
+ * through the layer's quadtree. Hover state and event payloads are the ones SVG
+ * marks use (`interactions/mark-hover.ts`, `interactions/mark-event.ts`).
  */
 
 import type { ChartEventHandlers, ChartLayout, TooltipContent } from '@opendata-ai/openchart-core';
@@ -119,10 +118,11 @@ export function wireCanvasInteractions({
   };
 
   const handlePointerLeave = (): void => {
+    // Leaving needs no hit test, so it counts while a transition suspends the others.
+    hover.leave();
     if (layer.isInteractionSuspended()) return;
     tooltipManager.hide();
     clearHover();
-    hover.leave();
   };
 
   canvas.addEventListener('pointermove', handlePointerMove);

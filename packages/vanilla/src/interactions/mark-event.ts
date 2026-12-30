@@ -1,7 +1,6 @@
 /** Builds the `MarkEvent` a chart reports for a mark, from the layout rather than the DOM. */
 import type { ChartLayout, MarkEvent } from '@opendata-ai/openchart-core';
 import { layoutScale } from '../layout-size';
-import { markSeries } from '../renderers/marks';
 import { isTrendObservation } from './slice-index';
 
 /** A mark as events describe it. */
@@ -22,7 +21,7 @@ export function indexMarks(layout: ChartLayout): Map<string, MarkTarget> {
     const id = `${mark.type}-${index}`;
     targets.set(id, {
       datum: Array.isArray(mark.data) ? (mark.data[0] ?? {}) : mark.data,
-      series: markSeries(mark),
+      series: mark.seriesKey,
       identity: JSON.stringify([mark.type, panels.get(mark), mark.key ?? id]),
     });
   }

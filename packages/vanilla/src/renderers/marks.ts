@@ -554,9 +554,10 @@ export function renderSingleMark(
   return element;
 }
 
-/** The series a mark reports. Without one it falls back to the name in its generated label. */
-export function markSeries(mark: Mark): string | undefined {
-  if (mark.seriesKey || mark.type === 'line' || mark.type === 'area') return mark.seriesKey;
+/** The `data-series` name of a mark. Without a series it is the name in the generated label. */
+function markSeries(mark: Mark): string | undefined {
+  if (mark.seriesKey !== undefined || mark.type === 'line' || mark.type === 'area')
+    return mark.seriesKey;
   // An authored description replaces the generated label, so it names no series.
   if (mark.authoredDescription !== undefined) return undefined;
   // For arc marks, the category name is the first part of the aria label (before ':')
