@@ -1,7 +1,9 @@
 /** Stretches an automatic domain to the reference lines drawn against it. */
 import type { Annotation, DataRow } from '@opendata-ai/openchart-core';
+import { finiteNumber } from '../data/finite-number';
 import { parseTemporalAnchor } from '../data/temporal-anchor';
 import type { ResolvedScale, ResolvedScaleType } from './scales';
+import { temporalDate } from './temporal-interval';
 
 /** Parse a reference on a continuous axis using the same units as its observations. */
 export function referenceValue(value: string | number, type: ResolvedScaleType) {
@@ -13,6 +15,22 @@ export function referenceValue(value: string | number, type: ResolvedScaleType) 
   const number = Number(value);
   if (!Number.isFinite(number) || (type === 'log' && number <= 0)) return;
   return number;
+}
+
+/** Whether any row has a value the scale can place. Without one, its domain is only a fallback. */
+export function hasObservation(
+  rows: readonly DataRow[],
+  field: string,
+  type: ResolvedScaleType,
+): boolean {
+  return rows.some((row) => {
+    const value = row[field];
+    if (value == null) return false;
+    if (type === 'time' || type === 'utc') return Number.isFinite(+temporalDate(value));
+    if (type === 'point' || type === 'band') return true;
+    const number = finiteNumber(value);
+    return number !== undefined && (type !== 'log' || number > 0);
+  });
 }
 
 /**

@@ -62,7 +62,7 @@ import { finiteNumber } from '../data/finite-number';
 import { DEFAULT_BIN_COUNT, numericDomain, sampleRampColors } from '../legend/continuous';
 import { completeColorDomain } from './color-domain';
 import { applyDomainEnds } from './domain-ends';
-import { referenceExtentRows } from './reference-extent';
+import { hasObservation, referenceExtentRows } from './reference-extent';
 import { fieldIterable } from './shared';
 import { inferTemporalGrain, type TemporalGrain } from './temporal-grain';
 import { type ResolvedTemporalInterval, resolveTemporalInterval } from './temporal-interval';
@@ -1034,7 +1034,10 @@ function fitPositionalScale(
     return scale;
   };
   let resolved = fit(channel, domainRows);
-  const references = referenceExtentRows(spec.annotations, axis, resolved);
+  // An axis without observations takes no domain from a line.
+  const references = hasObservation(data, channel.field, resolved.type)
+    ? referenceExtentRows(spec.annotations, axis, resolved)
+    : [];
   if (references.length) {
     // Keep the inferred type: a reference date must not move a date-only axis to local time.
     const type = resolved.type as ScaleType;

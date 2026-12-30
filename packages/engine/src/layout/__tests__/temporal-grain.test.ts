@@ -175,6 +175,12 @@ describe('axes shared by several specs', () => {
     expect(dates(layer(['2023-01-01', '2024-01-01']))).toEqual(['2023-01-01', '2024-01-01']);
   });
 
+  it('ignores a layer whose dates are all missing', () => {
+    const undated: ChartSpec = { ...line([]), mark: 'point', data: [{ date: null, value: 22 }] };
+    const spec: LayerSpec = { layer: [line(['2023-01-01', '2024-01-01']), undated] };
+    expect(dates(spec)).toEqual(['2023-01-01', '2024-01-01']);
+  });
+
   it('has no grain when one layer is daily', () => {
     const daily = dates(layer(['2023-01-01', '2023-03-14']));
     expect(daily.length).toBeGreaterThan(2);

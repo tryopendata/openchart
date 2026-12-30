@@ -208,6 +208,53 @@ describe('axes shared by several specs', () => {
     expectInside(compileLayer(spec, size));
   });
 
+  it.each<[string, boolean, string[]]>([
+    ['hidden', false, ['a']],
+    ['without values', true, []],
+  ])('reaches a line when the first layer is %s', (_name, empty, hiddenSeries) => {
+    const layer = (s: string, missing = false): ChartSpec => ({
+      mark: 'line',
+      data: [20, 28, 35].map((value, x) => ({ x, value: missing ? null : value, s })),
+      encoding: {
+        x: { field: 'x', type: 'quantitative' },
+        y: { field: 'value', type: 'quantitative' },
+        color: { field: 's', type: 'nominal' },
+      },
+    });
+    const layout = compileLayer(
+      { layer: [layer('a', empty), layer('b')], annotations: [at(90)], hiddenSeries },
+      size,
+    );
+    expect(layout.unplacedAnnotations).toEqual([]);
+    expectInside(layout);
+  });
+
+  it('gives an independent panel without values the domain it has without a line', () => {
+    const panels = (annotations: Annotation[]) =>
+      compileChart(
+        {
+          mark: 'line',
+          data: ['A', 'B'].flatMap((group) =>
+            [20, 35].map((value, x) => ({ group, x, value: group === 'A' ? value : null })),
+          ),
+          encoding: {
+            x: { field: 'x', type: 'quantitative' },
+            y: { field: 'value', type: 'quantitative' },
+            facet: { field: 'group', type: 'nominal', columns: 2 },
+          },
+          resolve: { scale: { y: 'independent' } },
+          annotations,
+        },
+        { width: 900, height: 400 },
+      ).facet!.panels;
+    const ticks = (panel: ReturnType<typeof panels>[number]) =>
+      panel.axes.y?.ticks.map((tick) => tick.value);
+    const [reached, empty] = panels([at(400)]);
+    expect(ticks(reached)?.at(-1)).toBe(400);
+    expect(empty.annotations).toEqual([]);
+    expect(ticks(empty)).toEqual(ticks(panels([])[1]));
+  });
+
   it('ignores a line a later layer never draws', () => {
     const layers = (annotations: Annotation[]): LayerSpec => ({
       layer: [trend([]), { ...trend(annotations), mark: 'point' }],
@@ -271,6 +318,21 @@ describe('fitting and messages', () => {
       fitted(),
     );
     expect(rows).toEqual([]);
+  });
+
+  it('names the line and path of the annotations a breakpoint swaps in', () => {
+    const spec: ChartSpec = {
+      ...trend([at(30, 'Base')], { domain: [20, 36] }),
+      overrides: { compact: { annotations: [at(99, 'Phone')] } },
+    };
+    const layout = compileChart(spec, { width: 350, height: 400 });
+    const found = diagnoseChart(spec, layout).filter((d) => d.code === 'annotations.unplaced');
+    expect(found.map(({ path, message }) => [path, message])).toEqual([
+      [
+        '/overrides/compact/annotations/0',
+        'Annotation 1 ("Phone") is not drawn: 99 is outside the y axis domain (20 to 36).',
+      ],
+    ]);
   });
 
   it('reports the bounds of a log axis without inversion noise', () => {

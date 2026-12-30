@@ -2,8 +2,8 @@
 import type { DataRow, ScaleConfig } from '@opendata-ai/openchart-core';
 import { scaleLinear } from 'd3-scale';
 import { groupByField } from '../charts/utils';
-import { finiteNumber } from '../data/finite-number';
 import { applyDomainEnds } from '../layout/domain-ends';
+import { hasObservation } from '../layout/reference-extent';
 import { computeScales, type PartitionedSpec, type ResolvedScale } from '../layout/scales';
 import { buildRenderSpec } from './render-spec';
 
@@ -14,44 +14,27 @@ export interface LeafScale {
   resolved: ResolvedScale;
   config?: ScaleConfig;
   empty: boolean;
+  /** Some visible row has a value on this axis. */
+  observed: boolean;
 }
 
-/** Keep a numeric scale's fallback domain when no observation can anchor a reference line. */
-export function preserveEmptyDomains(render: PartitionedSpec): PartitionedSpec {
-  if (!render.annotations.length) return render;
-  for (const axis of ['x', 'y'] as const) {
-    const channel = render.encoding[axis];
-    if (channel?.type !== 'quantitative' || channel.scale?.domain) continue;
-    if (!render.annotations.some((note) => note.type === 'refline' && note[axis] !== undefined))
-      continue;
-    const observed = render.data.some((row) => {
-      const value = finiteNumber(row[channel.field]);
-      return value !== undefined && (channel.scale?.type !== 'log' || value > 0);
-    });
-    if (observed) continue;
-    // Once fitted, an empty scale is indistinguishable from real data spanning its fallback.
-    const scales = computeScales(
-      { ...render, annotations: [] },
-      { x: 0, y: 0, width: 1, height: 1 },
-      render.data,
-    );
-    const fitted = scales[axis];
-    if (!fitted || !('clamp' in fitted.scale)) continue;
-    const domain = fitted.scale.domain().map(Number);
-    const scale = { ...channel.scale, domain };
-    render = { ...render, encoding: { ...render.encoding, [axis]: { ...channel, scale } } };
-  }
-  return render;
-}
-
-/** Compute the same stack, interval and categorical order that each renderer would use. */
-export function measurePositions(specs: PartitionedSpec[]) {
+/**
+ * Compute the same stack, interval and categorical order that each renderer would use.
+ *
+ * The first spec owns the figure's reference lines. On a shared axis they stretch the first spec
+ * with an observation there, so hiding or emptying a layer never drops a line.
+ */
+export function measurePositions(specs: PartitionedSpec[], independent?: Axis) {
   const positions: Record<Axis, LeafScale[]> = { x: [], y: [] };
+  const lines = (specs[0]?.annotations ?? []).filter((note) => note.type === 'refline');
   for (const [index, spec] of specs.entries()) {
-    const render =
-      index === 0
-        ? preserveEmptyDomains(buildRenderSpec(spec))
-        : buildRenderSpec({ ...spec, annotations: [] });
+    const annotations = lines.filter((line) => {
+      const axis = line.y !== undefined ? 'y' : 'x';
+      return axis === independent
+        ? index === 0
+        : !positions[axis].some((position) => position.observed);
+    });
+    const render = buildRenderSpec({ ...spec, annotations });
     const measure = (data: DataRow[]) =>
       computeScales(render, { x: 0, y: 0, width: 1, height: 1 }, data);
     const { x, y } = measure(render.data);
@@ -69,6 +52,7 @@ export function measurePositions(specs: PartitionedSpec[]) {
             resolved,
             config: spec.encoding[axis]?.scale,
             empty: !render.data.length,
+            observed: hasObservation(render.data, resolved.channel.field, resolved.type),
           });
     }
   }

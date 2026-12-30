@@ -137,7 +137,7 @@ export interface NormalizedChartSpec {
     x?: import('../layout/temporal-grain').TemporalGrain;
     y?: import('../layout/temporal-grain').TemporalGrain;
   };
-  /** @internal The whole figure's rows, on a facet panel, so its labels format like its siblings'. */
+  /** @internal Every row of the figure, where `data` holds one panel's or only the visible ones. Labels take their decimals from it. */
   formatData?: DataRow[];
   encoding: Encoding;
   chrome: NormalizedChrome;

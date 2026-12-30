@@ -117,6 +117,53 @@ describe('charts', () => {
     expect(values).toEqual(['12.5', '15.0']);
   });
 
+  it('keeps labels and tooltips on every row of the figure while a series is hidden', () => {
+    const rows = [
+      { name: 'A', group: 'p', value: 1 },
+      { name: 'B', group: 'p', value: 2 },
+      { name: 'A', group: 'q', value: 1.25 },
+      { name: 'B', group: 'q', value: 3 },
+    ];
+    const spec = bars(rows);
+    const layout = compileChart(
+      {
+        ...spec,
+        encoding: { ...spec.encoding, color: { field: 'group', type: 'nominal' } },
+        hiddenSeries: ['q'],
+      },
+      { width: 680, height: 400 },
+    );
+    const tips = [...layout.tooltipDescriptors.values()].map(
+      (tip) => tip.fields.find((field) => field.label === 'value')?.value,
+    );
+    expect([barLabels(layout.marks), tips]).toEqual([
+      ['1.00', '2.00'],
+      ['1.00', '2.00'],
+    ]);
+  });
+
+  it('shows both ends of a range and their change at the decimals they need', () => {
+    const layout = compileChart(
+      {
+        mark: 'range',
+        data: [
+          { name: 'A', from: 1, to: 2.5 },
+          { name: 'B', from: 2, to: 3.25 },
+        ],
+        encoding: {
+          x: { field: 'from', type: 'quantitative' },
+          x2: { field: 'to', type: 'quantitative' },
+          y: { field: 'name', type: 'nominal' },
+        },
+      },
+      { width: 680, height: 400 },
+    );
+    const tips = [...layout.tooltipDescriptors.values()].map((tip) =>
+      tip.fields.map((field) => field.value).join(' '),
+    );
+    expect([...new Set(tips)]).toEqual(['1.00 2.50 +1.50', '2.00 3.25 +1.25']);
+  });
+
   it('keeps the axis ticks it had', () => {
     const layout = compileChart(bars(rows), { width: 680, height: 400 });
     expect(layout.axes.x?.ticks.every((tick) => /^\d+$/.test(tick.label))).toBe(true);

@@ -78,7 +78,6 @@ import { compileFaceted } from './faceted';
 import { applyFillPatterns } from './fill-patterns';
 import { type HeightContext, heightContextResolver, isCompactContainer } from './height-context';
 import type { InternalCompileOptions } from './internal-options';
-import { preserveEmptyDomains } from './layer-domain';
 import { type PreparedChart, prepareCheckedChart } from './prepare';
 import { buildRenderSpec, desugarRowColumn } from './render-spec';
 import { resolveScaleInvert } from './scale-invert';
@@ -159,9 +158,9 @@ export function compilePreparedChart(
   const facetChannel = desugared.renderSpec.encoding.facet;
   // Bars stack within one facet panel or one playback period, never across them.
   const stackPartition = facetChannel?.field ?? options.periodChannel?.field;
-  const renderSpec: PartitionedSpec = preserveEmptyDomains(
-    stackPartition ? { ...desugared.renderSpec, stackPartition } : desugared.renderSpec,
-  );
+  const renderSpec: PartitionedSpec = stackPartition
+    ? { ...desugared.renderSpec, stackPartition }
+    : desugared.renderSpec;
 
   const heightContext = heightContextResolver({
     options,

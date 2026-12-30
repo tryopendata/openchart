@@ -311,7 +311,7 @@ export function compileFaceted(
           temporalGrains,
           encoding: encoding as typeof panelSpec.encoding,
           data: groups.get(key) ?? [],
-          formatData: renderSpec.data,
+          formatData: renderSpec.formatData ?? renderSpec.data,
           overlapFillSeriesCount,
         };
       },
