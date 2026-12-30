@@ -7469,7 +7469,88 @@ for (const [fixture, bars] of [
   }
 }
 
+// The same bar values at both widths. Pin every old string, including the two
+// whole numbers that gain a trailing zero, and check their one-decimal labels.
+const barPrecision: DesignApproval = {
+  change: 'Bar labels use one precision per series (#263).',
+  promotion: 'A single format cannot restore the old mix of whole and two-decimal labels.',
+  approvals: {},
+};
+const patternLabels = [
+  '33.10',
+  '23.70',
+  '28.70',
+  '9.90',
+  '4.60',
+  '33.40',
+  '23.90',
+  '27.70',
+  '10.40',
+  '4.60',
+  '33.70',
+  '23.90',
+  '27.30',
+  '10.70',
+  '4.40',
+  '33.70',
+  '24.10',
+  '27',
+  '10.90',
+  '4.30',
+  '33.10',
+  '24.40',
+  '26.80',
+  '11.50',
+  '4.20',
+  '31.40',
+  '24.70',
+  '26.20',
+  '13.20',
+  '4.50',
+  '31.70',
+  '24.40',
+  '26.90',
+  '12.80',
+  '4.20',
+  '31.80',
+  '23.80',
+  '26.50',
+  '13.90',
+  '4',
+];
+const themeLabels = ['23.40', '17.10', '14.90', '11.20', '8.60', '5.80', '5.30', '4.10'];
+const facetLabels = ['6.40', '5.20', '4.80', '4.10', '8.10', '7.30', '6.90', '5.80'];
+for (const [fixture, labels] of [
+  ['../gallery/features-data-encoding.stories.tsx.rowFacetSpec', facetLabels],
+  ['../gallery/features-data-encoding.stories.tsx.fillPatternSpec', patternLabels],
+  ['../gallery/features-responsive.stories.tsx.autoHeightSpec', patternLabels],
+  ['../gallery/features-theming.stories.tsx.barSpec', themeLabels],
+  ['../gallery/features-theming.stories.tsx.compactBarSpec', themeLabels.slice(0, 6)],
+  [
+    '../testing/fixtures-misc.stories.tsx.rotatedSpec',
+    ['32.40', '13.10', '12.80', '10.50', '8.90', '8.40'],
+  ],
+] as const) {
+  const style: Record<string, [string, string]> = {};
+  labels.forEach((label, i) => {
+    const pair: [string, string] = [label, Number(label).toFixed(1)];
+    style[`marks.${i}.label.text`] = pair;
+    if (labels === facetLabels) {
+      const facet = i < 4 ? '2011-12' : '2024-25';
+      style[`marks.facet[${facet}].${i % 4}.label.text`] = pair;
+    }
+  });
+  for (const width of [390, 1280]) {
+    barPrecision.approvals[`${fixture} @${width}`] = {
+      reason: 'These bar series need one decimal place.',
+      changes: {},
+      style,
+    };
+  }
+}
+
 export const APPROVED_V10_DESIGN: DesignApproval[] = [
+  barPrecision,
   // First: it supersedes older facet approvals on the same paths.
   APPROVED_V10_FACET_AXIS_BANDS,
   APPROVED_V10_ANNOTATION_GEOMETRY,

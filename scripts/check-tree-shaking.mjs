@@ -125,7 +125,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/sequence`,
     name: 'chartSequence',
-    maxBytes: kB(724),
+    maxBytes: kB(725),
     forbid: NON_CHART_VALIDATORS,
   },
   {
@@ -154,7 +154,7 @@ const IMPORT_BUDGETS = [
     pkg: 'vanilla',
     specifier: `${SCOPE}vanilla/static-png`,
     name: 'renderStaticPNG',
-    maxBytes: kB(1110),
+    maxBytes: kB(1111),
     forbid: HOST_ONLY,
   },
   {
@@ -178,13 +178,13 @@ const IMPORT_BUDGETS = [
     maxBytes: kB(180),
     forbid: [...NON_CHART_VALIDATORS, 'compileChart', 'barRenderer', 'lineRenderer', 'pieRenderer'],
   },
-  vanilla('createChart', kB(959), [...NON_CHART_VALIDATORS, 'inspectSpec']),
+  vanilla('createChart', kB(960), [...NON_CHART_VALIDATORS, 'inspectSpec']),
   wrapper('react', 'Sankey', kB(263), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('react', 'DataTable', kB(243), [...CHART_ONLY, ...allBut('table')]),
-  wrapper('react', 'Chart', kB(1012), NON_CHART_VALIDATORS),
+  wrapper('react', 'Chart', kB(1013), NON_CHART_VALIDATORS),
   wrapper('vue', 'Sankey', kB(262), [...CHART_ONLY, ...allBut('sankey')]),
   wrapper('vue', 'Chart', kB(1013), NON_CHART_VALIDATORS),
-  wrapper('svelte', 'Chart', kB(1011), NON_CHART_VALIDATORS),
+  wrapper('svelte', 'Chart', kB(1012), NON_CHART_VALIDATORS),
 ];
 
 function packageOf(inputPath) {

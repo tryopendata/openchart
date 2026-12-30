@@ -1,15 +1,11 @@
 /** Place horizontal values in their reserved column or relative to the bar end. */
-import type {
-  LabelDensity,
-  NumberFormatter,
-  Rect,
-  RectMark,
-  ResolvedLabel,
-} from '@opendata-ai/openchart-core';
+
+import type { LabelDensity, Rect, RectMark, ResolvedLabel } from '@opendata-ai/openchart-core';
 import { textAscent } from '@opendata-ai/openchart-core';
 import { filterByDensity } from '../_shared/density-filter';
 import { barLabelInk } from './label-ink';
 import { measureValue, placeValues, type ValueBox } from './value-box';
+import type { BarValueFormatter } from './value-format';
 import { formattedValues, type ValueOptions } from './value-text';
 
 // ---------------------------------------------------------------------------
@@ -61,7 +57,7 @@ export function computeBarLabels(
   marks: RectMark[],
   chartArea: Rect,
   density: LabelDensity = 'auto',
-  labelFormatter?: NumberFormatter | null,
+  labelFormatter?: BarValueFormatter | null,
   labelPrefix?: string,
   valueField?: string,
   labelColor?: string,

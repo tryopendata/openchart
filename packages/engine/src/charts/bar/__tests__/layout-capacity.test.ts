@@ -190,6 +190,69 @@ describe('faceted outside labels with room for the minimum plot', () => {
     }
 });
 
+describe('precision in a shared facet value column', () => {
+  for (const width of [330, 360, 680])
+    for (const axisTick of [12, 14]) {
+      it.each([
+        {
+          density: 'all',
+          values: [1.25, 999, 1000, 5],
+          expected: [
+            ['1.25', '999.00'],
+            ['1k', '5'],
+          ],
+        },
+        {
+          density: 'endpoints',
+          values: [1.2, 999, 1, 2],
+          expected: [
+            ['1.2', '999.0'],
+            ['1', '2'],
+          ],
+        },
+      ] as const)(`measures $density in each panel at ${width}px/${axisTick}px`, ({
+        density,
+        values,
+        expected,
+      }) => {
+        const layout = compileChart(
+          {
+            mark: 'bar',
+            data: values.map((value, i) => ({
+              panel: i < 2 ? 'A' : 'B',
+              group: i % 2 === 0 ? 'X' : 'Y',
+              value,
+            })),
+            encoding: {
+              x: { field: 'value', type: 'quantitative' },
+              y: { field: 'group', type: 'nominal' },
+              row: { field: 'panel', type: 'nominal' },
+            },
+            theme: { fonts: { sizes: { axisTick } } },
+            labels: { placement: 'column', density },
+          },
+          {
+            width,
+            height: 500,
+            measureText: (text, size) => ({ width: text.length * 8, height: size * 1.2 }),
+          },
+        );
+        const panels = layout.facet!.panels;
+        const labels = panels.map(({ area, marks }) =>
+          marks
+            .filter((mark) => mark.type === 'rect')
+            .map(({ label }) => {
+              expect(label?.visible).toBe(true);
+              const right = label!.x - (area.x + area.width);
+              expect(right - label!.text.length * 8).toBeGreaterThanOrEqual(12 - 1e-6);
+              return label!.text;
+            }),
+        );
+        expect(labels).toEqual(expected);
+      });
+    }
+});
+
 it('reserves the tabular value width in the publisher font in each facet', () => {
   const layout = compileChart(
     {

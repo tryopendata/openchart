@@ -288,9 +288,9 @@ describe('overlaid bar value labels', () => {
     ]);
     expect(labels(true, data(6.9), outside)).toEqual([
       ['7', true, 'outside'],
-      ['6.90', false, 'outside'],
+      ['6.9', false, 'outside'],
     ]);
-    expect(labels(false, data(6.9), outside)[1]).toEqual(['6.90', false, 'outside']);
+    expect(labels(false, data(6.9), outside)[1]).toEqual(['6.9', false, 'outside']);
   });
 });
 

@@ -2,6 +2,67 @@ import { describe, expect, it } from 'vitest';
 import { compileChart } from '../../../compile';
 
 const options = { width: 680, height: 320, onWarn: () => {} };
+describe('automatic bar label precision', () => {
+  it.each(['bar', 'column'])('uses the fewest shared decimals for %s values', (orientation) => {
+    const category = { field: 'region', type: 'nominal' };
+    const labels = (
+      values: (string | number)[],
+      format?: string,
+      channelFormat?: string,
+      locale?: string,
+    ) => {
+      const value = { field: 'rate', type: 'quantitative', format: channelFormat };
+      const layout = compileChart(
+        {
+          mark: 'bar',
+          data: values.map((rate, i) => ({ region: String(i), rate })),
+          encoding: orientation === 'bar' ? { x: value, y: category } : { x: category, y: value },
+          labels: { density: 'all', format },
+          locale,
+        },
+        options,
+      );
+      return layout.marks.filter((m) => m.type === 'rect').map((m) => m.label?.text);
+    };
+
+    expect(labels([12.5, 15])).toEqual(['12.5', '15.0']);
+    expect(labels([12, 15])).toEqual(['12', '15']);
+    expect(labels([3, '1.25', 1.5])).toEqual(['3.00', '1.25', '1.50']);
+    expect(labels([0.1 + 0.2, 1], undefined, undefined, 'de-DE')).toEqual(['0,3', '1,0']);
+    expect(labels([12.5, 15], undefined, '.2f')).toEqual(['12.50', '15.00']);
+    expect(labels([12.5, 15], '.3f', '.2f')).toEqual(['12.500', '15.000']);
+    expect(labels([0.001, 15])).toEqual(['0.001', '15']);
+    expect(labels([1500, 15])).toEqual(['1.5k', '15']);
+    expect(labels([2020, 2021])).toEqual(['2020', '2021']);
+  });
+
+  it('keeps precision separate even when two series share the same value', () => {
+    const layout = compileChart(
+      {
+        mark: 'bar',
+        data: [
+          { region: 'West', group: 'A', rate: 12.5 },
+          { region: 'West', group: 'B', rate: 12 },
+          { region: 'East', group: 'A', rate: 15 },
+          { region: 'East', group: 'B', rate: 15 },
+        ],
+        encoding: {
+          x: { field: 'rate', type: 'quantitative', stack: 'group' },
+          y: { field: 'region', type: 'nominal' },
+          color: { field: 'group', type: 'nominal' },
+        },
+        labels: { density: 'all' },
+      },
+      options,
+    );
+    const marks = layout.marks.filter((m) => m.type === 'rect');
+    const texts = (key: string) =>
+      marks.filter((m) => m.seriesKey === key).map((m) => m.label?.text);
+    expect(texts('A')).toEqual(['12.5', '15.0']);
+    expect(texts('B')).toEqual(['12', '15']);
+  });
+});
+
 describe('authored label content', () => {
   it('composes normalized segment labels before fit without multiplying percentages twice', () => {
     const spec = {

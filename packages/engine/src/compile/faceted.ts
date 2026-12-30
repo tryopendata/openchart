@@ -208,6 +208,7 @@ export function compileFaceted(
                 availableWidth: width,
                 availableHeight: height,
                 measureText: measureLabel,
+                panels: [...groups.values()],
               }),
             innerAxisWidth: yResolve === 'independent' ? plan.leftGutter : 0,
           }

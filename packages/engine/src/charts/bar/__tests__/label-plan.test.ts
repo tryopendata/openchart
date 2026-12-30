@@ -25,6 +25,19 @@ function spec(
 }
 const theme = resolveTheme();
 describe('pre-layout bar label plan', () => {
+  it('reserves the space for the same decimal places that the marks display', () => {
+    const input = spec('column', [12.5, 150]);
+    delete input.labels.format;
+    const seen: string[] = [];
+    planBarLabels(input, theme, {
+      availableWidth: 400,
+      measureText: (text) => {
+        seen.push(text);
+        return { width: text.length * 10, height: 12 };
+      },
+    });
+    expect(seen).toEqual(['12.5', '150.0']);
+  });
   it('preserves the full formatter context while measuring highlighted candidates', () => {
     const input = spec('column', [0.9, 90]);
     input.labels.format = 'percent';

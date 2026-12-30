@@ -1,13 +1,10 @@
 /** Format the original numbers behind bar and column labels, including stack shares. */
-import type {
-  EndpointLabelContent,
-  MeasureTextFn,
-  NumberFormatter,
-  RectMark,
-} from '@opendata-ai/openchart-core';
+
+import type { EndpointLabelContent, MeasureTextFn, RectMark } from '@opendata-ai/openchart-core';
 import { formatLabelValue } from '../_shared/format-label-value';
 import type { BarLabelPlacement } from './label-plan';
 import type { OverlayLabelSlot } from './overlay';
+import type { BarValueFormatter } from './value-format';
 
 /** Label content and placement resolved before value shaping. */
 export interface ValueOptions {
@@ -68,7 +65,7 @@ function parseDisplayNumber(raw: string): number {
 export function formattedValues(
   marks: RectMark[],
   valueField: string | undefined,
-  formatter: NumberFormatter | null | undefined,
+  formatter: BarValueFormatter | null | undefined,
   prefix: string | undefined,
   suffix: string | undefined,
   options: ValueOptions,
@@ -82,14 +79,14 @@ export function formattedValues(
 
     let formatted: string;
     if (Number.isFinite(value)) {
-      formatted = formatter ? formatter(value) : formatLabelValue(value);
+      formatted = formatter ? formatter(value, mark.data) : formatLabelValue(value);
     } else {
       const label = mark.aria.label;
       if (!label?.includes(':')) return [];
       const raw = label.slice(label.lastIndexOf(':') + 1).trim();
       if (!raw) return [];
       value = parseDisplayNumber(raw);
-      formatted = formatter && Number.isFinite(value) ? formatter(value) : raw;
+      formatted = formatter && Number.isFinite(value) ? formatter(value, mark.data) : raw;
     }
     let text = (prefix ?? '') + formatted + (suffix ?? '');
     if (options.content && options.content !== 'value') {
