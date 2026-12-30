@@ -308,6 +308,7 @@ export function compileFaceted(
           ...panelSpec,
           encoding: encoding as typeof panelSpec.encoding,
           data: groups.get(key) ?? [],
+          formatData: renderSpec.data,
           overlapFillSeriesCount,
         };
       },

@@ -302,6 +302,8 @@ export interface FieldFormatContext {
   surface?: 'chart' | 'table';
   step?: number;
   stepReference?: number;
+  /** Decimals every value under 1,000 prints, so one field's values line up. */
+  fractionDigits?: number;
 }
 
 export function computeFieldFormatContext(

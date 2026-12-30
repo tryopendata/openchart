@@ -129,6 +129,16 @@ export interface NormalizedChartSpec {
   data: DataRow[];
   /** @internal Compile-local stack reuse; never authored or emitted in a layout. */
   areaStackCache?: import('../data/area-stack').AreaStackCache;
+  /**
+   * @internal Grain of a temporal axis whose domain is shared with rows this spec doesn't hold.
+   * A key present with no value means the shared rows have no common grain.
+   */
+  temporalGrains?: {
+    x?: import('../layout/temporal-grain').TemporalGrain;
+    y?: import('../layout/temporal-grain').TemporalGrain;
+  };
+  /** @internal The whole figure's rows, on a facet panel, so its labels format like its siblings'. */
+  formatData?: DataRow[];
   encoding: Encoding;
   chrome: NormalizedChrome;
   /**

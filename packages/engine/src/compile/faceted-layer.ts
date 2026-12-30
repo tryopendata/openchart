@@ -90,7 +90,7 @@ export function compileFacetedLayer(
         const sort = panelRanks?.get(key)?.[axis];
         if (channel) encoding[axis] = sort ? { ...channel, sort } : channel;
       }
-      return { ...spec, encoding, data: rows[index].get(key) ?? [] };
+      return { ...spec, encoding, data: rows[index].get(key) ?? [], formatData: spec.data };
     });
     const pinned = independent.length ? sharePanelPositions(specs, independent) : specs;
     panels.set(key, pinned);

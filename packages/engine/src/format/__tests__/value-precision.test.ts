@@ -1,0 +1,152 @@
+/** Values of one field print the same number of decimals within a chart (#263). */
+import type { ChartSpec, TileMapSpec } from '@opendata-ai/openchart-core';
+import { describe, expect, it } from 'vitest';
+import { compileChart, compileTileMap } from '../../index';
+import { resolveFieldFormatter } from '../field-format';
+import { sharedFractionDigits } from '../value-precision';
+
+describe('sharedFractionDigits', () => {
+  it.each([
+    [[1, 2], 0],
+    [[12.5, 15], 1],
+    [[1.25, 3, 4.5], 2],
+    [[1.23456, 2], 2],
+    [[0.1 + 0.2, 1], 1],
+    [[-1.5, -2], 1],
+    [['1.5', '2'], 1],
+    [[null, Number.NaN, Number.POSITIVE_INFINITY, 2.5], 1],
+    [[1234.56, 2], 0],
+    [[0.001, 2, 3.5], 1],
+    [[0, 0.5], 1],
+    [[], undefined],
+    [[null, 'n/a'], undefined],
+    [[1234.5, 0.001], undefined],
+  ])('%j shares %s', (values, digits) => {
+    expect(sharedFractionDigits(values)).toBe(digits);
+  });
+});
+
+describe('default value formatting', () => {
+  it.each([
+    [
+      [1, 2],
+      ['1', '2'],
+    ],
+    [
+      [12.5, 15],
+      ['12.5', '15.0'],
+    ],
+    [
+      [1.25, 3, 4.5],
+      ['1.25', '3.00', '4.50'],
+    ],
+    [
+      [1234.5, 15, 2.5],
+      ['1.2k', '15.0', '2.5'],
+    ],
+    [
+      [0.001, 2, 3.5],
+      ['0.001', '2.0', '3.5'],
+    ],
+    [
+      [2023, 2024],
+      ['2023', '2024'],
+    ],
+    [
+      [-1.5, -2],
+      ['−1.5', '−2.0'],
+    ],
+  ])('formats %j as %j', (values, labels) => {
+    const format = resolveFieldFormatter({ values });
+    expect(values.map(format)).toEqual(labels);
+  });
+
+  it('reads a one-shot iterable once and keeps its year context', () => {
+    function* years() {
+      yield 2023;
+      yield 2024;
+    }
+    expect(resolveFieldFormatter({ values: years() })(2024)).toBe('2024');
+  });
+
+  it('uses the separators of the locale', () => {
+    expect(resolveFieldFormatter({ values: [12.5, 15], locale: 'de-DE' })(15)).toBe('15,0');
+  });
+
+  it('leaves authored formats, tables and contexts alone', () => {
+    expect(resolveFieldFormatter({ values: [12.5, 15], channelFormat: '.3f' })(15)).toBe('15.000');
+    expect(resolveFieldFormatter({ values: [12.5, 15], surface: 'table' })(15)).toBe('15');
+    expect(resolveFieldFormatter({ context: { extent: [12.5, 15] } })(15)).toBe('15');
+  });
+});
+
+const bars = (rows: { name: string; value: number; group?: string }[]): ChartSpec => ({
+  mark: 'bar',
+  data: rows,
+  encoding: {
+    x: { field: 'value', type: 'quantitative' },
+    y: { field: 'name', type: 'nominal' },
+  },
+  labels: { density: 'all' },
+});
+
+const barLabels = (marks: ReturnType<typeof compileChart>['marks']) =>
+  marks.flatMap((mark) => (mark.type === 'rect' && mark.label ? [mark.label.text] : []));
+
+describe('charts', () => {
+  const rows = [
+    { name: 'A', value: 12.5 },
+    { name: 'B', value: 15 },
+  ];
+
+  it('agrees between bar labels and tooltips', () => {
+    const layout = compileChart(bars(rows), { width: 680, height: 400 });
+    expect(barLabels(layout.marks)).toEqual(['12.5', '15.0']);
+    const values = [...layout.tooltipDescriptors.values()].map(
+      (tip) => tip.fields.find((field) => field.role === 'x' || field.label === 'value')?.value,
+    );
+    expect(values).toEqual(['12.5', '15.0']);
+  });
+
+  it('keeps the axis ticks it had', () => {
+    const layout = compileChart(bars(rows), { width: 680, height: 400 });
+    expect(layout.axes.x?.ticks.every((tick) => /^\d+$/.test(tick.label))).toBe(true);
+  });
+
+  it('shares precision across facet panels', () => {
+    const base = bars([
+      { name: 'A', value: 1, group: 'one' },
+      { name: 'B', value: 2, group: 'one' },
+      { name: 'A', value: 1.5, group: 'two' },
+    ]);
+    const layout = compileChart(
+      {
+        ...base,
+        encoding: { ...base.encoding, facet: { field: 'group', type: 'nominal', columns: 2 } },
+      },
+      { width: 900, height: 400 },
+    );
+    expect(layout.facet?.panels.map((panel) => barLabels(panel.marks))).toEqual([
+      ['1.0', '2.0'],
+      ['1.5'],
+    ]);
+  });
+
+  it('writes tile map alt text with the precision of its tiles', () => {
+    const spec: TileMapSpec = {
+      type: 'tilemap',
+      data: [
+        { state: 'CA', rate: 12.5 },
+        { state: 'TX', rate: 15 },
+      ],
+      encoding: {
+        state: { field: 'state', type: 'nominal' },
+        value: { field: 'rate', type: 'quantitative' },
+      },
+    };
+    const layout = compileTileMap(spec, { width: 680, height: 460 });
+    const shown = layout.tiles.filter((tile) => tile.value != null).map((t) => t.formattedValue);
+    expect(shown.sort()).toEqual(['12.5', '15.0']);
+    expect(layout.a11y.altText).toContain('from 12.5 to 15.0');
+  });
+});
