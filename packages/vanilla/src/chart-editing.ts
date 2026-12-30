@@ -49,7 +49,12 @@ function makeEditable(svg: SVGElement): void {
   }
 }
 
-function selectionLabel(ref: ElementRef, spec: ChartInput | LayerInput, width: number): string {
+function selectionLabel(
+  ref: ElementRef,
+  spec: ChartInput | LayerInput,
+  width: number,
+  target: SVGElement,
+): string {
   switch (ref.type) {
     case 'chrome':
       return ref.key.charAt(0).toUpperCase() + ref.key.slice(1);
@@ -67,8 +72,9 @@ function selectionLabel(ref: ElementRef, spec: ChartInput | LayerInput, width: n
       return `Legend entry: ${ref.series}`;
     case 'axis':
       return { x: 'X axis', x2: 'Top X axis', y: 'Y axis', y2: 'Right Y axis' }[ref.axis];
-    case 'column':
     case 'mark':
+      return target.getAttribute('aria-label') || `Mark: ${ref.key}`;
+    case 'column':
       return ref.key;
   }
 }
@@ -260,7 +266,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     showSelection(svgElement, ref, targets);
     if (changed)
       announceSelection(
-        `Selected ${selectionLabel(ref, ctx.spec(), ctx.layout().dimensions.width)}`,
+        `Selected ${selectionLabel(ref, ctx.spec(), ctx.layout().dimensions.width, targets[0])}`,
       );
     options?.onSelect?.(ref);
 
@@ -329,10 +335,21 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     textEditCleanup = overlay.destroy;
   }
 
-  const refFor = (target: Element) => buildElementRef(target, getSpecAnnotations(), ctx.spec());
+  const refFor = (target: Element, annotations = getSpecAnnotations()) =>
+    buildElementRef(target, annotations, ctx.spec(), {
+      markSelection: options?.markSelection,
+      layout: ctx.layout(),
+    });
   function pointerTarget(svg: SVGElement, event: MouseEvent | TouchEvent): Element {
     const target = event.target as Element;
-    if (refFor(target) || target.classList.contains(PLACEMENT_SURFACE_CLASS)) return target;
+    // A direct hit needs no lookup. Resolve the mark's row only on selection.
+    if (target.closest('[data-mark-id]')) return target;
+    const ref = refFor(target);
+    // Value labels can sit outside the bar. Forward the click to its mark so
+    // onMarkClick receives the same event as a click inside the bar.
+    if (event.type === 'click' && ref?.type === 'mark' && target.closest('.oc-mark-labels'))
+      return findElementByRef(svg, ref) ?? target;
+    if (ref || target.classList.contains(PLACEMENT_SURFACE_CLASS)) return target;
     const point = 'touches' in event ? event.touches[0] : event;
     if (!point) return target;
     return (
@@ -413,7 +430,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       const mouseEvent = e as MouseEvent;
       const target = pointerTarget(svg, mouseEvent);
       const specAnnotations = getSpecAnnotations();
-      const ref = buildElementRef(target, specAnnotations, ctx.spec());
+      const ref = refFor(target, specAnnotations);
 
       if (!editing) return;
 
@@ -497,6 +514,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
             selectedElement &&
             selectedElement.type !== 'axis' &&
             selectedElement.type !== 'series' &&
+            selectedElement.type !== 'mark' &&
             !isTextEditingActive
           ) {
             e.preventDefault();
