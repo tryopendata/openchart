@@ -15,7 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Automatic continuous axes expand to include reference lines. Set `scale.domain` to keep the previous bounds ([#267](https://github.com/tryopendata/openchart/issues/267)).
 - Value labels and tooltips share decimal places within a field, so `12.5` and `15` appear as `12.5` and `15.0`. Set the channel's `format` to choose the precision, for example `'.2f'` for two places ([#263](https://github.com/tryopendata/openchart/issues/263)).
 - Two January 1 observations a year apart now get year ticks. Quarter and month starts also limit tick density. Set `axis.tickCount` to request the previous spacing ([#262](https://github.com/tryopendata/openchart/issues/262)).
-- On a chart without a color field, `series` in `onMarkClick` and `onMarkHover` is `undefined`, as documented. It used to hold text from the mark's label, such as the category name. Read the category from `datum`.
+- On a chart without a color field, `series` in `onMarkClick`, `onMarkHover` and `onMarkFocus` is `undefined`, as documented. It used to hold text from the mark's label, such as the category name. Read the category from `datum`.
 
 ### Fixed
 

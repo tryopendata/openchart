@@ -58,11 +58,18 @@ describe('mark series', () => {
       expect(marks.map((item) => item.seriesKey)).toEqual(marks.map(() => 'A'));
     });
 
-  it.each(['bar', 'point', 'waffle'] as const)('is blank on a %s without a category', (mark) => {
+  it.each([
+    ['bar', null],
+    ['point', null],
+    ['waffle', null],
+    ['point', undefined],
+    ['waffle', undefined],
+  ] as const)('is blank on a %s whose category is %s', (mark, category) => {
+    const { category: _, ...blank } = data[1];
     const layout = compileChart(
       {
         mark,
-        data: [data[0], { ...data[1], category: null }],
+        data: [data[0], category === null ? { ...blank, category } : blank],
         encoding: {
           ...(mark === 'waffle' ? { theta: quantitative } : { x: temporal, y: quantitative }),
           color: nominal,

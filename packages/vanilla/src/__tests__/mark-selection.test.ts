@@ -222,6 +222,14 @@ describe('selecting one mark', () => {
     expect(onMarkClick).toHaveBeenCalledTimes(1);
   });
 
+  it('selects only the blank series when its mark is clicked', () => {
+    const data = [...rows, { c: 'a', s: null, v: 1 }];
+    const { click, chart, selected } = mount({ ...grouped, data }, { markSelection: 'series' });
+    click('|a');
+    expect(chart.getSelectedElement()).toMatchObject({ type: 'series', series: '' });
+    expect(selected()).toEqual(['|a']);
+  });
+
   it('keeps selecting one mark after an update', () => {
     const { chart, click, selected } = mount(grouped);
     chart.update({ ...grouped, data: [...rows].reverse() });

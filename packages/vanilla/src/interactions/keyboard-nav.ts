@@ -169,10 +169,7 @@ export function wireKeyboardNav(
         if (mark)
           onFocus({
             datum: Array.isArray(mark.data) ? (mark.data[0] ?? {}) : mark.data,
-            series:
-              ('seriesKey' in mark ? mark.seriesKey : undefined) ??
-              el.getAttribute('data-series') ??
-              undefined,
+            series: mark.seriesKey,
             key: mark.key ?? id,
             description: el.getAttribute('aria-label') ?? undefined,
             element: el,

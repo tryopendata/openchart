@@ -77,7 +77,7 @@ Updating the chart from a hover callback is safe: the mark stays hovered as long
 | Field | Type | Description |
 | --- | --- | --- |
 | `datum` | `DataRow` | Data row associated with the focused mark. |
-| `series` | `string \| undefined` | Optional series identifier. |
+| `series` | `string \| undefined` | The same value as `MarkEvent.series`. |
 | `key` | `string` | For individual SVG marks, the [key used for selection](#elementref). |
 | `description` | `string \| undefined` | The navigated element's current `aria-label`: authored description when supplied, otherwise its generated mark label. Undefined only when that element has no label. |
 | `element` | `SVGElement` | Navigated element selected by `data-mark-id`; it may be a wrapper `<g>` for bar, line or area marks rather than the inner data shape. |

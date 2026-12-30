@@ -138,7 +138,7 @@ function renderLineMark(
     const label = createSVGElement('text', ctx.factory);
     label.setAttribute('class', 'oc-mark-label');
     if (mark.key) label.setAttribute('data-label-key', mark.key);
-    if (mark.seriesKey) {
+    if (mark.seriesKey !== undefined) {
       label.setAttribute('data-series', mark.seriesKey);
     }
     setAttrs(label, { x: mark.label.x, y: mark.label.y });
@@ -627,7 +627,7 @@ export function renderMarks(
     stampMarkMetadata(mark, el, ctx);
     // Add data-series attribute for legend toggle matching
     const series = markSeries(mark);
-    if (series) {
+    if (series !== undefined) {
       el.setAttribute('data-series', series);
     }
 
