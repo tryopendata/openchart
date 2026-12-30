@@ -37,6 +37,7 @@ import { editToTransaction } from './interactions/edit-transactions';
 import type { GestureEdit } from './interactions/gesture-edit';
 import { PLACEMENT_SURFACE_CLASS } from './interactions/placement';
 import { findSelectionTargets } from './interactions/selection';
+import { markAtPointer, type SliceIndex } from './interactions/slice-index';
 import type { MountOptions, SelectOptions } from './mount-types';
 import { createTextEditOverlay, createTextEditOverlayAtPosition } from './text-edit-overlay';
 
@@ -102,7 +103,7 @@ export interface EditSession {
    */
   takeSettled(prevLayout: ChartLayout, layoutOnly: boolean): ReadonlySet<number> | undefined;
   /** Wire selection and keyboard editing on a freshly rendered SVG. */
-  attach(svg: SVGElement): void;
+  attach(svg: SVGElement, slices: SliceIndex | null): void;
   /** Tear down the current SVG's wiring and any open text editor. */
   detach(): void;
   destroy(): void;
@@ -343,7 +344,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     );
   }
 
-  function wireSelectionEvents(svg: SVGElement): () => void {
+  function wireSelectionEvents(svg: SVGElement, slices: SliceIndex | null): () => void {
     let hovered: Element | null = null;
     let hoverOverlay: SVGGElement | null = null;
     const handleClick = (e: Event) => {
@@ -351,7 +352,10 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       // The placement surface sits over the marks and owns the click; forwarding it to the
       // mark underneath would select that mark and pull focus out of the placement editor.
       if ((mouseEvent.target as Element).classList.contains(PLACEMENT_SURFACE_CLASS)) return;
-      const target = pointerTarget(svg, mouseEvent);
+      let target = pointerTarget(svg, mouseEvent);
+      if (slices && target.matches('[data-voronoi-overlay]')) {
+        target = markAtPointer(svg, slices, mouseEvent) ?? target;
+      }
 
       // Keep the mark's existing click callbacks when the reader surface covered it.
       if (target !== mouseEvent.target) {
@@ -511,7 +515,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
         }
 
         case 'Tab': {
-          if (!isTextEditingActive) {
+          if (e.target === svg && !isTextEditingActive) {
             const editables = getEditableElements(ctx.spec(), ctx.layout());
             if (!editables.length) break;
             annotationNudges.flush();
@@ -620,9 +624,9 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     };
   }
 
-  function attach(svg: SVGElement): void {
+  function attach(svg: SVGElement, slices: SliceIndex | null): void {
     makeEditable(svg);
-    cleanupSelection = wireSelectionEvents(svg);
+    cleanupSelection = wireSelectionEvents(svg, slices);
     cleanupKeyboardEdit = wireKeyboardEditEvents(svg);
 
     if (selectedElement) {

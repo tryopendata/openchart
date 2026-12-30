@@ -1,44 +1,18 @@
 import type { ChartLayout, TooltipContent, TooltipField } from '@opendata-ai/openchart-core';
-import { getRepresentativeColor } from '@opendata-ai/openchart-core';
 import { sharedTooltipFields } from '@opendata-ai/openchart-engine';
 import type { TooltipManager } from '../tooltip';
 import type { HoverEmphasis } from './hover-emphasis';
+import {
+  findNearestX,
+  markAtSlice,
+  type SeriesGroup,
+  type SeriesPoint,
+  type SliceIndex,
+  screenGeometry,
+  sliceAtPointer,
+} from './slice-index';
 
-/** Shapes that represent individual observations in the trend slice index. */
-export function isTrendObservation(mark: ChartLayout['marks'][number]): boolean {
-  return mark.type === 'point' || (mark.type === 'rule' && mark.markType === 'area');
-}
-
-interface SeriesPoint {
-  x: number;
-  y: number;
-  datum: Record<string, unknown>;
-  tooltip?: TooltipContent;
-  markId?: string;
-}
-
-interface SeriesGroup {
-  key: string;
-  seriesKey: string;
-  markId: string;
-  color: string;
-  pointsByX: Map<number, SeriesPoint>;
-}
-
-/**
- * Vertical distance from a series' point at which the pointer counts as being
- * "on" that series. Beyond it the crosshair and tooltip still track, but no
- * series is raised: without the threshold every crossing of the plot would
- * re-dim the whole chart on the way past.
- */
-const EMPHASIS_PROXIMITY_PX = 18;
-
-/**
- * How much farther from the pointer a layer's nearest x may be than the closest layer's, with
- * independent x. Past this the pointer is off the end of a short layer or in a gap between its
- * points, and another layer has a value here.
- */
-const LAYER_SNAP_SLACK_PX = 40;
+export { isTrendObservation } from './slice-index';
 
 /** Snap dot radius. */
 const SNAP_DOT_RADIUS = 4.5;
@@ -71,141 +45,6 @@ export interface CrosshairController {
    * current snap index (Escape / blur, where the reader has left the chart).
    */
   hide(resetIndex?: boolean): void;
-}
-
-/** The series one slice can cover, and the x positions it stops at. */
-interface SliceLayer {
-  groups: SeriesGroup[];
-  /** The same groups, for the lookup each pointer move makes per series. */
-  members: ReadonlySet<SeriesGroup>;
-  snapXs: number[];
-}
-
-function snapKey(x: number): number {
-  return Math.round(x);
-}
-
-function collectSeriesGroups(layout: ChartLayout): SeriesGroup[] {
-  // Dedupe within each leaf: area charts emit BOTH an AreaMark and a derived
-  // LineMark per series. Without dedupe, single-series area charts show
-  // "line-0" / "area-1" in the tooltip instead of the actual data fields.
-  // Prefer the line mark (same logic as endpoint-labels).
-  const byKey = new Map<string, SeriesGroup>();
-  const connectedRows = new Map<string, Set<Record<string, unknown>>>();
-  const markTypeByKey = new Map<string, 'line' | 'area'>();
-  for (let i = 0; i < layout.marks.length; i++) {
-    const mark = layout.marks[i];
-    if ((mark.type === 'line' || mark.type === 'area') && mark.dataPoints?.length) {
-      // compileLayer namespaces mark keys by original leaf index, independently
-      // of paint order. Equal series names in separate leaves are distinct
-      // evidence; a band's derived line still shares its leaf's series group.
-      const scope = mark.key?.match(/^layer:\d+:/)?.[0] ?? '';
-      const segmentOf = (point: { datum: Record<string, unknown>; segment?: unknown }) =>
-        typeof point.segment === 'number' ? point.segment : 0;
-      const segments = new Map<number, number>();
-      for (const point of mark.dataPoints) {
-        const segment = segmentOf(point);
-        segments.set(segment, (segments.get(segment) ?? 0) + 1);
-      }
-      const connected = connectedRows.get(scope) ?? new Set<Record<string, unknown>>();
-      for (const point of mark.dataPoints)
-        if (segments.get(segmentOf(point))! > 1) connected.add(point.datum);
-      connectedRows.set(scope, connected);
-      const seriesKey = mark.seriesKey ?? '__default__';
-      const key = `${scope}${seriesKey}`;
-      const existingType = markTypeByKey.get(key);
-      if (existingType === 'line' && mark.type === 'area') continue;
-      const color = mark.type === 'line' ? mark.stroke : getRepresentativeColor(mark.fill);
-      const pointsByX = new Map<number, SeriesPoint>();
-      for (const dp of mark.dataPoints) {
-        pointsByX.set(snapKey(dp.x), { ...dp });
-      }
-      byKey.set(key, { key, seriesKey, markId: `${mark.type}-${i}`, color, pointsByX });
-      markTypeByKey.set(key, mark.type);
-    }
-  }
-  // Semantic points and isolated area intervals share the trend slice index.
-  // Authored point layers remain independent evidence.
-  for (const [index, mark] of layout.marks.entries()) {
-    if (
-      (mark.type !== 'point' && !(mark.type === 'rule' && isTrendObservation(mark))) ||
-      mark.aria.decorative
-    )
-      continue;
-    const markId = `${mark.type}-${index}`;
-    const scope = mark.key?.match(/^layer:\d+:/)?.[0] ?? '';
-    const tooltip = layout.tooltipDescriptors.get(markId);
-    if (!tooltip) continue;
-    // Visible connected markers duplicate their trend observation. Dedupe
-    // only within this leaf; another authored point layer remains evidence.
-    if (connectedRows.get(scope)?.has(mark.data)) continue;
-    const seriesKey = (mark.type === 'point' ? mark.seriesKey : undefined) ?? '__default__';
-    let key = `${scope}${seriesKey}`;
-    let group = byKey.get(key);
-    const observationX = mark.type === 'point' ? mark.cx : mark.x1;
-    const observationY = mark.type === 'point' ? mark.cy : (mark.y1 + mark.y2) / 2;
-    const x = snapKey(observationX);
-    // Separate observations at the same x remain independent evidence.
-    if (group?.pointsByX.has(x) && group.pointsByX.get(x)!.datum !== mark.data) {
-      key = `${key}:point:${mark.key ?? index}`;
-      group = byKey.get(key);
-    }
-    if (!group) {
-      group = {
-        key,
-        seriesKey,
-        markId,
-        color: mark.type === 'point' ? getRepresentativeColor(mark.fill) : mark.stroke,
-        pointsByX: new Map(),
-      };
-      byKey.set(key, group);
-    }
-    group.pointsByX.set(x, { x: observationX, y: observationY, datum: mark.data, tooltip, markId });
-  }
-  return Array.from(byKey.values());
-}
-
-function collectSnapXs(groups: SeriesGroup[]): number[] {
-  const seen = new Set<number>();
-  for (const g of groups) {
-    for (const k of g.pointsByX.keys()) seen.add(k);
-  }
-  return Array.from(seen).sort((a, b) => a - b);
-}
-
-function sliceLayer(groups: SeriesGroup[]): SliceLayer {
-  return { groups, members: new Set(groups), snapXs: collectSnapXs(groups) };
-}
-
-/**
- * One layer holds every series, unless x is independent. Then the same pixel is a different value
- * on each x axis, so a slice covers the series of a single chart layer.
- */
-function sliceLayers(layout: ChartLayout, groups: SeriesGroup[]): SliceLayer[] {
-  if (!layout.independentX) return [sliceLayer(groups)];
-  const byLeaf = new Map<string, SeriesGroup[]>();
-  for (const group of groups) {
-    const leaf = group.key.match(/^layer:\d+:/)?.[0] ?? '';
-    byLeaf.set(leaf, [...(byLeaf.get(leaf) ?? []), group]);
-  }
-  return [...byLeaf].sort(([a], [b]) => a.localeCompare(b)).map(([, own]) => sliceLayer(own));
-}
-
-function findNearestX(sortedXs: number[], x: number): number | null {
-  if (sortedXs.length === 0) return null;
-  let lo = 0;
-  let hi = sortedXs.length - 1;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (sortedXs[mid] < x) lo = mid + 1;
-    else hi = mid;
-  }
-  const candidate = sortedXs[lo];
-  if (lo > 0) {
-    const prev = sortedXs[lo - 1];
-    if (Math.abs(prev - x) < Math.abs(candidate - x)) return prev;
-  }
-  return candidate;
 }
 
 function buildSliceTooltip(
@@ -271,15 +110,13 @@ export function wireVoronoiTooltipEvents(
   svg: SVGElement,
   layout: ChartLayout,
   tooltipManager: TooltipManager,
+  slices: SliceIndex | null,
   emphasis?: HoverEmphasis,
 ): CrosshairController | null {
   const overlay = svg.querySelector('[data-voronoi-overlay]');
-  if (!overlay) return null;
+  if (!overlay || !slices?.groups.length) return null;
 
-  const groups = collectSeriesGroups(layout);
-  if (groups.length === 0) return null;
-
-  const layers = sliceLayers(layout, groups);
+  const { groups, layers } = slices;
   // The layer the slice reads. The pointer and ArrowUp/Down move it when x is independent.
   let active = layers[0];
   if (active.snapXs.length === 0) return null;
@@ -307,20 +144,6 @@ export function wireVoronoiTooltipEvents(
   // keyboard so ArrowUp/Down picks up where the pointer left off.
   let currentIndex = -1;
   let currentEmphasis: string | null = null;
-
-  function screenGeometry() {
-    const svgEl = svg as SVGSVGElement;
-    const rect = svgEl.getBoundingClientRect();
-    const container = svgEl.parentElement?.getBoundingClientRect() ?? rect;
-    const viewBox = svgEl.viewBox?.baseVal;
-    return {
-      rect,
-      x: rect.left - container.left,
-      y: rect.top - container.top,
-      scaleX: viewBox?.width && rect.width ? rect.width / viewBox.width : 1,
-      scaleY: viewBox?.height && rect.height ? rect.height / viewBox.height : 1,
-    };
-  }
 
   /** Draw crosshair, dots and tooltip for one snapped x. */
   function showAt(
@@ -358,11 +181,7 @@ export function wireVoronoiTooltipEvents(
     currentEmphasis = emphasisKey;
     const emphasizedGroup = groups.find((group) => group.key === emphasisKey);
     if (emphasizedGroup) {
-      emphasis?.setMark(
-        svg.querySelector(
-          `[data-mark-id="${emphasizedGroup.pointsByX.get(snappedX)?.markId ?? emphasizedGroup.markId}"]`,
-        ),
-      );
+      emphasis?.setMark(markAtSlice(svg, emphasizedGroup, snappedX));
     } else emphasis?.clear();
 
     const tooltip = buildSliceTooltip(hits, emphasisKey, layout.independentX === true);
@@ -386,58 +205,14 @@ export function wireVoronoiTooltipEvents(
     return keys;
   }
 
-  /** The series drawn nearest to a height at a snapped x. */
-  function nearestSeries({ groups }: SliceLayer, snappedX: number, svgY: number) {
-    let key: string | null = null;
-    let distance = Number.POSITIVE_INFINITY;
-    for (const group of groups) {
-      const point = group.pointsByX.get(snappedX);
-      if (!point) continue;
-      const dy = Math.abs(point.y - svgY);
-      if (dy < distance) {
-        distance = dy;
-        key = group.key;
-      }
-    }
-    return { key, distance };
-  }
-
-  const positionAt = (
-    svgX: number,
-    svgY: number,
-    geometry: ReturnType<typeof screenGeometry>,
-  ): boolean => {
-    let snappedX: number | null = null;
-    let nearest = { key: null as string | null, distance: Number.POSITIVE_INFINITY };
-    const snaps = layers.map((layer) => findNearestX(layer.snapXs, svgX));
-    const reach =
-      Math.min(...snaps.map((x) => (x === null ? Number.POSITIVE_INFINITY : Math.abs(x - svgX)))) +
-      LAYER_SNAP_SLACK_PX;
-    for (const [index, layer] of layers.entries()) {
-      const x = snaps[index];
-      if (x === null || Math.abs(x - svgX) > reach) continue;
-      const series = nearestSeries(layer, x, svgY);
-      if (snappedX !== null && series.distance >= nearest.distance) continue;
-      active = layer;
-      snappedX = x;
-      nearest = series;
-    }
-    if (snappedX === null) return false;
-    currentIndex = active.snapXs.indexOf(snappedX);
-
-    // Raise the series the pointer is actually near. Past the threshold the
-    // slice still shows, with nothing dimmed.
-    const emphasisKey = nearest.distance <= EMPHASIS_PROXIMITY_PX ? nearest.key : null;
-
-    return showAt(snappedX, emphasisKey, geometry);
+  const positionAtPointer = (clientX: number, clientY: number) => {
+    const geometry = screenGeometry(svg);
+    const hit = sliceAtPointer(slices, clientX, clientY, geometry);
+    if (!hit) return;
+    active = hit.layer;
+    currentIndex = active.snapXs.indexOf(hit.snappedX);
+    showAt(hit.snappedX, hit.group?.key ?? null, geometry);
   };
-
-  function positionAtPointer(clientX: number, clientY: number): void {
-    const geometry = screenGeometry();
-    const svgX = (clientX - geometry.rect.left) / geometry.scaleX;
-    const svgY = (clientY - geometry.rect.top) / geometry.scaleY;
-    positionAt(svgX, svgY, geometry);
-  }
 
   const handleMouseMove = (event: Event) => {
     const { clientX, clientY } = event as MouseEvent;
@@ -470,7 +245,7 @@ export function wireVoronoiTooltipEvents(
     // Keep the raised series across steps when it still has a point here.
     const keys = keysAt(snappedX);
     const keep = emphasisKey && keys.includes(emphasisKey) ? emphasisKey : null;
-    showAt(snappedX, keep, screenGeometry());
+    showAt(snappedX, keep, screenGeometry(svg));
   }
 
   const handleTouch = (e: Event) => {
@@ -543,7 +318,7 @@ export function wireVoronoiTooltipEvents(
         at = delta > 0 ? -1 : keys.length;
       }
       const next = (((at + delta) % keys.length) + keys.length) % keys.length;
-      showAt(snappedX, keys[next], screenGeometry());
+      showAt(snappedX, keys[next], screenGeometry(svg));
     },
     showCurrent() {
       stepTo(currentIndex < 0 ? 0 : currentIndex);
