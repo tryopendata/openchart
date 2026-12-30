@@ -1,57 +1,133 @@
-import type { Annotation, ChartEventHandlers, ChartLayout } from '@opendata-ai/openchart-core';
+/** Routes mouse events from chart marks, the trend overlay and annotations to chart callbacks. */
+import type {
+  Annotation,
+  ChartEventHandlers,
+  ChartLayout,
+  MarkEvent,
+} from '@opendata-ai/openchart-core';
 import { layoutScale } from '../layout-size';
 import { buildElementRef } from './selection';
 import { isTrendObservation, markAtPointer, type SliceIndex } from './slice-index';
 
-/**
- * Build a map from data-mark-id to { datum, series } so event handlers
- * can look up the data row associated with a clicked/hovered mark element.
- */
-function buildMarkDataMap(
-  layout: ChartLayout,
-): Map<string, { datum: Record<string, unknown>; series?: string }> {
-  const map = new Map<string, { datum: Record<string, unknown>; series?: string }>();
+type MarkData = Pick<MarkEvent, 'datum' | 'series'>;
 
-  for (let i = 0; i < layout.marks.length; i++) {
-    const mark = layout.marks[i];
+function buildMarkDataMap(layout: ChartLayout): Map<string, MarkData> {
+  const map = new Map<string, MarkData>();
+  for (const [index, mark] of layout.marks.entries()) {
+    const id = `${mark.type}-${index}`;
     switch (mark.type) {
       case 'line':
-        map.set(`line-${i}`, {
-          datum: mark.data[0] ?? {},
-          series: mark.seriesKey,
-        });
-        break;
       case 'area':
-        map.set(`area-${i}`, {
-          datum: mark.data[0] ?? {},
-          series: mark.seriesKey,
-        });
+        map.set(id, { datum: mark.data[0] ?? {}, series: mark.seriesKey });
         break;
       case 'rule':
-        if (isTrendObservation(mark)) map.set(`rule-${i}`, { datum: mark.data });
+        if (isTrendObservation(mark)) map.set(id, { datum: mark.data });
         break;
       case 'rect':
-        map.set(`rect-${i}`, { datum: mark.data });
-        break;
       case 'arc':
-        map.set(`arc-${i}`, { datum: mark.data });
-        break;
       case 'point':
-        map.set(`point-${i}`, { datum: mark.data });
+        map.set(id, { datum: mark.data });
         break;
     }
   }
-
   return map;
 }
 
-/**
- * Wire chart event handlers (onMarkClick, onMarkHover, onMarkLeave) to mark
- * elements, onLegendToggle to legend entries, and onAnnotationClick to annotation
- * elements inside an SVG.
- *
- * Returns a cleanup function to remove all listeners.
- */
+function markEvent(svg: SVGElement, el: Element, mark: MarkData, event: MouseEvent): MarkEvent {
+  const container = svg.parentElement ?? svg;
+  const rect = container.getBoundingClientRect();
+  const scale = layoutScale(container);
+  return {
+    datum: mark.datum,
+    series: mark.series ?? el.getAttribute('data-series') ?? undefined,
+    position: {
+      x: (event.clientX - rect.left) / scale.x,
+      y: (event.clientY - rect.top) / scale.y,
+    },
+    event,
+  };
+}
+
+function wireOverlay(
+  svg: SVGElement,
+  overlay: SVGElement,
+  slices: SliceIndex,
+  marks: Map<string, MarkData>,
+  handlers: ChartEventHandlers,
+): () => void {
+  let hovered: Element | null = null;
+  const leave = () => {
+    if (!hovered) return;
+    hovered = null;
+    handlers.onMarkLeave?.();
+  };
+
+  const onPointer = (event: MouseEvent) => {
+    const el = markAtPointer(svg, slices, event);
+    if (event.type === 'click') {
+      if (!el) return;
+      event.stopPropagation();
+      el.dispatchEvent(new MouseEvent('click', event));
+      return;
+    }
+
+    if (el === hovered) return;
+    leave();
+    if (!el) return;
+    const mark = marks.get(el.getAttribute('data-mark-id')!);
+    if (!mark) return;
+    hovered = el;
+    handlers.onMarkHover?.(markEvent(svg, el, mark, event));
+  };
+
+  // Selection capture forwards the click first when attached. Series search
+  // suppresses that listener even in select mode, so listen in every mode.
+  if (handlers.onMarkClick) overlay.addEventListener('click', onPointer);
+  if (handlers.onMarkHover || handlers.onMarkLeave) {
+    overlay.addEventListener('mousemove', onPointer);
+    overlay.addEventListener('mouseleave', leave);
+  }
+  return () => {
+    overlay.removeEventListener('click', onPointer);
+    overlay.removeEventListener('mousemove', onPointer);
+    overlay.removeEventListener('mouseleave', leave);
+    leave();
+  };
+}
+
+function wireMarks(
+  svg: SVGElement,
+  layout: ChartLayout,
+  handlers: ChartEventHandlers,
+  slices: SliceIndex | null,
+  cleanups: Array<() => void>,
+) {
+  const marks = buildMarkDataMap(layout);
+  for (const el of svg.querySelectorAll<SVGElement>('[data-mark-id]')) {
+    const mark = marks.get(el.getAttribute('data-mark-id')!);
+    if (!mark) continue;
+    if (handlers.onMarkClick) {
+      const click = (event: MouseEvent) => handlers.onMarkClick!(markEvent(svg, el, mark, event));
+      el.addEventListener('click', click);
+      cleanups.push(() => el.removeEventListener('click', click));
+    }
+    if (handlers.onMarkHover) {
+      const enter = (event: MouseEvent) => handlers.onMarkHover!(markEvent(svg, el, mark, event));
+      el.addEventListener('mouseenter', enter);
+      cleanups.push(() => el.removeEventListener('mouseenter', enter));
+    }
+    if (handlers.onMarkLeave) {
+      const leave = () => handlers.onMarkLeave!();
+      el.addEventListener('mouseleave', leave);
+      cleanups.push(() => el.removeEventListener('mouseleave', leave));
+    }
+  }
+
+  const overlay = slices && svg.querySelector<SVGElement>('[data-voronoi-overlay]');
+  if (overlay) cleanups.push(wireOverlay(svg, overlay, slices, marks, handlers));
+}
+
+/** Wire chart callbacks for one render and return a function that removes the listeners. */
 export function wireChartEvents(
   svg: SVGElement,
   layout: ChartLayout,
@@ -60,86 +136,9 @@ export function wireChartEvents(
   slices: SliceIndex | null,
 ): () => void {
   const cleanups: Array<() => void> = [];
-  const markDataMap = buildMarkDataMap(layout);
 
   if (handlers.onMarkClick || handlers.onMarkHover || handlers.onMarkLeave) {
-    const markElements = svg.querySelectorAll('[data-mark-id]');
-
-    for (const el of markElements) {
-      const markId = el.getAttribute('data-mark-id');
-      if (!markId) continue;
-
-      const markInfo = markDataMap.get(markId);
-      if (!markInfo) continue;
-
-      const series = markInfo.series ?? el.getAttribute('data-series') ?? undefined;
-
-      if (handlers.onMarkClick) {
-        const handleClick = (e: Event) => {
-          const mouseEvent = e as MouseEvent;
-          const container = svg.parentElement ?? svg;
-          const rect = container.getBoundingClientRect();
-          const scale = layoutScale(container);
-          handlers.onMarkClick!({
-            datum: markInfo.datum,
-            series,
-            position: {
-              x: (mouseEvent.clientX - rect.left) / scale.x,
-              y: (mouseEvent.clientY - rect.top) / scale.y,
-            },
-            event: mouseEvent,
-          });
-        };
-        el.addEventListener('click', handleClick);
-        cleanups.push(() => el.removeEventListener('click', handleClick));
-      }
-
-      // Isolated area intervals participate in slice clicks only.
-      if (markId.startsWith('rule-')) continue;
-
-      if (handlers.onMarkHover) {
-        const handleEnter = (e: Event) => {
-          const mouseEvent = e as MouseEvent;
-          const container = svg.parentElement ?? svg;
-          const rect = container.getBoundingClientRect();
-          const scale = layoutScale(container);
-          handlers.onMarkHover!({
-            datum: markInfo.datum,
-            series,
-            position: {
-              x: (mouseEvent.clientX - rect.left) / scale.x,
-              y: (mouseEvent.clientY - rect.top) / scale.y,
-            },
-            event: mouseEvent,
-          });
-        };
-        el.addEventListener('mouseenter', handleEnter);
-        cleanups.push(() => el.removeEventListener('mouseenter', handleEnter));
-      }
-
-      if (handlers.onMarkLeave) {
-        const handleLeave = () => {
-          handlers.onMarkLeave!();
-        };
-        el.addEventListener('mouseleave', handleLeave);
-        cleanups.push(() => el.removeEventListener('mouseleave', handleLeave));
-      }
-    }
-  }
-
-  // Selection capture forwards the click first when attached. Series search
-  // suppresses that listener even in select mode, so listen in every mode.
-  const overlay = handlers.onMarkClick && slices && svg.querySelector('[data-voronoi-overlay]');
-  if (overlay) {
-    const onOverlayClick = (event: Event) => {
-      const click = event as MouseEvent;
-      const mark = markAtPointer(svg, slices, click);
-      if (!mark) return;
-      click.stopPropagation();
-      mark.dispatchEvent(new MouseEvent('click', click));
-    };
-    overlay.addEventListener('click', onOverlayClick);
-    cleanups.push(() => overlay.removeEventListener('click', onOverlayClick));
+    wireMarks(svg, layout, handlers, slices, cleanups);
   }
 
   if (handlers.onAnnotationClick) {
