@@ -1,6 +1,7 @@
 import type { Annotation, ChartEventHandlers, ChartLayout } from '@opendata-ai/openchart-core';
 import { layoutScale } from '../layout-size';
 import { buildElementRef } from './selection';
+import { isTrendObservation, markAtPointer, type SliceIndex } from './slice-index';
 
 /**
  * Build a map from data-mark-id to { datum, series } so event handlers
@@ -25,6 +26,9 @@ function buildMarkDataMap(
           datum: mark.data[0] ?? {},
           series: mark.seriesKey,
         });
+        break;
+      case 'rule':
+        if (isTrendObservation(mark)) map.set(`rule-${i}`, { datum: mark.data });
         break;
       case 'rect':
         map.set(`rect-${i}`, { datum: mark.data });
@@ -53,6 +57,7 @@ export function wireChartEvents(
   layout: ChartLayout,
   specAnnotations: Annotation[],
   handlers: ChartEventHandlers,
+  slices: SliceIndex | null,
 ): () => void {
   const cleanups: Array<() => void> = [];
   const markDataMap = buildMarkDataMap(layout);
@@ -89,6 +94,9 @@ export function wireChartEvents(
         cleanups.push(() => el.removeEventListener('click', handleClick));
       }
 
+      // Isolated area intervals participate in slice clicks only.
+      if (markId.startsWith('rule-')) continue;
+
       if (handlers.onMarkHover) {
         const handleEnter = (e: Event) => {
           const mouseEvent = e as MouseEvent;
@@ -117,6 +125,21 @@ export function wireChartEvents(
         cleanups.push(() => el.removeEventListener('mouseleave', handleLeave));
       }
     }
+  }
+
+  // Selection capture forwards the click first when attached. Series search
+  // suppresses that listener even in select mode, so listen in every mode.
+  const overlay = handlers.onMarkClick && slices && svg.querySelector('[data-voronoi-overlay]');
+  if (overlay) {
+    const onOverlayClick = (event: Event) => {
+      const click = event as MouseEvent;
+      const mark = markAtPointer(svg, slices, click);
+      if (!mark) return;
+      click.stopPropagation();
+      mark.dispatchEvent(new MouseEvent('click', click));
+    };
+    overlay.addEventListener('click', onOverlayClick);
+    cleanups.push(() => overlay.removeEventListener('click', onOverlayClick));
   }
 
   if (handlers.onAnnotationClick) {

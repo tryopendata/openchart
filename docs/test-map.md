@@ -162,6 +162,7 @@ For the v10 authoring contract, run `bun run test -- regional-totals inline-meas
 | `packages/vanilla/src/graph` | The graph shell and its canvas shell, beside their modules. |
 | `packages/vanilla/src/graph/__tests__` | Graph mount, simulation, camera, zoom, search, keyboard, hover, entrance and the canvas renderer. |
 | `packages/vanilla/src/graph-3d/__tests__` | The 3D graph: scene, camera, entrance, labels, links, forces, fit and side effects. |
+| `packages/vanilla/src/interactions/__tests__` | The slice index: which series and x position a pointer over a trend chart means. |
 | `packages/vanilla/src/motion/__tests__` | Element tweens for non-chart mounts. |
 | `packages/vanilla/src/playback/__tests__` | Playback sessions, clock, controls, frames, overlays, trails, tooltips, the announcer and GIF export. |
 | `packages/vanilla/src/race/__tests__` | The race mount: playback, controls, clock, updates, layout, renderers, export and accessibility. |

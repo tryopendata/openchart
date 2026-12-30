@@ -2,6 +2,7 @@ import { activeAnnotationSource } from '@opendata-ai/openchart-core/internal';
 import { createPlacementSession } from './interactions/placement';
 import { type ReaderHostEvent, registerReaderHost } from './interactions/reader-arbitration';
 import { wireRowHover } from './interactions/row-hover';
+import { createSliceIndex } from './interactions/slice-index';
 import { createRenderContext, pageIdScope } from './render-context';
 import { canTransitionSpecShape } from './transition/gate';
 import { captureEndpointExits } from './transition/labels';
@@ -576,11 +577,15 @@ export function createChart<TData extends DataRow = DataRow>(
     const hoverEmphasis = createHoverEmphasis(svgElement, currentLayout);
     track(() => hoverEmphasis.destroy());
 
+    // Playback tooltips read the playhead. A slice index would hold base positions.
+    const playing = isPlaybackSpec(currentSpec);
+    const slices =
+      !playing && svgElement.querySelector('[data-voronoi-overlay]')
+        ? createSliceIndex(currentLayout)
+        : null;
     const wireNavigation = () => {
       if (!svgElement || !tooltipManager || readerOwnsNavigation || destroyed) return;
       const cleanups: Array<() => void> = [];
-      // Playback tooltips read the playhead; the voronoi index would hold base positions.
-      const playing = isPlaybackSpec(currentSpec);
       cleanups.push(
         playing
           ? playback.wireTooltips(svgElement, tooltipManager, hoverEmphasis)
@@ -591,9 +596,13 @@ export function createChart<TData extends DataRow = DataRow>(
               hoverEmphasis,
             ),
       );
-      const crosshairController = playing
-        ? null
-        : wireVoronoiTooltipEvents(svgElement, currentLayout, tooltipManager, hoverEmphasis);
+      const crosshairController = wireVoronoiTooltipEvents(
+        svgElement,
+        currentLayout,
+        tooltipManager,
+        slices,
+        hoverEmphasis,
+      );
       activeSlice = crosshairController;
       if (crosshairController) cleanups.push(() => crosshairController.cleanup());
       const keyboardEditing = !wantsSeriesSearch(currentSpec) && editing;
@@ -692,7 +701,7 @@ export function createChart<TData extends DataRow = DataRow>(
         options?.onAnnotationClick)
     ) {
       const specAnnotations = target?.annotations ?? authoredAnnotations.annotations;
-      track(wireChartEvents(svgElement, currentLayout, specAnnotations, options));
+      track(wireChartEvents(svgElement, currentLayout, specAnnotations, options, slices));
     }
 
     // Shared setDragging callback for all drag handlers
@@ -749,7 +758,7 @@ export function createChart<TData extends DataRow = DataRow>(
 
     // Wire selection and keyboard selection/edit events in select and edit modes
     if (!editSuppressed && selectable) {
-      edits.attach(svgElement);
+      edits.attach(svgElement, slices);
     }
     if (editing && svgElement instanceof SVGSVGElement) {
       placement.attach(svgElement, currentLayout);

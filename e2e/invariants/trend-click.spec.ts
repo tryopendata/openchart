@@ -11,7 +11,7 @@ const trend = (mark: 'line' | 'area', extra: Partial<ChartSpec> = {}): ChartSpec
     [1, 2, 3, 4, 5].map((x) => ({ x, y: 10 + x + i * 60, s }))),
   encoding: {
     x: { field: 'x', type: 'quantitative' },
-    y: { field: 'y', type: 'quantitative', ...(mark === 'area' ? { stack: null } : {}) },
+    y: { field: 'y', type: 'quantitative', scale: { domain: [0, 100] }, ...(mark === 'area' ? { stack: null } : {}) },
     color: { field: 's', type: 'nominal' },
   },
   ...extra,
