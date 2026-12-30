@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -76,5 +76,19 @@ test('all frozen widths, modes and render routes reproduce the reviewed v10 outp
     }
     cases[key] = createHash('sha256').update(JSON.stringify(result)).digest('hex');
   }
-  assert.deepEqual(cases, reference.cases);
+  assert.deepEqual(Object.keys(cases).sort(), Object.keys(original.cases).sort());
+  const changed = Object.keys(cases).filter(key => cases[key] !== reference.cases[key]);
+  if (changed.length && process.env.UPDATE_V10_OUTPUT === '1' && process.env.CI === undefined) {
+    const file = new URL('../verification/v10-output.json', import.meta.url);
+    const updated = { ...reference, cases: { ...reference.cases, ...cases } };
+    writeFileSync(file, JSON.stringify(updated, null, 2) + '\n');
+    t.diagnostic('Updated v10-output.json for ' + changed.join(', '));
+    return;
+  }
+  assert.deepEqual(cases, reference.cases, new Error([
+    'v10-output.json is out of date for ' + changed.join(', ') + '.',
+    'First compare the SVGs with main. In both built checkouts run',
+    'bun scripts/verification/capture.mjs NEW_OUTPUT_DIRECTORY scripts/verification/inputs.json',
+    'To accept the changes, run UPDATE_V10_OUTPUT=1 node --test scripts/__tests__/publication-controls.test.mjs',
+  ].join('\n')));
 });

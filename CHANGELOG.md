@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [10.1.1] - 2026-12-30
+
+The packages have no code changes since 10.1.0. This release covers the repository's test tooling, contributor instructions and website.
+
 ## [10.1.0] - 2026-12-30
 
 ### Added
