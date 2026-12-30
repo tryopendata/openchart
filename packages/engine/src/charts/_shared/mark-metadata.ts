@@ -88,8 +88,14 @@ export function attachMarkMetadata(
   const sourceMarkType = spec.sourceMarkType ?? spec.markType;
   const series = seriesField(spec);
   for (const mark of marks) {
-    if (series && mark.seriesKey === undefined && !Array.isArray(mark.data)) {
-      // Rows without a category form a series of their own, named '' as in the legend and scales.
+    // Lines and shared labels the chart adds, such as a majority line, don't carry the field.
+    if (
+      series &&
+      mark.seriesKey === undefined &&
+      !Array.isArray(mark.data) &&
+      series in mark.data
+    ) {
+      // Rows with a blank category form a series of their own, named '' as in the legend and scales.
       mark.seriesKey = String(mark.data[series] ?? '');
     }
     if (mark.aria.decorative) continue;

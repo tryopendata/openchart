@@ -73,6 +73,15 @@ describe('mark series', () => {
     expect(new Set(layout.marks.map((item) => item.seriesKey))).toEqual(new Set(['A', '']));
   });
 
+  it('stays unset on a line the chart adds', () => {
+    const layout = compileChart(
+      { mark: 'parliament', data, encoding: { theta: quantitative, color: nominal } },
+      options,
+    );
+    const added = layout.marks.filter((item) => item.type === 'rule' || item.type === 'textMark');
+    expect(added.map((item) => item.seriesKey)).toEqual([undefined, undefined]);
+  });
+
   it('stays unset when color measures a value', () => {
     const layout = compileChart(
       { mark: 'rect', data, encoding: { x: nominal, y: temporal, color: quantitative } },
