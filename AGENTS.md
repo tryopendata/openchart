@@ -30,7 +30,7 @@ Run from the repo root. `bun install` first in a fresh worktree.
 | `bun run test:invariants` | Playwright layout invariants across viewports |
 | `bun run test:browser` | Run CI's Chromium accessibility and layout invariant projects with four workers |
 
-For one package, run `bun run typecheck` from its directory and its tests with `bun run remote "bun run build && cd packages/core && bun run test"`.
+For one package, run `bun run typecheck` from its directory and its tests with `bun run remote "bun run build && cd packages/<name> && bun run test"`.
 
 Run full suites and browser tests through rr with `bun run remote "<command>"`. It uses the hosts in `.rr.yaml`, or this machine when rr isn't set up. `.claude/rules/verification.md` says what stays local.
 

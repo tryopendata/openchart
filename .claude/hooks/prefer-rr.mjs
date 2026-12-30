@@ -10,11 +10,14 @@ import { localReason } from '../../scripts/remote.mjs';
 /** Test runner options whose value is a separate word, so that word is not a test filter. */
 const VALUE_OPTIONS = /\s--?(?:reporter|project|config|c|pool|shard|maxWorkers|environment)\s+[^-\s]\S*/g;
 
-/** Full suites and browser runs. A run that names a test file or filter is allowed here. */
+/**
+ * Full suites and browser runs. A run that names a test file or filter is allowed here, except
+ * the site's e2e script, which needs a full site build.
+ */
 const HEAVY = [
   /^(?:bun run test(?::coverage)?|(?:bunx |npx )?vitest run)(?:\s+-\S+)*$/,
-  /^bun run test:(?:static|invariants|browser|perf|packed-browser)\b/,
-  /^(?:bunx |npx )(?:--no-install )?playwright test\b(?!.*(?:visual|update-snapshots))/,
+  /^bun run test:(?:static|invariants|browser|perf|packed-browser)\b(?!.*\.spec\.ts\b)/,
+  /^(?:bunx |npx )(?:--no-install )?playwright test\b(?!.*(?:visual|update-snapshots|\.spec\.ts\b))/,
   /^make (?:-C \S+ )?(?:e2e|build|test)\b/,
   /^node (?:site\/)?scripts\/e2e\.mjs\b/,
 ];
