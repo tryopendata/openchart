@@ -1,5 +1,9 @@
 # Changelog
 
+## [10.1.1](https://github.com/tryopendata/openchart/compare/core-v10.1.0...core-v10.1.1) (2026-12-30)
+
+The packages have no code changes since 10.1.0. This release covers the repository's test tooling, contributor instructions and website.
+
 ## [10.1.0](https://github.com/tryopendata/openchart/compare/core-v10.0.2...core-v10.1.0) (2026-12-30)
 
 ### Added
