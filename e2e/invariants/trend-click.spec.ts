@@ -77,6 +77,16 @@ test('picks the nearer of two lines, and clears past the reach of both', async (
   });
 });
 
+for (const interaction of ['read', 'select'] as const) {
+  test(`takes the edge near the click over the fill it is inside in ${interaction} mode`, async ({ page }) => {
+    await mount(page, trend('area'), { interaction });
+    // Low's edge runs through High's fill, and the last click is in the fill far from both edges.
+    await clickNear(page, 'Low', 6);
+    await clickNear(page, 'High', -50);
+    expect((await seen(page) as { marks: unknown }).marks).toEqual(['Low', 'High']);
+  });
+}
+
 for (const [name, spec, setup] of [
   ['read mode', trend('line'), { interaction: 'read' }],
   ['a chart with series search', trend('line', { seriesSearch: true }), { interaction: 'select' }],
