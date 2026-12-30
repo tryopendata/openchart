@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+## [10.1.0] - 2026-12-30
+
 ### Added
 
 - Set `markSelection: 'mark'` to select one SVG mark on click. The default selects the whole series ([#264](https://github.com/tryopendata/openchart/issues/264)).
@@ -24,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - Updating a chart from `onMarkHover` or `onMarkLeave` no longer fires the pair again while the mouse rests on a mark. An update that removes the hovered mark fires `onMarkLeave` once.
 - Clicking a bar's value label in select mode selects the bar instead of clearing the selection.
 - Colored lollipops, dots, ticks, beeswarms and other marks report the series they belong to in mark events and selection, and respond to hovering its legend entry. Before, some reported text from their label, and canvas points reported nothing.
+- A row with a blank category counts as its own series on every mark. Selecting it no longer selects the whole chart, and you can hide the last named series while blank rows remain.
 - The missing-data warning now says "1 observation has no price" for one missing price ([#266](https://github.com/tryopendata/openchart/issues/266)).
 - Reference lines beyond a fixed axis bound no longer appear at the edge or reserve space for a label. `diagnoseChart` reports them as `annotations.unplaced` ([#267](https://github.com/tryopendata/openchart/issues/267)).
 
