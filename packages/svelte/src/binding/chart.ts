@@ -34,7 +34,7 @@ export type ChartCues = Pick<UpdateOptions, 'highlight' | 'sequence'>;
 /** Options a chart reads only at creation; changing one recreates it. */
 export type ChartStructure = Pick<
   MountOptions,
-  'renderer' | 'selectionColor' | 'rowHover' | 'autoResize'
+  'renderer' | 'selectionColor' | 'markSelection' | 'rowHover' | 'autoResize'
 >;
 
 /** Every callback a chart mount forwards, read at call time. Mapped, so it is a plain record. */

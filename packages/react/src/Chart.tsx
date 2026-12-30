@@ -56,6 +56,8 @@ export interface ChartBaseProps<TData extends DataRow = DataRow> extends ChartEv
   interaction?: InteractionMode;
   /** Selection outline color. Changing it recreates the chart. */
   selectionColor?: string;
+  /** Whether a click selects the mark's series (the default) or that one mark. Changing it recreates the chart. */
+  markSelection?: MountOptions['markSelection'];
   /** Theme overrides. */
   theme?: ThemeConfig;
   /** Dark mode: "auto", "force", or "off". */
@@ -135,6 +137,7 @@ function ChartInner(
     revision,
     interaction,
     selectionColor,
+    markSelection,
     selectedElement,
     highlight,
     className,
@@ -174,7 +177,13 @@ function ChartInner(
     {
       spec,
       appearance,
-      structure: { renderer, rowHover, autoResize, selectionColor },
+      structure: {
+        renderer,
+        rowHover,
+        autoResize,
+        selectionColor,
+        markSelection: markSelection ?? undefined,
+      },
       revision,
       cues: { highlight, sequence: sequence ?? null },
       callbacks,
