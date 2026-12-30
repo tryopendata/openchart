@@ -260,9 +260,14 @@ export function markAtSlice(svg: SVGElement, group: SeriesGroup, snappedX: numbe
   return svg.querySelector(`[data-mark-id="${id}"]`);
 }
 
-/** Whether a mark element draws a whole series, so its shape says less than its nearest value. */
-export function isTrendElement(element: Element): boolean {
-  return /^(line|area)-/.test(element.getAttribute('data-mark-id') ?? '');
+/** Whether a mark element draws a whole series: a line or an area. */
+export function isTrendMark(mark: Element | null): boolean {
+  return /^(line|area)-/.test(mark?.getAttribute('data-mark-id') ?? '');
+}
+
+/** Whether an element is a line's or area's own shape, and not a label drawn with it. */
+export function isTrendShape(element: Element): boolean {
+  return isTrendMark(element.closest('[data-mark-id]')) && !element.closest('.oc-mark-label');
 }
 
 /**
@@ -278,10 +283,11 @@ export function markAtPointer(
   const { clientX, clientY } = event;
   const geometry = screenGeometry(svg);
   if (!geometry.rect.width || !geometry.rect.height) return null;
-  const under = (document.elementsFromPoint?.(clientX, clientY) ?? [])
-    .map((element) => element.closest('[data-mark-id]'))
-    .find((mark) => mark && svg.contains(mark));
-  if (under && !isTrendElement(under)) return under;
+  const under = document
+    .elementsFromPoint?.(clientX, clientY)
+    .find((element) => svg.contains(element.closest('[data-mark-id]')));
+  const mark = under?.closest('[data-mark-id]') ?? null;
+  if (under && !isTrendShape(under)) return mark;
   const hit = sliceAtPointer(index, clientX, clientY, geometry);
-  return (hit?.group && markAtSlice(svg, hit.group, hit.snappedX)) ?? under ?? null;
+  return (hit?.group && markAtSlice(svg, hit.group, hit.snappedX)) ?? mark;
 }

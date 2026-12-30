@@ -36,8 +36,8 @@ import { createAnnotationNudges } from './interactions/annotation-nudges';
 import { editToTransaction } from './interactions/edit-transactions';
 import type { GestureEdit } from './interactions/gesture-edit';
 import { PLACEMENT_SURFACE_CLASS } from './interactions/placement';
-import { findSelectionTargets } from './interactions/selection';
-import { markAtPointer, type SliceIndex } from './interactions/slice-index';
+import { findSelectionTargets, labelledMark } from './interactions/selection';
+import { isTrendShape, markAtPointer, type SliceIndex } from './interactions/slice-index';
 import type { MountOptions, SelectOptions } from './mount-types';
 import { createTextEditOverlay, createTextEditOverlayAtPosition } from './text-edit-overlay';
 
@@ -344,12 +344,10 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     const target = event.target as Element;
     // A direct hit needs no lookup. Resolve the mark's row only on selection.
     if (target.closest('[data-mark-id]')) return target;
-    const ref = refFor(target);
-    // Value labels can sit outside the bar. Forward the click to its mark so
-    // onMarkClick receives the same event as a click inside the bar.
-    if (event.type === 'click' && ref?.type === 'mark' && target.closest('.oc-mark-labels'))
-      return findElementByRef(svg, ref) ?? target;
-    if (ref || target.classList.contains(PLACEMENT_SURFACE_CLASS)) return target;
+    // A value label can sit outside its bar, and stands for it.
+    const labelled = labelledMark(svg, target);
+    if (labelled) return labelled;
+    if (refFor(target) || target.classList.contains(PLACEMENT_SURFACE_CLASS)) return target;
     const point = 'touches' in event ? event.touches[0] : event;
     if (!point) return target;
     return (
@@ -371,7 +369,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       // mark underneath would select that mark and pull focus out of the placement editor.
       if ((mouseEvent.target as Element).classList.contains(PLACEMENT_SURFACE_CLASS)) return;
       let target = pointerTarget(svg, mouseEvent);
-      if (slices && target.matches('[data-voronoi-overlay]')) {
+      if (slices && (target.matches('[data-voronoi-overlay]') || isTrendShape(target))) {
         target = markAtPointer(svg, slices, mouseEvent) ?? target;
       }
 

@@ -13,14 +13,17 @@ import { layerShapes } from '@opendata-ai/openchart-engine/internal';
 import { applySrOnlyStyles } from '../dom-helpers';
 import type { MountOptions } from '../mount-types';
 import { underRange } from '../renderers/range-layer';
+import { isTrendMark } from './slice-index';
 
 function facetInstance(element: Element): string | undefined {
   return element.closest('[data-facet]')?.getAttribute('data-facet') ?? undefined;
 }
 
-function individualMarkId(element: Element): string | null {
-  const id = element.getAttribute('data-mark-id');
-  return id && !id.startsWith('line-') && !id.startsWith('area-') ? id : null;
+/** The mark a value label outside it describes, or null for any other element. */
+export function labelledMark(svg: SVGElement, element: Element): SVGElement | null {
+  const label = element.closest('.oc-mark-labels [data-label-key]');
+  const key = label?.getAttribute('data-label-key');
+  return key ? findElementByRef(svg, elementRef.mark(key, facetInstance(element))) : null;
 }
 
 /**
@@ -71,7 +74,7 @@ export function findElementByRef(svg: SVGElement, ref: ElementRef): SVGElement |
       for (const el of svg.querySelectorAll<SVGElement>('[data-mark-id][data-key]')) {
         if (
           el.getAttribute('data-key') === ref.key &&
-          individualMarkId(el) &&
+          !isTrendMark(el) &&
           (ref.facetInstance === undefined || facetInstance(el) === ref.facetInstance)
         )
           return el;
@@ -158,13 +161,7 @@ export function buildElementRef(
   if (axis === 'x2' || axis === 'y2') return elementRef.axis(axis);
 
   const mark = element.closest('[data-series], [data-mark-id], [data-endpoint-key]');
-  if (!mark) {
-    if (options?.markSelection !== 'mark') return null;
-    const labelKey = element
-      .closest('.oc-mark-labels [data-label-key]')
-      ?.getAttribute('data-label-key');
-    return labelKey ? elementRef.mark(labelKey, facetInstance(element)) : null;
-  }
+  if (!mark) return null;
 
   const single = options?.markSelection === 'mark' ? markRef(mark, spec, options.layout) : null;
   const ref =
@@ -178,8 +175,8 @@ export function buildElementRef(
 }
 
 function markRef(element: Element, spec?: ChartInput | LayerInput, layout?: ChartLayout) {
-  const id = individualMarkId(element);
-  if (!id) return null;
+  const id = element.getAttribute('data-mark-id');
+  if (!id || isTrendMark(element)) return null;
   const panel = facetInstance(element);
   // Facet ids index the figure's pooled marks. A keyless stem shares its row with
   // a keyed dot in the same panel.

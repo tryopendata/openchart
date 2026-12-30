@@ -202,6 +202,27 @@ describe('selecting one mark', () => {
     expect(selected()).toEqual(['a/|N']);
   });
 
+  it.each([
+    ['mark', { type: 'mark', key: 'N|a', series: 'N', path: '/encoding/color' }],
+    ['series', { type: 'series', series: 'N', path: '/encoding/color' }],
+  ] as const)('treats a value label as its bar when clicks select a %s', (markSelection, ref) => {
+    const { chart, container, onMarkClick } = mount(
+      { ...grouped, labels: { density: 'all' } },
+      { markSelection },
+    );
+    const label = container.querySelector('.oc-mark-labels [data-label-key="N|a"]')!;
+    label.dispatchEvent(createMouseEvent('click'));
+    expect(chart.getSelectedElement()).toEqual(ref);
+    expect(onMarkClick).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps selecting one mark after an update', () => {
+    const { chart, click, selected } = mount(grouped);
+    chart.update({ ...grouped, data: [...rows].reverse() });
+    click('S|a');
+    expect(selected()).toEqual(['S|a']);
+  });
+
   it('swaps to a second mark in the same series', () => {
     const { click, selected, onDeselect } = mount(grouped);
     click('N|a');
