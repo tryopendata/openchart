@@ -68,6 +68,7 @@ function selectionLabel(ref: ElementRef, spec: ChartInput | LayerInput, width: n
     case 'axis':
       return { x: 'X axis', x2: 'Top X axis', y: 'Y axis', y2: 'Right Y axis' }[ref.axis];
     case 'column':
+    case 'mark':
       return ref.key;
   }
 }

@@ -57,6 +57,7 @@ export function findElementByRef(svg: SVGElement, ref: ElementRef): SVGElement |
       return seriesElements(svg, ref.series)[0] ?? null;
     // Column refs come from tables; a chart's SVG has no column to find.
     case 'column':
+    case 'mark':
       return null;
   }
 }
@@ -186,6 +187,7 @@ export function withElementPath(
         ? ref
         : { ...ref, path: `/encoding/${ref.axis}/axis` };
     case 'column':
+    case 'mark':
       return ref;
   }
 }
@@ -304,6 +306,8 @@ export function refsEqual(a: ElementRef | null, b: ElementRef | null): boolean {
       return b.type === 'axis' && a.axis === b.axis;
     case 'series':
       return b.type === 'series' && a.series === b.series;
+    case 'mark':
+      return false;
   }
 }
 

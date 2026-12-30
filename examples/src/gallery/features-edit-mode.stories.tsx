@@ -352,6 +352,8 @@ function describeRef(ref: ElementRef): string {
       return `axis.${ref.axis}`;
     case 'series':
       return `series ${ref.series ?? '(unnamed)'}`;
+    case 'mark':
+      return `mark ${ref.key}`;
   }
 }
 
