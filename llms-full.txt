@@ -3185,6 +3185,8 @@ interface LabelConfig {
 | `density` | `LabelDensity` | `'auto'` | How many data labels to show.                       |
 | `format`  | `string`       | auto     | d3-format override for label values, e.g. `",.0f"`. |
 
+By default, bar and column labels in the same series use the fewest shared decimal places, up to two. For example, `12.5` and `15` display as `12.5` and `15.0`. Whole-number series stay whole. Series with compact or very small values keep their usual formatting. Set `labels.format` or the value channel's `format` to choose a format explicitly.
+
 On `stack: 'normalize'`, value labels always show each segment's share of its stack, including when `content` is omitted or `'value'`. Share formatting prefers explicit `labels.format`, then the value channel's `format`, then the inferred `.0%` fallback. There is no raw-value label mode on normalized stacks.
 
 For stacked bars, `label` is the series name; for simple bars it is the category. Range endpoint names come from the corresponding channel title, falling back to its field. For example, `labels: { content: 'label value', suffix: 'm' }` can produce `median 14m` and `p75 26m`. Range marks reserve measured endpoint space when `content` is explicit; fixed `frame` margins remain authoritative. Barlist labels accept only `format`, `prefix` and `suffix`; see [BarListSpec](./barlist-spec.md).

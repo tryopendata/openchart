@@ -186,7 +186,8 @@ const simpleBarSpec: ChartSpec = {
       connector: true,
     },
   ],
-  labels: { density: 'all', format: '.1f' },
+  // The series sets the precision, so the first bar reads 9.0 alongside 8.8.
+  labels: { density: 'all' },
   chrome: {
     title: 'Heart Disease Still Kills More People Than Anything Else',
     subtitle: 'Top 10 global causes of death, 2021 (millions of deaths per year)',

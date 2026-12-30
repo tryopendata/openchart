@@ -2,12 +2,12 @@
 import type { MeasureTextFn, ResolvedTheme } from '@opendata-ai/openchart-core';
 import type { NormalizedChartSpec } from '../../compiler/types';
 import { finiteNumber } from '../../data/finite-number';
-import { resolveFieldFormatter } from '../../format/field-format';
 import { filterByDensity } from '../_shared/density-filter';
 import { resolveRendererKey } from '../post-process';
 import { mirrorHalfLabelBand } from './mirror-labels';
 import { rankingFits } from './ranking';
 import { measureValue } from './value-box';
+import { barValueFormatter } from './value-format';
 
 /** Position of each value relative to its mark or figure. */
 export type BarLabelPlacement = 'adaptive' | 'inside' | 'outside' | 'column' | 'suppress';
@@ -59,14 +59,11 @@ function valueBounds(
       : undefined;
   const values = rows
     .filter((row) => !domain || domain.has(String(row[category!.field] ?? '')))
-    .map((row) => finiteNumber(row[field]))
-    .filter((value): value is number => value !== undefined);
-  const format = resolveFieldFormatter({
-    locale: theme.locale,
-    surfaceFormat: spec.labels.format,
-    channelFormat: 'format' in channel ? channel.format : undefined,
-    values: spec.data.map((row) => row[field]),
-  });
+    .flatMap((row) => {
+      const number = finiteNumber(row[field]);
+      return number === undefined ? [] : [{ number, row }];
+    });
+  const format = barValueFormatter(spec, horizontal ? 'x' : 'y', theme.locale);
   const fontSize = spec.labels.fontSize ?? (options.rankingRows ? 14 : horizontal ? 11 : 10);
   let maxWidth = 0;
   let maxHeight = fontSize * 1.2;
@@ -74,8 +71,8 @@ function valueBounds(
   let positiveWidth = 0;
   let negative = false;
   let positive = false;
-  for (const number of filterByDensity(values, spec.labels.density)) {
-    const text = `${spec.labels.prefix ?? ''}${format(number)}${spec.labels.suffix ?? ''}`;
+  for (const { number, row } of filterByDensity(values, spec.labels.density)) {
+    const text = `${spec.labels.prefix ?? ''}${format(number, row)}${spec.labels.suffix ?? ''}`;
     const measured = measureValue(text, fontSize, theme.fonts.family, options.measureText);
     maxWidth = Math.max(maxWidth, measured.width);
     maxHeight = Math.max(maxHeight, measured.height);

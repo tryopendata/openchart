@@ -107,6 +107,23 @@ function zeroTickPositions(layout: ChartLayout): number[] {
 }
 
 describe('mirrored bar value mapping', () => {
+  it('matches the decimal places within each half', () => {
+    const chart = twoSided([
+      { age: 'A', sex: 'Male', pop: 12.5 },
+      { age: 'A', sex: 'Female', pop: 12 },
+      { age: 'B', sex: 'Male', pop: 15 },
+      { age: 'B', sex: 'Female', pop: 15 },
+    ]);
+    for (const width of [330, 360, 680]) {
+      for (const tick of [12, 14]) {
+        const layout = compile(chart, width, tick);
+        expect(bar(layout, 'Male', 'A').label?.text).toBe('12.5');
+        expect(bar(layout, 'Male', 'B').label?.text).toBe('15.0');
+        expect(bar(layout, 'Female', 'B').label?.text).toBe('15');
+      }
+    }
+  });
+
   const signed: Row[] = [
     { age: 'A', sex: 'Male', pop: -50 },
     { age: 'A', sex: 'Female', pop: 40 },

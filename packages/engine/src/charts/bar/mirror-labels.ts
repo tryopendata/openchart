@@ -17,10 +17,10 @@ import {
 } from '@opendata-ai/openchart-core';
 import type { ScaleBand } from 'd3-scale';
 import type { NormalizedChartSpec } from '../../compiler/types';
-import { resolveFieldFormatter } from '../../format/field-format';
 import { filterByDensity } from '../_shared/density-filter';
 import { filterHighlighted } from '../_shared/highlight-filter';
 import type { MirrorGeometry } from './mirror';
+import { barValueFormatter } from './value-format';
 
 /** Space between a category label and each half's inner edge. */
 export const GUTTER_PADDING = 8;
@@ -60,12 +60,7 @@ export function attachValueLabels(
   leftSeries: string,
   theme: ResolvedTheme,
 ): void {
-  const format = resolveFieldFormatter({
-    locale: theme.locale,
-    surfaceFormat: spec.labels.format,
-    channelFormat: spec.encoding.x?.format,
-    values: spec.data.map((row) => row[xField]),
-  });
+  const format = barValueFormatter(spec, 'x', theme.locale);
   const fontSize = spec.labels.fontSize ?? VALUE_LABEL_FONT_SIZE;
   const color = spec.encoding.color;
   const candidates = spec.labels.highlightedOnly
@@ -73,7 +68,7 @@ export function attachValueLabels(
     : rects;
   for (const mark of filterByDensity(candidates, spec.labels.density)) {
     const onLeft = mark.seriesKey === leftSeries;
-    const text = `${spec.labels.prefix ?? ''}${format(Number(mark.data[xField]))}${spec.labels.suffix ?? ''}`;
+    const text = `${spec.labels.prefix ?? ''}${format(Number(mark.data[xField]), mark.data)}${spec.labels.suffix ?? ''}`;
     const label: ResolvedLabel = {
       text,
       x: onLeft ? mark.x - VALUE_LABEL_GAP : mark.x + mark.width + VALUE_LABEL_GAP,

@@ -9,6 +9,7 @@ import type { BarLabelPlan } from './label-plan';
 import type { computeBarLabels } from './labels';
 import { stackTotals } from './labels';
 import { overlayLabelSlots } from './overlay';
+import { barValueFormatter } from './value-format';
 
 function labelInputs(
   spec: NormalizedChartSpec,
@@ -24,20 +25,17 @@ function labelInputs(
     valueField && resolveBarArrangement(spec.encoding).mode === 'normalize'
       ? stackTotals(marks, valueField)
       : undefined;
-  const labelFormatter = resolveFieldFormatter({
-    locale: theme.locale,
-    surfaceFormat: spec.labels.format || channel?.format || (totals ? '.0%' : undefined),
-    channelFormat: channel && 'format' in channel ? channel.format : undefined,
-    values:
-      valueField && totals
-        ? marks.map((mark) => {
+  const labelFormatter =
+    valueField && totals
+      ? resolveFieldFormatter({
+          locale: theme.locale,
+          surfaceFormat: spec.labels.format || channel?.format || '.0%',
+          values: marks.map((mark) => {
             const total = totals.get(mark.stackGroup ?? '') ?? 0;
             return total > 0 ? Number(mark.data[valueField]) / total : 0;
-          })
-        : valueField
-          ? spec.data.map((r) => r[valueField])
-          : [],
-  });
+          }),
+        })
+      : barValueFormatter(spec, axis, theme.locale);
   const color = spec.encoding.color;
   const targetMarks = spec.labels.highlightedOnly
     ? filterHighlighted(marks, spec.highlight, color && 'field' in color ? color.field : undefined)

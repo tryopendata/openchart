@@ -1,8 +1,8 @@
 /** Fit and position column values above, below or inside their marks. */
+
 import type {
   LabelDensity,
   MeasureTextFn,
-  NumberFormatter,
   Rect,
   RectMark,
   ResolvedLabel,
@@ -14,6 +14,7 @@ import { barLabelInk } from '../bar/label-ink';
 import type { BarLabelPlacement } from '../bar/label-plan';
 import type { OverlayLabelSlot } from '../bar/overlay';
 import { measureValue, placeValues } from '../bar/value-box';
+import type { BarValueFormatter } from '../bar/value-format';
 import { formattedValues, type ValueOptions } from '../bar/value-text';
 
 // ---------------------------------------------------------------------------
@@ -38,7 +39,7 @@ export function computeColumnLabels(
   marks: RectMark[],
   chartArea: Rect,
   density: LabelDensity = 'auto',
-  labelFormatter?: NumberFormatter | null,
+  labelFormatter?: BarValueFormatter | null,
   labelPrefix?: string,
   valueField?: string,
   labelColor?: string,
