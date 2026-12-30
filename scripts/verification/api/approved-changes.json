@@ -5329,12 +5329,12 @@
       "reason": "Keep the control border local to each table. A private variable defaults to muted ink and accepts a resolved gridline override."
     },
     {
-      "change": "~ declaration engine:ChartRenderer 6bbe8d449d54 -> 94bc4331197a",
-      "reason": "The optional bar label plan carries rankingFontSize for the measured value column in stills and playback."
+      "change": "~ declaration engine:ChartRenderer 6bbe8d449d54 -> 446f19dafb2f",
+      "reason": "The optional bar label plan carries rankingFontSize for the measured value column in stills and playback. Scales also record the calendar period their data uses."
     },
     {
-      "change": "~ declaration engine:FrozenChartFrame 211930cf7a4d -> a471cce6afab",
-      "reason": "The optional bar label plan carries rankingFontSize for the measured value column in stills and playback."
+      "change": "~ declaration engine:FrozenChartFrame 211930cf7a4d -> f3d7f0987f30",
+      "reason": "The optional bar label plan carries rankingFontSize for the measured value column in stills and playback. Scales also record the calendar period their data uses."
     },
     {
       "change": "+ @opendata-ai/openchart-core/internal value hasExplicitColor",
@@ -5409,8 +5409,8 @@
       "reason": "Resolve the same breakpoint annotation overrides for editing, selection and rendering."
     },
     {
-      "change": "~ declaration engine:AnnotationContext c32e8f48b556 -> 981528957bda",
-      "reason": "Share plot-local mark geometry and color provenance with annotation resolution."
+      "change": "~ declaration engine:AnnotationContext c32e8f48b556 -> 4ee58ee02d60",
+      "reason": "Share plot-local mark geometry and color provenance with annotation resolution. Scales also record the calendar period their data uses."
     },
     {
       "change": "+ @opendata-ai/openchart-core/internal value measureNoteBand",
@@ -6191,6 +6191,14 @@
     {
       "change": "~ declaration vanilla:PNGExportOptions 7052ce7021a2 -> 8f77cabb520d",
       "reason": "Adds optional `backgroundColor` and `colorSpace` to PNG, JPG and WebP export (#257). Output is unchanged when neither is set."
+    },
+    {
+      "change": "~ declaration core:FieldFormatContext 0587ad19df68 -> 5afba399bbe6",
+      "reason": "Optional fractionDigits carries the decimals a field's values share."
+    },
+    {
+      "change": "~ declaration engine:NormalizedChartSpec b6a921c755cf -> c8e78a5c8b95",
+      "reason": "Optional formatData and temporalGrains carry whole-figure formatting data and tick periods into facet panels and layers."
     }
   ]
 }

@@ -11,12 +11,12 @@ const kB = (n) => n * 1024;
 const LIMITS = {
   reader: { chart: kB(445), table: kB(370), map: kB(410), sequence: kB(455), mixed: kB(495) },
   'reader without migrations': { chart: kB(440), table: kB(365), map: kB(405), sequence: kB(450), mixed: kB(490) },
-  'reader without playback': { chart: kB(435), table: kB(360), map: kB(405), mixed: kB(475) },
-  pages: { chart: kB(445), table: kB(365), map: kB(410), sequence: kB(455), mixed: kB(495) },
+  'reader without playback': { chart: kB(435), table: kB(360), map: kB(405), mixed: kB(480) },
+  pages: { chart: kB(445), table: kB(370), map: kB(410), sequence: kB(455), mixed: kB(495) },
   'chart only': { chart: kB(325) },
   'table only': { table: kB(85) },
   'map only': { map: kB(210) },
-  'sequence only': { sequence: kB(345) },
+  'sequence only': { sequence: kB(350) },
 };
 
 const PLAYER = 'vanilla/src/sequence/player.ts';

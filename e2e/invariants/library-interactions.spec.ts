@@ -21,7 +21,7 @@ const renderers = [
     arrows: 1,
     next: 'Texas',
     selected: 'Texas',
-    tooltip: 'Texasgdp2.60',
+    tooltip: 'Texasgdp2.6',
     evidence: { label: 'Texas', value: 2.6, data: { state: 'Texas', label: 'TX', gdp: 2.6, pop: 30.5 } },
   },
   {
@@ -45,7 +45,7 @@ const renderers = [
     arrows: 1,
     next: 'VT',
     selected: 'VT',
-    tooltip: 'VermontValue2.60',
+    tooltip: 'VermontValue2.6',
     evidence: {
       stateCode: 'VT',
       stateName: 'Vermont',
@@ -153,7 +153,7 @@ test('Map: a pointer click on a region reports that region and its row', async (
     name: 'Texas',
     data: { state: 'Texas', label: 'TX', gdp: 2.6, pop: 30.5 },
   });
-  await expect(host.locator('.oc-tooltip')).toHaveText('RegionTexasgdp2.60');
+  await expect(host.locator('.oc-tooltip')).toHaveText('RegionTexasgdp2.6');
   await california.click();
   expect(await emitted(page)).toEqual({
     kind: 'feature',
