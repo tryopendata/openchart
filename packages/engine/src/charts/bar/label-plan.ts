@@ -2,7 +2,7 @@
 import type { MeasureTextFn, ResolvedTheme } from '@opendata-ai/openchart-core';
 import type { NormalizedChartSpec } from '../../compiler/types';
 import { finiteNumber } from '../../data/finite-number';
-import { resolveFieldFormatter } from '../../format/field-format';
+import { formatValues, resolveFieldFormatter } from '../../format/field-format';
 import { filterByDensity } from '../_shared/density-filter';
 import { resolveRendererKey } from '../post-process';
 import { mirrorHalfLabelBand } from './mirror-labels';
@@ -65,7 +65,7 @@ function valueBounds(
     locale: theme.locale,
     surfaceFormat: spec.labels.format,
     channelFormat: 'format' in channel ? channel.format : undefined,
-    values: (spec.formatData ?? spec.data).map((row) => row[field]),
+    values: formatValues(spec, field),
   });
   const fontSize = spec.labels.fontSize ?? (options.rankingRows ? 14 : horizontal ? 11 : 10);
   let maxWidth = 0;

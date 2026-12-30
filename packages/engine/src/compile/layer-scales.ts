@@ -109,12 +109,7 @@ export function sharePanelPositions(
   panel: NormalizedChartSpec[],
   axes: readonly Axis[],
 ): NormalizedChartSpec[] {
-  // Independent axes must infer their grain again from just this panel's rows.
-  const specs = panel.map((spec) => {
-    const temporalGrains = { ...spec.temporalGrains };
-    for (const axis of axes) delete temporalGrains[axis];
-    return { ...spec, temporalGrains };
-  });
+  const specs = [...panel];
   const measured = measurePositions(specs);
   for (const axis of axes) if (measured[axis].length > 1) pinAxis(specs, measured[axis], axis);
   return specs;

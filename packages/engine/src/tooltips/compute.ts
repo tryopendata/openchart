@@ -31,7 +31,7 @@ import { resolveBarArrangement } from '../charts/bar/arrangement';
 import { overlayBands } from '../charts/bar/overlay';
 import { isBinnedBarEncoding } from '../charts/post-process';
 import type { NormalizedChartSpec } from '../compiler/types';
-import { resolveFieldFormatter } from '../format/field-format';
+import { formatValues, resolveFieldFormatter } from '../format/field-format';
 import { colorSeriesOrder } from '../layout/scales';
 import { fieldIterable } from '../layout/shared';
 
@@ -689,8 +689,7 @@ function computeRangeTooltips(
     .flat()
     .filter((ch): ch is EncodingChannel => !!ch && 'field' in ch);
   const fmtCache = buildFormatterCache(spec.data, allChannels, locale);
-  const numbers = (field: string) => spec.data.map((row) => row[field]);
-  const ends = [...numbers(startCh.field), ...numbers(endCh.field)];
+  const ends = formatValues(spec, startCh.field, endCh.field);
   // Both ends measure the same thing, so without formats of their own they share decimals.
   const endFormatter = (ch: EncodingChannel) =>
     startCh.type === 'quantitative' && !resolveFormat(ch)

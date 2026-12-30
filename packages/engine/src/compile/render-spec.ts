@@ -36,13 +36,11 @@ export function buildRenderSpec(chartSpec: NormalizedChartSpec): NormalizedChart
   renderData = filterClippedDomains(renderData, chartSpec.encoding);
 
   // Build a filtered spec for scales and marks, keeping all other properties intact
-  // Values keep the decimals of every row, so toggling a series never rewrites the others' labels.
-  const formatData = chartSpec.formatData ?? chartSpec.data;
   let renderSpec =
     chartSpec.markType === 'area'
-      ? { ...chartSpec, data: renderData, formatData, areaStackCache: createAreaStackCache() }
+      ? { ...chartSpec, data: renderData, areaStackCache: createAreaStackCache() }
       : renderData !== chartSpec.data
-        ? { ...chartSpec, data: renderData, formatData }
+        ? { ...chartSpec, data: renderData }
         : chartSpec;
 
   // Lock the color scale domain to the unfiltered series list so palette

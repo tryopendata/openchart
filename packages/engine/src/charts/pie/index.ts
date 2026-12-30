@@ -14,7 +14,7 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { resolveMeasurer } from '@opendata-ai/openchart-core';
 import type { NormalizedChartSpec } from '../../compiler/types';
-import { resolveFieldFormatter } from '../../format/field-format';
+import { formatValues, resolveFieldFormatter } from '../../format/field-format';
 import type { ResolvedScales } from '../../layout/scales';
 import type { ChartRenderer } from '../registry';
 import { computePieMarks } from './compute';
@@ -94,7 +94,7 @@ function pieLabelOptions(spec: NormalizedChartSpec, theme: ResolvedTheme): PieLa
   const formatter = resolveFieldFormatter({
     locale: theme.locale,
     surfaceFormat: spec.labels.format,
-    values: valueField ? (spec.formatData ?? spec.data).map((r) => r[valueField]) : [],
+    values: valueField ? formatValues(spec, valueField) : [],
   });
   return { ...options, valueField, formatValue: formatter };
 }

@@ -137,7 +137,7 @@ export interface NormalizedChartSpec {
     x?: import('../layout/temporal-grain').TemporalGrain;
     y?: import('../layout/temporal-grain').TemporalGrain;
   };
-  /** @internal Every row of the figure, where `data` holds one panel's or only the visible ones. Labels take their decimals from it. */
+  /** @internal Every row of the figure, set once in preparation. `data` later narrows to visible rows or one panel. Read it through `formatValues`. */
   formatData?: DataRow[];
   encoding: Encoding;
   chrome: NormalizedChrome;

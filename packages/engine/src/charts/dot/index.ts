@@ -5,7 +5,7 @@
  */
 
 import type { Mark, PointMark } from '@opendata-ai/openchart-core';
-import { resolveFieldFormatter } from '../../format/field-format';
+import { formatValues, resolveFieldFormatter } from '../../format/field-format';
 import type { ChartRenderer } from '../registry';
 import { computeDotMarks } from './compute';
 import { computeDotLabels } from './labels';
@@ -34,7 +34,7 @@ export const dotRenderer: ChartRenderer = (spec, scales, chartArea, strategy, th
     surfaceFormat: spec.labels.format,
     channelFormat:
       spec.encoding?.x && 'format' in spec.encoding.x ? spec.encoding.x.format : undefined,
-    values: valueField ? (spec.formatData ?? spec.data).map((r) => r[valueField]) : [],
+    values: valueField ? formatValues(spec, valueField) : [],
   });
   const labels = computeDotLabels(
     pointMarks,

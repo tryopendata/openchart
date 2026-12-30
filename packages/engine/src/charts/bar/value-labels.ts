@@ -1,7 +1,7 @@
 /** Bind value formats, visibility and fit decisions to bar and column marks. */
 import type { MeasureTextFn, Rect, RectMark, ResolvedTheme } from '@opendata-ai/openchart-core';
 import type { NormalizedChartSpec } from '../../compiler/types';
-import { resolveFieldFormatter } from '../../format/field-format';
+import { formatValues, resolveFieldFormatter } from '../../format/field-format';
 import { filterByDensity } from '../_shared/density-filter';
 import { filterHighlighted } from '../_shared/highlight-filter';
 import { resolveBarArrangement } from './arrangement';
@@ -35,7 +35,7 @@ function labelInputs(
             return total > 0 ? Number(mark.data[valueField]) / total : 0;
           })
         : valueField
-          ? (spec.formatData ?? spec.data).map((r) => r[valueField])
+          ? formatValues(spec, valueField)
           : [],
   });
   const color = spec.encoding.color;

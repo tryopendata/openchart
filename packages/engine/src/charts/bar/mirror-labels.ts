@@ -17,7 +17,7 @@ import {
 } from '@opendata-ai/openchart-core';
 import type { ScaleBand } from 'd3-scale';
 import type { NormalizedChartSpec } from '../../compiler/types';
-import { resolveFieldFormatter } from '../../format/field-format';
+import { formatValues, resolveFieldFormatter } from '../../format/field-format';
 import { filterByDensity } from '../_shared/density-filter';
 import { filterHighlighted } from '../_shared/highlight-filter';
 import type { MirrorGeometry } from './mirror';
@@ -64,7 +64,7 @@ export function attachValueLabels(
     locale: theme.locale,
     surfaceFormat: spec.labels.format,
     channelFormat: spec.encoding.x?.format,
-    values: (spec.formatData ?? spec.data).map((row) => row[xField]),
+    values: formatValues(spec, xField),
   });
   const fontSize = spec.labels.fontSize ?? VALUE_LABEL_FONT_SIZE;
   const color = spec.encoding.color;

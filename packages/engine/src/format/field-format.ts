@@ -6,6 +6,7 @@ import {
   formatNumber,
   resolveNumberFormatter,
 } from '@opendata-ai/openchart-core';
+import type { NormalizedChartSpec } from '../compiler/types';
 import { sharedFractionDigits } from './value-precision';
 
 export interface FieldFormatOptions {
@@ -16,6 +17,17 @@ export interface FieldFormatOptions {
   context?: FieldFormatContext;
   surface?: 'chart' | 'table';
   step?: number;
+}
+
+/**
+ * The values of one or more fields that decide how a chart prints them. They come from every row
+ * of the figure, so hiding a series or splitting into panels never rewrites a label.
+ */
+export function formatValues(
+  spec: Pick<NormalizedChartSpec, 'data' | 'formatData'>,
+  ...fields: string[]
+): unknown[] {
+  return fields.flatMap((field) => (spec.formatData ?? spec.data).map((row) => row[field]));
 }
 
 export function resolveFieldFormatter(opts: FieldFormatOptions): NumberFormatter {

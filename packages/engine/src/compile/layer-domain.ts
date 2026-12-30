@@ -21,19 +21,16 @@ export interface LeafScale {
 /**
  * Compute the same stack, interval and categorical order that each renderer would use.
  *
- * The first spec owns the figure's reference lines. On a shared axis they stretch the first spec
- * with an observation there, so hiding or emptying a layer never drops a line.
+ * The first spec owns the figure's reference lines. On a shared axis they stretch every spec, so
+ * the union covers them whichever layers are hidden or empty.
  */
 export function measurePositions(specs: PartitionedSpec[], independent?: Axis) {
   const positions: Record<Axis, LeafScale[]> = { x: [], y: [] };
   const lines = (specs[0]?.annotations ?? []).filter((note) => note.type === 'refline');
   for (const [index, spec] of specs.entries()) {
-    const annotations = lines.filter((line) => {
-      const axis = line.y !== undefined ? 'y' : 'x';
-      return axis === independent
-        ? index === 0
-        : !positions[axis].some((position) => position.observed);
-    });
+    const annotations = lines.filter(
+      (line) => index === 0 || (line.y !== undefined ? 'y' : 'x') !== independent,
+    );
     const render = buildRenderSpec({ ...spec, annotations });
     const measure = (data: DataRow[]) =>
       computeScales(render, { x: 0, y: 0, width: 1, height: 1 }, data);

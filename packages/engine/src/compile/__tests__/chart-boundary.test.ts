@@ -217,7 +217,11 @@ describe('chart preparation keeps normalization', () => {
       color: { field: 'region', type: 'nominal' },
     });
     // The generic compile path reads layers the same way; preparation then
-    // records which fields the author set explicitly.
-    expect({ ...compile(layer).spec, userExplicit: chartSpec.userExplicit }).toEqual(chartSpec);
+    // records which fields the author set explicitly and the rows labels take decimals from.
+    expect({
+      ...compile(layer).spec,
+      userExplicit: chartSpec.userExplicit,
+      formatData: data,
+    }).toEqual(chartSpec);
   });
 });
