@@ -196,7 +196,7 @@ describe('area.stacked-flat', () => {
         viewport: dimensions,
         path: '/data',
         message:
-          '1 observations have no value. Missing values are not zero; explain omissions or gaps in the methodology.',
+          '1 observation has no value. Missing values are not zero; explain omissions or gaps in the methodology.',
       },
     ]);
   });

@@ -13,11 +13,7 @@ import type {
   ResolvedTheme,
   TextStyle,
 } from '@opendata-ai/openchart-core';
-import {
-  buildTemporalFormatter,
-  computeFieldFormatContext,
-  formatDate,
-} from '@opendata-ai/openchart-core';
+import { buildTemporalFormatter, formatDate } from '@opendata-ai/openchart-core';
 import { finiteNumber } from '../data/finite-number';
 import { resolveFieldFormatter } from '../format/field-format';
 import { captureGeoLabelGeometries, captureGeoLineLabelGeometry } from './label-geometry';
@@ -82,10 +78,8 @@ function fieldText(
   const format =
     channel.type === 'quantitative'
       ? resolveFieldFormatter({
-          context: {
-            ...computeFieldFormatContext(rows.map((row) => row?.[channel.field])),
-            locale,
-          },
+          values: rows.map((row) => row?.[channel.field]),
+          locale,
           channelFormat,
         })
       : undefined;

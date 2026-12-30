@@ -5,6 +5,20 @@
  * and nonzero values under 0.005 have their own formatting and don't count. Undefined when no
  * value counts.
  */
-export function sharedFractionDigits(_values: Iterable<unknown>): number | undefined {
-  return undefined;
+export function sharedFractionDigits(values: Iterable<unknown>): number | undefined {
+  let digits: number | undefined;
+  for (const raw of values) {
+    const value = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw) : NaN;
+    const magnitude = Math.abs(value);
+    if (!Number.isFinite(value) || magnitude >= 1000 || (magnitude > 0 && magnitude < 0.005)) {
+      continue;
+    }
+    digits ??= 0;
+    if (Number.isInteger(value)) continue;
+    // Match d3's fixed-point rounding before discarding trailing zeroes.
+    const rounded = value.toFixed(2);
+    if (!rounded.endsWith('0')) return 2;
+    if (!rounded.endsWith('.00')) digits = 1;
+  }
+  return digits;
 }

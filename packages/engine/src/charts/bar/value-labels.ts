@@ -35,7 +35,7 @@ function labelInputs(
             return total > 0 ? Number(mark.data[valueField]) / total : 0;
           })
         : valueField
-          ? spec.data.map((r) => r[valueField])
+          ? (spec.formatData ?? spec.data).map((r) => r[valueField])
           : [],
   });
   const color = spec.encoding.color;

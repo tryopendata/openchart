@@ -90,8 +90,9 @@ export const rangeRenderer: ChartRenderer = (
 
   const startField = startChannel && 'field' in startChannel ? startChannel.field : undefined;
   const endField = endChannel && 'field' in endChannel ? endChannel.field : undefined;
-  const startValues = startField ? spec.data.map((r) => r[startField]) : [];
-  const endValues = endField ? spec.data.map((r) => r[endField]) : [];
+  const formatData = spec.formatData ?? spec.data;
+  const startValues = startField ? formatData.map((r) => r[startField]) : [];
+  const endValues = endField ? formatData.map((r) => r[endField]) : [];
   const labelFormatter = resolveFieldFormatter({
     locale: theme.locale,
     surfaceFormat: spec.labels.format,

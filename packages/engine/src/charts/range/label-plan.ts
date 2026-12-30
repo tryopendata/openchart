@@ -28,7 +28,7 @@ export function rangeLabelReserve(
     locale,
     surfaceFormat: spec.labels.format,
     channelFormat: start.format,
-    values: spec.data.flatMap((row) => [row[start.field], row[end.field]]),
+    values: (spec.formatData ?? spec.data).flatMap((row) => [row[start.field], row[end.field]]),
   });
   let width = 0;
   for (const row of spec.data)

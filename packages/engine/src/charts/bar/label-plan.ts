@@ -65,7 +65,7 @@ function valueBounds(
     locale: theme.locale,
     surfaceFormat: spec.labels.format,
     channelFormat: 'format' in channel ? channel.format : undefined,
-    values: spec.data.map((row) => row[field]),
+    values: (spec.formatData ?? spec.data).map((row) => row[field]),
   });
   const fontSize = spec.labels.fontSize ?? (options.rankingRows ? 14 : horizontal ? 11 : 10);
   let maxWidth = 0;

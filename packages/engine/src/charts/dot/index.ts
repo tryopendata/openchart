@@ -34,7 +34,7 @@ export const dotRenderer: ChartRenderer = (spec, scales, chartArea, strategy, th
     surfaceFormat: spec.labels.format,
     channelFormat:
       spec.encoding?.x && 'format' in spec.encoding.x ? spec.encoding.x.format : undefined,
-    values: valueField ? spec.data.map((r) => r[valueField]) : [],
+    values: valueField ? (spec.formatData ?? spec.data).map((r) => r[valueField]) : [],
   });
   const labels = computeDotLabels(
     pointMarks,

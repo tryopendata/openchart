@@ -1,8 +1,4 @@
-import {
-  type CompileOptions,
-  type CompileWarning,
-  computeFieldFormatContext,
-} from '@opendata-ai/openchart-core';
+import type { CompileOptions, CompileWarning } from '@opendata-ai/openchart-core';
 import { resolveHeadlessPaint } from '../compile/headless-paint';
 import {
   checkThemeSources,
@@ -144,7 +140,8 @@ function prepareRanking(
     for (const series of matrix.values) yield* series;
   }
   const formatValue = resolveFieldFormatter({
-    context: { ...computeFieldFormatContext(values()), locale },
+    values: values(),
+    locale,
     surfaceFormat: labels?.format,
     channelFormat: encoding.value.format,
   });

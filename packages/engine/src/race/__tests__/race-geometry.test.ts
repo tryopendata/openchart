@@ -262,7 +262,7 @@ describe('race frames and geometry', () => {
     );
   });
 
-  it('reserves room for the wider interpolated value at 360px', () => {
+  it('reserves room for the rounded interpolated value at 360px', () => {
     const model = prepareRace({ ...singleKey, labels: undefined }, {});
     const layout = layoutRace(model, size);
     const geometry = raceGeometryAt(model, layout, 0.5);
@@ -270,7 +270,7 @@ describe('race frames and geometry', () => {
 
     const { bar, value } = geometry.rows[0];
     const width = estimateTextWidth(value.text, layout.theme.fonts.sizes.body);
-    expect(value.text).toBe('1.50');
+    expect(value.text).toBe('2');
     expect(value.x).toBeGreaterThan(bar.x + bar.width);
     expect(value.x + width).toBeLessThanOrEqual(layout.static.clip.x + layout.static.clip.width);
   });
