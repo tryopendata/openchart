@@ -26,6 +26,8 @@ rr tries `prod` first and syncs the working tree only after it locks a host. Set
 
 The root's Playwright has no browser build for Ubuntu 26.04, which `prod` runs. Start any other root browser run there, such as `check:mixed-consumer`, with the same override. The site has a newer Playwright and doesn't need it.
 
+On `prod` the 375x812 case in `site/e2e/landing-fold.spec.ts` fails, because that host's fallback font has a wider arrow and the hero links wrap. If it's the only failure, run that file on the other host with `rr run --host m4-mini`.
+
 `scripts/remote.mjs` runs locally if rr or the hosts in `.rr.yaml` aren't set up. If they're configured but no host answers, report the failure.
 
 These stay on this machine:
