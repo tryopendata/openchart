@@ -16,8 +16,10 @@ import {
   getLayoutStrategy,
   HEIGHT_CRAMPED_MAX,
 } from '@opendata-ai/openchart-core';
+import { undrawnReferences } from '../annotations/undrawn-references';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { type AuthoredReserves, measureAuthoredReserves } from '../layout/budget';
+import { computeScales, type PartitionedSpec } from '../layout/scales';
 import { resolveChromeLayout } from '../layout/shared';
 import { outsideBudget } from '../layout/stack';
 import type { InternalCompileOptions } from './internal-options';
@@ -40,6 +42,19 @@ export function isCompactContainer(options: CompileOptions): boolean {
   return options.width < BREAKPOINT_COMPACT_MAX && options.height >= HEIGHT_CRAMPED_MAX;
 }
 
+function referenceExclusions(render: PartitionedSpec, options: InternalCompileOptions) {
+  const hidden = options.observationWindow?.hiddenNotes;
+  if (!render.annotations.some((a) => a.type === 'refline' && a.label)) return hidden;
+  // Use the container span so the half-pixel tolerance stays small before the plot is sized.
+  const scales = computeScales(
+    render,
+    { x: 0, y: 0, width: options.width, height: options.height },
+    render.data,
+  );
+  const undrawn = undrawnReferences(render.annotations, scales);
+  return hidden ? new Set([...hidden, ...undrawn]) : undrawn;
+}
+
 /**
  * Everything that depends on the container height, resolved once per height.
  * Note reserves come from source text before placement. In edit mode
@@ -58,11 +73,13 @@ export function heightContextResolver(params: {
   options: InternalCompileOptions;
   breakpoint: Breakpoint;
   chartSpec: NormalizedChartSpec;
+  renderSpec: PartitionedSpec;
   theme: ResolvedTheme;
   annotationsInline: boolean;
   watermarkAt: (height: number) => boolean;
 }): (height: number) => HeightContext {
   const { options, breakpoint, chartSpec, theme, annotationsInline, watermarkAt } = params;
+  const hiddenNotes = referenceExclusions(params.renderSpec, options);
   const fixedNotes = !outsideBudget(resolveChromeLayout(chartSpec, options), 'notes');
   const reserveNotes = options.stableNoteBand === true || fixedNotes;
   return (height) => {
@@ -77,7 +94,7 @@ export function heightContextResolver(params: {
       fixedNotes,
       referenceVisibility: {
         tooltipOnly: strategy.annotationPosition === 'tooltip-only',
-        hiddenNotes: options.observationWindow?.hiddenNotes,
+        hiddenNotes,
       },
     });
     return {
