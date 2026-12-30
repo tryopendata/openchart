@@ -1,8 +1,9 @@
 /** Values of one field print the same number of decimals within a chart (#263). */
 import type { ChartSpec, TileMapSpec } from '@opendata-ai/openchart-core';
 import { describe, expect, it } from 'vitest';
-import { compileChart, compileTileMap } from '../../index';
-import { resolveFieldFormatter } from '../field-format';
+import { MINI_TOPO } from '../../geo/__tests__/compile-geo-map.test-support';
+import { compileChart, compileGeoMap, compileTileMap } from '../../index';
+import { resolveExactFormatter, resolveFieldFormatter } from '../field-format';
 import { sharedFractionDigits } from '../value-precision';
 
 describe('sharedFractionDigits', () => {
@@ -80,6 +81,14 @@ describe('default value formatting', () => {
   });
 });
 
+describe('exact formatting', () => {
+  it('shares decimals, never abbreviates, and keeps a value that needs more', () => {
+    const format = resolveExactFormatter([12.5, 15], undefined);
+    expect([12.5, 15, 7.25, 12345.5].map(format)).toEqual(['12.5', '15.0', '7.25', '12,345.50']);
+    expect(resolveExactFormatter([12.5, 15], '.0f')(12.5)).toBe('13');
+  });
+});
+
 const bars = (rows: { name: string; value: number; group?: string }[]): ChartSpec => ({
   mark: 'bar',
   data: rows,
@@ -148,5 +157,39 @@ describe('charts', () => {
     const shown = layout.tiles.filter((tile) => tile.value != null).map((t) => t.formattedValue);
     expect(shown.sort()).toEqual(['12.5', '15.0']);
     expect(layout.a11y.altText).toContain('from 12.5 to 15.0');
+  });
+  it('shares the decimals of each field between the tooltips of a map', () => {
+    const layout = compileGeoMap(
+      {
+        type: 'map',
+        geo: { features: MINI_TOPO, projection: 'mercator' },
+        data: [
+          { fips: '06', rate: 12.5 },
+          { fips: '48', rate: 15 },
+        ],
+        encoding: {
+          key: { field: 'fips', type: 'nominal' },
+          color: { field: 'rate', type: 'quantitative' },
+        },
+        points: {
+          data: [
+            { lat: 34, lon: -118, name: 'LA', pop: 3 },
+            { lat: 31, lon: -100, name: 'TX', pop: 2.25 },
+          ],
+          longitude: { field: 'lon', type: 'quantitative' },
+          latitude: { field: 'lat', type: 'quantitative' },
+          key: { field: 'name', type: 'nominal' },
+          size: { field: 'pop', type: 'quantitative' },
+        },
+      },
+      { width: 680, height: 460 },
+    );
+    const last = (key: string) => layout.tooltipDescriptors.get(key)?.fields.at(-1)?.value;
+    expect(['06', '48', 'point:LA', 'point:TX'].map(last)).toEqual([
+      '12.5',
+      '15.0',
+      '3.00',
+      '2.25',
+    ]);
   });
 });

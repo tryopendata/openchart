@@ -31,7 +31,7 @@ const renderers = [
     arrows: 4,
     next: 'feature:02',
     selected: 'feature:12',
-    tooltip: 'RegionFloridagdp1.60',
+    tooltip: 'RegionFloridagdp1.6',
     evidence: {
       kind: 'feature',
       id: '12',
@@ -161,7 +161,7 @@ test('Map: a pointer click on a region reports that region and its row', async (
     name: 'California',
     data: { state: 'California', label: 'CA', gdp: 3.9, pop: 39 },
   });
-  await expect(host.locator('.oc-tooltip')).toHaveText('RegionCaliforniagdp3.90');
+  await expect(host.locator('.oc-tooltip')).toHaveText('RegionCaliforniagdp3.9');
 });
 
 const statesByGdp = [

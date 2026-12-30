@@ -6199,6 +6199,10 @@
     {
       "change": "~ declaration engine:NormalizedChartSpec b6a921c755cf -> c8e78a5c8b95",
       "reason": "Optional formatData and temporalGrains carry whole-figure formatting data and tick periods into facet panels and layers."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value resolveExactFormatter",
+      "reason": "The reader panel shows a field's values with the same decimals as its chart."
     }
   ]
 }

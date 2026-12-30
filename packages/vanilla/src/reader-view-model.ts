@@ -6,13 +6,13 @@ import type {
 } from '@opendata-ai/openchart-core';
 import {
   buildD3Formatter,
-  formatNumber,
   formatPercent,
   formatRawNumber,
   mergeThemeConfig,
   resolveTheme,
 } from '@opendata-ai/openchart-core';
 import { compareReaderValues, normalizeSpec } from '@opendata-ai/openchart-engine';
+import { resolveExactFormatter } from '@opendata-ai/openchart-engine/internal';
 import type { ReaderPresentationOptions } from './reader-options';
 import type { ReaderPanelRecord, ReaderPanelViewModel } from './reader-panel';
 
@@ -113,9 +113,11 @@ export function observationPanelModel(
                 (typeof value.axis === 'object' && value.axis !== null
                   ? value.axis.format
                   : undefined);
-              const formatter =
-                buildD3Formatter(explicit, locale) ||
-                ((value: number) => formatNumber(value, locale));
+              const formatter = resolveExactFormatter(
+                (spec?.data ?? []).map((row) => row[value.field]),
+                explicit,
+                locale,
+              );
               return Number.isFinite(numeric) ? formatter(numeric) : string(raw);
             })()
           : '',

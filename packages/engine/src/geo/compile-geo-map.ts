@@ -61,6 +61,7 @@ import { validateGeoMapSpec } from '../compiler/validation/geo-map';
 import { localeWarnings } from '../compiler/validation/locale';
 import { finiteNumber } from '../data/finite-number';
 import { labelInk } from '../design/label-ink';
+import { resolveExactFormatter } from '../format/field-format';
 import { resolveChromeLayout } from '../layout/shared';
 import { type ClassScale, CONTINUOUS_BAR_HEIGHT, CONTINUOUS_LABEL_GAP } from '../legend/continuous';
 import { computeLineSizeLegendContent } from '../legend/line-size';
@@ -995,9 +996,11 @@ function compileGeoMapImpl(
     let lines = 1,
       width = 0;
     if (mapSpec.colorKey?.activeValue && channel) {
-      const format =
-        buildD3Formatter(channel.format, theme.locale) ??
-        ((value) => formatNumber(value, theme.locale));
+      const format = resolveExactFormatter(
+        rows.map((row) => row[channel.field]),
+        channel.format,
+        theme.locale,
+      );
       const clamp = mapColorKeyClampDomain(channel, scale);
       for (const raw of [undefined, ...rows.map((row) => row[channel.field])]) {
         const value = finiteNumber(raw);
@@ -1693,21 +1696,35 @@ function compileGeoMapImpl(
   const formatter =
     buildD3Formatter(mapSpec.encoding?.color?.format, theme.locale) ??
     ((value) => formatNumber(value, theme.locale));
-  const formatQuantitative = (value: unknown): string => {
-    const number = finiteNumber(value);
-    return number === undefined ? 'No data' : formatter(number);
+  // Playback draws one period at a time, but its values share the whole run's decimals.
+  const featureRows = scope?.colorRows ?? mapSpec.data;
+  const formatFeatureValue = resolveExactFormatter(
+    featureRows.map((row) => (colorEncoding ? row[colorEncoding.field] : undefined)),
+    colorEncoding?.format,
+    theme.locale,
+  );
+  /** Tooltip values use their own channel's format, or the decimals their field shares in `rows`. */
+  const tooltipFormatter = (rows: ReadonlyArray<Record<string, unknown>>) => {
+    const formatters = new Map<string, (value: number) => string>();
+    return (channel: { field: string; format?: string }, value: unknown): string => {
+      const number = finiteNumber(value);
+      if (number === undefined) return 'No data';
+      const authored = typeof channel.format === 'string' ? channel.format : undefined;
+      const key = JSON.stringify([channel.field, authored]);
+      let format = formatters.get(key);
+      if (!format) {
+        format = resolveExactFormatter(
+          rows.map((row) => row[channel.field]),
+          authored,
+          theme.locale,
+        );
+        formatters.set(key, format);
+      }
+      return format(number);
+    };
   };
-  /** Overlay values use their own channel formats. */
-  const formatOverlayValue = (channel: { format?: string }, value: unknown): string => {
-    const number = finiteNumber(value);
-    if (number === undefined) return 'No data';
-    return (
-      buildD3Formatter(
-        typeof channel.format === 'string' ? channel.format : undefined,
-        theme.locale,
-      ) ?? ((value) => formatNumber(value, theme.locale))
-    )(number);
-  };
+  const formatFeatureField = tooltipFormatter(featureRows);
+  const formatPointField = tooltipFormatter(scope?.pointRows ?? mapSpec.points?.data ?? []);
   // A solid neutral is indistinguishable from the middle class of a diverging
   // ramp (redBlue's center is #f7f7f7), so holes in the join get a diagonal
   // hatch over the same neutral. Only under a color encoding: a basemap-only
@@ -1748,7 +1765,7 @@ function compileGeoMapImpl(
       colorScale: featureColorScale,
       neutralFill,
       noDataPattern,
-      formatter,
+      formatter: formatFeatureValue,
       droppedFeatures,
     });
     featureMarks = result.marks;
@@ -2420,7 +2437,7 @@ function compileGeoMapImpl(
     pointColorScale,
     neutralFill,
     featureIds: joinPlaybackKeys(geoFeatures, scope.keyRows, mapSpec),
-    formatValue: formatter,
+    formatValue: formatFeatureValue,
     pointRadius: pointSizes.pointRadius,
     ...(pointSizes.pointHeight ? { pointHeight: pointSizes.pointHeight } : {}),
     pointFill: mapSpec.points ? pointFill : () => neutralFill,
@@ -2456,9 +2473,11 @@ function compileGeoMapImpl(
             value:
               ch.type !== 'quantitative'
                 ? String(val)
-                : ch.format
-                  ? formatOverlayValue(ch, val)
-                  : formatQuantitative(val),
+                : formatFeatureField(
+                    // The color encoding's format covers tooltip channels without one.
+                    ch.format ? ch : { field: ch.field, format: colorEncoding?.format },
+                    val,
+                  ),
           });
         }
       }
@@ -2467,7 +2486,7 @@ function compileGeoMapImpl(
         label: colorEncoding.title ?? colorEncoding.field,
         role: 'value',
         source: { field: colorEncoding.field, channel: 'color' },
-        value: formatQuantitative(mark.data[colorEncoding.field]),
+        value: formatFeatureField(colorEncoding, mark.data[colorEncoding.field]),
       });
     } else if (colorEncoding && !isQuantitative && mark.data[colorEncoding.field] != null) {
       fields.push({
@@ -2788,7 +2807,7 @@ function compileGeoMapImpl(
   const lineTableRows = buildLineDescriptors(
     lines,
     lineMarks,
-    formatOverlayValue,
+    tooltipFormatter(lines?.data ?? []),
     tooltipDescriptors,
   );
   const a11y = {
@@ -2861,7 +2880,7 @@ function compileGeoMapImpl(
               label: ch.title ?? ch.field,
               role: 'value',
               source: { field: ch.field, channel: 'tooltip' },
-              value: ch.type === 'quantitative' ? formatOverlayValue(ch, val) : String(val),
+              value: ch.type === 'quantitative' ? formatPointField(ch, val) : String(val),
             });
           }
         }
@@ -2887,7 +2906,7 @@ function compileGeoMapImpl(
               source: { field: pointColor.field, channel: 'color' },
               value:
                 pointColor.type === 'quantitative'
-                  ? formatOverlayValue(pointColor, val)
+                  ? formatPointField(pointColor, val)
                   : String(val),
             });
         }
@@ -2895,7 +2914,7 @@ function compileGeoMapImpl(
           const val = pm.data[pts.size.field];
           fields.push({
             label: pts.size.title ?? pts.size.field,
-            value: formatOverlayValue(pts.size, val),
+            value: formatPointField(pts.size, val),
             role: 'value',
             source: { field: pts.size.field, channel: 'size' },
           });
