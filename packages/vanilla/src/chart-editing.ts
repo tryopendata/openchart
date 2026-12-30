@@ -144,7 +144,8 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     emitEdit,
   );
 
-  function emitEdit(edit: GestureEdit): void {
+  /** Returns false when the edit changes nothing the author wrote, as for a data mark. */
+  function emitEdit(edit: GestureEdit): boolean {
     const spec = ctx.spec();
     const source = activeAnnotationSource(spec, ctx.layout().dimensions.width);
     // The first pin can release an entire lane and change the text anchor.
@@ -159,21 +160,21 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
         editRevision,
         source,
       );
-      if (!pin) return;
+      if (!pin) return false;
       const result = applyEditTransaction(spec, pin);
-      if (!result.ok) return;
+      if (!result.ok) return false;
       const labelOffset = inverseReferenceOffset(
         ctx.layout(),
         ctx.pinnedLayout(result.spec),
         edit.element,
         edit.labelOffset,
       );
-      if (!labelOffset) return;
+      if (!labelOffset) return false;
       edit = { ...edit, labelOffset };
     }
     const tx = editToTransaction(spec, edit, editRevision, source);
-    if (!tx) return;
-    if (!applyEditTransaction(spec, tx).ok) return;
+    if (!tx) return false;
+    if (!applyEditTransaction(spec, tx).ok) return false;
     // Placement gestures previewed the committed geometry, so the update that
     // applies them must not tween from the pre-gesture layout (release would jump).
     if (
@@ -185,6 +186,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       settledEdit = { layout: ctx.layout(), indices: new Set([edit.element.index]) };
     }
     options?.onEdit?.(tx);
+    return true;
   }
 
   function getSpecAnnotations(): Annotation[] {
@@ -510,13 +512,10 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
           if (
             editing &&
             selectedElement &&
-            selectedElement.type !== 'axis' &&
-            selectedElement.type !== 'series' &&
-            selectedElement.type !== 'mark' &&
-            !isTextEditingActive
+            !isTextEditingActive &&
+            emitEdit({ type: 'delete', element: selectedElement })
           ) {
             e.preventDefault();
-            emitEdit({ type: 'delete', element: selectedElement });
           }
           break;
         }

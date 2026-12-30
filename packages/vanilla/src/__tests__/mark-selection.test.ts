@@ -122,6 +122,12 @@ describe('selecting one mark', () => {
       { series: 'N', path: '/encoding/color' },
     ],
     [
+      'a bar whose color type is inferred',
+      { ...grouped, encoding: { ...grouped.encoding, color: { field: 's' } } } as ChartSpec,
+      'N|a',
+      { series: 'N', path: '/encoding/color' },
+    ],
+    [
       'a pie slice',
       { ...grouped, mark: 'arc', data: north, encoding: { theta: value, color: category } },
       'a',
@@ -303,6 +309,8 @@ describe('a selected mark over time', () => {
     const { container, click, press, selected } = mount(grouped, { interaction: 'edit', onEdit });
     click('N|a');
     for (const key of ['Delete', 'Backspace', 'Enter', 'ArrowRight', 'ArrowUp']) press(key);
+    // A key the chart does nothing with stays with the page.
+    expect(press('Delete')).toBe(true);
     expect(onEdit).not.toHaveBeenCalled();
     expect(container.querySelector('input, textarea, [contenteditable]')).toBeNull();
     expect(selected()).toEqual(['N|a']);

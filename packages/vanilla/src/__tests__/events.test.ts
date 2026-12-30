@@ -2,7 +2,7 @@ import type { ChartSpec } from '@opendata-ai/openchart-engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer, createMouseEvent } from '../__test-fixtures__/dom';
 import { barSpec, lineSpec } from '../__test-fixtures__/specs';
-import { createChart } from '../mount';
+import { type ChartInstance, createChart } from '../mount';
 
 // ---------------------------------------------------------------------------
 // Test data
@@ -100,12 +100,76 @@ describe('chart event handlers', () => {
       const mark = container.querySelector('[data-mark-id]');
       expect(mark).not.toBeNull();
 
-      mark!.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+      mark!.dispatchEvent(new MouseEvent('mouseenter'));
+      mark!.dispatchEvent(new MouseEvent('mouseleave'));
 
       expect(onMarkLeave).toHaveBeenCalledTimes(1);
       // onMarkLeave receives no arguments
       expect(onMarkLeave.mock.calls[0]).toHaveLength(0);
 
+      chart.destroy();
+    });
+  });
+
+  describe('hover across updates', () => {
+    const firstBar = (value: number): ChartSpec => ({
+      ...barSpec,
+      data: [{ ...barSpec.data[0], value }],
+    });
+    /** Browsers also send this when a new element appears under a resting pointer. */
+    const enterFirstBar = () =>
+      container.querySelector('[data-mark-id]')!.dispatchEvent(new MouseEvent('mouseenter'));
+
+    /** Mount a chart, put the pointer on its first bar, and log what the chart reports. */
+    function hoverFirstBar() {
+      const log: string[] = [];
+      const chart = createChart(container, barSpec, {
+        autoResize: false,
+        onMarkHover: () => log.push('enter'),
+        onMarkLeave: () => log.push('leave'),
+      });
+      enterFirstBar();
+      return { chart, log };
+    }
+
+    it('says nothing while the bar under the pointer stays', () => {
+      const { chart, log } = hoverFirstBar();
+      chart.update(firstBar(4));
+      enterFirstBar();
+      expect(log).toEqual(['enter']);
+      chart.destroy();
+      expect(log).toEqual(['enter', 'leave']);
+    });
+
+    it('leaves once when an update removes the bar', () => {
+      const { chart, log } = hoverFirstBar();
+      chart.update({ ...barSpec, data: barSpec.data.slice(1) });
+      expect(log).toEqual(['enter', 'leave']);
+      chart.destroy();
+      expect(log).toEqual(['enter', 'leave']);
+    });
+
+    it('settles when the host updates from both callbacks', () => {
+      const log: string[] = [];
+      const chart: ChartInstance = createChart(container, barSpec, {
+        autoResize: false,
+        onMarkHover: () => {
+          log.push('enter');
+          chart.update(firstBar(9));
+          enterFirstBar();
+        },
+        onMarkLeave: () => {
+          log.push('leave');
+          chart.update(barSpec);
+        },
+      });
+      enterFirstBar();
+      expect(log).toEqual(['enter']);
+      container.dispatchEvent(new MouseEvent('mouseleave'));
+      expect(log).toEqual(['enter', 'leave']);
+      expect(container.querySelectorAll('.oc-mark-rect')).toHaveLength(barSpec.data.length);
+      enterFirstBar();
+      expect(log).toEqual(['enter', 'leave', 'enter']);
       chart.destroy();
     });
   });

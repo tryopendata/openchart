@@ -554,19 +554,9 @@ export function renderSingleMark(
   return element;
 }
 
-/** Extract series name from a mark for legend toggle matching. */
-function getMarkSeries(mark: Mark): string | undefined {
-  // Line and area marks have an explicit seriesKey
-  if (mark.type === 'line' || mark.type === 'area') {
-    return mark.seriesKey;
-  }
-  // Rect/arc/point marks carry an explicit seriesKey whenever a color field
-  // groups them. It is the authoritative value: the aria fallback below yields
-  // "Jan, US" for a grouped bar, which matches no legend entry.
-  const explicitSeries = (mark as { seriesKey?: string }).seriesKey;
-  if (explicitSeries) {
-    return explicitSeries;
-  }
+/** The series a mark reports. Without one it falls back to the name in its generated label. */
+export function markSeries(mark: Mark): string | undefined {
+  if (mark.seriesKey || mark.type === 'line' || mark.type === 'area') return mark.seriesKey;
   // An authored description replaces the generated label, so it names no series.
   if (mark.authoredDescription !== undefined) return undefined;
   // For arc marks, the category name is the first part of the aria label (before ':')
@@ -635,7 +625,7 @@ export function renderMarks(
     }
     stampMarkMetadata(mark, el, ctx);
     // Add data-series attribute for legend toggle matching
-    const series = getMarkSeries(mark);
+    const series = markSeries(mark);
     if (series) {
       el.setAttribute('data-series', series);
     }

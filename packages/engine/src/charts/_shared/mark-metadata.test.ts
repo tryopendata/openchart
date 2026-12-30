@@ -45,6 +45,28 @@ const cases = [
   ['histogram', { x: quantitative }],
   ['density', { x: quantitative }],
 ] as const;
+describe('mark series', () => {
+  // A calendar's color measures the day, so it has no series to name.
+  for (const [mark, encoding] of cases.filter(([mark]) => mark !== 'calendar'))
+    it(`${mark} names the color category it belongs to`, () => {
+      const layout = compileChart(
+        { mark, data, encoding: { ...encoding, color: nominal }, watermark: false },
+        options,
+      );
+      const marks = layout.marks.filter((item) => !item.aria.decorative);
+      expect(marks.length).toBeGreaterThan(0);
+      expect(marks.map((item) => item.seriesKey)).toEqual(marks.map(() => 'A'));
+    });
+
+  it('stays unset when color measures a value', () => {
+    const layout = compileChart(
+      { mark: 'rect', data, encoding: { x: nominal, y: temporal, color: quantitative } },
+      options,
+    );
+    expect(layout.marks.map((item) => item.seriesKey)).toEqual(layout.marks.map(() => undefined));
+  });
+});
+
 describe('authored data-mark metadata', () => {
   for (const [mark, encoding] of cases)
     it(`${mark} retains its authored mark and description`, () => {

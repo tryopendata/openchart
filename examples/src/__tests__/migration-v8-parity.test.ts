@@ -381,7 +381,9 @@ function unapprovedStyle(result: Result): StyleDiff[] {
   return result.style.filter(
     (diff) =>
       !allowed.some((prefix) => underPrefix(diff.path, prefix)) &&
-      !CORPUS_STYLE_CHANGES.some(({ pattern }) => pattern.test(diff.path)) &&
+      !CORPUS_STYLE_CHANGES.some(
+        ({ pattern, added }) => pattern.test(diff.path) && (!added || diff.v8 == null),
+      ) &&
       !(diff.path === 'theme.colors.muted' && diff.v8 === undefined) &&
       // Text annotations no longer resolve an unset opacity to 1 (#173);
       // unset and 1 render identically.

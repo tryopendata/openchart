@@ -9,7 +9,6 @@ import type {
 } from '@opendata-ai/openchart-core';
 import { elementRef } from '@opendata-ai/openchart-core';
 import { activeAnnotationSource } from '@opendata-ai/openchart-core/internal';
-import { layerShapes } from '@opendata-ai/openchart-engine/internal';
 import { applySrOnlyStyles } from '../dom-helpers';
 import type { MountOptions } from '../mount-types';
 import { underRange } from '../renderers/range-layer';
@@ -163,7 +162,7 @@ export function buildElementRef(
   const mark = element.closest('[data-series], [data-mark-id], [data-endpoint-key]');
   if (!mark) return null;
 
-  const single = options?.markSelection === 'mark' ? markRef(mark, spec, options.layout) : null;
+  const single = options?.markSelection === 'mark' ? markRef(mark, options.layout) : null;
   const ref =
     single ??
     elementRef.series(
@@ -174,7 +173,7 @@ export function buildElementRef(
   return spec ? withElementPath(ref, spec) : ref;
 }
 
-function markRef(element: Element, spec?: ChartInput | LayerInput, layout?: ChartLayout) {
+function markRef(element: Element, layout?: ChartLayout) {
   const id = element.getAttribute('data-mark-id');
   if (!id || isTrendMark(element)) return null;
   const panel = facetInstance(element);
@@ -193,20 +192,7 @@ function markRef(element: Element, spec?: ChartInput | LayerInput, layout?: Char
   if (!key) return null;
 
   const ref = elementRef.mark(key, panel);
-  // Layer keys carry the authored leaf index, independent of paint order.
-  let color = spec?.encoding?.color;
-  if (spec?.layer) {
-    const leaf = Number(key.match(/^layer:(\d+):/)?.[1] ?? 0);
-    const encoding = layerShapes(spec)[leaf]?.encoding as ChartInput['encoding'] | undefined;
-    color = encoding?.color;
-  }
-  if (color && 'field' in color && (color.type === 'nominal' || color.type === 'ordinal')) {
-    const series =
-      mark && !Array.isArray(mark.data)
-        ? mark.data[color.field]
-        : element.getAttribute('data-series');
-    if (series != null) ref.series = String(series);
-  }
+  if (mark?.seriesKey !== undefined) ref.series = mark.seriesKey;
   return ref;
 }
 

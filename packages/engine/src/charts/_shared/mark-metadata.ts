@@ -1,6 +1,8 @@
-import type { DataRow, Encoding, Mark, MarkType } from '@opendata-ai/openchart-core';
+import type { DataRow, Encoding, Mark } from '@opendata-ai/openchart-core';
 import { buildTemporalFormatter, formatDate } from '@opendata-ai/openchart-core';
+import type { NormalizedChartSpec } from '../../compiler/types';
 import { resolveFieldFormatter } from '../../format/field-format';
+import { seriesField } from '../../legend/suppression';
 
 const RESERVED_SUFFIXES = new Set([
   'mark',
@@ -73,27 +75,27 @@ export function descriptionForRows(
   return String(value);
 }
 
-/** Attach row provenance after geometry computation, before tooltips and a11y.
+/** Attach each mark's series and row provenance after geometry computation, before tooltips and a11y.
  * authoredDescription is distinct from aria.description and from generated labels.
  */
 export function attachMarkMetadata(
   marks: Mark[],
-  encoding: Encoding,
-  sourceMarkType: MarkType,
+  spec: NormalizedChartSpec,
   warnings: string[],
   locale?: string,
 ): void {
+  const encoding = spec.encoding as Encoding;
+  const sourceMarkType = spec.sourceMarkType ?? spec.markType;
+  const series = seriesField(spec);
   for (const mark of marks) {
+    if (series && mark.seriesKey === undefined && !Array.isArray(mark.data)) {
+      const value = mark.data[series];
+      if (value != null) mark.seriesKey = String(value);
+    }
     if (mark.aria.decorative) continue;
     const rows: DataRow[] = mark.type === 'line' || mark.type === 'area' ? mark.data : [mark.data];
     if (!rows.length) continue;
-    const description = descriptionForRows(
-      encoding,
-      rows,
-      warnings,
-      'seriesKey' in mark ? mark.seriesKey : undefined,
-      locale,
-    );
+    const description = descriptionForRows(encoding, rows, warnings, mark.seriesKey, locale);
     if (description !== undefined) {
       mark.authoredDescription = description;
       mark.aria = { ...mark.aria, label: description };

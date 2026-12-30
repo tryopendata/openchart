@@ -423,13 +423,7 @@ export function compileFaceted(
         grid.valueLabelPlan,
         options.measureText,
       );
-      attachMarkMetadata(
-        marks,
-        encoding,
-        spec.sourceMarkType ?? spec.markType,
-        (seriesWarnings[index] ??= []),
-        leaf.theme.locale,
-      );
+      attachMarkMetadata(marks, spec, (seriesWarnings[index] ??= []), leaf.theme.locale);
       return marks;
     });
     drawnByPanel.push(leafMarks);

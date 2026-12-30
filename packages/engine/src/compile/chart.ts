@@ -846,13 +846,7 @@ function computeChartMarks(
   );
 
   const metadataWarnings: string[] = [];
-  attachMarkMetadata(
-    marks,
-    renderSpec.encoding,
-    renderSpec.sourceMarkType ?? renderSpec.markType,
-    metadataWarnings,
-    theme.locale,
-  );
+  attachMarkMetadata(marks, renderSpec, metadataWarnings, theme.locale);
   layoutWarnings(options, 'mark', '/mark', markWarnings);
   layoutWarnings(options, 'description', '/encoding/description', metadataWarnings);
 
