@@ -134,7 +134,9 @@ SVG paints the range behind gridlines and marks and keeps the label above them. 
 
 ### RefLineAnnotation
 
-Use `y` for a horizontal line or `x` for a vertical one. If both are supplied, `y` takes precedence.
+Use `y` for a horizontal line or `x` for a vertical one. If both are supplied, `y` takes precedence. An automatic continuous axis with data expands to include the line, even when `responsive: 'hide'` hides it at a particular width. Text callouts and shaded ranges don't expand the domain.
+
+A line beyond a [fixed bound](./encoding.md#scaleconfig) disappears with its label, even with `clamp: true`. The same applies to an invalid date or a nonpositive value on a log scale. The label takes no space. `ChartLayout.unplacedAnnotations` lists the annotation's index, and `diagnoseChart` reports `annotations.unplaced`.
 
 | Field         | Type                              | Default                | Description                         |
 | ------------- | --------------------------------- | ---------------------- | ----------------------------------- |

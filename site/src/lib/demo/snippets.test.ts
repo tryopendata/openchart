@@ -73,6 +73,16 @@ describe("frameworkSnippets", () => {
     for (const code of [react, vue, svelte, vanilla]) expect(code).not.toContain("onEdit");
   });
 
+  it("passes single-mark selection in each framework's spelling", () => {
+    const snippets = frameworkSnippets(fixtureBar.spec, {
+      interaction: "select",
+      markSelection: "mark",
+    });
+    for (const code of [snippets.react, snippets.vue, snippets.svelte])
+      expect(code).toContain('interaction="select" markSelection="mark"');
+    expect(snippets.vanilla).toContain('{ interaction: "select", markSelection: "mark" }');
+  });
+
   it("declares an onEdit handler in edit mode and passes it in each framework's spelling", () => {
     const { react, vue, svelte, vanilla } = frameworkSnippets(fixtureBar.spec, {
       interaction: "edit",

@@ -25,6 +25,8 @@ OpenChart favors short horizontal or vertical leaders. A side leader lines up wi
 
 A `refline` at `y` marks a horizontal threshold. Here the demo calculates the mean of 12 monthly highs, 18.2°C. A quantitative scale gives the line round dots. Dates and categories get a solid line. Set `style: "dashed"` to use dashes on either scale.
 
+If your highest value is `35`, an automatic y axis expands to show a target at `40`. Set `encoding.y.scale.domainMax` to `35` and OpenChart omits the line and its label. The lower end can still move. Use `domain` to fix both ends. Check [`diagnoseChart`](/docs/spec/annotations/#reflineannotation) for missing lines.
+
 A horizontal label tries the right end above the line, then the left, then both ends below. Set `x` for a vertical line. The vertical line extends into a row above the plot, beside its label. Two nearby events can put their labels on opposite sides. If the row won't fit, the labels stay inside the plot.
 
 ## Shaded range

@@ -13,6 +13,8 @@ Tooltips, keyboard navigation and legend toggles work with no code. Event handle
 
 `crosshair: true` draws a vertical rule at the nearest quarter as the pointer moves along a line or area chart, and the tooltip gives that quarter's values. Keyboard readers can tab to the chart and step from quarter to quarter with the left and right arrow keys. `encoding.tooltip` picks which fields the tooltip lists, and `mark.tooltip: null` turns tooltips off.
 
+You can click near the line even while it draws. At the nearest quarter, OpenChart looks up to 18 pixels above or below the pointer for the closest series. `onMarkClick` fires even in read mode and gives you the line's first row. Hover uses the same distance. Moving between lines fires `onMarkLeave` for the previous line before `onMarkHover` for the next.
+
 ## Legend toggles
 
 <Demo id="behavior/interaction-legend" />
@@ -23,7 +25,13 @@ Clicking a legend entry hides that series and redraws the chart. The y axis resc
 
 <Demo id="behavior/interaction-select" />
 
-With `interaction: "select"`, a click or the Tab key selects the title, the subtitle, an annotation or the legend. `onSelect` receives a reference to the element whose `path` is a JSON Pointer into the spec, such as `/annotations/1` for the note on the last column. `onDeselect` fires when Escape, a click on empty space or another selection clears it. Select mode keeps the arrow keys for reading the data; [edit mode](/docs/behavior/edit-mode/) adds dragging and text editing.
+With `interaction: "select"`, click the note on the last column. `onSelect` receives a reference with the note's path in the spec, `/annotations/1`. Press Escape or click empty space to clear the selection. Choosing another element also fires `onDeselect` for the previous one.
+
+<Demo id="behavior/interaction-mark" />
+
+A click normally selects a whole series. Set `markSelection: "mark"` in select or [edit mode](/docs/behavior/edit-mode/) to outline one SVG bar. The 2023 solar bar has the [mark key](/docs/api/events/#elementref) `Solar|2023`. The event log shows the row from `onMarkClick`. Lines and areas always select their series.
+
+Tab moves through the chart text, annotations, legend and axes. It skips individual marks. Tab and Shift+Tab can leave the chart even when a link or legend entry has focus. In select mode, the arrow keys still let you read the data.
 
 ## Handlers and the interaction mode
 
@@ -34,9 +42,10 @@ import { createChart } from "@opendata-ai/openchart-vanilla";
 
 createChart(container, spec, {
   interaction: "select",
+  markSelection: "mark",
   onMarkClick: ({ datum }) => console.log(datum),
   onLegendToggle: (series, visible) => console.log(series, visible),
-  onSelect: (element) => console.log(element.path),
+  onSelect: (element) => console.log(element.type === "mark" ? element.key : element.path),
 });
 ```
 
@@ -53,6 +62,7 @@ Leave `interaction` out and the library infers it once, at mount: an `onEdit` ha
 | `mark.tooltip` | `null` turns tooltips off. |
 | `legend` | `show: false` hides the legend; `position` moves it. |
 | `interaction` | Mount option: `"read"`, `"select"` or `"edit"`. |
+| `markSelection` | [Select a single mark](#selection) with `"mark"` or its series with `"series"` (default). |
 | `onMarkClick`, `onMarkHover`, `onMarkFocus` | A data mark was clicked, hovered or reached with the keyboard, with its data row. |
 | `onLegendToggle` | A series was hidden or shown. |
 | `onSelect`, `onDeselect` | An element was selected or cleared, with its `path` in the spec. |

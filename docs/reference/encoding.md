@@ -25,6 +25,7 @@ interface Encoding {
   size?: SizeChannel | ConditionalValueDef | { value: number }; // sizeUnit -- see Point sizes and units
   theta?: EncodingChannel; // arc/waffle/parliament quantitative value
   detail?: EncodingChannel;
+  key?: EncodingChannel; // Row identity for marks such as scatter points
   order?: OrderEncoding; // area stack order only
   description?: DescriptionEncoding;
   facet?: FacetChannel;   // small multiples -- see Faceting
@@ -112,16 +113,22 @@ A tooltip can show a grouping field or repeat the same field and aggregate opera
 | ----------- | --------- | ----------------- | ----------------------------------------------------------------------------- |
 | `title`     | `string`  | automatic         | Axis title, for example `axis: { title: "Revenue ($)" }`.                                     |
 | `format`    | `string`  | auto              | d3-format string for tick labels, e.g. `",.0f"` for comma-separated integers. Also accepts `"ordinal"` for rank ticks (`1st, 2nd, 3rd`). |
-| `tickCount` | `number`  | auto              | Override the number of ticks. Engine picks a sensible default if omitted.     |
+| `tickCount` | `number`  | auto              | Request a tick count without aligning ticks to the data's calendar period. |
+| `tickStep` | `number \| TimeTickStep` | auto | Set the spacing in data units or calendar intervals, for example `{ interval: 'month', step: 3 }`. Overrides `tickCount`. Above 100 ticks, automatic spacing resumes. |
+| `values` | `unknown[]` | auto | Supply tick positions directly. Takes precedence over `tickStep`. |
 | `grid`      | `boolean` | `true` for y-axis | Whether to show gridlines for this axis.                                      |
+
+If every date falls on January 1 at midnight, default ticks fall on year boundaries. If every date starts a calendar quarter, ticks are at least a quarter apart. Other dates on the first of the month get monthly ticks or wider spacing. OpenChart checks midnight in the scale's time zone.
+
+A date inside a month, such as December 31, leaves the usual spacing in place. So does a domain with fewer than two period starts. Shared axes use the dates across panels or layers. Reference lines don't count as observations.
 
 ### ScaleConfig
 
 | Field    | Type                                                                      | Default                 | Description                             |
 | -------- | ------------------------------------------------------------------------- | ----------------------- | --------------------------------------- |
-| `domain` | `[number, number]` or `string[]`                                          | auto from data          | Explicit domain override.               |
-| `domainMin` | `number` | auto from data | Fixed lower bound for a continuous quantitative chart axis or a continuous or `quantize` map color scale. |
-| `domainMax` | `number` | auto from data | Fixed upper bound for a continuous quantitative chart axis or a continuous or `quantize` map color scale. |
+| `domain` | `[number, number]` or `string[]`                                          | auto | Fix both ends of a continuous axis or list the categories.               |
+| `domainMin` | `number` | auto | Fixed lower bound for a continuous quantitative chart axis or a continuous or `quantize` map color scale. |
+| `domainMax` | `number` | auto | Fixed upper bound for a continuous quantitative chart axis or a continuous or `quantize` map color scale. |
 | `domainMid` | `number` | `undefined` | Center value for a quantitative map color scale with a diverging `scheme` or an explicit `range`. |
 | `exponent` | `number` | `1` | Exponent for a `pow` chart axis or map color ramp. Map color requires a finite exponent above zero. |
 | `type`   | `'linear'` \| `'log'` \| `'time'` \| `'band'` \| `'point'` \| `'ordinal'` | inferred from FieldType | Scale type override.                    |
@@ -130,6 +137,8 @@ A tooltip can show a grouping field or repeat the same field and aggregate opera
 | `reverse` | `boolean` | `false` | Reverse the scale's output direction; categorical y then reads bottom to top. |
 | `range`  | `string[]` (color channels)                                               | palette-derived         | Explicit output values, e.g. exact colors. Wins over `scheme`. |
 | `scheme` | `string`                                                                  | palette default         | Named color ramp (Vega-Lite aligned): sequential `blue`/`green`/`orange`/`purple`/`teal`, diverging `redBlue`/`brownTeal`; common VL aliases (`blues`, `category10`, ...) accepted. |
+
+Set `domainMin` or `domainMax` to fix just one end of a quantitative axis. The other end still fits the data and [reference lines](./annotations.md#reflineannotation). Combining either bound with `domain` fails validation.
 
 `scheme` is only meaningful where the compile path reads it: chart color
 channels and quantitative map color. Maps accept sequential and diverging names.

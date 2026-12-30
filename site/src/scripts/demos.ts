@@ -176,7 +176,7 @@ function mountNow(
   makeRoom(demos, demo);
   try {
     demo.spec ??= readFigureSpec(demo.figure);
-    const { renderer, interaction } = readMountOptions(demo.figure);
+    const { renderer, interaction, markSelection } = readMountOptions(demo.figure);
     const entrance = replay || (demo.entrance && !demo.played && !staticShowing(demo));
     const dark = isDarkPage(demo.stage.ownerDocument);
     const ownTheme = demo.figure.hasAttribute(DEMO_ATTR.ownTheme);
@@ -186,6 +186,7 @@ function mountNow(
       ownTheme,
       renderer,
       interaction: demo.controls?.interaction ?? interaction,
+      markSelection,
       ...(demo.controls?.sequence ? { sequence: demo.controls.sequence } : {}),
       handlers: demo.controls?.handlers,
     });

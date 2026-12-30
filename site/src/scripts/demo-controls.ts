@@ -286,7 +286,8 @@ function describeDatum(datum: DataRow): string {
     .join(", ");
 }
 
-const describeElement = (element: ElementRef) => element.path ?? element.type;
+const describeElement = (element: ElementRef) =>
+  element.type === "mark" ? `mark ${element.key}` : (element.path ?? element.type);
 
 function describeEdit({ ops }: EditTransaction): string {
   return ops
