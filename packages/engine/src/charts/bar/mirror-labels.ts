@@ -64,7 +64,7 @@ export function attachValueLabels(
     locale: theme.locale,
     surfaceFormat: spec.labels.format,
     channelFormat: spec.encoding.x?.format,
-    values: spec.data.map((row) => row[xField]),
+    values: (spec.formatData ?? spec.data).map((row) => row[xField]),
   });
   const fontSize = spec.labels.fontSize ?? VALUE_LABEL_FONT_SIZE;
   const color = spec.encoding.color;

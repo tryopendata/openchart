@@ -30,7 +30,6 @@ import type {
 import {
   buildD3Formatter,
   computeChrome,
-  computeFieldFormatContext,
   defaultNumberFormatter,
   estimateTextWidth,
   formatRawNumber,
@@ -343,10 +342,8 @@ export function compileSankey(spec: unknown, optionsInput: CompileOptions): Sank
   }
   const flowFmt = resolveFieldFormatter({
     surfaceFormat: resolvedValueFormat,
-    context: {
-      ...computeFieldFormatContext(measuredData.map((r) => r[valueField])),
-      locale: theme.locale,
-    },
+    values: measuredData.map((r) => r[valueField]),
+    locale: theme.locale,
   });
 
   // 5b. Pre-compute legend to reserve vertical space

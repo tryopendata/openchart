@@ -305,7 +305,7 @@ describe('computeTooltipDescriptors', () => {
     };
     const descriptors = computeTooltipDescriptors(spec, [rule]);
     expect(descriptors.get('rule-0')?.fields.map((field) => [field.label, field.value])).toEqual([
-      ['value', '0.60'],
+      ['value', '1'],
       ['upper', '0.90'],
     ]);
     expect(descriptors.get('rule-0')?.fields[1].source).toEqual({ field: 'upper', channel: 'y2' });

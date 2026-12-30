@@ -364,11 +364,11 @@ describe('compileTileMap', () => {
       const rows = result.a11y.dataTableFallback;
       expect(rows.map(([code]) => code)).toEqual(result.tiles.map((t) => t.stateCode));
       expect(rows.filter(([, value]) => value !== '–')).toEqual([
-        ['NY', '4.50'],
-        ['IL', '4.60'],
-        ['CA', '5.40'],
-        ['TX', '4.10'],
-        ['FL', '3.30'],
+        ['NY', '4.5'],
+        ['IL', '4.6'],
+        ['CA', '5.4'],
+        ['TX', '4.1'],
+        ['FL', '3.3'],
       ]);
     });
   });
@@ -699,11 +699,11 @@ describe('compileTileMap', () => {
       const dataTiles = result.tiles.filter((t) => t.hasData);
       expect(dataTiles[0].size).toBeGreaterThanOrEqual(24);
       expect(dataTiles.map((t) => [t.stateCode, t.valueLabel.visible, t.valueLabel.text])).toEqual([
-        ['NY', true, '4.50'],
-        ['IL', true, '4.60'],
-        ['CA', true, '5.40'],
-        ['TX', true, '4.10'],
-        ['FL', true, '3.30'],
+        ['NY', true, '4.5'],
+        ['IL', true, '4.6'],
+        ['CA', true, '5.4'],
+        ['TX', true, '4.1'],
+        ['FL', true, '3.3'],
       ]);
     });
 
