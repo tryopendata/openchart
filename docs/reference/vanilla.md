@@ -53,6 +53,7 @@ Options for `createChart`. It extends `ChartEventHandlers`, so every handler in 
 | `watermark` | `boolean` | `true` | Show the OpenChart watermark. Overrides the spec's `watermark`. |
 | `selectedElement` | `ElementRef` | `undefined` | Element selected at mount. |
 | `selectionColor` | `string` | theme `colors.categorical[0]` | Outline color for the selected element in select and edit modes. |
+| `markSelection` | `'series' \| 'mark'` | `'series'` | Set `'mark'` to select a single SVG mark on click in select or edit mode. Unknown values fall back to `'series'`. See [ElementRef](./events.md#elementref). |
 | `rowHover` | `boolean` | `undefined` | Quiet row inspection on simple horizontal bar charts. |
 | `revision` | `string \| number` | `undefined` | Source revision stamped on emitted edit transactions. |
 

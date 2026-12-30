@@ -67,6 +67,7 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 | `darkMode` | `'auto' \| 'force' \| 'off'` | `MountOptions.darkMode`. |
 | `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. A change calls `setInteraction()` in place. |
 | `selectionColor` | `string` | Selection outline color; defaults to the theme's first categorical color. |
+| `markSelection` | `'series' \| 'mark'` | Use `mark-selection="mark"` to select one SVG mark on click. The default is `'series'`. See [ElementRef](./events.md#elementref). |
 | `renderer` | `'auto' \| 'svg' \| 'canvas'` | `MountOptions.renderer`. |
 | `autoResize` | `boolean` | `MountOptions.autoResize`. |
 | `rowHover` | `boolean` | `MountOptions.rowHover`. |
@@ -76,7 +77,7 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 | `reader`, `readerSelection` | `false \| ReaderPresentationOptions`, selection | Reader pinning through `createReader`; changes arrive on `@reader-change`. |
 | `class`, `style` | `string`, `string \| CSSProperties` | The wrapper `<div>`. |
 
-Changing `interaction`, or adding or removing an `@edit`, `@select` or `@deselect` listener when it is omitted, switches modes in place. The chart keeps reader state without replaying the entrance. The inferred mode is edit with `@edit`, select with `@select` or `@deselect`, otherwise read. Changing `theme` or `darkMode`, including through the provider, calls `setTheme()` in place. Changing `selectionColor` recreates the chart.
+Changing `interaction`, or adding or removing an `@edit`, `@select` or `@deselect` listener when it is omitted, switches modes in place. The chart keeps reader state without replaying the entrance. The inferred mode is edit with `@edit`, select with `@select` or `@deselect`, otherwise read. Changing `theme` or `darkMode`, including through the provider, calls `setTheme()` in place. Changing `selectionColor` or `markSelection` recreates the chart without replaying a completed entrance.
 
 Arm [placement tools](./vanilla.md#interaction-and-placement) through the template ref's `instance.setPlacementTool(tool)`. `@placement-tool-change` receives `AnnotationPlacementTool | null` when the engine disarms the tool; host calls do not fire it.
 

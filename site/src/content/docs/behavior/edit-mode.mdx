@@ -57,11 +57,11 @@ Select the title, the subtitle or a text annotation and press Enter, or double-c
 
 | Key | In edit mode |
 | --- | --- |
-| Tab, Shift+Tab | Select the next or previous element: each chrome text the chart shows (title, subtitle, source, byline, footer), each annotation, then the legend. Past the last one, focus leaves the chart. |
+| Tab, Shift+Tab | Step through chart text, annotations, the legend and axes. At either end, continue through the page in [Tab order](/docs/behavior/interaction/#selection). |
 | Arrow keys | Nudge the selected text annotation 1px. |
 | Shift+arrow keys | Nudge it 10px. |
-| Enter | Edit the selected element's text. |
-| Delete, Backspace | Remove the selected element. |
+| Enter | Edit the selected text. |
+| Delete, Backspace | Remove the selected editable element. A [single mark](/docs/behavior/interaction/#selection) stays in place. |
 | Escape | Close the text editor, or clear the selection. |
 
 A run of nudges becomes one transaction 500 milliseconds after the last arrow key is released, or sooner if the reader selects something else or focus leaves the chart. Because the arrow keys nudge, edit mode turns off the arrow-key navigation readers use to step through data points; [select mode](/docs/behavior/interaction/) keeps it.

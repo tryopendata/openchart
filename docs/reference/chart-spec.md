@@ -60,6 +60,10 @@ type DataRow = Record<string, unknown>;
 
 A plain object with string keys. Values can be numbers, strings, dates, nulls, arrays (for sparklines), or booleans. The engine inspects values at runtime to validate encoding types.
 
+By default, value labels and tooltips use the fewest decimal places a field needs after rounding to two places. For example, `12.5` and `15` display as `12.5` and `15.0`. The chart uses the full field across facet panels, even when you hide a series. Set the channel's `format` to choose your own precision. For example, `format: '.3f'` displays `15.000`.
+
+Values with a magnitude of 1,000 or more keep compact notation, such as `1.2k`. Years stay unabridged. Nonzero values below 0.005 in magnitude use up to two significant digits, so `0.001` stays visible. Neither group sets the decimal count. Axis ticks and table cells use separate formatting. Line endpoint labels use the end values to choose their precision.
+
 ### Mark properties
 
 `MarkDef` is a discriminated union: each object accepts only options for its mark type. TypeScript, JSON Schema, and runtime validation enforce the same contract before sugar expansion. Extend it with an intersection type rather than an interface.

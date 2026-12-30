@@ -24,7 +24,7 @@ Use `compileChart(input, options)` or `compileLayer(input, options)` to draw eve
 | `encoding`     | `Encoding`                   | `undefined` | Shared encoding inherited by children. Child channels override parent channels.               |
 | `transform`    | `Transform[]`                | `undefined` | Shared transforms. Parent transforms run before child transforms.                             |
 | `chrome`       | `Chrome`                     | `undefined` | Editorial text (title, subtitle, source, etc.) for the layered view.                          |
-| `annotations`  | `Annotation[]`               | `undefined` | Annotations on the layered view. When omitted, the first layer's apply. A later layer's annotations aren't drawn, and the compiler warns about them. |
+| `annotations`  | `Annotation[]`               | `undefined` | The chart uses the root annotations or, if omitted, the first layer's. Only those [reference lines](./annotations.md#reflineannotation) can extend a shared axis, even if the first layer has no visible rows. The compiler warns about annotations on later layers and skips them. |
 | `labels` | `LabelSpec` | `undefined` | Figure label configuration; explicit composed `content` propagates to bar/range leaves without child labels. |
 | `display` | `'full' \| 'sparkline'` | first leaf, then `'full'` | Shared display defaults, including layered compact cells. |
 | `a11y` | `A11yConfig` | first leaf | Figure name, live table and visibility. |
@@ -94,7 +94,7 @@ These fail validation, with the error at the setting to change:
 
 - `x` and `y` both independent, or a third leaf.
 - `axis.orient: "top"` on the first leaf's x, or `"bottom"` on the second's. Reorder `layer` to swap the axes.
-- Any annotation with an x position. It has no field to say which axis it means. A `refline` or `range` that sets only y values is fine. Because the top axis sits right above the plot, a range is trimmed to the plot, a line outside the y domain isn't drawn, and their labels stay inside.
+- Any annotation with an x position. It has no field to say which axis it means. A `refline` or `range` that sets only y values is fine. OpenChart trims ranges to the plot and keeps labels inside to avoid the top axis.
 
 Use it for one measure over two periods, or two readings taken at the same depths or for the same categories. Where the two sets of marks cross depends on the domains, so it says nothing about the data. If readers would compare the two measures with each other, split them into [panels](#facets) instead: put the measure name in a `column` channel and set `resolve.scale.x` to `"independent"`. The [Two axes page](https://openchart.steamfield.io/docs/composition/two-axes/) shows both.
 
@@ -104,7 +104,7 @@ A quantitative color key covers the visible observations across layers. Size use
 
 Put `facet`, `row` or `column` in the root `encoding` to draw every layer in each panel. Layers can have their own data as long as it carries the facet field. A panel appears for each value found in any layer, and a layer with no rows for a panel draws nothing there. Panels sort by value. With `sort: null` they follow the first layer's data, then values found only in later layers.
 
-`resolve.scale.x` and `resolve.scale.y` set sharing between panels, with the [defaults for each facet channel](encoding.md#faceting). Layers inside a panel always share both scales, so setting either to `"independent"` warns when the layers measure different fields on that axis. An independent axis is left out of a panel with no values for it. The first layer supplies the axes and annotations.
+`resolve.scale.x` and `resolve.scale.y` set sharing between panels, with the [defaults for each facet channel](encoding.md#faceting). Layers inside a panel always share both scales, so setting either to `"independent"` warns when the layers measure different fields on that axis. An independent axis is left out of a panel with no values for it. The first layer supplies the axes.
 
 These fail validation, with the error at the setting to change:
 

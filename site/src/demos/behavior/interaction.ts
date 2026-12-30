@@ -5,6 +5,7 @@
  */
 import { electricityMixMatrix } from "@datasets/electricity-mix-matrix";
 import { gistempGlobalAnnual } from "@datasets/gistemp-global-annual";
+import { renewableCapacityAdditions } from "@datasets/renewable-capacity";
 import { usInflation } from "@datasets/us-inflation";
 import { sourceOf } from "../source";
 import { anomalyIn, signedDegrees, TEMPERATURE_BASELINE, warmSince } from "../style/temperature";
@@ -105,5 +106,32 @@ export const selectColumns = defineDemo({
     },
   },
   mount: { interaction: "select" },
+  controls: { eventLog: true },
+});
+
+/** Select one source in one year and log the row behind that bar. */
+export const selectMark = defineDemo({
+  id: "behavior/interaction-mark",
+  title: "Renewable capacity added by source",
+  source: sourceOf(renewableCapacityAdditions),
+  caption: "Click the 2023 solar bar. Only that bar gets an outline.",
+  height: 440,
+  spec: {
+    mark: "bar",
+    data: [...renewableCapacityAdditions.data],
+    encoding: {
+      x: { field: "year", type: "ordinal" },
+      y: {
+        field: "capacity",
+        type: "quantitative",
+        stack: "group",
+        axis: { title: "Capacity added (GW)" },
+      },
+      color: { field: "type", type: "nominal" },
+    },
+    labels: { density: "none" },
+    chrome: { title: "Global renewable capacity additions by source" },
+  },
+  mount: { interaction: "select", markSelection: "mark" },
   controls: { eventLog: true },
 });
