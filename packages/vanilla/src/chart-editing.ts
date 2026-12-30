@@ -511,7 +511,8 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
         }
 
         case 'Tab': {
-          if (!isTextEditingActive) {
+          // Links and legend entries use the browser's native tab order.
+          if (e.target === svg && !isTextEditingActive) {
             const editables = getEditableElements(ctx.spec(), ctx.layout());
             if (!editables.length) break;
             annotationNudges.flush();

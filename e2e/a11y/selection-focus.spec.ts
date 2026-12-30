@@ -7,10 +7,10 @@ const fixture = '/?story=testing--selection-and-placement--selection-and-placeme
 const ref: ElementRef = { type: 'series', series: 'A' };
 const selected = { ...ref, path: '/encoding/color' };
 
-async function mount(page: import('@playwright/test').Page) {
+async function mount(page: import('@playwright/test').Page, interaction: 'select' | 'edit' = 'edit') {
   await page.goto(fixture);
   await expect(page.locator('.oc-chart')).toBeVisible();
-  return page.evaluateHandle(async (url) => {
+  return page.evaluateHandle(async ({ url, interaction }) => {
     const { createChart } = await import(url);
     const input = document.createElement('input');
     input.id = 'other';
@@ -33,13 +33,13 @@ async function mount(page: import('@playwright/test').Page) {
     const events: ElementRef[] = [];
     const edits: EditTransaction[] = [];
     const chart: ChartInstance = createChart(host, spec, {
-      interaction: 'edit', autoResize: false, onEdit: (value: EditTransaction) => edits.push(value),
+      interaction, autoResize: false, onEdit: (value: EditTransaction) => edits.push(value),
       onSelect: (value: ElementRef) => events.push(value),
     });
     window.scrollTo(0, 200);
     input.focus({ preventScroll: true });
     return { chart, spec, events, edits };
-  }, moduleUrl);
+  }, { url: moduleUrl, interaction });
 }
 
 for (const [name, options, focus] of [
@@ -139,3 +139,41 @@ test('click and Tab selection still focus the SVG', async ({ page }) => {
     await mounted.evaluate(({ chart }) => chart.destroy());
   }
 });
+
+for (const mode of ['select', 'edit'] as const) {
+  test(`Tab leaves the ${mode} chart through its legend and attribution link`, async ({ page }) => {
+    const mounted = await mount(page, mode);
+    try {
+      await page.evaluate(() => document.body.append(document.createElement('button')));
+      const svg = page.locator('#selection-host svg.oc-chart');
+      const legend = svg.locator('.oc-legend-entry');
+      const link = svg.locator('a.oc-chrome-ref');
+      await page.keyboard.press('Tab');
+      if (mode === 'select') {
+        await expect(page.locator('#selection-host')).toBeFocused();
+        await page.keyboard.press('Tab');
+      }
+      await expect(svg).toBeFocused();
+      for (const path of ['/chrome/title', '/annotations/0', '/legend', '/encoding/x/axis', '/encoding/y/axis']) {
+        await page.keyboard.press('Tab');
+        expect(await mounted.evaluate(({ chart }) => chart.getSelectedElement()?.path)).toBe(path);
+      }
+      await page.keyboard.press('Tab');
+      await expect(legend).toBeFocused();
+      expect(await mounted.evaluate(({ chart }) => chart.getSelectedElement())).toBeNull();
+      await page.keyboard.press('Tab');
+      await expect(link).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(page.locator('body > button')).toBeFocused();
+
+      const stops = [link, legend, svg];
+      if (mode === 'select') stops.push(page.locator('#selection-host'));
+      for (const stop of [...stops, page.locator('#other')]) {
+        await page.keyboard.press('Shift+Tab');
+        await expect(stop).toBeFocused();
+      }
+    } finally {
+      await mounted.evaluate(({ chart }) => chart.destroy());
+    }
+  });
+}

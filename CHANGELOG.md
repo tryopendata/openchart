@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Fixed
+
+- In select and edit modes, Tab now moves past chart links and legend entries instead of returning to the first editable element.
+
 ## [10.0.2] - 2026-12-29
 
 ### Fixed
