@@ -25,6 +25,7 @@ export type ChartCues = Pick<UpdateOptions, 'highlight' | 'sequence'>;
 export interface ChartStructure {
   renderer?: MountOptions['renderer'];
   selectionColor?: string;
+  markSelection?: MountOptions['markSelection'];
   rowHover?: boolean;
   autoResize?: boolean;
 }

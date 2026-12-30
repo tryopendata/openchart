@@ -30,6 +30,7 @@ export interface ChartStructure {
   rowHover?: boolean;
   autoResize?: boolean;
   selectionColor?: string;
+  markSelection?: MountOptions['markSelection'];
 }
 
 /** Callbacks the binding keeps current. `onWarn` always has a sink, the console by default. */

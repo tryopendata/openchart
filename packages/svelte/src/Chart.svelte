@@ -48,6 +48,7 @@ let {
   onplacementtoolchange,
   interaction,
   selectionColor,
+  markSelection,
   selectedElement: selectedElementProp,
   highlight,
   class: className,
@@ -86,7 +87,13 @@ const mount = bindMount(
   () => ({
     spec,
     appearance: appearanceOf({ theme, darkMode }),
-    structure: { renderer, selectionColor, rowHover, autoResize },
+    structure: {
+      renderer,
+      selectionColor,
+      markSelection: markSelection ?? undefined,
+      rowHover,
+      autoResize,
+    },
     revision,
     cues: { highlight, sequence: sequenceCue() },
     callbacks: {
