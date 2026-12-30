@@ -14,15 +14,17 @@ Before merging a branch to main, also run what CI runs beyond that gate, or main
 
 ## Where to run it
 
-Run full suites, their builds and browser tests through rr. On Linux the browser commands use Playwright's Ubuntu 24.04 build because there's none for Ubuntu 26.04 on `prod`.
+Run full suites, their builds and browser tests through rr.
 
 ```bash
 bun run remote "bun run build && bun run test"
-bun run remote "if [ \$(uname) = Linux ]; then export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64; fi; bun run build && bunx playwright install chromium --only-shell && bun run test:browser"
-bun run remote "if [ \$(uname) = Linux ]; then export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64; fi; bun run build && cd site && bunx astro build && bunx playwright install chromium && node scripts/e2e.mjs --workers=4"
+bun run remote "if uname -sm | grep -q 'Linux x86_64'; then export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64; fi; bun run build && bunx playwright install chromium --only-shell && bun run test:browser"
+bun run remote "bun run build && cd site && bunx astro build && bunx playwright install chromium && node scripts/e2e.mjs --workers=4"
 ```
 
 rr tries `prod` first and syncs the working tree only after it locks a host. Set the timeout to cover the wait and the run. rr installs dependencies, runs the command from the repo root and returns its exit code.
+
+The root's Playwright has no browser build for Ubuntu 26.04, which `prod` runs. Start any other root browser run there, such as `check:mixed-consumer`, with the same override. The site has a newer Playwright and doesn't need it.
 
 `scripts/remote.mjs` runs locally if rr or the hosts in `.rr.yaml` aren't set up. If they're configured but no host answers, report the failure.
 

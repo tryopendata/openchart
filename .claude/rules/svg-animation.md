@@ -4,6 +4,7 @@ paths:
   - "packages/core/src/styles/**"
   - "packages/core/src/motion/**"
   - "packages/engine/src/compiler/animation.ts"
+  - "scripts/generate-motion-css.mjs"
 ---
 
 # SVG Animation

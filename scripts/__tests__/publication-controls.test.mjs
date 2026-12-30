@@ -56,6 +56,7 @@ test('all frozen widths, modes and render routes reproduce the reviewed v10 outp
   const { inputsSha256, results } = JSON.parse(readFileSync(join(output, 'manifest.json'), 'utf8'));
   assert.equal(inputsSha256, reference.inputsSha256);
   assert.equal(inputsSha256, original.inputsSha256);
+  assert.deepEqual(Object.keys(reference.cases), Object.keys(original.cases));
   // Check the actual inline paint too. It wins over the SVG fill attribute.
   const headlineInks = new Map([
     ['style/presets-broadsheet', '#1a1714'],
@@ -75,15 +76,12 @@ test('all frozen widths, modes and render routes reproduce the reviewed v10 outp
     }
     cases[key] = createHash('sha256').update(JSON.stringify(result)).digest('hex');
   }
-  const changed = Object.keys({ ...reference.cases, ...cases })
-    .filter(key => cases[key] !== reference.cases[key]);
+  assert.deepEqual(Object.keys(cases).sort(), Object.keys(original.cases).sort());
+  const changed = Object.keys(cases).filter(key => cases[key] !== reference.cases[key]);
   if (changed.length && process.env.UPDATE_V10_OUTPUT === '1' && process.env.CI === undefined) {
     const file = new URL('../verification/v10-output.json', import.meta.url);
-    const ordered = {};
-    for (const key of Object.keys({ ...original.cases, ...cases })) {
-      if (Object.hasOwn(cases, key)) ordered[key] = cases[key];
-    }
-    writeFileSync(file, JSON.stringify({ ...reference, cases: ordered }, null, 2) + '\n');
+    const updated = { ...reference, cases: { ...reference.cases, ...cases } };
+    writeFileSync(file, JSON.stringify(updated, null, 2) + '\n');
     t.diagnostic('Updated v10-output.json for ' + changed.join(', '));
     return;
   }
@@ -93,5 +91,4 @@ test('all frozen widths, modes and render routes reproduce the reviewed v10 outp
     'bun scripts/verification/capture.mjs NEW_OUTPUT_DIRECTORY scripts/verification/inputs.json',
     'To accept the changes, run UPDATE_V10_OUTPUT=1 node --test scripts/__tests__/publication-controls.test.mjs',
   ].join('\n')));
-  assert.deepEqual(Object.keys(reference.cases), Object.keys(original.cases));
 });

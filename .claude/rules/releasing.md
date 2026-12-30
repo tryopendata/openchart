@@ -3,6 +3,7 @@ paths:
   - "scripts/release.mjs"
   - "CHANGELOG.md"
   - "packages/*/package.json"
+  - ".github/workflows/release.yml"
 ---
 
 # Releasing

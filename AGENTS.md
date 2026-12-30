@@ -30,7 +30,7 @@ Run from the repo root. `bun install` first in a fresh worktree.
 | `bun run test:invariants` | Playwright layout invariants across viewports |
 | `bun run test:browser` | Run CI's Chromium accessibility and layout invariant projects with four workers |
 
-To test or typecheck one package, run `bun run test` or `bun run typecheck` from its directory (e.g. `packages/core`).
+For one package, run `bun run typecheck` from its directory and its tests with `bun run remote "bun run build && cd packages/core && bun run test"`.
 
 Run full suites and browser tests through rr with `bun run remote "<command>"`. It uses the hosts in `.rr.yaml`, or this machine when rr isn't set up. `.claude/rules/verification.md` says what stays local.
 
@@ -53,11 +53,11 @@ A change is done when test, lint, typecheck and build pass (`.claude/rules/verif
   and surviving selection. Chart rebuilds its tooltip and interaction wiring each render but keeps
   the hovered mark (`interactions/mark-hover.ts`) and the series search and you-draw-it controllers.
   It re-arms a waiting entrance. Wiring cleanup never calls `onMarkLeave`.
-- Chart defers renders during a drag (`pendingRender` in `mount.ts`, flushed when the drag ends),
+- Chart holds renders during a drag (`deferred-renders.ts`) and runs them when the drag ends,
   and `update`, `setInteraction` and `replayEntrance` cancel a drag first. Code that changes what
   a chart render does covers the deferred path too.
-- Every mount owns one `createEntranceLifecycle` and resizes through `admitResize()`; don't
-  hand-roll pending-resize or owed-entrance state (`svg-animation.md`).
+- Every mount except race owns one `createEntranceLifecycle`, and all of those except graph resize
+  through `admitResize()`. Don't hand-roll pending-resize or owed-entrance state (`svg-animation.md`).
 - All eight mount families restyle in place with `setTheme({ theme, darkMode })` and resample
   publisher CSS with `refreshTheme()`. Adapters use the shared mount binding.
   When the spec and appearance change together, call `update(spec, { appearance })`.
