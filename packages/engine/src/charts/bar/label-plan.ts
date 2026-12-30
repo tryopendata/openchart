@@ -33,6 +33,8 @@ export interface BarLabelPlanOptions {
   minPlotWidth?: number;
   minPlotHeight?: number;
   measureText?: MeasureTextFn;
+  /** A shared lane must fit the precision and density chosen in each panel. */
+  panels?: NormalizedChartSpec['data'][];
   /** Shared figure measurement for aligned facet value columns. */
   columnWidth?: number;
 }
@@ -48,22 +50,32 @@ function valueBounds(
   const field = channel.field;
   const color = spec.encoding.color;
   const highlight = spec.labels.highlightedOnly ? spec.highlight : undefined;
-  const rows =
-    highlight?.length && color && 'field' in color
-      ? spec.data.filter((row) => highlight.includes(String(row[color.field])))
-      : spec.data;
   const category = spec.encoding.y;
   const domain =
     options.rankingRows && category?.scale?.domain
       ? new Set(category.scale.domain.map(String))
       : undefined;
-  const values = rows
-    .filter((row) => !domain || domain.has(String(row[category!.field] ?? '')))
-    .flatMap((row) => {
+  const candidates = (rows: NormalizedChartSpec['data']) => {
+    const format = barValueFormatter(
+      options.panels ? { ...spec, data: rows } : spec,
+      horizontal ? 'x' : 'y',
+      theme.locale,
+    );
+    const values = rows.flatMap((row) => {
+      if (domain && !domain.has(String(row[category!.field] ?? ''))) return [];
+      if (
+        highlight?.length &&
+        color &&
+        'field' in color &&
+        !highlight.includes(String(row[color.field]))
+      )
+        return [];
       const number = finiteNumber(row[field]);
-      return number === undefined ? [] : [{ number, row }];
+      return number === undefined ? [] : [{ number, row, format }];
     });
-  const format = barValueFormatter(spec, horizontal ? 'x' : 'y', theme.locale);
+    return filterByDensity(values, spec.labels.density);
+  };
+  const values = options.panels ? options.panels.flatMap(candidates) : candidates(spec.data);
   const fontSize = spec.labels.fontSize ?? (options.rankingRows ? 14 : horizontal ? 11 : 10);
   let maxWidth = 0;
   let maxHeight = fontSize * 1.2;
@@ -71,7 +83,7 @@ function valueBounds(
   let positiveWidth = 0;
   let negative = false;
   let positive = false;
-  for (const { number, row } of filterByDensity(values, spec.labels.density)) {
+  for (const { number, row, format } of values) {
     const text = `${spec.labels.prefix ?? ''}${format(number, row)}${spec.labels.suffix ?? ''}`;
     const measured = measureValue(text, fontSize, theme.fonts.family, options.measureText);
     maxWidth = Math.max(maxWidth, measured.width);
