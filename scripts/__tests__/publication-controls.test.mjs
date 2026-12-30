@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -56,7 +56,6 @@ test('all frozen widths, modes and render routes reproduce the reviewed v10 outp
   const { inputsSha256, results } = JSON.parse(readFileSync(join(output, 'manifest.json'), 'utf8'));
   assert.equal(inputsSha256, reference.inputsSha256);
   assert.equal(inputsSha256, original.inputsSha256);
-  assert.deepEqual(Object.keys(reference.cases), Object.keys(original.cases));
   // Check the actual inline paint too. It wins over the SVG fill attribute.
   const headlineInks = new Map([
     ['style/presets-broadsheet', '#1a1714'],
@@ -76,5 +75,23 @@ test('all frozen widths, modes and render routes reproduce the reviewed v10 outp
     }
     cases[key] = createHash('sha256').update(JSON.stringify(result)).digest('hex');
   }
-  assert.deepEqual(cases, reference.cases);
+  const changed = Object.keys({ ...reference.cases, ...cases })
+    .filter(key => cases[key] !== reference.cases[key]);
+  if (changed.length && process.env.UPDATE_V10_OUTPUT === '1' && process.env.CI === undefined) {
+    const file = new URL('../verification/v10-output.json', import.meta.url);
+    const ordered = {};
+    for (const key of Object.keys({ ...original.cases, ...cases })) {
+      if (Object.hasOwn(cases, key)) ordered[key] = cases[key];
+    }
+    writeFileSync(file, JSON.stringify({ ...reference, cases: ordered }, null, 2) + '\n');
+    t.diagnostic('Updated v10-output.json for ' + changed.join(', '));
+    return;
+  }
+  assert.deepEqual(cases, reference.cases, new Error([
+    'v10-output.json is out of date for ' + changed.join(', ') + '.',
+    'First compare the SVGs with main. In both built checkouts run',
+    'bun scripts/verification/capture.mjs NEW_OUTPUT_DIRECTORY scripts/verification/inputs.json',
+    'To accept the changes, run UPDATE_V10_OUTPUT=1 node --test scripts/__tests__/publication-controls.test.mjs',
+  ].join('\n')));
+  assert.deepEqual(Object.keys(reference.cases), Object.keys(original.cases));
 });
