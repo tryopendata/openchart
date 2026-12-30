@@ -3,6 +3,7 @@ import type { ScaleConfig } from '@opendata-ai/openchart-core';
 import type { ScaleBand, ScalePoint } from 'd3-scale';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { applyCategoricalSort, categoricalAxisIsBand } from '../layout/scales';
+import { sharedGrain } from '../layout/temporal-grain';
 import type { DomainSources } from './layer-diagnostics';
 import { independentDomains, type LeafScale, measurePositions, sharedDomain } from './layer-domain';
 import { shareMagnitudes } from './layer-magnitudes';
@@ -80,6 +81,7 @@ function pinAxis(specs: NormalizedChartSpec[], positions: LeafScale[], axis: Axi
   if (!domain) return false;
   const reverse = positions.some((p) => p.config?.reverse);
   const clamp = positions.some((p) => p.config?.clamp);
+  const grain = sharedGrain(positions.filter((p) => !p.empty).map((p) => p.resolved.temporalGrain));
   for (const { index, config } of positions) {
     const spec = specs[index];
     const scale = {
@@ -93,6 +95,7 @@ function pinAxis(specs: NormalizedChartSpec[], positions: LeafScale[], axis: Axi
     };
     specs[index] = {
       ...spec,
+      temporalGrains: { ...spec.temporalGrains, [axis]: grain },
       encoding: { ...spec.encoding, [axis]: { ...spec.encoding[axis], scale } },
     };
   }
@@ -104,7 +107,12 @@ export function sharePanelPositions(
   panel: NormalizedChartSpec[],
   axes: readonly Axis[],
 ): NormalizedChartSpec[] {
-  const specs = [...panel];
+  // Independent axes must infer their grain again from just this panel's rows.
+  const specs = panel.map((spec) => {
+    const temporalGrains = { ...spec.temporalGrains };
+    for (const axis of axes) delete temporalGrains[axis];
+    return { ...spec, temporalGrains };
+  });
   const measured = measurePositions(specs);
   for (const axis of axes) if (measured[axis].length > 1) pinAxis(specs, measured[axis], axis);
   return specs;

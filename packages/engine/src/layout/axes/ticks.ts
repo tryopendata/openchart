@@ -11,10 +11,11 @@ import {
   formatDate,
   resolveNumberFormatter,
 } from '@opendata-ai/openchart-core';
-import type { ScaleBand } from 'd3-scale';
+import type { ScaleBand, ScaleTime } from 'd3-scale';
 import { parseTemporalAnchor } from '../../data/temporal-anchor';
 import { resolveFieldFormatter } from '../../format/field-format';
 import type { D3CategoricalScale, D3ContinuousScale, ResolvedScale } from '../scales';
+import { alignTicksToGrain } from '../temporal-grain';
 import { stepTicks } from './tick-step';
 
 /** Resolve an authored step to the same positioned labels for planning and drawing. */
@@ -277,11 +278,21 @@ export function buildContinuousTicks(
     return continuousTicks(resolvedScale, 'full');
   }
   const raw: unknown[] = scale.ticks(count);
+  let ticks = raw;
+  const { type, temporalGrain, channel } = resolvedScale;
+  const axis = channel.axis || undefined;
+  if ((type === 'time' || type === 'utc') && temporalGrain && axis?.tickCount == null) {
+    ticks = alignTicksToGrain(
+      scale as ScaleTime<number, number>,
+      type,
+      temporalGrain,
+      raw as Date[],
+    );
+  }
 
   // D3 log scales ignore the count hint and return ticks at every sub-power
   // position (e.g. 5, 6, 7, 8, 9, 10, 20, 30... for a domain of [5, 25000]).
   // Filter down to powers of the base only when the raw set overshoots.
-  let ticks = raw;
   if (resolvedScale.type === 'log' && raw.length > count) {
     const base = resolvedScale.channel.scale?.base ?? 10;
     const logBase = Math.log(base);

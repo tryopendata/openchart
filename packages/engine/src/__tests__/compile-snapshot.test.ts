@@ -95,7 +95,7 @@ describe('compileChart snapshot (Step 7 oracle)', () => {
     // Date-only strings sit on UTC midnights, so the labels are the same in every zone.
     const xAxes = (layout.axes as { x?: AxisShape } | undefined)?.x;
     const tickLabels = (xAxes?.ticks ?? []).map((t: AxisTick) => t.label);
-    expect(tickLabels).toEqual(['2020', 'Apr 2020', 'Jul 2020', 'Oct 2020', '2021']);
+    expect(tickLabels).toEqual(['2020', '2021']);
   });
 
   it('clipped-domain bar chart (data outside scale.domain filtered)', () => {
