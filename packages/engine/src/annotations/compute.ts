@@ -60,6 +60,7 @@ import {
   textConnectorSeed,
 } from './resolve-text';
 import { adoptPointMarker } from './series-marker';
+import { undrawnReferences } from './undrawn-references';
 
 /** Layout and mark geometry for one plot or facet. */
 export interface AnnotationContext {
@@ -196,6 +197,8 @@ export function computeAnnotations(
     index: number;
   }> = [];
 
+  const undrawn = undrawnReferences(spec.annotations, ctx.scales);
+
   // ---- Pass 1: resolve explicit annotations and queue auto ones ----
   for (const [specIndex, sourceAnnotation] of spec.annotations.entries()) {
     if (ctx.hiddenNotes?.has(specIndex)) continue;
@@ -218,6 +221,10 @@ export function computeAnnotations(
       annotation.responsive !== false &&
       (annotation.type === 'text' || !annotation.label)
     ) {
+      continue;
+    }
+    if (undrawn.has(specIndex)) {
+      ctx.onUnplaced?.(specIndex);
       continue;
     }
     let resolved: ResolvedAnnotation | null = null;

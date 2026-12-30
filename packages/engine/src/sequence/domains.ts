@@ -83,7 +83,7 @@ function yDomain(context: SequenceContext, selection: Selection, view: SequenceV
   const field = context.fields.y;
   const y = { field, type: 'quantitative' as const, scale: { zero, nice } };
   const scales = computeScales(
-    { ...chartSpec, encoding: { y } },
+    { ...chartSpec, annotations: [], encoding: { y } },
     context.base.plotClip,
     extent.map((v) => ({ [field]: v })),
   );

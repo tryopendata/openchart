@@ -145,8 +145,8 @@ describe('y annotations under a top x axis', () => {
     expect([annotations, unplacedAnnotations]).toEqual([[], [0]]);
   });
 
-  it('leaves a figure with one x axis as it was', () => {
-    const { area, annotations } = compile(
+  it('does not trim a range on a figure with one x axis, and leaves out a line past the domain', () => {
+    const { area, annotations, unplacedAnnotations } = compile(
       twoMeasures({
         data,
         resolve: undefined,
@@ -155,8 +155,8 @@ describe('y annotations under a top x axis', () => {
         annotations: [{ ...range }, { ...line, y: 90 }] as Annotation[],
       }),
     );
-    expect(annotations.map(({ type }) => type)).toEqual(['range', 'refline']);
+    expect(annotations.map(({ type }) => type)).toEqual(['range']);
+    expect(unplacedAnnotations).toEqual([1]);
     expect(annotations[0].rect!.y).toBeCloseTo(area.y - area.height / 6, 6);
-    expect(annotations[1].line!.start.y).toBeLessThan(area.y);
   });
 });
