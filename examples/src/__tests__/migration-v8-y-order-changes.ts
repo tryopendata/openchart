@@ -1265,10 +1265,6 @@ export const APPROVED_CATEGORICAL_Y_ORDER: Record<
       'marks.23.label.connector.arrow': [false, undefined],
       'marks.23.label.connector.stroke': ['#e29e47', undefined],
       'marks.23.label.connector.style': ['straight', undefined],
-      'marks.29.label.connector': [undefined, null],
-      'marks.29.label.connector.arrow': [false, undefined],
-      'marks.29.label.connector.stroke': ['#e29e47', undefined],
-      'marks.29.label.connector.style': ['straight', undefined],
     },
   },
   '../gallery/charts-scatter-distribution.stories.tsx.dumbbellSpec @1280': {

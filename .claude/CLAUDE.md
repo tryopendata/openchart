@@ -1,15 +1,8 @@
+@../AGENTS.md
+
 # @opendata-ai
 
 Data visualization library monorepo. Declarative chart and table specs rendered via SVG (charts) and DOM (tables).
-
-## Read these first (skip the codebase investigation step)
-
-Before grepping the repo to find where something lives, check:
-
-- [`docs/codebase-map.md`](../docs/codebase-map.md) — lookup table of file paths, function names, package boundaries, and common "files that don't exist but you'll think they do" gotchas. Covers theme infra, annotation system, chrome layout, mark types, animation system, etc.
-- [`docs/architecture.md`](../docs/architecture.md) — the high-level *why*: package dependency graph, compile pipeline, registry pattern, theme resolution.
-
-If your task involves finding files/functions in this repo, the codebase map almost certainly already has them. Use it instead of a fresh exploration pass. If something's missing or wrong in the map, update it as part of your work so the next session benefits.
 
 ## Architecture
 
@@ -25,26 +18,6 @@ examples/       # Ladle stories for interactive development
 ```
 
 Build order matters: core -> engine -> vanilla + react + vue + svelte (parallel).
-
-## Quick Commands
-
-```bash
-bun run build             # Build all packages (respects order)
-bun run test              # Run all tests (vitest)
-bun run lint              # Biome across all packages
-bun run typecheck         # TypeScript --noEmit across all packages
-bun run dev               # Ladle dev server (examples)
-bun run remote "<cmd>"    # Run a command on another machine through rr
-```
-
-Run full suites and browser tests through rr with `bun run remote "<command>"`. It uses the hosts in `.rr.yaml`, or this machine when rr isn't set up. `.claude/rules/verification.md` says what stays local.
-
-Per-package:
-
-```bash
-cd packages/core && bun run test       # Test one package
-cd packages/core && bun run typecheck  # Typecheck one package
-```
 
 ## Prerequisites
 

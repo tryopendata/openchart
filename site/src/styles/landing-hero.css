@@ -270,6 +270,11 @@
       @apply pt-6;
     }
 
+    /* Both links stay on one row at 360px, even with a wider fallback arrow. */
+    .hero-links {
+      @apply gap-x-4;
+    }
+
     .hero-figure .pub-figure-title {
       @apply mt-2;
     }

@@ -33,7 +33,6 @@ import type {
 } from '@opendata-ai/openchart-core';
 import {
   computeChrome,
-  computeFieldFormatContext,
   estimateTextWidth,
   findAccessibleColor,
   getBreakpoint,
@@ -345,7 +344,8 @@ function compileQuantitative(
   // Encoding-level format (v8 canonical) wins over deprecated top-level valueFormat
   const formatter = resolveFieldFormatter({
     surfaceFormat: tilemapSpec.encoding.value.format ?? tilemapSpec.valueFormat,
-    context: { ...computeFieldFormatContext(values), locale: theme.locale },
+    values,
+    locale: theme.locale,
   });
   // The theme's own neutrals, so a warm or cool theme gets matching empty cells.
   const neutralFill = theme.colors.neutral[100];

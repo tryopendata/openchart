@@ -1,3 +1,11 @@
+---
+paths:
+  - "scripts/release.mjs"
+  - "CHANGELOG.md"
+  - "packages/*/package.json"
+  - ".github/workflows/release.yml"
+---
+
 # Releasing
 
 Releases are cut manually using `scripts/release.mjs`. All 6 packages are always released together at the same version.

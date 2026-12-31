@@ -13,7 +13,7 @@ const gapped = [1, 2, null, 5, null, 7, 8];
 /** The connected path's own name, which its observations report on focus. */
 const line = 'Line with 4 data points';
 // The date formatter infers year granularity for January 1 at midnight.
-const firstOfYear = '2026noteobservation-1value0.60upper0.90';
+const firstOfYear = '2026noteobservation-1value0.6upper0.9';
 
 /**
  * One row per way a trend mixes connected and isolated observations. `hover`
@@ -60,9 +60,9 @@ const cases = [
     shapes: ['observation-4'],
     hover: 'observation-4',
     pointerOwner: 'overlay',
-    hoverTooltip: 'Jan 04, 2026noteobservation-4value5upper5.30',
+    hoverTooltip: 'Jan 04, 2026noteobservation-4value5upper5.3',
     focus: [line, line, 'observation-4', line, line],
-    lastTooltip: 'Jan 07, 2026noteobservation-7value8upper8.30',
+    lastTooltip: 'Jan 07, 2026noteobservation-7value8upper8.3',
   },
   {
     variant: 'interval-single',
@@ -90,7 +90,7 @@ const cases = [
     pointerOwner: 'shape',
     hoverTooltip: firstOfYear,
     focus: ['observation-1', 'observation-3', 'observation-5'],
-    lastTooltip: 'Jan 05, 2026noteobservation-5value0.60upper0.90',
+    lastTooltip: 'Jan 05, 2026noteobservation-5value0.6upper0.9',
   },
 ] as const;
 

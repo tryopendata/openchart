@@ -72,6 +72,7 @@ function hostCode(mount: DemoMountOptions | undefined): HostCode {
   const options: [string, string][] = [];
   if (mount?.renderer) options.push(["renderer", mount.renderer]);
   if (mount?.interaction) options.push(["interaction", mount.interaction]);
+  if (mount?.markSelection) options.push(["markSelection", mount.markSelection]);
   return { options, edit: mount?.interaction === "edit" };
 }
 
@@ -154,7 +155,7 @@ function snippetsFrom(
 
 /**
  * Complete, runnable code that renders this spec in each framework, passing the
- * demo's host options (`renderer`, `interaction`) as props or mount options. In
+ * demo's host options (`renderer`, `interaction`, `markSelection`) as props or mount options. In
  * edit mode each snippet also declares an `onEdit` handler and passes it in its
  * framework's spelling: `onEdit`, `@edit` or `onedit`.
  *

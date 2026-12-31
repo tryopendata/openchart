@@ -72,6 +72,8 @@ export interface ChartProps {
   interaction?: InteractionMode;
   /** Selection outline color. Changing it recreates the chart. */
   selectionColor?: string;
+  /** Whether a click selects the mark's series (the default) or that one mark. Changing it recreates the chart. */
+  markSelection?: 'series' | 'mark';
   selectedElement?: ElementRef;
   /** Controlled highlight. Null clears it once; undefined leaves the chart's own highlight. */
   highlight?: readonly string[] | null;

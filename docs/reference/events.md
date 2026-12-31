@@ -19,9 +19,9 @@ Source: `core/src/types/events.ts`. Vanilla mount options and React props use th
 
 | Handler | Vue | Svelte | Payload | When it fires |
 | --- | --- | --- | --- | --- |
-| `onMarkClick` | `@mark-click` | `onmarkclick` | `MarkEvent` | The reader clicks a data mark (bar, point, line, arc). |
-| `onMarkHover` | `@mark-hover` | `onmarkhover` | `MarkEvent` | The pointer enters a data mark. |
-| `onMarkLeave` | `@mark-leave` | `onmarkleave` | none | The pointer leaves a data mark. |
+| `onMarkClick` | `@mark-click` | `onmarkclick` | `MarkEvent` | The reader clicks a mark in any mode, including `read`. See [MarkEvent](#markevent) for clicks near a line. |
+| `onMarkHover` | `@mark-hover` | `onmarkhover` | `MarkEvent` | The mouse enters a data mark or comes near a line. |
+| `onMarkLeave` | `@mark-leave` | `onmarkleave` | none | The mouse leaves the hovered mark, or the mark goes away. |
 | `onMarkFocus` | `@mark-focus` | `onmarkfocus` | `MarkFocusEvent` | Keyboard navigation reaches a different data mark. |
 | `onLegendToggle` | `@legend-toggle` | `onlegendtoggle` | `(series: string, visible: boolean)` | The reader clicks a legend entry to show or hide a series. |
 | `onHighlightChange` | `@highlight-change` | `onhighlightchange` | `(values: string[])` | Series search (`seriesSearch`) changes the highlight set. The array includes the authored `encoding.color.highlight` values. |
@@ -39,25 +39,36 @@ The `interaction` mount option (`'read' | 'select' | 'edit'`) gates selection an
 
 ### ElementRef
 
-In select and edit modes, clicking an axis or a data mark selects its axis or series. Reader tooltips, crosshairs and legend toggles still work, and a mark click still fires `onMarkClick`.
-
-The axis and series variants are:
+In select and edit modes, clicking a data mark selects its whole series by default. Set `markSelection: 'mark'` to select one SVG bar, stacked segment, point, slice or heatmap cell. Clicking a lollipop stem selects its dot, and clicking a value label selects its bar. Lines and areas still select their series. A mark without a key selects its series unless another mark for that row has a key. Canvas points don't support individual selection.
 
 ```ts
 type AxisRef = { type: 'axis'; axis: 'x' | 'y' | 'y2' | 'x2'; path?: string };
 type SeriesRef = { type: 'series'; series: string | null; path?: string };
+type MarkRef = { type: 'mark'; key: string; series?: string; facetInstance?: string; path?: string };
 ```
 
-An x or y axis emits `/encoding/x/axis` or `/encoding/y/axis`; y2 and x2, the right and top axes of a layered chart, have no path. A series emits `/encoding/color` when color is encoded, otherwise `/mark`. `series` is `null` for one unnamed series. The other variants identify annotations, chrome, legends, legend entries and table columns.
+Clicking an axis selects it. The x and y axes emit `/encoding/x/axis` and `/encoding/y/axis`. The right and top axes of a layered chart have no path. Series and mark refs use `/encoding/color` when color is encoded, otherwise `/mark`. An unnamed series has `series: null` on a series ref. A mark ref names its `series` when a color field groups the marks. The other variants identify annotations, chrome, legends, legend entries and table columns.
 
-Use `elementRef.axis(axis, path?)` and `elementRef.series(series, path?)` to construct refs for `chart.select(ref, options?)`. Selection focuses the SVG without scrolling by default; `{ focus: false }` preserves the current focus. Only literal `false` opts out at runtime. Axes follow chrome, annotations and the legend in Tab order; series are selected by click or `select()`. Enter and Delete do not edit axes or series. [`selectionColor`](./vanilla.md#mountoptions) sets their outline color.
+A mark's `key` is its SVG `data-key`, also available as `MarkFocusEvent.key`. OpenChart derives it from encoded row values. A grouped bar uses the series and category, for example `Solar|2023`. For scatter points, set `encoding.key` to a unique ID field to keep the key stable when positions change. Duplicate keys get numbered in order, so reordering those rows can change which one a key identifies.
+
+Use `chart.select(elementRef.mark(key, facetInstance))` with either `markSelection` setting. The key and facet panel identify the mark. Omit `facetInstance` to select the first match. An unknown key leaves the selection alone. An update keeps the selection as long as the key exists in that panel. Use `onMarkClick` for the row and `onSelect` for the ref.
+
+For axes and series, use `elementRef.axis(axis, path?)` and `elementRef.series(series, path?)`. [`chart.select(ref, options?)`](./vanilla.md#interaction-and-placement) focuses the SVG unless you pass `{ focus: false }`. [`selectionColor`](./vanilla.md#mountoptions) sets the outline color.
+
+Tab steps through chart text, annotations, the legend and axes. It skips marks and series. At either end, Tab or Shift+Tab resumes browser navigation, even when a link or legend entry has focus. Enter and Delete have no effect on a selected mark, series or axis. Dragging a selected mark emits no edit.
 
 ### MarkEvent
+
+A click near a line or area selects the closest series in select or edit mode. The reader overlay snaps to the nearest x value and checks up to 18 chart pixels above and below the pointer, even during the entrance animation. A nearby series takes priority over an area fill under the pointer. Clicking empty space beyond that distance clears the selection.
+
+Hover uses the same rule. An isolated point reports its own row. `onMarkHover` fires once when the mouse enters a mark. Moving to another mark fires `onMarkLeave` before the next `onMarkHover`. Moving out of reach fires `onMarkLeave` once.
+
+Updating the chart from a hover callback is safe: the mark stays hovered as long as the update keeps its key. An update that removes it fires `onMarkLeave` after the chart redraws. `destroy()` fires it too.
 
 | Field      | Type                       | Description                                                                                      |
 | ---------- | -------------------------- | ------------------------------------------------------------------------------------------------ |
 | `datum`    | `DataRow`                  | The data row associated with the mark. For line/area marks, this is the first row of the series. |
-| `series`   | `string \| undefined`      | Series identifier for multi-series charts. Matches the color encoding field value.               |
+| `series`   | `string \| undefined`      | The mark's value in the color field (or a colorless line's dash field), or `''` for a row without one. `undefined` when neither groups the marks. |
 | `position` | `{ x: number, y: number }` | Click/hover position relative to the chart container.                                            |
 | `event`    | `MouseEvent`               | The raw browser MouseEvent.                                                                      |
 
@@ -66,8 +77,8 @@ Use `elementRef.axis(axis, path?)` and `elementRef.series(series, path?)` to con
 | Field | Type | Description |
 | --- | --- | --- |
 | `datum` | `DataRow` | Data row associated with the focused mark. |
-| `series` | `string \| undefined` | Optional series identifier. |
-| `key` | `string` | Stable mark key. |
+| `series` | `string \| undefined` | The same value as `MarkEvent.series`. |
+| `key` | `string` | For individual SVG marks, the [key used for selection](#elementref). |
 | `description` | `string \| undefined` | The navigated element's current `aria-label`: authored description when supplied, otherwise its generated mark label. Undefined only when that element has no label. |
 | `element` | `SVGElement` | Navigated element selected by `data-mark-id`; it may be a wrapper `<g>` for bar, line or area marks rather than the inner data shape. |
 | `event` | `FocusEvent \| KeyboardEvent` | Event that moved focus; not a `MouseEvent`. |

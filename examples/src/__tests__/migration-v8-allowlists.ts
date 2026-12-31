@@ -167,7 +167,17 @@ export const STYLE_ALLOWLIST: Record<
  * crosshair and annotation anchors sit) instead of offset by their radius, so
  * their fill must be opaque to cover the line end.
  */
-export const CORPUS_STYLE_CHANGES: Array<{ pattern: RegExp; reason: string }> = [
+export const CORPUS_STYLE_CHANGES: Array<{
+  pattern: RegExp;
+  reason: string;
+  /** Allow only values v8 left unset. */
+  added?: boolean;
+}> = [
+  {
+    pattern: /^marks\..+\.series$/,
+    reason: 'every mark a color field groups names its series, not only bars, slices and trends',
+    added: true,
+  },
   {
     pattern: /^endpointLabels\.(entries|leading)\.\d+\.marker\.fill$/,
     reason: 'endpoint markers center on the data point with an opaque knockout fill',

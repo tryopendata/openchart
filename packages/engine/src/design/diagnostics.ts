@@ -84,7 +84,7 @@ export function diagnoseChart(spec: ChartSpec, layout: ChartLayout): DesignDiagn
       emit(
         'data.missing',
         '/data',
-        `${missing} observations have no ${channel.field}. Missing values are not zero; explain omissions or gaps in the methodology.`,
+        `${missing} ${missing === 1 ? 'observation has' : 'observations have'} no ${channel.field}. Missing values are not zero; explain omissions or gaps in the methodology.`,
         'author',
       );
     const meta = spec.fields?.[channel.field];

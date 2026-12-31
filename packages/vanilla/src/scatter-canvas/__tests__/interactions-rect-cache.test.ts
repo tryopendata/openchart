@@ -54,7 +54,8 @@ describe('pointer rect caching', () => {
     stub = stubCanvas2D();
     container = document.createElement('div');
     document.body.appendChild(container);
-    layer = createScatterCanvasLayer(container, layout());
+    const compiled = layout();
+    layer = createScatterCanvasLayer(container, compiled);
 
     // One point at layout (100, 100), so a hit is unambiguous.
     layer.state.marks.n = 1;
@@ -80,6 +81,8 @@ describe('pointer rect caching', () => {
     cleanup = wireCanvasInteractions({
       layer,
       svg,
+      layout: compiled,
+      hover: { enter: vi.fn(), leave: vi.fn() },
       tooltipDescriptors: new Map<string, TooltipContent>(),
       tooltipManager,
     });

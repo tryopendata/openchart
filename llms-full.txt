@@ -2006,6 +2006,10 @@ type DataRow = Record<string, unknown>;
 
 A plain object with string keys. Values can be numbers, strings, dates, nulls, arrays (for sparklines), or booleans. The engine inspects values at runtime to validate encoding types.
 
+By default, value labels and tooltips use the fewest decimal places a field needs after rounding to two places. For example, `12.5` and `15` display as `12.5` and `15.0`. The chart uses the full field across facet panels, even when you hide a series. Set the channel's `format` to choose your own precision. For example, `format: '.3f'` displays `15.000`.
+
+Values with a magnitude of 1,000 or more keep compact notation, such as `1.2k`. Years stay unabridged. Nonzero values below 0.005 in magnitude use up to two significant digits, so `0.001` stays visible. Neither group sets the decimal count. Axis ticks and table cells use separate formatting. Line endpoint labels use the end values to choose their precision.
+
 ### Mark properties
 
 `MarkDef` is a discriminated union: each object accepts only options for its mark type. TypeScript, JSON Schema, and runtime validation enforce the same contract before sugar expansion. Extend it with an intersection type rather than an interface.
@@ -2163,7 +2167,7 @@ Use `compileChart(input, options)` or `compileLayer(input, options)` to draw eve
 | `encoding`     | `Encoding`                   | `undefined` | Shared encoding inherited by children. Child channels override parent channels.               |
 | `transform`    | `Transform[]`                | `undefined` | Shared transforms. Parent transforms run before child transforms.                             |
 | `chrome`       | `Chrome`                     | `undefined` | Editorial text (title, subtitle, source, etc.) for the layered view.                          |
-| `annotations`  | `Annotation[]`               | `undefined` | Annotations on the layered view. When omitted, the first layer's apply. A later layer's annotations aren't drawn, and the compiler warns about them. |
+| `annotations`  | `Annotation[]`               | `undefined` | The chart uses the root annotations or, if omitted, the first layer's. Only those [reference lines](./annotations.md#reflineannotation) can extend a shared axis, even if the first layer has no visible rows. The compiler warns about annotations on later layers and skips them. |
 | `labels` | `LabelSpec` | `undefined` | Figure label configuration; explicit composed `content` propagates to bar/range leaves without child labels. |
 | `display` | `'full' \| 'sparkline'` | first leaf, then `'full'` | Shared display defaults, including layered compact cells. |
 | `a11y` | `A11yConfig` | first leaf | Figure name, live table and visibility. |
@@ -2233,7 +2237,7 @@ These fail validation, with the error at the setting to change:
 
 - `x` and `y` both independent, or a third leaf.
 - `axis.orient: "top"` on the first leaf's x, or `"bottom"` on the second's. Reorder `layer` to swap the axes.
-- Any annotation with an x position. It has no field to say which axis it means. A `refline` or `range` that sets only y values is fine. Because the top axis sits right above the plot, a range is trimmed to the plot, a line outside the y domain isn't drawn, and their labels stay inside.
+- Any annotation with an x position. It has no field to say which axis it means. A `refline` or `range` that sets only y values is fine. OpenChart trims ranges to the plot and keeps labels inside to avoid the top axis.
 
 Use it for one measure over two periods, or two readings taken at the same depths or for the same categories. Where the two sets of marks cross depends on the domains, so it says nothing about the data. If readers would compare the two measures with each other, split them into [panels](#facets) instead: put the measure name in a `column` channel and set `resolve.scale.x` to `"independent"`. The [Two axes page](https://openchart.steamfield.io/docs/composition/two-axes/) shows both.
 
@@ -2243,7 +2247,7 @@ A quantitative color key covers the visible observations across layers. Size use
 
 Put `facet`, `row` or `column` in the root `encoding` to draw every layer in each panel. Layers can have their own data as long as it carries the facet field. A panel appears for each value found in any layer, and a layer with no rows for a panel draws nothing there. Panels sort by value. With `sort: null` they follow the first layer's data, then values found only in later layers.
 
-`resolve.scale.x` and `resolve.scale.y` set sharing between panels, with the [defaults for each facet channel](encoding.md#faceting). Layers inside a panel always share both scales, so setting either to `"independent"` warns when the layers measure different fields on that axis. An independent axis is left out of a panel with no values for it. The first layer supplies the axes and annotations.
+`resolve.scale.x` and `resolve.scale.y` set sharing between panels, with the [defaults for each facet channel](encoding.md#faceting). Layers inside a panel always share both scales, so setting either to `"independent"` warns when the layers measure different fields on that axis. An independent axis is left out of a panel with no values for it. The first layer supplies the axes.
 
 These fail validation, with the error at the setting to change:
 
@@ -2382,6 +2386,7 @@ interface Encoding {
   size?: SizeChannel | ConditionalValueDef | { value: number }; // sizeUnit -- see Point sizes and units
   theta?: EncodingChannel; // arc/waffle/parliament quantitative value
   detail?: EncodingChannel;
+  key?: EncodingChannel; // Row identity for marks such as scatter points
   order?: OrderEncoding; // area stack order only
   description?: DescriptionEncoding;
   facet?: FacetChannel;   // small multiples -- see Faceting
@@ -2469,16 +2474,22 @@ A tooltip can show a grouping field or repeat the same field and aggregate opera
 | ----------- | --------- | ----------------- | ----------------------------------------------------------------------------- |
 | `title`     | `string`  | automatic         | Axis title, for example `axis: { title: "Revenue ($)" }`.                                     |
 | `format`    | `string`  | auto              | d3-format string for tick labels, e.g. `",.0f"` for comma-separated integers. Also accepts `"ordinal"` for rank ticks (`1st, 2nd, 3rd`). |
-| `tickCount` | `number`  | auto              | Override the number of ticks. Engine picks a sensible default if omitted.     |
+| `tickCount` | `number`  | auto              | Request a tick count without aligning ticks to the data's calendar period. |
+| `tickStep` | `number \| TimeTickStep` | auto | Set the spacing in data units or calendar intervals, for example `{ interval: 'month', step: 3 }`. Overrides `tickCount`. Above 100 ticks, automatic spacing resumes. |
+| `values` | `unknown[]` | auto | Supply tick positions directly. Takes precedence over `tickStep`. |
 | `grid`      | `boolean` | `true` for y-axis | Whether to show gridlines for this axis.                                      |
+
+If every date falls on January 1 at midnight, default ticks fall on year boundaries. If every date starts a calendar quarter, ticks are at least a quarter apart. Other dates on the first of the month get monthly ticks or wider spacing. OpenChart checks midnight in the scale's time zone.
+
+A date inside a month, such as December 31, leaves the usual spacing in place. So does a domain with fewer than two period starts. Shared axes use the dates across panels or layers. Reference lines don't count as observations.
 
 ### ScaleConfig
 
 | Field    | Type                                                                      | Default                 | Description                             |
 | -------- | ------------------------------------------------------------------------- | ----------------------- | --------------------------------------- |
-| `domain` | `[number, number]` or `string[]`                                          | auto from data          | Explicit domain override.               |
-| `domainMin` | `number` | auto from data | Fixed lower bound for a continuous quantitative chart axis or a continuous or `quantize` map color scale. |
-| `domainMax` | `number` | auto from data | Fixed upper bound for a continuous quantitative chart axis or a continuous or `quantize` map color scale. |
+| `domain` | `[number, number]` or `string[]`                                          | auto | Fix both ends of a continuous axis or list the categories.               |
+| `domainMin` | `number` | auto | Fixed lower bound for a continuous quantitative chart axis or a continuous or `quantize` map color scale. |
+| `domainMax` | `number` | auto | Fixed upper bound for a continuous quantitative chart axis or a continuous or `quantize` map color scale. |
 | `domainMid` | `number` | `undefined` | Center value for a quantitative map color scale with a diverging `scheme` or an explicit `range`. |
 | `exponent` | `number` | `1` | Exponent for a `pow` chart axis or map color ramp. Map color requires a finite exponent above zero. |
 | `type`   | `'linear'` \| `'log'` \| `'time'` \| `'band'` \| `'point'` \| `'ordinal'` | inferred from FieldType | Scale type override.                    |
@@ -2487,6 +2498,8 @@ A tooltip can show a grouping field or repeat the same field and aggregate opera
 | `reverse` | `boolean` | `false` | Reverse the scale's output direction; categorical y then reads bottom to top. |
 | `range`  | `string[]` (color channels)                                               | palette-derived         | Explicit output values, e.g. exact colors. Wins over `scheme`. |
 | `scheme` | `string`                                                                  | palette default         | Named color ramp (Vega-Lite aligned): sequential `blue`/`green`/`orange`/`purple`/`teal`, diverging `redBlue`/`brownTeal`; common VL aliases (`blues`, `category10`, ...) accepted. |
+
+Set `domainMin` or `domainMax` to fix just one end of a quantitative axis. The other end still fits the data and [reference lines](./annotations.md#reflineannotation). Combining either bound with `domain` fails validation.
 
 `scheme` is only meaningful where the compile path reads it: chart color
 channels and quantitative map color. Maps accept sequential and diverging names.
@@ -3534,7 +3547,9 @@ SVG paints the range behind gridlines and marks and keeps the label above them. 
 
 ### RefLineAnnotation
 
-Use `y` for a horizontal line or `x` for a vertical one. If both are supplied, `y` takes precedence.
+Use `y` for a horizontal line or `x` for a vertical one. If both are supplied, `y` takes precedence. An automatic continuous axis with data expands to include the line, even when `responsive: 'hide'` hides it at a particular width. Text callouts and shaded ranges don't expand the domain.
+
+A line beyond a [fixed bound](./encoding.md#scaleconfig) disappears with its label, even with `clamp: true`. The same applies to an invalid date or a nonpositive value on a log scale. The label takes no space. `ChartLayout.unplacedAnnotations` lists the annotation's index, and `diagnoseChart` reports `annotations.unplaced`.
 
 | Field         | Type                              | Default                | Description                         |
 | ------------- | --------------------------------- | ---------------------- | ----------------------------------- |
@@ -4934,6 +4949,7 @@ Options for `createChart`. It extends `ChartEventHandlers`, so every handler in 
 | `watermark` | `boolean` | `true` | Show the OpenChart watermark. Overrides the spec's `watermark`. |
 | `selectedElement` | `ElementRef` | `undefined` | Element selected at mount. |
 | `selectionColor` | `string` | theme `colors.categorical[0]` | Outline color for the selected element in select and edit modes. |
+| `markSelection` | `'series' \| 'mark'` | `'series'` | Set `'mark'` to select a single SVG mark on click in select or edit mode. Unknown values fall back to `'series'`. See [ElementRef](./events.md#elementref). |
 | `rowHover` | `boolean` | `undefined` | Quiet row inspection on simple horizontal bar charts. |
 | `revision` | `string \| number` | `undefined` | Source revision stamped on emitted edit transactions. |
 
@@ -5202,6 +5218,7 @@ Without the callback, a rejected update reaches React’s error boundary, which 
 | `darkMode` | `'auto' \| 'force' \| 'off'` | `MountOptions.darkMode`. |
 | `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. A change calls `setInteraction()` in place. |
 | `selectionColor` | `string` | Selection outline color; defaults to the theme's first categorical color. |
+| `markSelection` | `'series' \| 'mark'` | Use `markSelection="mark"` to select one SVG mark on click. The default is `'series'`. See [ElementRef](./events.md#elementref). |
 | `renderer` | `'auto' \| 'svg' \| 'canvas'` | `MountOptions.renderer`. |
 | `autoResize` | `boolean` | `MountOptions.autoResize`. |
 | `rowHover` | `boolean` | `MountOptions.rowHover`. |
@@ -5211,7 +5228,7 @@ Without the callback, a rejected update reaches React’s error boundary, which 
 | `reader`, `readerSelection`, `onReaderChange` | see `ChartReaderProps` | Reader pinning through `createReader`; `reader: { mode: 'slices' }` pins slices. |
 | `className`, `style` | `string`, `CSSProperties` | The wrapper `<div>`. |
 
-A change to `theme` (its own or the provider's) or `darkMode` calls `setTheme()` in place. Changing `renderer`, `selectionColor`, `rowHover` or `autoResize` recreates the chart. Changes to `interaction` switch modes in place, preserving reader state without replaying the entrance. With `interaction` omitted, adding or removing an `onEdit`, `onSelect` or `onDeselect` handler updates the inferred mode in place: `onEdit` gives `'edit'`, `onSelect` or `onDeselect` gives `'select'`, and none gives `'read'`. Other handler changes don't recreate the chart.
+A change to `theme` (its own or the provider's) or `darkMode` calls `setTheme()` in place. Changing `renderer`, `selectionColor`, `markSelection`, `rowHover` or `autoResize` recreates the chart without replaying a completed entrance. Changes to `interaction` switch modes in place, preserving reader state without replaying the entrance. With `interaction` omitted, adding or removing an `onEdit`, `onSelect` or `onDeselect` handler updates the inferred mode in place: `onEdit` gives `'edit'`, `onSelect` or `onDeselect` gives `'select'`, and none gives `'read'`. Other handler changes don't recreate the chart.
 
 `ChartHandle`, from a `ref` on `<Chart>`, has `getSelectedElement()`, `select(ref, options?)`, `deselect()` and `instance`, the underlying `ChartInstance` (`null` until mounted).
 
@@ -5325,6 +5342,7 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 | `darkMode` | `'auto' \| 'force' \| 'off'` | `MountOptions.darkMode`. |
 | `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. A change calls `setInteraction()` in place. |
 | `selectionColor` | `string` | Selection outline color; defaults to the theme's first categorical color. |
+| `markSelection` | `'series' \| 'mark'` | Use `mark-selection="mark"` to select one SVG mark on click. The default is `'series'`. See [ElementRef](./events.md#elementref). |
 | `renderer` | `'auto' \| 'svg' \| 'canvas'` | `MountOptions.renderer`. |
 | `autoResize` | `boolean` | `MountOptions.autoResize`. |
 | `rowHover` | `boolean` | `MountOptions.rowHover`. |
@@ -5334,7 +5352,7 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 | `reader`, `readerSelection` | `false \| ReaderPresentationOptions`, selection | Reader pinning through `createReader`; changes arrive on `@reader-change`. |
 | `class`, `style` | `string`, `string \| CSSProperties` | The wrapper `<div>`. |
 
-Changing `interaction`, or adding or removing an `@edit`, `@select` or `@deselect` listener when it is omitted, switches modes in place. The chart keeps reader state without replaying the entrance. The inferred mode is edit with `@edit`, select with `@select` or `@deselect`, otherwise read. Changing `theme` or `darkMode`, including through the provider, calls `setTheme()` in place. Changing `selectionColor` recreates the chart.
+Changing `interaction`, or adding or removing an `@edit`, `@select` or `@deselect` listener when it is omitted, switches modes in place. The chart keeps reader state without replaying the entrance. The inferred mode is edit with `@edit`, select with `@select` or `@deselect`, otherwise read. Changing `theme` or `darkMode`, including through the provider, calls `setTheme()` in place. Changing `selectionColor` or `markSelection` recreates the chart without replaying a completed entrance.
 
 Arm [placement tools](./vanilla.md#interaction-and-placement) through the template ref's `instance.setPlacementTool(tool)`. `@placement-tool-change` receives `AnnotationPlacementTool | null` when the engine disarms the tool; host calls do not fire it.
 
@@ -5441,6 +5459,7 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 | `darkMode` | `'auto' \| 'force' \| 'off'` | `MountOptions.darkMode`. |
 | `interaction` | `'read' \| 'select' \| 'edit'` | `MountOptions.interaction`. A change calls `setInteraction()` in place. |
 | `selectionColor` | `string` | Selection outline color; defaults to the theme's first categorical color. |
+| `markSelection` | `'series' \| 'mark'` | Use `markSelection="mark"` to select one SVG mark on click. The default is `'series'`. See [ElementRef](./events.md#elementref). |
 | `renderer` | `'auto' \| 'svg' \| 'canvas'` | `MountOptions.renderer`. |
 | `autoResize` | `boolean` | `MountOptions.autoResize`. |
 | `rowHover` | `boolean` | `MountOptions.rowHover`. |
@@ -5450,7 +5469,7 @@ The other props map onto [`MountOptions`](./vanilla.md#mountoptions) and the [`C
 | `reader`, `readerSelection` | `false \| ReaderPresentationOptions`, selection | Reader pinning through `createReader`; changes arrive on `onreaderchange`. |
 | `class`, `style` | `string` | The wrapper `<div>`. |
 
-Changing `interaction`, or adding or removing `onedit`, `onselect` or `ondeselect` when it is omitted, switches modes in place. The chart keeps reader state without replaying the entrance. The inferred mode is edit with `onedit`, select with `onselect` or `ondeselect`, otherwise read. Changing `theme` or `darkMode`, including through the provider, calls `setTheme()` in place. Changing `selectionColor` recreates the chart.
+Changing `interaction`, or adding or removing `onedit`, `onselect` or `ondeselect` when it is omitted, switches modes in place. The chart keeps reader state without replaying the entrance. The inferred mode is edit with `onedit`, select with `onselect` or `ondeselect`, otherwise read. Changing `theme` or `darkMode`, including through the provider, calls `setTheme()` in place. Changing `selectionColor` or `markSelection` recreates the chart without replaying a completed entrance.
 
 Arm [placement tools](./vanilla.md#interaction-and-placement) through `getInstance()?.setPlacementTool(tool)` on the bound component. `onplacementtoolchange` receives `AnnotationPlacementTool | null` when the engine disarms the tool; host calls do not fire it.
 
@@ -5524,9 +5543,9 @@ Source: `core/src/types/events.ts`. Vanilla mount options and React props use th
 
 | Handler | Vue | Svelte | Payload | When it fires |
 | --- | --- | --- | --- | --- |
-| `onMarkClick` | `@mark-click` | `onmarkclick` | `MarkEvent` | The reader clicks a data mark (bar, point, line, arc). |
-| `onMarkHover` | `@mark-hover` | `onmarkhover` | `MarkEvent` | The pointer enters a data mark. |
-| `onMarkLeave` | `@mark-leave` | `onmarkleave` | none | The pointer leaves a data mark. |
+| `onMarkClick` | `@mark-click` | `onmarkclick` | `MarkEvent` | The reader clicks a mark in any mode, including `read`. See [MarkEvent](#markevent) for clicks near a line. |
+| `onMarkHover` | `@mark-hover` | `onmarkhover` | `MarkEvent` | The mouse enters a data mark or comes near a line. |
+| `onMarkLeave` | `@mark-leave` | `onmarkleave` | none | The mouse leaves the hovered mark, or the mark goes away. |
 | `onMarkFocus` | `@mark-focus` | `onmarkfocus` | `MarkFocusEvent` | Keyboard navigation reaches a different data mark. |
 | `onLegendToggle` | `@legend-toggle` | `onlegendtoggle` | `(series: string, visible: boolean)` | The reader clicks a legend entry to show or hide a series. |
 | `onHighlightChange` | `@highlight-change` | `onhighlightchange` | `(values: string[])` | Series search (`seriesSearch`) changes the highlight set. The array includes the authored `encoding.color.highlight` values. |
@@ -5544,25 +5563,36 @@ The `interaction` mount option (`'read' | 'select' | 'edit'`) gates selection an
 
 ### ElementRef
 
-In select and edit modes, clicking an axis or a data mark selects its axis or series. Reader tooltips, crosshairs and legend toggles still work, and a mark click still fires `onMarkClick`.
-
-The axis and series variants are:
+In select and edit modes, clicking a data mark selects its whole series by default. Set `markSelection: 'mark'` to select one SVG bar, stacked segment, point, slice or heatmap cell. Clicking a lollipop stem selects its dot, and clicking a value label selects its bar. Lines and areas still select their series. A mark without a key selects its series unless another mark for that row has a key. Canvas points don't support individual selection.
 
 ```ts
 type AxisRef = { type: 'axis'; axis: 'x' | 'y' | 'y2' | 'x2'; path?: string };
 type SeriesRef = { type: 'series'; series: string | null; path?: string };
+type MarkRef = { type: 'mark'; key: string; series?: string; facetInstance?: string; path?: string };
 ```
 
-An x or y axis emits `/encoding/x/axis` or `/encoding/y/axis`; y2 and x2, the right and top axes of a layered chart, have no path. A series emits `/encoding/color` when color is encoded, otherwise `/mark`. `series` is `null` for one unnamed series. The other variants identify annotations, chrome, legends, legend entries and table columns.
+Clicking an axis selects it. The x and y axes emit `/encoding/x/axis` and `/encoding/y/axis`. The right and top axes of a layered chart have no path. Series and mark refs use `/encoding/color` when color is encoded, otherwise `/mark`. An unnamed series has `series: null` on a series ref. A mark ref names its `series` when a color field groups the marks. The other variants identify annotations, chrome, legends, legend entries and table columns.
 
-Use `elementRef.axis(axis, path?)` and `elementRef.series(series, path?)` to construct refs for `chart.select(ref, options?)`. Selection focuses the SVG without scrolling by default; `{ focus: false }` preserves the current focus. Only literal `false` opts out at runtime. Axes follow chrome, annotations and the legend in Tab order; series are selected by click or `select()`. Enter and Delete do not edit axes or series. [`selectionColor`](./vanilla.md#mountoptions) sets their outline color.
+A mark's `key` is its SVG `data-key`, also available as `MarkFocusEvent.key`. OpenChart derives it from encoded row values. A grouped bar uses the series and category, for example `Solar|2023`. For scatter points, set `encoding.key` to a unique ID field to keep the key stable when positions change. Duplicate keys get numbered in order, so reordering those rows can change which one a key identifies.
+
+Use `chart.select(elementRef.mark(key, facetInstance))` with either `markSelection` setting. The key and facet panel identify the mark. Omit `facetInstance` to select the first match. An unknown key leaves the selection alone. An update keeps the selection as long as the key exists in that panel. Use `onMarkClick` for the row and `onSelect` for the ref.
+
+For axes and series, use `elementRef.axis(axis, path?)` and `elementRef.series(series, path?)`. [`chart.select(ref, options?)`](./vanilla.md#interaction-and-placement) focuses the SVG unless you pass `{ focus: false }`. [`selectionColor`](./vanilla.md#mountoptions) sets the outline color.
+
+Tab steps through chart text, annotations, the legend and axes. It skips marks and series. At either end, Tab or Shift+Tab resumes browser navigation, even when a link or legend entry has focus. Enter and Delete have no effect on a selected mark, series or axis. Dragging a selected mark emits no edit.
 
 ### MarkEvent
+
+A click near a line or area selects the closest series in select or edit mode. The reader overlay snaps to the nearest x value and checks up to 18 chart pixels above and below the pointer, even during the entrance animation. A nearby series takes priority over an area fill under the pointer. Clicking empty space beyond that distance clears the selection.
+
+Hover uses the same rule. An isolated point reports its own row. `onMarkHover` fires once when the mouse enters a mark. Moving to another mark fires `onMarkLeave` before the next `onMarkHover`. Moving out of reach fires `onMarkLeave` once.
+
+Updating the chart from a hover callback is safe: the mark stays hovered as long as the update keeps its key. An update that removes it fires `onMarkLeave` after the chart redraws. `destroy()` fires it too.
 
 | Field      | Type                       | Description                                                                                      |
 | ---------- | -------------------------- | ------------------------------------------------------------------------------------------------ |
 | `datum`    | `DataRow`                  | The data row associated with the mark. For line/area marks, this is the first row of the series. |
-| `series`   | `string \| undefined`      | Series identifier for multi-series charts. Matches the color encoding field value.               |
+| `series`   | `string \| undefined`      | The mark's value in the color field (or a colorless line's dash field), or `''` for a row without one. `undefined` when neither groups the marks. |
 | `position` | `{ x: number, y: number }` | Click/hover position relative to the chart container.                                            |
 | `event`    | `MouseEvent`               | The raw browser MouseEvent.                                                                      |
 
@@ -5571,8 +5601,8 @@ Use `elementRef.axis(axis, path?)` and `elementRef.series(series, path?)` to con
 | Field | Type | Description |
 | --- | --- | --- |
 | `datum` | `DataRow` | Data row associated with the focused mark. |
-| `series` | `string \| undefined` | Optional series identifier. |
-| `key` | `string` | Stable mark key. |
+| `series` | `string \| undefined` | The same value as `MarkEvent.series`. |
+| `key` | `string` | For individual SVG marks, the [key used for selection](#elementref). |
 | `description` | `string \| undefined` | The navigated element's current `aria-label`: authored description when supplied, otherwise its generated mark label. Undefined only when that element has no label. |
 | `element` | `SVGElement` | Navigated element selected by `data-mark-id`; it may be a wrapper `<g>` for bar, line or area marks rather than the inner data shape. |
 | `event` | `FocusEvent \| KeyboardEvent` | Event that moved focus; not a `MouseEvent`. |

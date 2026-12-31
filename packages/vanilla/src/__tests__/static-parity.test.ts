@@ -80,6 +80,7 @@ describe('static element tree serialization parity', () => {
  *   Only the text and link are rewritten here; the position is unchanged.
  * - #172: unwrap the named graphic and restore its semantics to the root.
  * - #167: chrome uses proportional figures.
+ * - #263: tile values share their decimals, so rc.2's "4.50" is "4.5".
  */
 const RC2_LIGHT_PALETTES = {
   categorical: ['#06b6d4', '#e29e47', '#4170cb', '#b2417f', '#3ca368', '#a584dc'],
@@ -230,6 +231,12 @@ function normalizeActual(root: Element, legacyRoot: Element, name: string): void
         if (el.hasAttribute(key) && legacy.hasAttribute(key))
           el.setAttribute(key, legacy.getAttribute(key)!);
       }
+    }
+    if (name === 'tilemap') {
+      const trim = (text: string) => text.replace(/(\d\.\d)0\b/g, '$1'); // #263
+      if (legacy.hasAttribute('aria-label'))
+        legacy.setAttribute('aria-label', trim(legacy.getAttribute('aria-label')!));
+      if (el.localName === 'text') legacy.textContent = trim(legacy.textContent ?? '');
     }
     if (name === 'tilemap' && el.localName === 'text') {
       const fill = /fill:[^;]+/.exec(legacy.getAttribute('style') ?? '')?.[0];

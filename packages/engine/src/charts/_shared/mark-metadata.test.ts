@@ -45,6 +45,59 @@ const cases = [
   ['histogram', { x: quantitative }],
   ['density', { x: quantitative }],
 ] as const;
+describe('mark series', () => {
+  // A calendar's color measures the day, so it has no series to name.
+  for (const [mark, encoding] of cases.filter(([mark]) => mark !== 'calendar'))
+    it(`${mark} names the color category it belongs to`, () => {
+      const layout = compileChart(
+        { mark, data, encoding: { ...encoding, color: nominal }, watermark: false },
+        options,
+      );
+      const marks = layout.marks.filter((item) => !item.aria.decorative);
+      expect(marks.length).toBeGreaterThan(0);
+      expect(marks.map((item) => item.seriesKey)).toEqual(marks.map(() => 'A'));
+    });
+
+  it.each([
+    ['bar', null],
+    ['point', null],
+    ['waffle', null],
+    ['point', undefined],
+    ['waffle', undefined],
+  ] as const)('is blank on a %s whose category is %s', (mark, category) => {
+    const { category: _, ...blank } = data[1];
+    const layout = compileChart(
+      {
+        mark,
+        data: [data[0], category === null ? { ...blank, category } : blank],
+        encoding: {
+          ...(mark === 'waffle' ? { theta: quantitative } : { x: temporal, y: quantitative }),
+          color: nominal,
+        },
+      } as Parameters<typeof compileChart>[0],
+      options,
+    );
+    expect(new Set(layout.marks.map((item) => item.seriesKey))).toEqual(new Set(['A', '']));
+  });
+
+  it('stays unset on a line the chart adds', () => {
+    const layout = compileChart(
+      { mark: 'parliament', data, encoding: { theta: quantitative, color: nominal } },
+      options,
+    );
+    const added = layout.marks.filter((item) => item.type === 'rule' || item.type === 'textMark');
+    expect(added.map((item) => item.seriesKey)).toEqual([undefined, undefined]);
+  });
+
+  it('stays unset when color measures a value', () => {
+    const layout = compileChart(
+      { mark: 'rect', data, encoding: { x: nominal, y: temporal, color: quantitative } },
+      options,
+    );
+    expect(layout.marks.map((item) => item.seriesKey)).toEqual(layout.marks.map(() => undefined));
+  });
+});
+
 describe('authored data-mark metadata', () => {
   for (const [mark, encoding] of cases)
     it(`${mark} retains its authored mark and description`, () => {

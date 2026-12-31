@@ -79,6 +79,7 @@ for (const command of [
   "cat <<'END-DOC'\nnotes\nEND-DOC\nbun run test",
   'bun run test:static',
   'bun run test:invariants',
+  'bun run test:browser',
   'bunx playwright test --project=invariants',
   'cd site && make e2e',
   'PORT_E2E=4390 node scripts/e2e.mjs landing.spec.ts',
@@ -100,6 +101,8 @@ for (const command of [
   "cat > notes.md <<'EOF'\nbun run test\nEOF",
   "cat <<'END-DOC'\nbun run test\nEND-DOC",
   'bun run test -- --reporter dot packages/engine/src/compile',
+  'bun run test:browser e2e/a11y/keyboard-exit.spec.ts',
+  'bunx playwright test --project=a11y e2e/a11y/keyboard-exit.spec.ts:12',
 ]) {
   test(`the hook allows here: ${command}`, () => assert.equal(heavyPart(command), null));
 }

@@ -1,5 +1,33 @@
 # Changelog
 
+## [10.1.1](https://github.com/tryopendata/openchart/compare/core-v10.1.0...core-v10.1.1) (2026-12-30)
+
+The packages have no code changes since 10.1.0. This release covers the repository's test tooling, contributor instructions and website.
+
+## [10.1.0](https://github.com/tryopendata/openchart/compare/core-v10.0.2...core-v10.1.0) (2026-12-30)
+
+### Added
+
+- Set `markSelection: 'mark'` to select one SVG mark on click. The default selects the whole series ([#264](https://github.com/tryopendata/openchart/issues/264)).
+
+### Changed
+
+- Automatic continuous axes expand to include reference lines. Set `scale.domain` to keep the previous bounds ([#267](https://github.com/tryopendata/openchart/issues/267)).
+- Value labels and tooltips share decimal places within a field, so `12.5` and `15` appear as `12.5` and `15.0`. Set the channel's `format` to choose the precision, for example `'.2f'` for two places ([#263](https://github.com/tryopendata/openchart/issues/263)).
+- Two January 1 observations a year apart now get year ticks. Quarter and month starts also limit tick density. Set `axis.tickCount` to request the previous spacing ([#262](https://github.com/tryopendata/openchart/issues/262)).
+- On a chart without a color field, `series` in `onMarkClick`, `onMarkHover` and `onMarkFocus` is `undefined`, as documented. It used to hold text from the mark's label, such as the category name. Read the category from `datum`.
+
+### Fixed
+
+- Tab and Shift+Tab can leave a chart in select or edit mode when a link or legend entry has focus ([#261](https://github.com/tryopendata/openchart/issues/261)).
+- Clicking near a line or area selects the closest series, even during the entrance animation. `onMarkClick` also fires in read mode. Hovering near a series fires `onMarkHover` and moving away fires `onMarkLeave` ([#265](https://github.com/tryopendata/openchart/issues/265)).
+- Updating a chart from `onMarkHover` or `onMarkLeave` no longer fires the pair again while the mouse rests on a mark. An update that removes the hovered mark fires `onMarkLeave` once.
+- Clicking a bar's value label in select mode selects the bar instead of clearing the selection.
+- Colored lollipops, dots, ticks, beeswarms and other marks report the series they belong to in mark events and selection, and respond to hovering its legend entry. Before, some reported text from their label, and canvas points reported nothing.
+- A row with a blank category counts as its own series on every mark. Selecting it no longer selects the whole chart, and you can hide the last named series while blank rows remain.
+- The missing-data warning now says "1 observation has no price" for one missing price ([#266](https://github.com/tryopendata/openchart/issues/266)).
+- Reference lines beyond a fixed axis bound no longer appear at the edge or reserve space for a label. `diagnoseChart` reports them as `annotations.unplaced` ([#267](https://github.com/tryopendata/openchart/issues/267)).
+
 ## [10.0.2](https://github.com/tryopendata/openchart/compare/core-v10.0.1...core-v10.0.2) (2026-12-29)
 
 ### Fixed

@@ -510,6 +510,14 @@ describe("the event log", () => {
     expect(logEntries(EVENTS)).toEqual([]);
     expect(logEntries(editFixture.id)).toEqual(["onSelect: /chrome/title"]);
   });
+
+  it("names the one bar a click selects", async () => {
+    await livePage([{ ...eventsFixture, mount: { interaction: "select", markSelection: "mark" } }]);
+    const bar = bars()[0];
+    bar?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    expect(logEntries(EVENTS)).toContain(`onSelect: mark ${bar?.getAttribute("data-key")}`);
+    expect(demoElement(EVENTS).querySelectorAll("[data-mark-id][data-selected]")).toHaveLength(1);
+  });
 });
 
 describe("edits", () => {

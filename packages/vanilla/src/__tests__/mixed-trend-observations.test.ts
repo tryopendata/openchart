@@ -269,7 +269,7 @@ describe('mixed connected and isolated observations', () => {
     }
   });
 
-  it('deduplicates visible connected markers without adding series styling metadata', () => {
+  it('deduplicates visible connected markers that name the same series', () => {
     const host = createContainer();
     const rows = data.map((row) => ({ ...row, series: 'A' }));
     const focused: MarkFocusEvent[] = [];
@@ -287,7 +287,7 @@ describe('mixed connected and isolated observations', () => {
       const connected = chart.layout.marks.find(
         (mark) => mark.type === 'point' && mark.data === rows[0],
       );
-      expect(connected).not.toHaveProperty('seriesKey');
+      expect(connected).toHaveProperty('seriesKey', 'A');
       host.dispatchEvent(new FocusEvent('focus'));
       host.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
       expect(focused).toHaveLength(1);

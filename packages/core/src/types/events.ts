@@ -93,6 +93,18 @@ export type ElementRef =
       series: string | null;
       /** `/encoding/color` when color is encoded, else `/mark` */
       path?: string;
+    }
+  | {
+      /** One data mark: a bar, a stacked segment, a point, a slice or a cell. */
+      type: 'mark';
+      /** The mark's key, the same one `MarkFocusEvent.key` reports. */
+      key: string;
+      /** The series the mark belongs to, when it has one. Not part of its identity. */
+      series?: string;
+      /** The facet panel, where several panels can hold a mark with this key. */
+      facetInstance?: string;
+      /** `/encoding/color` when color is encoded, else `/mark` */
+      path?: string;
     };
 
 /** Helper constructors for ergonomic ElementRef creation. */
@@ -137,6 +149,12 @@ export const elementRef = {
     type: 'series',
     series,
     ...(path !== undefined ? { path } : {}),
+  }),
+  /** `facetInstance` picks the panel in a faceted chart. Without it, the first panel's match. */
+  mark: (key: string, facetInstance?: string): Extract<ElementRef, { type: 'mark' }> => ({
+    type: 'mark',
+    key,
+    ...(facetInstance !== undefined ? { facetInstance } : {}),
   }),
 } as const;
 

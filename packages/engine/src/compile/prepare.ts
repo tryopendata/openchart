@@ -221,6 +221,9 @@ export function prepareCheckedChart(
   watermark = watermarkAt(options.height);
   if (!watermark && baseWatermark) chartSpec = { ...chartSpec, watermark: false };
 
+  // Filtering and faceting replace `data` from here on. Decimals keep coming from every row.
+  chartSpec = { ...chartSpec, formatData: chartSpec.data };
+
   return {
     expandedSpec: expanded,
     panelRanks,

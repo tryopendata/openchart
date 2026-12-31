@@ -36,7 +36,8 @@ import { createAnnotationNudges } from './interactions/annotation-nudges';
 import { editToTransaction } from './interactions/edit-transactions';
 import type { GestureEdit } from './interactions/gesture-edit';
 import { PLACEMENT_SURFACE_CLASS } from './interactions/placement';
-import { findSelectionTargets } from './interactions/selection';
+import { findSelectionTargets, labelledMark } from './interactions/selection';
+import { isTrendShape, markAtPointer, type SliceIndex } from './interactions/slice-index';
 import type { MountOptions, SelectOptions } from './mount-types';
 import { createTextEditOverlay, createTextEditOverlayAtPosition } from './text-edit-overlay';
 
@@ -48,7 +49,12 @@ function makeEditable(svg: SVGElement): void {
   }
 }
 
-function selectionLabel(ref: ElementRef, spec: ChartInput | LayerInput, width: number): string {
+function selectionLabel(
+  ref: ElementRef,
+  spec: ChartInput | LayerInput,
+  width: number,
+  target: SVGElement,
+): string {
   switch (ref.type) {
     case 'chrome':
       return ref.key.charAt(0).toUpperCase() + ref.key.slice(1);
@@ -66,6 +72,8 @@ function selectionLabel(ref: ElementRef, spec: ChartInput | LayerInput, width: n
       return `Legend entry: ${ref.series}`;
     case 'axis':
       return { x: 'X axis', x2: 'Top X axis', y: 'Y axis', y2: 'Right Y axis' }[ref.axis];
+    case 'mark':
+      return target.getAttribute('aria-label') || `Mark: ${ref.key}`;
     case 'column':
       return ref.key;
   }
@@ -102,7 +110,7 @@ export interface EditSession {
    */
   takeSettled(prevLayout: ChartLayout, layoutOnly: boolean): ReadonlySet<number> | undefined;
   /** Wire selection and keyboard editing on a freshly rendered SVG. */
-  attach(svg: SVGElement): void;
+  attach(svg: SVGElement, slices: SliceIndex | null): void;
   /** Tear down the current SVG's wiring and any open text editor. */
   detach(): void;
   destroy(): void;
@@ -136,7 +144,8 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     emitEdit,
   );
 
-  function emitEdit(edit: GestureEdit): void {
+  /** Returns false when the edit changes nothing the author wrote, as for a data mark. */
+  function emitEdit(edit: GestureEdit): boolean {
     const spec = ctx.spec();
     const source = activeAnnotationSource(spec, ctx.layout().dimensions.width);
     // The first pin can release an entire lane and change the text anchor.
@@ -151,21 +160,21 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
         editRevision,
         source,
       );
-      if (!pin) return;
+      if (!pin) return false;
       const result = applyEditTransaction(spec, pin);
-      if (!result.ok) return;
+      if (!result.ok) return false;
       const labelOffset = inverseReferenceOffset(
         ctx.layout(),
         ctx.pinnedLayout(result.spec),
         edit.element,
         edit.labelOffset,
       );
-      if (!labelOffset) return;
+      if (!labelOffset) return false;
       edit = { ...edit, labelOffset };
     }
     const tx = editToTransaction(spec, edit, editRevision, source);
-    if (!tx) return;
-    if (!applyEditTransaction(spec, tx).ok) return;
+    if (!tx) return false;
+    if (!applyEditTransaction(spec, tx).ok) return false;
     // Placement gestures previewed the committed geometry, so the update that
     // applies them must not tween from the pre-gesture layout (release would jump).
     if (
@@ -177,6 +186,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       settledEdit = { layout: ctx.layout(), indices: new Set([edit.element.index]) };
     }
     options?.onEdit?.(tx);
+    return true;
   }
 
   function getSpecAnnotations(): Annotation[] {
@@ -258,7 +268,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     showSelection(svgElement, ref, targets);
     if (changed)
       announceSelection(
-        `Selected ${selectionLabel(ref, ctx.spec(), ctx.layout().dimensions.width)}`,
+        `Selected ${selectionLabel(ref, ctx.spec(), ctx.layout().dimensions.width, targets[0])}`,
       );
     options?.onSelect?.(ref);
 
@@ -327,9 +337,18 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     textEditCleanup = overlay.destroy;
   }
 
-  const refFor = (target: Element) => buildElementRef(target, getSpecAnnotations(), ctx.spec());
+  const refFor = (target: Element, annotations = getSpecAnnotations()) =>
+    buildElementRef(target, annotations, ctx.spec(), {
+      markSelection: options?.markSelection,
+      layout: ctx.layout(),
+    });
   function pointerTarget(svg: SVGElement, event: MouseEvent | TouchEvent): Element {
     const target = event.target as Element;
+    // A direct hit needs no lookup. Resolve the mark's row only on selection.
+    if (target.closest('[data-mark-id]')) return target;
+    // A value label can sit outside its bar, and stands for it.
+    const labelled = labelledMark(svg, target);
+    if (labelled) return labelled;
     if (refFor(target) || target.classList.contains(PLACEMENT_SURFACE_CLASS)) return target;
     const point = 'touches' in event ? event.touches[0] : event;
     if (!point) return target;
@@ -343,7 +362,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     );
   }
 
-  function wireSelectionEvents(svg: SVGElement): () => void {
+  function wireSelectionEvents(svg: SVGElement, slices: SliceIndex | null): () => void {
     let hovered: Element | null = null;
     let hoverOverlay: SVGGElement | null = null;
     const handleClick = (e: Event) => {
@@ -351,7 +370,10 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       // The placement surface sits over the marks and owns the click; forwarding it to the
       // mark underneath would select that mark and pull focus out of the placement editor.
       if ((mouseEvent.target as Element).classList.contains(PLACEMENT_SURFACE_CLASS)) return;
-      const target = pointerTarget(svg, mouseEvent);
+      let target = pointerTarget(svg, mouseEvent);
+      if (slices && (target.matches('[data-voronoi-overlay]') || isTrendShape(target))) {
+        target = markAtPointer(svg, slices, mouseEvent) ?? target;
+      }
 
       // Keep the mark's existing click callbacks when the reader surface covered it.
       if (target !== mouseEvent.target) {
@@ -408,7 +430,7 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
       const mouseEvent = e as MouseEvent;
       const target = pointerTarget(svg, mouseEvent);
       const specAnnotations = getSpecAnnotations();
-      const ref = buildElementRef(target, specAnnotations, ctx.spec());
+      const ref = refFor(target, specAnnotations);
 
       if (!editing) return;
 
@@ -490,12 +512,10 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
           if (
             editing &&
             selectedElement &&
-            selectedElement.type !== 'axis' &&
-            selectedElement.type !== 'series' &&
-            !isTextEditingActive
+            !isTextEditingActive &&
+            emitEdit({ type: 'delete', element: selectedElement })
           ) {
             e.preventDefault();
-            emitEdit({ type: 'delete', element: selectedElement });
           }
           break;
         }
@@ -511,7 +531,6 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
         }
 
         case 'Tab': {
-          // Links and legend entries use the browser's native tab order.
           if (e.target === svg && !isTextEditingActive) {
             const editables = getEditableElements(ctx.spec(), ctx.layout());
             if (!editables.length) break;
@@ -621,9 +640,9 @@ export function createEditSession(ctx: EditSessionContext): EditSession {
     };
   }
 
-  function attach(svg: SVGElement): void {
+  function attach(svg: SVGElement, slices: SliceIndex | null): void {
     makeEditable(svg);
-    cleanupSelection = wireSelectionEvents(svg);
+    cleanupSelection = wireSelectionEvents(svg, slices);
     cleanupKeyboardEdit = wireKeyboardEditEvents(svg);
 
     if (selectedElement) {

@@ -1,7 +1,9 @@
 import { activeAnnotationSource } from '@opendata-ai/openchart-core/internal';
+import { createMarkHover } from './interactions/mark-hover';
 import { createPlacementSession } from './interactions/placement';
 import { type ReaderHostEvent, registerReaderHost } from './interactions/reader-arbitration';
 import { wireRowHover } from './interactions/row-hover';
+import { createSliceIndex } from './interactions/slice-index';
 import { createRenderContext, pageIdScope } from './render-context';
 import { canTransitionSpecShape } from './transition/gate';
 import { captureEndpointExits } from './transition/labels';
@@ -432,6 +434,7 @@ export function createChart<TData extends DataRow = DataRow>(
     return session;
   }
   let edits = newEditSession();
+  const markHover = createMarkHover(container, options ?? {});
   const placement = createPlacementSession({
     root: container,
     emit: (gesture) => edits.emit(gesture),
@@ -564,8 +567,10 @@ export function createChart<TData extends DataRow = DataRow>(
         wireCanvasInteractions({
           layer: canvasLayer,
           svg: svgElement,
+          layout: currentLayout,
           tooltipDescriptors: currentLayout.tooltipDescriptors,
           tooltipManager,
+          hover: markHover,
           options,
         }),
       );
@@ -576,11 +581,15 @@ export function createChart<TData extends DataRow = DataRow>(
     const hoverEmphasis = createHoverEmphasis(svgElement, currentLayout);
     track(() => hoverEmphasis.destroy());
 
+    // Playback tooltips read the playhead. A slice index would hold base positions.
+    const playing = isPlaybackSpec(currentSpec);
+    const slices =
+      !playing && svgElement.querySelector('[data-voronoi-overlay]')
+        ? createSliceIndex(currentLayout)
+        : null;
     const wireNavigation = () => {
       if (!svgElement || !tooltipManager || readerOwnsNavigation || destroyed) return;
       const cleanups: Array<() => void> = [];
-      // Playback tooltips read the playhead; the voronoi index would hold base positions.
-      const playing = isPlaybackSpec(currentSpec);
       cleanups.push(
         playing
           ? playback.wireTooltips(svgElement, tooltipManager, hoverEmphasis)
@@ -591,9 +600,13 @@ export function createChart<TData extends DataRow = DataRow>(
               hoverEmphasis,
             ),
       );
-      const crosshairController = playing
-        ? null
-        : wireVoronoiTooltipEvents(svgElement, currentLayout, tooltipManager, hoverEmphasis);
+      const crosshairController = wireVoronoiTooltipEvents(
+        svgElement,
+        currentLayout,
+        tooltipManager,
+        slices,
+        hoverEmphasis,
+      );
       activeSlice = crosshairController;
       if (crosshairController) cleanups.push(() => crosshairController.cleanup());
       const keyboardEditing = !wantsSeriesSearch(currentSpec) && editing;
@@ -683,16 +696,12 @@ export function createChart<TData extends DataRow = DataRow>(
       );
     }
 
-    // Wire chart event handlers (mark click/hover/leave, annotation click)
-    if (
-      !moving &&
-      (options?.onMarkClick ||
-        options?.onMarkHover ||
-        options?.onMarkLeave ||
-        options?.onAnnotationClick)
-    ) {
+    markHover.attach(moving ? null : svgElement, currentLayout, slices);
+
+    // Wire chart click handlers (marks and annotations)
+    if (!moving && (options?.onMarkClick || options?.onAnnotationClick)) {
       const specAnnotations = target?.annotations ?? authoredAnnotations.annotations;
-      track(wireChartEvents(svgElement, currentLayout, specAnnotations, options));
+      track(wireChartEvents(svgElement, currentLayout, specAnnotations, options, slices));
     }
 
     // Shared setDragging callback for all drag handlers
@@ -749,7 +758,7 @@ export function createChart<TData extends DataRow = DataRow>(
 
     // Wire selection and keyboard selection/edit events in select and edit modes
     if (!editSuppressed && selectable) {
-      edits.attach(svgElement);
+      edits.attach(svgElement, slices);
     }
     if (editing && svgElement instanceof SVGSVGElement) {
       placement.attach(svgElement, currentLayout);
@@ -878,6 +887,8 @@ export function createChart<TData extends DataRow = DataRow>(
     watchFonts(layoutFontFamilies(accepted.family, currentLayout.chrome));
     if (mounted && !moving && typeof options?.onLayoutChange === 'function')
       options.onLayoutChange(currentLayout);
+    // Last, because the host may render again from its leave callback.
+    markHover.settle();
   }
 
   /** CSS issues have no viewport until a layout commits; report each new one once. */
@@ -1305,6 +1316,7 @@ export function createChart<TData extends DataRow = DataRow>(
     hostSubscription = undefined;
     svgElement?.remove();
     svgElement = null;
+    markHover.destroy();
     container.classList.remove('oc-dark');
     clearThemeProperties(container);
     container.classList.remove('oc-root');

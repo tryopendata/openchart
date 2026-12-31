@@ -1,3 +1,12 @@
+---
+paths:
+  - "packages/vanilla/src/**"
+  - "packages/core/src/styles/**"
+  - "packages/core/src/motion/**"
+  - "packages/engine/src/compiler/animation.ts"
+  - "scripts/generate-motion-css.mjs"
+---
+
 # SVG Animation
 
 The animation system lives across the CSS partials in `packages/core/src/styles/` (keyframes in `keyframes.css`, animation rules in `animation.css`), `packages/vanilla/src/svg-renderer.ts` (DOM attributes + CSS custom properties), `packages/vanilla/src/mount.ts` (lifecycle), and `packages/engine/src/compiler/animation.ts` (spec resolution + defaults).

@@ -138,7 +138,7 @@ function renderLineMark(
     const label = createSVGElement('text', ctx.factory);
     label.setAttribute('class', 'oc-mark-label');
     if (mark.key) label.setAttribute('data-label-key', mark.key);
-    if (mark.seriesKey) {
+    if (mark.seriesKey !== undefined) {
       label.setAttribute('data-series', mark.seriesKey);
     }
     setAttrs(label, { x: mark.label.x, y: mark.label.y });
@@ -554,19 +554,10 @@ export function renderSingleMark(
   return element;
 }
 
-/** Extract series name from a mark for legend toggle matching. */
-function getMarkSeries(mark: Mark): string | undefined {
-  // Line and area marks have an explicit seriesKey
-  if (mark.type === 'line' || mark.type === 'area') {
+/** The `data-series` name of a mark. Without a series it is the name in the generated label. */
+function markSeries(mark: Mark): string | undefined {
+  if (mark.seriesKey !== undefined || mark.type === 'line' || mark.type === 'area')
     return mark.seriesKey;
-  }
-  // Rect/arc/point marks carry an explicit seriesKey whenever a color field
-  // groups them. It is the authoritative value: the aria fallback below yields
-  // "Jan, US" for a grouped bar, which matches no legend entry.
-  const explicitSeries = (mark as { seriesKey?: string }).seriesKey;
-  if (explicitSeries) {
-    return explicitSeries;
-  }
   // An authored description replaces the generated label, so it names no series.
   if (mark.authoredDescription !== undefined) return undefined;
   // For arc marks, the category name is the first part of the aria label (before ':')
@@ -635,8 +626,8 @@ export function renderMarks(
     }
     stampMarkMetadata(mark, el, ctx);
     // Add data-series attribute for legend toggle matching
-    const series = getMarkSeries(mark);
-    if (series) {
+    const series = markSeries(mark);
+    if (series !== undefined) {
       el.setAttribute('data-series', series);
     }
 

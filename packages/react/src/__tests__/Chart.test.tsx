@@ -336,7 +336,7 @@ describe('interaction mode and listener parity', () => {
     host.dispatchEvent(focus);
     expect(before).toHaveBeenCalledExactlyOnceWith({
       datum: { name: 'A', value: 10 },
-      series: 'A',
+      series: undefined,
       key: '|A',
       description: 'A: 10',
       element: host.querySelector('[data-key="|A"]'),
@@ -349,7 +349,7 @@ describe('interaction mode and listener parity', () => {
     expect(before).toHaveBeenCalledTimes(1);
     expect(after).toHaveBeenCalledExactlyOnceWith({
       datum: { name: 'B', value: 30 },
-      series: 'B',
+      series: undefined,
       key: '|B',
       description: 'B: 30',
       element: host.querySelector('[data-key="|B"]'),

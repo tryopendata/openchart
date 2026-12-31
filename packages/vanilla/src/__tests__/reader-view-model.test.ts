@@ -12,7 +12,7 @@ it.each([
     mark: 'bar',
     data: [
       { name: 'Alpha', value: 42 },
-      { name: 'Beta', value: 50 },
+      { name: 'Beta', value: 50.5 },
     ],
     encoding: horizontal
       ? { x: { field: 'value' }, y: { field: 'name' } }
@@ -29,7 +29,7 @@ it.each([
     { comparison: 'absolute' },
   );
   expect(model.pinned.map((item) => item.record.name)).toEqual(['Alpha', 'Beta']);
-  expect(model.pinned.map((item) => item.record.valueLabel)).toEqual(['42', '50']);
+  expect(model.pinned.map((item) => item.record.valueLabel)).toEqual(['42.0', '50.5']);
   expect(model.pinned[0].record.unit).toBe('USD');
-  expect(model.comparisons?.[0].absolute).toBe(8);
+  expect(model.comparisons?.[0].absolute).toBe(8.5);
 });

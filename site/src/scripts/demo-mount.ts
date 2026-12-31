@@ -55,6 +55,8 @@ export type DemoMountRequest = {
   renderer?: "svg" | "canvas";
   /** What the reader may do with the chart's elements. Pass it whenever `handlers` are given, so they never decide it. */
   interaction?: InteractionMode;
+  /** Whether a click selects one mark, from the demo's `mount.markSelection`. Charts only. */
+  markSelection?: "mark";
   sequence?: DemoSequence;
   /** Event handlers for a chart or layer spec, such as the controls' event log. */
   handlers?: ChartEventHandlers;
@@ -181,6 +183,7 @@ function mountVisualization(
   if (isChart(playable)) {
     const chart = createChart(host, playable, {
       ...mountOptions,
+      markSelection: options.markSelection,
       ...(options.sequence ? { sequence: options.sequence.binding } : {}),
       onWarn: options.onWarn,
       ...options.handlers,

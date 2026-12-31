@@ -3,6 +3,7 @@ import type { ScaleConfig } from '@opendata-ai/openchart-core';
 import type { ScaleBand, ScalePoint } from 'd3-scale';
 import type { NormalizedChartSpec } from '../compiler/types';
 import { applyCategoricalSort, categoricalAxisIsBand } from '../layout/scales';
+import { sharedGrain } from '../layout/temporal-grain';
 import type { DomainSources } from './layer-diagnostics';
 import { independentDomains, type LeafScale, measurePositions, sharedDomain } from './layer-domain';
 import { shareMagnitudes } from './layer-magnitudes';
@@ -80,6 +81,9 @@ function pinAxis(specs: NormalizedChartSpec[], positions: LeafScale[], axis: Axi
   if (!domain) return false;
   const reverse = positions.some((p) => p.config?.reverse);
   const clamp = positions.some((p) => p.config?.clamp);
+  const grain = sharedGrain(
+    positions.filter((p) => p.observed).map((p) => p.resolved.temporalGrain),
+  );
   for (const { index, config } of positions) {
     const spec = specs[index];
     const scale = {
@@ -93,6 +97,7 @@ function pinAxis(specs: NormalizedChartSpec[], positions: LeafScale[], axis: Axi
     };
     specs[index] = {
       ...spec,
+      temporalGrains: { ...spec.temporalGrains, [axis]: grain },
       encoding: { ...spec.encoding, [axis]: { ...spec.encoding[axis], scale } },
     };
   }
@@ -117,7 +122,7 @@ export function sharePanelPositions(
 export function sharePositions(prepared: PreparedChart[], independent?: Axis, faceted = false) {
   const specs = prepared.map((p) => p.chartSpec);
   shareColors(specs);
-  const measured = measurePositions(specs);
+  const measured = measurePositions(specs, independent);
   const sources: DomainSources = {};
   if (independent) {
     sources.independent = { axis: independent, leaves: prepared };

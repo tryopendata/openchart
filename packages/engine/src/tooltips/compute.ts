@@ -31,7 +31,7 @@ import { resolveBarArrangement } from '../charts/bar/arrangement';
 import { overlayBands } from '../charts/bar/overlay';
 import { isBinnedBarEncoding } from '../charts/post-process';
 import type { NormalizedChartSpec } from '../compiler/types';
-import { resolveFieldFormatter } from '../format/field-format';
+import { formatValues, resolveFieldFormatter } from '../format/field-format';
 import { colorSeriesOrder } from '../layout/scales';
 import { fieldIterable } from '../layout/shared';
 
@@ -689,7 +689,24 @@ function computeRangeTooltips(
     .flat()
     .filter((ch): ch is EncodingChannel => !!ch && 'field' in ch);
   const fmtCache = buildFormatterCache(spec.data, allChannels, locale);
-  const startFmt = getFormatter(fmtCache, startCh);
+  const ends = formatValues(spec, startCh.field, endCh.field);
+  // Both ends measure the same thing, so without formats of their own they share decimals.
+  const endFormatter = (ch: EncodingChannel) =>
+    startCh.type === 'quantitative' && !resolveFormat(ch)
+      ? resolveFieldFormatter({ locale, values: ends })
+      : getFormatter(fmtCache, ch);
+  const startFmt = endFormatter(startCh);
+  const endFmt = endFormatter(endCh);
+  // A change can need decimals neither end shows, as when compact ends sit beside small ones.
+  const changeFmt = resolveFormat(startCh)
+    ? (startFmt as NumberFormatter)
+    : resolveFieldFormatter({
+        locale,
+        values: [
+          ...ends,
+          ...spec.data.map((row) => Number(row[endCh.field]) - Number(row[startCh.field])),
+        ],
+      });
   const encodedFields = computeEncodedFieldsSet(encoding);
 
   const contentFor = (row: DataRow): TooltipContent => {
@@ -703,12 +720,12 @@ function computeRangeTooltips(
       {
         ...semanticField(startCh, encoding),
         label: resolveLabel(startCh),
-        value: formatValue(row[startCh.field], startCh.type, getFormatter(fmtCache, startCh)),
+        value: formatValue(row[startCh.field], startCh.type, startFmt),
       },
       {
         ...semanticField(endCh, encoding),
         label: resolveLabel(endCh),
-        value: formatValue(row[endCh.field], endCh.type, getFormatter(fmtCache, endCh)),
+        value: formatValue(row[endCh.field], endCh.type, endFmt),
       },
     ];
 
@@ -716,9 +733,7 @@ function computeRangeTooltips(
     const endVal = Number(row[endCh.field]);
     if (Number.isFinite(startVal) && Number.isFinite(endVal)) {
       const delta = endVal - startVal;
-      const formatted = startFmt
-        ? (startFmt as NumberFormatter)(delta)
-        : defaultNumberFormatter({ locale })(delta);
+      const formatted = changeFmt(delta);
       fields.push({ label: 'Change', value: delta > 0 ? `+${formatted}` : formatted });
     }
 

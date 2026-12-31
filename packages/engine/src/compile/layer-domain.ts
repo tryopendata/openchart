@@ -3,6 +3,7 @@ import type { DataRow, ScaleConfig } from '@opendata-ai/openchart-core';
 import { scaleLinear } from 'd3-scale';
 import { groupByField } from '../charts/utils';
 import { applyDomainEnds } from '../layout/domain-ends';
+import { hasObservation } from '../layout/reference-extent';
 import { computeScales, type PartitionedSpec, type ResolvedScale } from '../layout/scales';
 import { buildRenderSpec } from './render-spec';
 
@@ -13,13 +14,24 @@ export interface LeafScale {
   resolved: ResolvedScale;
   config?: ScaleConfig;
   empty: boolean;
+  /** Some visible row has a value on this axis. */
+  observed: boolean;
 }
 
-/** Compute the same stack, interval and categorical order that each renderer would use. */
-export function measurePositions(specs: PartitionedSpec[]) {
+/**
+ * Compute the same stack, interval and categorical order that each renderer would use.
+ *
+ * The first spec owns the figure's reference lines. On a shared axis they stretch every spec, so
+ * the union covers them whichever layers are hidden or empty.
+ */
+export function measurePositions(specs: PartitionedSpec[], independent?: Axis) {
   const positions: Record<Axis, LeafScale[]> = { x: [], y: [] };
+  const lines = (specs[0]?.annotations ?? []).filter((note) => note.type === 'refline');
   for (const [index, spec] of specs.entries()) {
-    const render = buildRenderSpec(spec);
+    const annotations = lines.filter(
+      (line) => index === 0 || (line.y !== undefined ? 'y' : 'x') !== independent,
+    );
+    const render = buildRenderSpec({ ...spec, annotations });
     const measure = (data: DataRow[]) =>
       computeScales(render, { x: 0, y: 0, width: 1, height: 1 }, data);
     const { x, y } = measure(render.data);
@@ -37,6 +49,7 @@ export function measurePositions(specs: PartitionedSpec[]) {
             resolved,
             config: spec.encoding[axis]?.scale,
             empty: !render.data.length,
+            observed: hasObservation(render.data, resolved.channel.field, resolved.type),
           });
     }
   }

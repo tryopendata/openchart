@@ -1,6 +1,6 @@
 import { estimateTextWidth, type MeasureTextFn } from '@opendata-ai/openchart-core';
 import type { NormalizedChartSpec } from '../../compiler/types';
-import { resolveFieldFormatter } from '../../format/field-format';
+import { formatValues, resolveFieldFormatter } from '../../format/field-format';
 import {
   RANGE_LABEL_FONT_SIZE,
   RANGE_LABEL_FONT_WEIGHT,
@@ -28,7 +28,7 @@ export function rangeLabelReserve(
     locale,
     surfaceFormat: spec.labels.format,
     channelFormat: start.format,
-    values: spec.data.flatMap((row) => [row[start.field], row[end.field]]),
+    values: formatValues(spec, start.field, end.field),
   });
   let width = 0;
   for (const row of spec.data)

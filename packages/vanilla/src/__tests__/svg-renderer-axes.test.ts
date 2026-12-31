@@ -69,9 +69,6 @@ describe('axis rendering', () => {
     ]);
     expect(labels).toEqual([
       ['oc-axis-tick', '2020'],
-      ['oc-axis-tick', 'Apr 2020'],
-      ['oc-axis-tick', 'Jul 2020'],
-      ['oc-axis-tick', 'Oct 2020'],
       ['oc-axis-tick', '2021'],
     ]);
     expect(xAxis!.querySelector('line')).toBeNull();

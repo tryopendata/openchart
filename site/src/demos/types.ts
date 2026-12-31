@@ -36,7 +36,11 @@ export type DemoControls = {
 };
 
 /** Host options that are not part of the spec. */
-export type DemoMountOptions = { renderer?: "svg" | "canvas"; interaction?: "select" | "edit" };
+export type DemoMountOptions = {
+  renderer?: "svg" | "canvas";
+  interaction?: "select" | "edit";
+  markSelection?: "mark";
+};
 
 export type DemoDef = {
   /** "<group>/<name>": lowercase letters, digits and hyphens around one slash. Unique across the site. */

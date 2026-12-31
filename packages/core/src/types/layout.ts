@@ -314,6 +314,12 @@ export interface MarkAria {
  */
 /** Provenance for data shapes. Decorative marks omit this metadata. */
 export interface MarkMetadata {
+  /**
+   * The series this mark belongs to: its value in the field that color, or a colorless line's
+   * dash, groups by. Unset when nothing groups the marks, so a single-series chart stays
+   * single-series for hover emphasis, legend matching and selection.
+   */
+  seriesKey?: string;
   markType?: MarkType;
   /** Sanitized field suffixes; series retain only fields constant across their rows. */
   identity?: Record<string, string>;
@@ -343,8 +349,6 @@ export interface LineMark extends MarkMetadata {
   strokeDasharray?: string;
   /** Overall opacity for the line (0-1). */
   opacity?: number;
-  /** Series identifier (for multi-series charts). */
-  seriesKey?: string;
   /** Original data rows for this series. */
   data: Record<string, unknown>[];
   /**
@@ -399,8 +403,6 @@ export interface AreaMark extends MarkMetadata {
   stroke?: string;
   /** Stroke width. */
   strokeWidth?: number;
-  /** Series identifier. */
-  seriesKey?: string;
   /** True when this band is one layer of a stacked area. */
   stacked?: boolean;
   /** Position in the resolved stack, starting at the baseline, independent of paint order. */
@@ -483,12 +485,6 @@ export interface RectMark extends MarkMetadata {
    * the gap into a pale smear and the grid loses its rhythm.
    */
   shapeRendering?: 'auto' | 'crispEdges' | 'geometricPrecision';
-  /**
-   * Series identifier: the color-encoding value for this mark. Set only when a
-   * color field groups the marks, so a single-series bar chart stays
-   * single-series for hover emphasis and legend matching.
-   */
-  seriesKey?: string;
   /** Original data row. */
   data: Record<string, unknown>;
   /** Resolved label. */
@@ -550,8 +546,6 @@ export interface ArcMark extends MarkMetadata {
   stroke: string;
   /** Stroke width. */
   strokeWidth: number;
-  /** Series identifier: the slice's category name. */
-  seriesKey?: string;
   /** Original data row. */
   data: Record<string, unknown>;
   /** Resolved label. */
@@ -586,11 +580,6 @@ export interface PointMark extends MarkMetadata {
   strokeWidth: number;
   /** Fill opacity. */
   fillOpacity?: number;
-  /**
-   * Series identifier: the color-encoding value for this mark. Set only when a
-   * categorical color field groups the points.
-   */
-  seriesKey?: string;
   /** Original data row. */
   data: Record<string, unknown>;
   /** Resolved label. */

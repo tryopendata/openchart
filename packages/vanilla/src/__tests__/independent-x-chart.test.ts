@@ -310,7 +310,7 @@ describe('inspecting lines on two x scales', () => {
       }),
     );
     expect(overlayMove(container, chart.layout, 1, 0.7)).toEqual(['Long100', 'score0']);
-    expect(overlayMove(container, chart.layout, 0.05, 0.7)).toEqual(['Short5', 'score0.30']);
+    expect(overlayMove(container, chart.layout, 0.05, 0.7)).toEqual(['Short5', 'score0.3']);
   });
 });
 

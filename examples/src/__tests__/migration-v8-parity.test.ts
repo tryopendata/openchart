@@ -83,6 +83,7 @@ import { APPROVED_ARC_LAYOUT } from './migration-v8-arc-changes';
 import { APPROVED_V10_ARC_LABELS } from './migration-v8-arc-labels';
 import { arcLabelBreaks } from './migration-v8-arc-labels.test-support';
 import { APPROVED_C7_ATTRIBUTION } from './migration-v8-attribution-changes';
+import { APPROVED_SHARED_DECIMALS } from './migration-v8-data-ticks-and-decimals';
 import {
   APPROVED_V10_DESIGN,
   APPROVED_V10_GROUPED_VALUES,
@@ -380,7 +381,9 @@ function unapprovedStyle(result: Result): StyleDiff[] {
   return result.style.filter(
     (diff) =>
       !allowed.some((prefix) => underPrefix(diff.path, prefix)) &&
-      !CORPUS_STYLE_CHANGES.some(({ pattern }) => pattern.test(diff.path)) &&
+      !CORPUS_STYLE_CHANGES.some(
+        ({ pattern, added }) => pattern.test(diff.path) && (!added || diff.v8 == null),
+      ) &&
       !(diff.path === 'theme.colors.muted' && diff.v8 === undefined) &&
       // Text annotations no longer resolve an unset opacity to 1 (#173);
       // unset and 1 render identically.
@@ -629,6 +632,12 @@ describe(`v8 migration parity against ${capture.tag}`, () => {
           pair,
         );
       } else check(pair.v8 === '#c9c9c9' && pair.final === pair.fields['theme.colors.axis'], pair);
+    }
+    // Every shared-decimals fixture holds one-decimal data; the number itself never changes.
+    for (const pair of pairs(APPROVED_SHARED_DECIMALS)) {
+      const final = String(pair.final);
+      const number = (text: unknown) => Number(String(text).replace('−', '-'));
+      check(/^−?\d+\.\d$/.test(final) && number(pair.v8) === number(final), pair);
     }
     for (const pair of pairs(APPROVED_V10_VALUE_LABEL_INK)) {
       const mark = pair.path.replace(/\.label\.(style\.fill|connector\.stroke)$/, '');

@@ -9,11 +9,7 @@ import type {
   GeoMapSpec,
   GeoReaderObservation,
 } from '@opendata-ai/openchart-core';
-import {
-  buildD3Formatter,
-  computeFieldFormatContext,
-  formatRawNumber,
-} from '@opendata-ai/openchart-core';
+import { buildD3Formatter, formatRawNumber } from '@opendata-ai/openchart-core';
 import { finiteNumber } from '../data/finite-number';
 import { resolveFieldFormatter } from '../format/field-format';
 import { mapTopologyOptions } from './feature-source';
@@ -53,14 +49,10 @@ export function buildGeoReaderIndex(spec: GeoMapSpec, layout: GeoMapLayout): Geo
     let format = formatters.get(key);
     if (!format) {
       format = resolveFieldFormatter({
-        context: {
-          ...computeFieldFormatContext(
-            (kind === 'feature' ? spec.data : (spec.points?.data ?? [])).map(
-              (row) => row[channel.field],
-            ),
-          ),
-          locale: layout.theme.locale,
-        },
+        values: (kind === 'feature' ? spec.data : (spec.points?.data ?? [])).map(
+          (row) => row[channel.field],
+        ),
+        locale: layout.theme.locale,
         channelFormat: channel.format,
       });
       formatters.set(key, format);

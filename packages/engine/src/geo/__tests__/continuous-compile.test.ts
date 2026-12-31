@@ -439,7 +439,7 @@ describe('continuous map color regressions', () => {
     expect(key.classes.map(({ count }) => count)).toEqual(
       Array.from({ length: 24 }, (_, index) => ([0, 8, 23].includes(index) ? 1 : 0)),
     );
-    expect(key.activeLabels?.['number:0.5']?.join(' ')).toBe('A: 0.50 · outside displayed range');
+    expect(key.activeLabels?.['number:0.5']?.join(' ')).toBe('A: 0.5 · outside displayed range');
     expect(geoColorKeyPosition(key, 0.5)).toEqual({ x: key.bar.x, missing: false, outside: true });
   });
 });

@@ -55,7 +55,7 @@ function countMarkSeries(layout: ChartLayout): number {
   const seen = new Set<string>();
   for (const mark of layout.marks) {
     const key = 'seriesKey' in mark ? mark.seriesKey : undefined;
-    if (key) seen.add(key);
+    if (key !== undefined) seen.add(key);
   }
   return seen.size;
 }
@@ -125,7 +125,7 @@ export function createHoverEmphasis(svg: SVGElement, layout: ChartLayout): Hover
       return;
     }
     const series = el.getAttribute('data-series');
-    if (multiSeries && series) {
+    if (multiSeries && series !== null) {
       setSeries(series);
       return;
     }

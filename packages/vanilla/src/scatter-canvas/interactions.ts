@@ -4,13 +4,13 @@
  * In SVG mode each mark is its own element and the browser does hit-testing for
  * us (`interactions/tooltip-events.ts`, `interactions/chart-events.ts`). Canvas
  * has no elements, so listeners live on the canvas itself and hit-testing goes
- * through the layer's quadtree. Payload shapes are reproduced from
- * `chart-events.ts` rather than imported: that module walks `[data-mark-id]`
- * elements, which don't exist here.
+ * through the layer's quadtree. Hover state and event payloads are the ones SVG
+ * marks use (`interactions/mark-hover.ts`, `interactions/mark-event.ts`).
  */
 
-import type { ChartEventHandlers, TooltipContent } from '@opendata-ai/openchart-core';
-import { layoutScale } from '../layout-size';
+import type { ChartEventHandlers, ChartLayout, TooltipContent } from '@opendata-ai/openchart-core';
+import { indexMarks, markEvent } from '../interactions/mark-event';
+import type { MarkHover } from '../interactions/mark-hover';
 import type { TooltipManager } from '../tooltip';
 import type { ScatterCanvasLayer } from './layer';
 
@@ -23,9 +23,12 @@ export interface CanvasInteractionOptions {
   layer: ScatterCanvasLayer;
   /** The chart SVG, mounted in the same container as the canvas. */
   svg: SVGElement;
+  layout: ChartLayout;
   tooltipDescriptors: Map<string, TooltipContent>;
   tooltipManager: TooltipManager;
-  options?: ChartEventHandlers;
+  /** The chart's hovered mark, which outlives this canvas. */
+  hover: Pick<MarkHover, 'enter' | 'leave'>;
+  options?: Pick<ChartEventHandlers, 'onMarkClick'>;
 }
 
 /**
@@ -35,11 +38,14 @@ export interface CanvasInteractionOptions {
 export function wireCanvasInteractions({
   layer,
   svg,
+  layout,
   tooltipDescriptors,
   tooltipManager,
+  hover,
   options,
 }: CanvasInteractionOptions): () => void {
   const canvas = layer.canvas;
+  const marks = options?.onMarkClick && indexMarks(layout);
   const state = layer.state;
 
   // The layer paints at its authored CSS size, independently of backing DPI.
@@ -65,26 +71,8 @@ export function wireCanvasInteractions({
     };
   }
 
-  function toLocal(e: PointerEvent) {
-    const rect = container.getBoundingClientRect();
-    const scale = layoutScale(container);
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    return { x: x / scale.x, y: y / scale.y };
-  }
-
   function tolerance(e: PointerEvent): number {
     return e.pointerType === 'touch' ? HIT_TOLERANCE_TOUCH : HIT_TOLERANCE_MOUSE;
-  }
-
-  function markPayload(index: number, local: { x: number; y: number }, e: PointerEvent) {
-    const datum = state.marks.data[index];
-    return {
-      datum: (datum ?? {}) as Record<string, unknown>,
-      series: undefined,
-      position: local,
-      event: e,
-    };
   }
 
   function clearHover(): void {
@@ -100,10 +88,8 @@ export function wireCanvasInteractions({
 
     if (!hit) {
       tooltipManager.hide();
-      if (state.hoverIndex !== -1) {
-        clearHover();
-        options?.onMarkLeave?.();
-      }
+      clearHover();
+      hover.leave();
       return;
     }
 
@@ -117,7 +103,7 @@ export function wireCanvasInteractions({
     if (changed) {
       state.hoverIndex = hit.index;
       layer.scheduleRepaint();
-      options?.onMarkHover?.(markPayload(hit.index, toLocal(e), e));
+      hover.enter(state.marks.markIds[hit.index], e);
     }
   };
 
@@ -127,16 +113,16 @@ export function wireCanvasInteractions({
     const { x, y } = toCanvas(e);
     const hit = layer.hitTest(x, y, tolerance(e));
     if (!hit) return;
-    options.onMarkClick(markPayload(hit.index, toLocal(e), e));
+    const mark = marks?.get(state.marks.markIds[hit.index]);
+    if (mark) options.onMarkClick(markEvent(container, mark, e));
   };
 
   const handlePointerLeave = (): void => {
+    // Leaving needs no hit test, so it counts while a transition suspends the others.
+    hover.leave();
     if (layer.isInteractionSuspended()) return;
     tooltipManager.hide();
-    if (state.hoverIndex !== -1) {
-      clearHover();
-      options?.onMarkLeave?.();
-    }
+    clearHover();
   };
 
   canvas.addEventListener('pointermove', handlePointerMove);

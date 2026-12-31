@@ -5,26 +5,19 @@ import type { AnnotationMeasureTextFn } from './geometry';
 import { moveAnnotationBy } from './move';
 import type { PlacementObstacle } from './placement';
 
-/** Rounding a scale may leave between the end of its range and the plot edge. */
-const EDGE_TOLERANCE = 0.5;
-
 /** Everything above the plot, so automatic label placement looks for room below. */
 export function bandAbovePlot(plot: Rect, figureWidth: number): PlacementObstacle {
   return { x: 0, y: 0, width: figureWidth, height: plot.y, kind: 'mark' };
 }
 
-/** Trim a range to the plot. Returns null when nothing of a range or line falls inside it. */
+/** Trim a range to the plot. Returns null when nothing of the range falls inside it. */
 export function clipToPlot(
   annotation: ResolvedAnnotation,
   plot: Rect,
   measure: AnnotationMeasureTextFn,
 ): ResolvedAnnotation | null {
-  const { line, rect, label } = annotation;
+  const { rect, label } = annotation;
   const bottom = plot.y + plot.height;
-  if (line)
-    return line.start.y < plot.y - EDGE_TOLERANCE || line.start.y > bottom + EDGE_TOLERANCE
-      ? null
-      : annotation;
   if (!rect) return annotation;
   const y = Math.max(rect.y, plot.y);
   const height = Math.min(rect.y + rect.height, bottom) - y;

@@ -20,6 +20,7 @@
 import type { ChartLayout, ChartSpec, TooltipContent } from '@opendata-ai/openchart-core';
 import { compileChart } from '@opendata-ai/openchart-engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createMarkHover } from '../../interactions/mark-hover';
 import type { TooltipManager } from '../../tooltip';
 import { wireCanvasInteractions } from '../interactions';
 import { createScatterCanvasLayer, type ScatterCanvasLayer } from '../layer';
@@ -63,7 +64,8 @@ describe('wireCanvasInteractions', () => {
     stub = stubCanvas2D();
     container = document.createElement('div');
     document.body.appendChild(container);
-    layer = createScatterCanvasLayer(container, layout());
+    const compiled = layout();
+    layer = createScatterCanvasLayer(container, compiled);
 
     // One point at layout (100, 100), so hits and misses are unambiguous.
     layer.state.marks.n = 1;
@@ -89,12 +91,16 @@ describe('wireCanvasInteractions', () => {
       [layer.state.marks.markIds[0], { title: 'p0', rows: [] } as unknown as TooltipContent],
     ]);
 
+    const hover = createMarkHover(container, { onMarkHover, onMarkLeave });
+    hover.attach(svg, compiled, null);
     cleanup = wireCanvasInteractions({
       layer,
       svg,
+      layout: compiled,
+      hover,
       tooltipDescriptors,
       tooltipManager,
-      options: { onMarkHover, onMarkLeave, onMarkClick },
+      options: { onMarkClick },
     });
   });
 
@@ -126,6 +132,14 @@ describe('wireCanvasInteractions', () => {
       expect(onMarkClick).not.toHaveBeenCalled();
     });
 
+    it('still reports leaving a point hovered before the suspension', () => {
+      layer.setInteractionSuspended(false);
+      pointer(layer.canvas, 'pointermove', 100, 100);
+      layer.setInteractionSuspended(true);
+      pointer(layer.canvas, 'pointerleave', 0, 0);
+      expect(onMarkLeave).toHaveBeenCalledTimes(1);
+    });
+
     it('ignores pointerleave: does not hide the tooltip mid-animation', () => {
       pointer(layer.canvas, 'pointerleave', 0, 0);
       expect(tooltipManager.hide).not.toHaveBeenCalled();
@@ -143,7 +157,7 @@ describe('wireCanvasInteractions', () => {
       expect(tooltipManager.show).toHaveBeenCalledWith(expect.anything(), 100, 100);
       expect(onMarkHover).toHaveBeenCalledTimes(1);
       expect(onMarkHover).toHaveBeenCalledWith(
-        expect.objectContaining({ position: { x: 100, y: 100 } }),
+        expect.objectContaining({ position: { x: 100, y: 100 }, series: undefined }),
       );
       expect(layer.state.hoverIndex).toBe(0);
 

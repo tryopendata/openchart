@@ -1,6 +1,8 @@
-import type { DataRow, Encoding, Mark, MarkType } from '@opendata-ai/openchart-core';
+import type { DataRow, Encoding, Mark } from '@opendata-ai/openchart-core';
 import { buildTemporalFormatter, formatDate } from '@opendata-ai/openchart-core';
+import type { NormalizedChartSpec } from '../../compiler/types';
 import { resolveFieldFormatter } from '../../format/field-format';
+import { seriesField } from '../../legend/suppression';
 
 const RESERVED_SUFFIXES = new Set([
   'mark',
@@ -73,27 +75,34 @@ export function descriptionForRows(
   return String(value);
 }
 
-/** Attach row provenance after geometry computation, before tooltips and a11y.
+/** Attach each mark's series and row provenance after geometry computation, before tooltips and a11y.
  * authoredDescription is distinct from aria.description and from generated labels.
  */
 export function attachMarkMetadata(
   marks: Mark[],
-  encoding: Encoding,
-  sourceMarkType: MarkType,
+  spec: NormalizedChartSpec,
   warnings: string[],
   locale?: string,
 ): void {
+  const encoding = spec.encoding as Encoding;
+  const sourceMarkType = spec.sourceMarkType ?? spec.markType;
+  const series = seriesField(spec);
+  const sourceRows = new Set(spec.data);
   for (const mark of marks) {
+    // Lines and shared labels the chart adds, such as a majority line, have no row or field.
+    if (
+      series &&
+      mark.seriesKey === undefined &&
+      !Array.isArray(mark.data) &&
+      (series in mark.data || sourceRows.has(mark.data))
+    ) {
+      // Rows with a blank category form a series of their own, named '' as in the legend and scales.
+      mark.seriesKey = String(mark.data[series] ?? '');
+    }
     if (mark.aria.decorative) continue;
     const rows: DataRow[] = mark.type === 'line' || mark.type === 'area' ? mark.data : [mark.data];
     if (!rows.length) continue;
-    const description = descriptionForRows(
-      encoding,
-      rows,
-      warnings,
-      'seriesKey' in mark ? mark.seriesKey : undefined,
-      locale,
-    );
+    const description = descriptionForRows(encoding, rows, warnings, mark.seriesKey, locale);
     if (description !== undefined) {
       mark.authoredDescription = description;
       mark.aria = { ...mark.aria, label: description };

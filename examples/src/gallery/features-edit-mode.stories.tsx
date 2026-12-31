@@ -17,7 +17,7 @@ import type { ChartSpec, EditTransaction, ElementRef } from '@opendata-ai/opench
 import { Chart, type ChartHandle, type InteractionMode } from '@opendata-ai/openchart-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { GalleryPage, Section } from '../components';
-import { segmentRevenue } from '../data';
+import { renewableCapacityAdditions, segmentRevenue } from '../data';
 
 // ---------------------------------------------------------------------------
 // Scoped styles. Keyed off the shared `--gx-*` tokens (defined under
@@ -352,6 +352,8 @@ function describeRef(ref: ElementRef): string {
       return `axis.${ref.axis}`;
     case 'series':
       return `series ${ref.series ?? '(unnamed)'}`;
+    case 'mark':
+      return `mark ${ref.key}`;
   }
 }
 
@@ -712,6 +714,27 @@ function InteractionModeDemo() {
 // Page
 // ---------------------------------------------------------------------------
 
+const groupedBars: ChartSpec = {
+  animation: false,
+  mark: 'bar',
+  data: [...renewableCapacityAdditions.data],
+  encoding: {
+    x: { field: 'year', type: 'ordinal' },
+    y: {
+      field: 'capacity',
+      type: 'quantitative',
+      stack: 'group',
+      axis: { title: 'Capacity added (GW)' },
+    },
+    color: { field: 'type', type: 'nominal' },
+  },
+  labels: { density: 'none' },
+  chrome: {
+    title: 'Global renewable capacity additions by source',
+    source: renewableCapacityAdditions.source,
+  },
+};
+
 export default { title: 'Features' };
 
 export const EditMode = () => (
@@ -743,6 +766,15 @@ export const EditMode = () => (
       lede="Pick the interaction mode explicitly instead of inferring it from callbacks. read is a plain reader chart, select reports selections while arrows keep navigating data, and edit turns on every gesture."
     >
       <InteractionModeDemo />
+    </Section>
+    <Section
+      id="mark-selection"
+      title="Select one bar"
+      lede='With markSelection="mark", clicking a bar outlines just that source for that year. Click another bar to move the outline.'
+    >
+      <div className="story-chart" style={{ height: 400 }}>
+        <Chart spec={groupedBars} interaction="select" markSelection="mark" />
+      </div>
     </Section>
   </GalleryPage>
 );

@@ -4,16 +4,15 @@
  * nearest period with the playing channels' values substituted, each number in its own
  * channel's format.
  */
-import {
-  buildD3Formatter,
-  type DataRow,
-  type EncodingChannel,
-  formatNumber,
-  type GeoMapPointsLayer,
-  type TooltipContent,
-  type TooltipField,
+import type {
+  DataRow,
+  EncodingChannel,
+  GeoMapPointsLayer,
+  TooltipContent,
+  TooltipField,
 } from '@opendata-ai/openchart-core';
 import { finiteNumber } from '../data/finite-number';
+import { resolveExactFormatter } from '../format/field-format';
 import type { GeoPlaybackContext } from './map-geo';
 import { contextRow, type MapSeries } from './map-series';
 
@@ -31,19 +30,27 @@ function pointRowAt(series: MapSeries, keyIndex: number, period: number): DataRo
   return row;
 }
 
-/** A quantitative value in the channel's own format, else the default number format. */
-function formatQuantitative(channel: EncodingChannel, value: unknown, locale: string): string {
+/** A quantitative value in the channel's own format, else the decimals its field shares. */
+function formatQuantitative(
+  channel: EncodingChannel,
+  value: unknown,
+  rows: readonly DataRow[],
+  locale: string,
+): string {
   const number = finiteNumber(value);
   if (number === undefined) return 'No data';
-  return (buildD3Formatter(channel.format, locale) ?? ((value) => formatNumber(value, locale)))(
-    number,
-  );
+  return resolveExactFormatter(
+    rows.map((row) => row[channel.field]),
+    channel.format,
+    locale,
+  )(number);
 }
 
 /** One channel's field, or none for a non-numeric channel without a value. */
 function channelField(
   channel: EncodingChannel,
   row: DataRow,
+  rows: readonly DataRow[],
   role: TooltipField['role'],
   source: NonNullable<TooltipField['source']>['channel'],
   locale: string,
@@ -53,7 +60,7 @@ function channelField(
   if (value == null && !quantitative) return undefined;
   return {
     label: channel.title ?? channel.field,
-    value: quantitative ? formatQuantitative(channel, value, locale) : String(value),
+    value: quantitative ? formatQuantitative(channel, value, rows, locale) : String(value),
     role,
     source: { field: channel.field, channel: source },
   };
@@ -65,16 +72,23 @@ function pointFields(points: GeoMapPointsLayer, row: DataRow, locale: string): T
   if (listed) {
     const channels = Array.isArray(listed) ? listed : [listed];
     return channels.flatMap(
-      (channel) => channelField(channel, row, 'value', 'tooltip', locale) ?? [],
+      (channel) => channelField(channel, row, points.data, 'value', 'tooltip', locale) ?? [],
     );
   }
   const fields = [
-    points.key && channelField(points.key, row, 'series', 'key', locale),
+    points.key && channelField(points.key, row, points.data, 'series', 'key', locale),
     typeof points.color === 'object' && 'field' in points.color
-      ? channelField(points.color, row, 'value', 'color', locale)
+      ? channelField(points.color, row, points.data, 'value', 'color', locale)
       : undefined,
     points.size &&
-      channelField({ ...points.size, type: 'quantitative' }, row, 'value', 'size', locale),
+      channelField(
+        { ...points.size, type: 'quantitative' },
+        row,
+        points.data,
+        'value',
+        'size',
+        locale,
+      ),
   ];
   return fields.filter((field): field is TooltipField => field !== undefined && field !== null);
 }

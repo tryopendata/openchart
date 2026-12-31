@@ -27,6 +27,11 @@ import type { SupportedLocale } from './supported';
 const FORMAT_INTEGER = /* @__PURE__ */ d3Format(',');
 const FORMAT_TINY = /* @__PURE__ */ d3Format('.2~r');
 const FORMAT_DECIMAL = /* @__PURE__ */ d3Format(',.2f');
+const FORMAT_FIXED = [
+  /* @__PURE__ */ d3Format(',.0f'),
+  /* @__PURE__ */ d3Format(',.1f'),
+  FORMAT_DECIMAL,
+] as const;
 const FORMAT_ABBREV_MANTISSA = /* @__PURE__ */ d3Format('.1~f');
 const FORMAT_PERCENT_FRACTION = /* @__PURE__ */ d3Format('.1~%');
 const FORMAT_PERCENT_RAW = /* @__PURE__ */ d3Format(',.1~f');
@@ -302,6 +307,8 @@ export interface FieldFormatContext {
   surface?: 'chart' | 'table';
   step?: number;
   stepReference?: number;
+  /** Decimals every value under 1,000 prints, so one field's values line up. */
+  fractionDigits?: number;
 }
 
 export function computeFieldFormatContext(
@@ -414,6 +421,11 @@ export function defaultNumberFormatter(ctx?: FieldFormatContext): NumberFormatte
     }
   }
 
+  const digits = ctx?.fractionDigits;
+  const fixed =
+    digits === 0 || digits === 1 || digits === 2
+      ? numberFormatter(FORMAT_FIXED[digits], `,.${digits}f`, locale)
+      : undefined;
   return (v: number) => {
     if (!Number.isFinite(v)) return String(v);
     // When no context is provided (ARIA marks, standalone helpers) we
@@ -425,7 +437,10 @@ export function defaultNumberFormatter(ctx?: FieldFormatContext): NumberFormatte
     if (ctx?.extent === undefined && ctx?.allIntegers === undefined) {
       if (Number.isInteger(v) && v >= 1500 && v <= 2500) return String(v);
     }
-    return Math.abs(v) >= 1000 ? abbreviateNumber(v, locale) : formatNumber(v, locale);
+    const magnitude = Math.abs(v);
+    if (magnitude >= 1000) return abbreviateNumber(v, locale);
+    if (fixed && (v === 0 || magnitude >= 0.005)) return fixed(v);
+    return formatNumber(v, locale);
   };
 }
 

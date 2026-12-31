@@ -73,6 +73,8 @@ export interface ChartProps extends ChartEventHandlers {
   selectedElement?: ElementRef;
   /** Selection outline color. Changing it recreates the chart. */
   selectionColor?: string;
+  /** Whether a click selects the mark's series (the default) or that one mark. Changing it recreates the chart. */
+  markSelection?: MountOptions['markSelection'];
   class?: string;
   style?: string | CSSProperties;
 }
@@ -165,6 +167,7 @@ export const Chart = /* @__PURE__ */ defineComponent({
       default: undefined,
     },
     selectionColor: { type: String, default: undefined },
+    markSelection: { type: String as PropType<MountOptions['markSelection']>, default: undefined },
   },
   emits: {
     'reader-change': (_selection: ChartReaderSelection, _meta: ReaderChangeMeta) => true,
@@ -215,6 +218,7 @@ export const Chart = /* @__PURE__ */ defineComponent({
         structure: {
           renderer: props.renderer,
           selectionColor: props.selectionColor,
+          markSelection: props.markSelection ?? undefined,
           rowHover: props.rowHover,
           autoResize: props.autoResize,
         },

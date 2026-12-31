@@ -144,7 +144,8 @@ export function buildAreaGhostTweens(args: {
     el.setAttribute('pointer-events', 'none');
     el.removeAttribute('data-key');
     el.removeAttribute('data-mark-id');
-    if (mark.type === 'area' && mark.seriesKey) el.setAttribute('data-series', mark.seriesKey);
+    if (mark.type === 'area' && mark.seriesKey !== undefined)
+      el.setAttribute('data-series', mark.seriesKey);
     container.appendChild(el);
     return [
       {

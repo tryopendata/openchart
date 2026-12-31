@@ -62,7 +62,9 @@ import { finiteNumber } from '../data/finite-number';
 import { DEFAULT_BIN_COUNT, numericDomain, sampleRampColors } from '../legend/continuous';
 import { completeColorDomain } from './color-domain';
 import { applyDomainEnds } from './domain-ends';
+import { hasObservation, referenceExtentRows } from './reference-extent';
 import { fieldIterable } from './shared';
+import { inferTemporalGrain, type TemporalGrain } from './temporal-grain';
 import { type ResolvedTemporalInterval, resolveTemporalInterval } from './temporal-interval';
 
 // ---------------------------------------------------------------------------
@@ -114,6 +116,8 @@ export interface ResolvedScale {
   /** Per-field formatting context (extent, allIntegers) from the ORIGINAL data. */
   formatContext?: FieldFormatContext;
   temporalInterval?: ResolvedTemporalInterval;
+  /** Calendar period every observation starts. Default ticks are never finer. */
+  temporalGrain?: TemporalGrain;
 }
 
 /** All resolved scales for a chart. */
@@ -1010,6 +1014,46 @@ function stackedBarScale(
   return [value, [...domainData, { [value.field]: min }, { [value.field]: max }]];
 }
 
+/**
+ * Fit a position scale to its rows, then to any reference line its free ends leave out.
+ *
+ * @param domainRows - Rows the domain covers, including stack totals and interval ends.
+ * @param data - The observations themselves, which decide the interval and grain.
+ */
+function fitPositionalScale(
+  spec: NormalizedChartSpec,
+  channel: EncodingChannel,
+  domainRows: DataRow[],
+  data: DataRow[],
+  [start, end]: [number, number],
+  axis: 'x' | 'y',
+): ResolvedScale {
+  const fit = (fitted: EncodingChannel, rows: DataRow[]) => {
+    const scale = buildPositionalScale(fitted, rows, start, end, spec.markType, axis);
+    applyTemporalBarInterval(scale, spec, data);
+    return scale;
+  };
+  let resolved = fit(channel, domainRows);
+  // An axis without observations takes no domain from a line.
+  const references = hasObservation(data, channel.field, resolved.type)
+    ? referenceExtentRows(spec.annotations, axis, resolved)
+    : [];
+  if (references.length) {
+    // Keep the inferred type: a reference date must not move a date-only axis to local time.
+    const type = resolved.type as ScaleType;
+    const pinned = { ...channel, scale: { ...channel.scale, type } };
+    resolved = { ...fit(pinned, [...domainRows, ...references]), channel };
+  }
+  if (resolved.type === 'utc' || resolved.type === 'time') {
+    const grain =
+      spec.temporalGrains && axis in spec.temporalGrains
+        ? spec.temporalGrains[axis]
+        : inferTemporalGrain(fieldIterable(data, channel.field), resolved.type);
+    if (grain) resolved.temporalGrain = grain;
+  }
+  return resolved;
+}
+
 export function computeScales(
   spec: PartitionedSpec,
   chartArea: Rect,
@@ -1059,15 +1103,14 @@ export function computeScales(
       );
     }
 
-    result.x = buildPositionalScale(
+    result.x = fitPositionalScale(
+      spec,
       xChannel,
       xData,
-      chartArea.x,
-      chartArea.x + chartArea.width,
-      spec.markType,
+      data,
+      [chartArea.x, chartArea.x + chartArea.width],
       'x',
     );
-    applyTemporalBarInterval(result.x, spec, data);
     if (result.x && encoding.x.type === 'quantitative' && encoding.x.field) {
       result.x.formatContext = computeFieldFormatContext(fieldIterable(data, encoding.x!.field));
     }
@@ -1212,12 +1255,12 @@ export function computeScales(
     }
 
     // Continuous y runs bottom to top (SVG y goes down); categorical y runs top to bottom so domain[0] is first.
-    result.y = buildPositionalScale(
+    result.y = fitPositionalScale(
+      spec,
       yChannel,
       yData,
-      chartArea.y + chartArea.height,
-      chartArea.y,
-      spec.markType,
+      data,
+      [chartArea.y + chartArea.height, chartArea.y],
       'y',
     );
     if (result.y.type === 'band' || result.y.type === 'point') {
@@ -1225,7 +1268,6 @@ export function computeScales(
       const [r0, r1] = scale.range();
       scale.range([r1, r0]);
     }
-    applyTemporalBarInterval(result.y, spec, data);
     if (result.y && encoding.y.type === 'quantitative' && encoding.y.field) {
       result.y.formatContext = computeFieldFormatContext(fieldIterable(data, encoding.y!.field));
     }

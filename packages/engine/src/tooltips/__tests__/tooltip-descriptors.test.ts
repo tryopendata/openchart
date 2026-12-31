@@ -283,6 +283,7 @@ describe('computeTooltipDescriptors', () => {
   it('describes only semantic area interval rules and respects explicit tooltip fields', () => {
     const spec: NormalizedChartSpec = {
       ...makeLineSpec(),
+      data: [{ date: '2026-10-10', value: 0.6, upper: 0.9 }],
       markType: 'area',
       markDef: { type: 'area' },
       encoding: {
@@ -305,8 +306,8 @@ describe('computeTooltipDescriptors', () => {
     };
     const descriptors = computeTooltipDescriptors(spec, [rule]);
     expect(descriptors.get('rule-0')?.fields.map((field) => [field.label, field.value])).toEqual([
-      ['value', '0.60'],
-      ['upper', '0.90'],
+      ['value', '0.6'],
+      ['upper', '0.9'],
     ]);
     expect(descriptors.get('rule-0')?.fields[1].source).toEqual({ field: 'upper', channel: 'y2' });
     expect(computeTooltipDescriptors(spec, [{ ...rule, markType: 'rule' }]).size).toBe(0);

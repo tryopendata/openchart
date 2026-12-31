@@ -61,6 +61,11 @@ export interface MountOptions extends ChartEventHandlers {
   onSequenceDiagnostic?: (diagnostic: SequenceDiagnostic) => void;
   /** Outline color for the selected element in select and edit modes. Defaults to the theme's first categorical color. */
   selectionColor?: string;
+  /**
+   * What a click on a bar, point, slice or cell selects: its whole series (the default) or that
+   * one mark. Lines and areas always select their series.
+   */
+  markSelection?: 'series' | 'mark';
   /** Quiet row inspection for simple horizontal bars. Runtime only; omitted by default. */
   rowHover?: boolean;
   /**

@@ -2,7 +2,7 @@ import type { ChartSpec } from '@opendata-ai/openchart-engine';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createContainer, createMouseEvent } from '../__test-fixtures__/dom';
 import { barSpec, lineSpec } from '../__test-fixtures__/specs';
-import { createChart } from '../mount';
+import { type ChartInstance, createChart } from '../mount';
 
 // ---------------------------------------------------------------------------
 // Test data
@@ -49,6 +49,14 @@ describe('chart event handlers', () => {
       expect(event.position).toEqual({ x: 150 - svgRect.left, y: 200 - svgRect.top });
       expect(event.event).toBeInstanceOf(MouseEvent);
 
+      chart.destroy();
+    });
+
+    it('names no series on a chart without one', () => {
+      const onMarkClick = vi.fn();
+      const chart = createChart(container, barSpec, { onMarkClick });
+      container.querySelector('[data-mark-id]')!.dispatchEvent(createMouseEvent('click'));
+      expect(onMarkClick.mock.calls[0][0]).toHaveProperty('series', undefined);
       chart.destroy();
     });
 
@@ -100,12 +108,108 @@ describe('chart event handlers', () => {
       const mark = container.querySelector('[data-mark-id]');
       expect(mark).not.toBeNull();
 
-      mark!.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+      mark!.dispatchEvent(new MouseEvent('mouseenter'));
+      mark!.dispatchEvent(new MouseEvent('mouseleave'));
 
       expect(onMarkLeave).toHaveBeenCalledTimes(1);
       // onMarkLeave receives no arguments
       expect(onMarkLeave.mock.calls[0]).toHaveLength(0);
 
+      chart.destroy();
+    });
+  });
+
+  describe('hover across updates', () => {
+    const firstBar = (value: number): ChartSpec => ({
+      ...barSpec,
+      data: [{ ...barSpec.data[0], value }],
+    });
+    /** Browsers also send this when a new element appears under a resting pointer. */
+    const enterFirstBar = () =>
+      container.querySelector('[data-mark-id]')!.dispatchEvent(new MouseEvent('mouseenter'));
+
+    /** Mount a chart, put the pointer on its first bar, and log what the chart reports. */
+    function hoverFirstBar() {
+      const log: string[] = [];
+      const chart = createChart(container, barSpec, {
+        autoResize: false,
+        onMarkHover: () => log.push('enter'),
+        onMarkLeave: () => log.push('leave'),
+      });
+      enterFirstBar();
+      return { chart, log };
+    }
+
+    it('says nothing while the bar under the pointer stays', () => {
+      const { chart, log } = hoverFirstBar();
+      chart.update(firstBar(4));
+      enterFirstBar();
+      expect(log).toEqual(['enter']);
+      chart.destroy();
+      expect(log).toEqual(['enter', 'leave']);
+    });
+
+    it('leaves once when an update removes the bar', () => {
+      const { chart, log } = hoverFirstBar();
+      chart.update({ ...barSpec, data: barSpec.data.slice(1) });
+      expect(log).toEqual(['enter', 'leave']);
+      chart.destroy();
+      expect(log).toEqual(['enter', 'leave']);
+    });
+
+    it('tells apart facet panels that repeat a bar', () => {
+      const log: unknown[] = [];
+      const data = ['a', 'b'].map((panel, i) => ({ ...barSpec.data[0], panel, value: i + 1 }));
+      const encoding = { ...barSpec.encoding, facet: { field: 'panel', type: 'nominal' } };
+      const chart = createChart(container, { ...barSpec, data, encoding } as ChartSpec, {
+        autoResize: false,
+        onMarkHover: ({ datum }) => log.push(datum),
+        onMarkLeave: () => log.push('leave'),
+      });
+      for (const bar of container.querySelectorAll('[data-mark-id]'))
+        bar.dispatchEvent(new MouseEvent('mouseenter'));
+      expect(log).toEqual([data[0], 'leave', data[1]]);
+      chart.destroy();
+    });
+
+    it('does not enter a bar the host removes when the pointer leaves the last one', () => {
+      const log: string[] = [];
+      const chart: ChartInstance = createChart(container, barSpec, {
+        autoResize: false,
+        onMarkHover: ({ datum }) => log.push(`enter ${datum.name}`),
+        onMarkLeave: () => {
+          log.push('leave');
+          chart.update({ ...barSpec, data: barSpec.data.slice(0, 1) });
+        },
+      });
+      const bars = [...container.querySelectorAll('[data-mark-id]')];
+      bars[0].dispatchEvent(new MouseEvent('mouseenter'));
+      bars[1].dispatchEvent(new MouseEvent('mouseenter'));
+      expect(log).toEqual(['enter A', 'leave']);
+      chart.destroy();
+    });
+
+    it('settles when the host updates from both callbacks', () => {
+      const log: string[] = [];
+      const chart: ChartInstance = createChart(container, barSpec, {
+        autoResize: false,
+        onMarkHover: () => {
+          log.push('enter');
+          chart.update(firstBar(9));
+          enterFirstBar();
+        },
+        onMarkLeave: () => {
+          log.push('leave');
+          chart.update(barSpec);
+        },
+      });
+      enterFirstBar();
+      expect(log).toEqual(['enter']);
+      container.dispatchEvent(new MouseEvent('mouseleave'));
+      expect(log).toEqual(['enter', 'leave']);
+      expect(container.querySelectorAll('.oc-mark-rect')).toHaveLength(barSpec.data.length);
+      enterFirstBar();
+      expect(log).toEqual(['enter', 'leave', 'enter']);
       chart.destroy();
     });
   });
@@ -184,6 +288,39 @@ describe('chart event handlers', () => {
       } finally {
         chart.destroy();
       }
+    });
+
+    it.each([
+      'waffle',
+      'bar',
+    ] as const)('can hide a %s series when blank rows remain drawn', (mark) => {
+      const onLegendToggle = vi.fn();
+      const measure = { field: 'v', type: 'quantitative' };
+      const chart = createChart(
+        container,
+        {
+          mark,
+          data: [
+            { k: 'A', v: 3 },
+            { k: null, v: 2 },
+          ],
+          encoding: {
+            ...(mark === 'waffle'
+              ? { theta: measure }
+              : { x: measure, y: { field: 'v', type: 'nominal' } }),
+            color: { field: 'k', type: 'nominal' },
+          },
+          legend: { show: true },
+          animation: false,
+        } as ChartSpec,
+        { onLegendToggle },
+      );
+      container
+        .querySelector('[data-legend-label="A"]')!
+        .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(onLegendToggle.mock.calls).toEqual([['A', false]]);
+      expect(container.querySelectorAll('.oc-mark-rect').length).toBeGreaterThan(0);
+      chart.destroy();
     });
 
     it('can hide the only listed waffle series when another category remains drawn', () => {

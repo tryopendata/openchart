@@ -85,12 +85,14 @@ export function compileFacetedLayer(
     const specs = visible.map((spec, index) => {
       const { chartSpec, panelRanks } = inputs[index].prepared;
       const encoding = { ...spec.encoding };
+      const temporalGrains = { ...spec.temporalGrains };
       for (const axis of independent) {
+        delete temporalGrains[axis];
         const channel = chartSpec.encoding[axis];
         const sort = panelRanks?.get(key)?.[axis];
         if (channel) encoding[axis] = sort ? { ...channel, sort } : channel;
       }
-      return { ...spec, encoding, data: rows[index].get(key) ?? [] };
+      return { ...spec, encoding, temporalGrains, data: rows[index].get(key) ?? [] };
     });
     const pinned = independent.length ? sharePanelPositions(specs, independent) : specs;
     panels.set(key, pinned);

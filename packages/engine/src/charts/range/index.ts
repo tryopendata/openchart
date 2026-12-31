@@ -5,7 +5,7 @@
  */
 
 import type { PointMark, TextMarkLayout } from '@opendata-ai/openchart-core';
-import { resolveFieldFormatter } from '../../format/field-format';
+import { formatValues, resolveFieldFormatter } from '../../format/field-format';
 import type { ChartRenderer } from '../registry';
 import { computeRangeMarks, resolveRangeOrientation } from './compute';
 import { computeRangeLabels, type RangeDotPair } from './labels';
@@ -90,8 +90,8 @@ export const rangeRenderer: ChartRenderer = (
 
   const startField = startChannel && 'field' in startChannel ? startChannel.field : undefined;
   const endField = endChannel && 'field' in endChannel ? endChannel.field : undefined;
-  const startValues = startField ? spec.data.map((r) => r[startField]) : [];
-  const endValues = endField ? spec.data.map((r) => r[endField]) : [];
+  const startValues = startField ? formatValues(spec, startField) : [];
+  const endValues = endField ? formatValues(spec, endField) : [];
   const labelFormatter = resolveFieldFormatter({
     locale: theme.locale,
     surfaceFormat: spec.labels.format,

@@ -2,8 +2,8 @@
  * Single-chart compilation, in phases:
  *
  *   prepare spec (sugar, validate, transforms, breakpoint override, display
- *   defaults) -> resolve theme -> height context -> render spec (filtered
- *   data) -> [faceted path] -> layout plan -> dimensions -> scales -> axes ->
+ *   defaults) -> resolve theme -> render spec (filtered data) ->
+ *   height context -> [faceted path] -> layout plan -> dimensions -> scales -> axes ->
  *   marks -> endpoint column -> legend -> annotations -> notes -> layout
  */
 
@@ -141,16 +141,6 @@ export function compilePreparedChart(
     );
   };
 
-  const heightContext = heightContextResolver({
-    options,
-    breakpoint: prepared.breakpoint,
-    chartSpec,
-    theme,
-    annotationsInline: prepared.annotationsInline,
-    watermarkAt: prepared.watermarkAt,
-  });
-  const sizing = heightContext(options.height);
-
   // Sparkline mode: inject smart defaults that depend on the resolved theme
   // (trend-aware color, area gradient, default endpoint dot, pill cornerRadius
   // for bars). Each default backs off when the user has set the corresponding
@@ -171,6 +161,17 @@ export function compilePreparedChart(
   const renderSpec: PartitionedSpec = stackPartition
     ? { ...desugared.renderSpec, stackPartition }
     : desugared.renderSpec;
+
+  const heightContext = heightContextResolver({
+    options,
+    breakpoint: prepared.breakpoint,
+    chartSpec,
+    renderSpec,
+    theme,
+    annotationsInline: prepared.annotationsInline,
+    watermarkAt: prepared.watermarkAt,
+  });
+  const sizing = heightContext(options.height);
 
   if (facetChannel?.field) {
     // An authored fixed height in subtract mode is a hard budget: the grid
@@ -845,13 +846,7 @@ function computeChartMarks(
   );
 
   const metadataWarnings: string[] = [];
-  attachMarkMetadata(
-    marks,
-    renderSpec.encoding,
-    renderSpec.sourceMarkType ?? renderSpec.markType,
-    metadataWarnings,
-    theme.locale,
-  );
+  attachMarkMetadata(marks, renderSpec, metadataWarnings, theme.locale);
   layoutWarnings(options, 'mark', '/mark', markWarnings);
   layoutWarnings(options, 'description', '/encoding/description', metadataWarnings);
 

@@ -10,7 +10,20 @@ import type {
 import { elementRef } from '@opendata-ai/openchart-core';
 import { activeAnnotationSource } from '@opendata-ai/openchart-core/internal';
 import { applySrOnlyStyles } from '../dom-helpers';
+import type { MountOptions } from '../mount-types';
 import { underRange } from '../renderers/range-layer';
+import { isTrendMark } from './slice-index';
+
+function facetInstance(element: Element): string | undefined {
+  return element.closest('[data-facet]')?.getAttribute('data-facet') ?? undefined;
+}
+
+/** The mark a value label outside it describes, or null for any other element. */
+export function labelledMark(svg: SVGElement, element: Element): SVGElement | null {
+  const label = element.closest('.oc-mark-labels [data-label-key]');
+  const key = label?.getAttribute('data-label-key');
+  return key ? findElementByRef(svg, elementRef.mark(key, facetInstance(element))) : null;
+}
 
 /**
  * Find a DOM element inside the SVG that matches the given ElementRef.
@@ -55,6 +68,17 @@ export function findElementByRef(svg: SVGElement, ref: ElementRef): SVGElement |
       return findByAttribute(svg, 'data-axis', ref.axis);
     case 'series':
       return seriesElements(svg, ref.series)[0] ?? null;
+    case 'mark':
+      if (typeof ref.key !== 'string' || !ref.key) return null;
+      for (const el of svg.querySelectorAll<SVGElement>('[data-mark-id][data-key]')) {
+        if (
+          el.getAttribute('data-key') === ref.key &&
+          !isTrendMark(el) &&
+          (ref.facetInstance === undefined || facetInstance(el) === ref.facetInstance)
+        )
+          return el;
+      }
+      return null;
     // Column refs come from tables; a chart's SVG has no column to find.
     case 'column':
       return null;
@@ -85,10 +109,12 @@ export function encodePointerToken(token: string): string {
   return token.replace(/~/g, '~0').replace(/\//g, '~1');
 }
 
+/** Resolve the selectable object under a pointer, defaulting to a whole series. */
 export function buildElementRef(
   element: Element,
   specAnnotations: Annotation[],
   spec?: ChartInput | LayerInput,
+  options?: { markSelection?: MountOptions['markSelection']; layout?: ChartLayout },
 ): ElementRef | null {
   const annotationEl = element.closest('[data-annotation-index]');
   if (annotationEl) {
@@ -134,16 +160,40 @@ export function buildElementRef(
   if (axis === 'x2' || axis === 'y2') return elementRef.axis(axis);
 
   const mark = element.closest('[data-series], [data-mark-id], [data-endpoint-key]');
-  if (mark) {
-    const ref = elementRef.series(
+  if (!mark) return null;
+
+  const single = options?.markSelection === 'mark' ? markRef(mark, options.layout) : null;
+  const ref =
+    single ??
+    elementRef.series(
       spec && !hasColorEncoding(spec)
         ? null
         : (mark.getAttribute('data-series') ?? mark.getAttribute('data-endpoint-key')),
     );
-    return spec ? withElementPath(ref, spec) : ref;
-  }
+  return spec ? withElementPath(ref, spec) : ref;
+}
 
-  return null;
+function markRef(element: Element, layout?: ChartLayout) {
+  const id = element.getAttribute('data-mark-id');
+  if (!id || isTrendMark(element)) return null;
+  const panel = facetInstance(element);
+  // Facet ids index the figure's pooled marks. A keyless stem shares its row with
+  // a keyed dot in the same panel.
+  let mark = layout?.marks[Number(id.slice(id.lastIndexOf('-') + 1))];
+  let key = element.getAttribute('data-key');
+  if (!key && mark && layout) {
+    const marks = layout.facet
+      ? layout.facet.panels.find((p) => p.key === panel)?.marks
+      : layout.marks;
+    const row = mark.data;
+    mark = marks?.find((candidate) => candidate.key && candidate.data === row);
+    key = mark?.key ?? null;
+  }
+  if (!key) return null;
+
+  const ref = elementRef.mark(key, panel);
+  if (mark?.seriesKey !== undefined) ref.series = mark.seriesKey;
+  return ref;
 }
 
 function hasColorEncoding(spec: ChartInput | LayerInput | LayerInput['layer'][number]): boolean {
@@ -167,7 +217,7 @@ export function withElementPath(
   spec: ChartInput | LayerInput,
   width?: number,
 ): ElementRef {
-  if (ref.type === 'series') {
+  if (ref.type === 'series' || ref.type === 'mark') {
     const colored = hasColorEncoding(spec);
     return { ...ref, path: ref.path ?? (colored ? '/encoding/color' : '/mark') };
   }
@@ -304,6 +354,8 @@ export function refsEqual(a: ElementRef | null, b: ElementRef | null): boolean {
       return b.type === 'axis' && a.axis === b.axis;
     case 'series':
       return b.type === 'series' && a.series === b.series;
+    case 'mark':
+      return b.type === 'mark' && a.key === b.key && a.facetInstance === b.facetInstance;
   }
 }
 

@@ -5093,8 +5093,8 @@
       "reason": "Allow graph renderers to apply an accepted theme without restarting physics."
     },
     {
-      "change": "~ declaration vanilla:MountOptions 714588037e72 -> 5458a1221dee",
-      "reason": "Add atomic appearance, host refresh and layout notifications. Carry entrance status across recreation and signal a refused sequence update."
+      "change": "~ declaration vanilla:MountOptions 714588037e72 -> f9be463c3dda",
+      "reason": "Add atomic appearance, host refresh and layout notifications. Carry entrance status across recreation and signal a refused sequence update. Optional markSelection selects one mark on click (#264)."
     },
     {
       "change": "~ declaration vanilla:RaceInstance 323cde6a2bd2 -> 9b6c6f1563e3",
@@ -5329,12 +5329,12 @@
       "reason": "Keep the control border local to each table. A private variable defaults to muted ink and accepts a resolved gridline override."
     },
     {
-      "change": "~ declaration engine:ChartRenderer 6bbe8d449d54 -> 94bc4331197a",
-      "reason": "The optional bar label plan carries rankingFontSize for the measured value column in stills and playback."
+      "change": "~ declaration engine:ChartRenderer 6bbe8d449d54 -> 446f19dafb2f",
+      "reason": "The optional bar label plan carries rankingFontSize for the measured value column in stills and playback. Scales also record the calendar period their data uses."
     },
     {
-      "change": "~ declaration engine:FrozenChartFrame 211930cf7a4d -> a471cce6afab",
-      "reason": "The optional bar label plan carries rankingFontSize for the measured value column in stills and playback."
+      "change": "~ declaration engine:FrozenChartFrame 211930cf7a4d -> f3d7f0987f30",
+      "reason": "The optional bar label plan carries rankingFontSize for the measured value column in stills and playback. Scales also record the calendar period their data uses."
     },
     {
       "change": "+ @opendata-ai/openchart-core/internal value hasExplicitColor",
@@ -5409,8 +5409,8 @@
       "reason": "Resolve the same breakpoint annotation overrides for editing, selection and rendering."
     },
     {
-      "change": "~ declaration engine:AnnotationContext c32e8f48b556 -> 981528957bda",
-      "reason": "Share plot-local mark geometry and color provenance with annotation resolution."
+      "change": "~ declaration engine:AnnotationContext c32e8f48b556 -> 4ee58ee02d60",
+      "reason": "Share plot-local mark geometry and color provenance with annotation resolution. Scales also record the calendar period their data uses."
     },
     {
       "change": "+ @opendata-ai/openchart-core/internal value measureNoteBand",
@@ -5745,20 +5745,20 @@
       "reason": "Accept the same authored chart base across story, sequence and playback paths. Playback remains unit-only."
     },
     {
-      "change": "~ declaration react:ChartProps 74945b776cec -> 474450bd2c3d",
-      "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks."
+      "change": "~ declaration react:ChartProps 74945b776cec -> 5a57a5e61877",
+      "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks. Optional markSelection selects one mark on click (#264)."
     },
     {
       "change": "~ declaration react:ChartStoryProps 5953f1f78e59 -> f6aebc5c2341",
       "reason": "Accept the same authored chart base across story, sequence and playback paths. Playback remains unit-only."
     },
     {
-      "change": "~ declaration react:ObservationChartProps 4b44edbeeeee -> de3c3e3d727b",
-      "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks."
+      "change": "~ declaration react:ObservationChartProps 4b44edbeeeee -> 3c8bf97bfe26",
+      "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks. Optional markSelection selects one mark on click (#264)."
     },
     {
-      "change": "~ declaration react:SliceChartProps b3261c302cd0 -> b63488ee0503",
-      "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks."
+      "change": "~ declaration react:SliceChartProps b3261c302cd0 -> eab8960f3590",
+      "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks. Optional markSelection selects one mark on click (#264)."
     },
     {
       "change": "~ declaration react:VisualizationProps cae0222c867e -> ba3ea1101555",
@@ -5773,8 +5773,8 @@
       "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks."
     },
     {
-      "change": "~ declaration svelte:ChartProps e32ab72f0cde -> a8528cff6e14",
-      "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks."
+      "change": "~ declaration svelte:ChartProps e32ab72f0cde -> da6c0927ea7b",
+      "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks. Optional markSelection selects one mark on click (#264)."
     },
     {
       "change": "~ declaration svelte:ChartStory 401a4fb02adb -> 253a7cb25aad",
@@ -5841,12 +5841,12 @@
       "reason": "Accept the same authored chart base across story, sequence and playback paths. Playback remains unit-only."
     },
     {
-      "change": "~ declaration vue:Chart 7777aa56f9cf -> e876717e5c31",
-      "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks."
+      "change": "~ declaration vue:Chart 7777aa56f9cf -> f050673e3e93",
+      "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks. Optional markSelection selects one mark on click (#264)."
     },
     {
-      "change": "~ declaration vue:ChartProps c88a3ea0f364 -> d10769b6b429",
-      "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks."
+      "change": "~ declaration vue:ChartProps c88a3ea0f364 -> da59915f0962",
+      "reason": "Accept authored chart and layer inputs across rendering, updates and framework bindings. Preserve specialized family checks. Optional markSelection selects one mark on click (#264)."
     },
     {
       "change": "~ declaration vue:ChartStory 47343ab29cd5 -> 6c1f5520c2c9",
@@ -6049,28 +6049,28 @@
       "reason": "Accept an explicit ISO or Sunday week convention on timeUnit. Omitting it keeps the previous grouping."
     },
     {
-      "change": "~ declaration core:RectMark 324862097336 -> 96d74215dc59",
-      "reason": "Expose the band overlaid bars share, for paint order and transitions, and the x axis a bar reads against."
+      "change": "~ declaration core:RectMark 324862097336 -> 20c9160c6d81",
+      "reason": "Expose the band overlaid bars share, for paint order and transitions, and the x axis a bar reads against. seriesKey moved to MarkMetadata, which each mark extends."
     },
     {
-      "change": "~ declaration core:AreaMark b7e3d20a9c6a -> 52893e55719c",
-      "reason": "Name the x axis a mark reads against, for layers with independent x scales."
+      "change": "~ declaration core:AreaMark b7e3d20a9c6a -> 0e3203854924",
+      "reason": "Name the x axis a mark reads against, for layers with independent x scales. seriesKey moved to MarkMetadata, which each mark extends."
     },
     {
       "change": "~ declaration core:ChartLayout 70cea476fa96 -> 7a6c233ba00e",
       "reason": "Expose the top x axis, the independent-x mode and the second pointer inverse for two layers with independent x scales."
     },
     {
-      "change": "~ declaration core:ElementRef 585f4659a2ea -> 446f591bd91c",
-      "reason": "Add 'x2' so the top x axis can be selected."
+      "change": "~ declaration core:ElementRef 585f4659a2ea -> 554290bed256",
+      "reason": "Add 'x2' so the top x axis can be selected. Add the 'mark' ref (#264)."
     },
     {
-      "change": "~ declaration core:LineMark e7ff692a5115 -> 29855fea6030",
-      "reason": "Name the x axis a mark reads against, for layers with independent x scales."
+      "change": "~ declaration core:LineMark e7ff692a5115 -> 1ee348381edd",
+      "reason": "Name the x axis a mark reads against, for layers with independent x scales. seriesKey moved to MarkMetadata, which each mark extends."
     },
     {
-      "change": "~ declaration core:PointMark 65b7c68e8afb -> 5f48912b3c5a",
-      "reason": "Name the x axis a mark reads against, for layers with independent x scales."
+      "change": "~ declaration core:PointMark 65b7c68e8afb -> 91f4512d95b9",
+      "reason": "Name the x axis a mark reads against, for layers with independent x scales. seriesKey moved to MarkMetadata, which each mark extends."
     },
     {
       "change": "~ declaration core:RuleMarkLayout a36e86ce8df2 -> 23f97e5d83c2",
@@ -6085,8 +6085,8 @@
       "reason": "Name the x axis a mark reads against, for layers with independent x scales."
     },
     {
-      "change": "~ declaration core:elementRef d07a050d1ff3 -> d9725d569852",
-      "reason": "Accept 'x2' for the top x axis."
+      "change": "~ declaration core:elementRef d07a050d1ff3 -> d80dc704d22a",
+      "reason": "Accept 'x2' for the top x axis. Add the 'mark' ref (#264)."
     },
     {
       "change": "+ @opendata-ai/openchart-engine value inspectSpec",
@@ -6191,6 +6191,26 @@
     {
       "change": "~ declaration vanilla:PNGExportOptions 7052ce7021a2 -> 8f77cabb520d",
       "reason": "Adds optional `backgroundColor` and `colorSpace` to PNG, JPG and WebP export (#257). Output is unchanged when neither is set."
+    },
+    {
+      "change": "~ declaration core:FieldFormatContext 0587ad19df68 -> 5afba399bbe6",
+      "reason": "Optional fractionDigits carries the decimals a field's values share."
+    },
+    {
+      "change": "~ declaration engine:NormalizedChartSpec b6a921c755cf -> c8e78a5c8b95",
+      "reason": "Optional formatData and temporalGrains carry whole-figure formatting data and tick periods into facet panels and layers."
+    },
+    {
+      "change": "+ @opendata-ai/openchart-engine/internal value resolveExactFormatter",
+      "reason": "The reader panel shows a field's values with the same decimals as its chart."
+    },
+    {
+      "change": "~ declaration core:ArcMark d5bb72851514 -> f1bcafd06ee7",
+      "reason": "seriesKey moved to MarkMetadata, which each mark extends."
+    },
+    {
+      "change": "~ declaration core:MarkMetadata 17dc80753507 -> 513537867281",
+      "reason": "Optional seriesKey names the series of any mark a color field groups."
     }
   ]
 }

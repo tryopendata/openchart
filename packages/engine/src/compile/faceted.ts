@@ -283,10 +283,12 @@ export function compileFaceted(
           .scales.color
       : undefined;
     const pinned = { ...(sharedSize ? pinSizeDomain(panelSpec) : panelSpec).encoding };
+    const temporalGrains: NormalizedChartSpec['temporalGrains'] = {};
     for (const axis of ['x', 'y'] as const) {
       const channel = pinned[axis];
       const full = fullScales[axis]?.scale.domain();
       if (resolution[axis] !== 'shared' || !channel || !full) continue;
+      temporalGrains[axis] = fullScales[axis]?.temporalGrain;
       const domain =
         channel.type === 'quantitative'
           ? applyDomainEnds([Number(full[0]), Number(full[1])], channel.scale)
@@ -306,6 +308,7 @@ export function compileFaceted(
           encoding[name] = { ...(encoding[name] as object), sort };
         return {
           ...panelSpec,
+          temporalGrains,
           encoding: encoding as typeof panelSpec.encoding,
           data: groups.get(key) ?? [],
           overlapFillSeriesCount,
@@ -420,13 +423,7 @@ export function compileFaceted(
         grid.valueLabelPlan,
         options.measureText,
       );
-      attachMarkMetadata(
-        marks,
-        encoding,
-        spec.sourceMarkType ?? spec.markType,
-        (seriesWarnings[index] ??= []),
-        leaf.theme.locale,
-      );
+      attachMarkMetadata(marks, spec, (seriesWarnings[index] ??= []), leaf.theme.locale);
       return marks;
     });
     drawnByPanel.push(leafMarks);
