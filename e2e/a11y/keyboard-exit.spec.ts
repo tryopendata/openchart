@@ -70,3 +70,23 @@ for (const [name, spec] of [['bar', bar], ['line with a top legend', line]] as c
     });
   }
 }
+
+for (const interaction of ['select', 'edit'] as const) {
+  test(`Tab order through the legend and link in ${interaction} mode`, async ({ page }) => {
+    await mount(page, line, interaction);
+    const host = page.locator('#host');
+    const first = host.getByRole('button', { name: /^A\b/ });
+    const second = host.getByRole('button', { name: /^B\b/ });
+    const link = host.getByRole('link');
+    const after = page.locator('#after');
+    await after.focus();
+    for (const stop of [link, second, first]) {
+      await page.keyboard.press('Shift+Tab');
+      await expect(stop).toBeFocused();
+    }
+    for (const stop of [second, link, after]) {
+      await page.keyboard.press('Tab');
+      await expect(stop).toBeFocused();
+    }
+  });
+}
