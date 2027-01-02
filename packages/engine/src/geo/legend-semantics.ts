@@ -48,6 +48,11 @@ export function mapColorLegendContent(
   }
   const { classes } = scale;
   const width = barWidth / classes.colors.length;
+  // Equal quantiles belong to the class after the last matching break. Label that edge once.
+  const labelPositions = new Map<number, number>();
+  for (const [index, value] of classes.breaks.entries()) {
+    labelPositions.set(value, (index + 1) * width);
+  }
   return {
     mode: 'binned',
     barWidth,
@@ -55,8 +60,8 @@ export function mapColorLegendContent(
     colorStops: [],
     bins: classes.colors.map((color, index) => ({ x: index * width, width, color })),
     ...packContinuousLegendLabels(
-      classes.breaks,
-      (_, index) => (index + 1) * width,
+      [...labelPositions.keys()],
+      (value) => labelPositions.get(value)!,
       format,
       theme,
       barWidth,
