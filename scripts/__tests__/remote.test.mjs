@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -56,6 +56,23 @@ test('without rr the command runs here and keeps its exit code', (t) => {
   assert.equal(run.status, 3);
 });
 
+for (const { args, sent } of [
+  { args: ['bun run test -- a.test.ts'], sent: 'run|bun run test -- a.test.ts|' },
+  { args: ['--exclusive', 'bun run test'], sent: 'run|--exclusive|bun run test|' },
+]) {
+  test(`rr gets ${sent}`, (t) => {
+    const env = withoutRr(t);
+    const rr = `#!/bin/sh\n[ "$1" = host ] && echo '${listing(hosts)()}' || printf '%s|' "$@"\n`;
+    writeFileSync(join(env.PATH, 'rr'), rr, { mode: 0o755 });
+    const run = spawnSync(process.execPath, ['scripts/remote.mjs', ...args], {
+      cwd: root,
+      env,
+      encoding: 'utf8',
+    });
+    assert.equal(run.stdout, sent, run.stderr);
+  });
+}
+
 test('without rr the hook allows a full suite', (t) => {
   const run = spawnSync(process.execPath, ['.claude/hooks/prefer-rr.mjs'], {
     cwd: root,
@@ -89,6 +106,7 @@ for (const command of [
 
 for (const command of [
   'bun run remote "bun run build && bun run test"',
+  'bun run remote --exclusive "bun run build && bun run test"',
   'rr run "bun run test"',
   'OPENCHART_LOCAL=1 bun run test',
   'bun run test packages/engine/src/compile',

@@ -54,7 +54,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const heavy = heavyPart(input?.command ?? '');
   if (heavy && localReason() === null) {
     console.error(
-      `Run "${heavy}" through rr, not on this machine: bun run remote "bun run build && <command>" (runs from the repo root). For a deliberate local run, prefix the command with OPENCHART_LOCAL=1.`,
+      `Run "${heavy}" through rr, not on this machine: bun run remote "bun run build && <command>" (runs from the repo root; add --exclusive before the command for all of Vitest or test:browser). For a deliberate local run, prefix the command with OPENCHART_LOCAL=1.`,
     );
     process.exit(2);
   }

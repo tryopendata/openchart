@@ -17,7 +17,8 @@ defaults:
   setup:
     - bun install --frozen-lockfile --silent
 
-# The browser suites hold a host for several minutes, so later runs queue behind them.
+# All of Vitest or `test:browser` keeps a host to itself for several minutes (`bun run remote
+# --exclusive`), so later runs queue behind it.
 lock:
   timeout: 30m
   wait_timeout: 30m

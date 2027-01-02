@@ -1,5 +1,4 @@
 import { defineConfig, devices } from '@playwright/test';
-import { ladleServer } from './scripts/ladle-server.mjs';
 
 /**
  * Playwright config for e2e tests: visual regression + layout invariants.
@@ -9,11 +8,10 @@ import { ladleServer } from './scripts/ladle-server.mjs';
  *   bun run test:visual:update  # regenerate visual baselines
  *   bun run test:invariants     # layout invariant checks only
  *
- * Set OPENCHART_TEST_PORT to serve Ladle on another port, so two checkouts
- * can run the suite at once. Only the default port reuses a running server.
+ * Ladle takes a free port from the OS and prints it. `webServer.wait` puts it in
+ * OPENCHART_TEST_PORT, where each worker finds it when it loads this file. So every
+ * run tests its own checkout, also when several run on one machine.
  */
-
-const server = ladleServer(process.env);
 
 export default defineConfig({
   // Run serially so the Ladle dev server and chart rendering are deterministic.
@@ -23,7 +21,7 @@ export default defineConfig({
   retries: 0,
   reporter: [['list'], ['html', { open: 'never' }]],
   use: {
-    baseURL: server.url,
+    baseURL: `http://localhost:${process.env.OPENCHART_TEST_PORT ?? 0}`,
     viewport: { width: 1280, height: 900 },
     // Force a consistent device scale so baselines compare cleanly across machines.
     deviceScaleFactor: 1,
@@ -171,7 +169,9 @@ export default defineConfig({
     },
   ],
   webServer: {
-    ...server,
+    command: 'cd examples && BROWSER=none bunx ladle serve --port 0',
+    wait: { stdout: /served at http:\/\/localhost:(?<openchart_test_port>\d+)\// },
+    reuseExistingServer: false,
     timeout: 120_000,
     stdout: 'ignore',
     stderr: 'pipe',

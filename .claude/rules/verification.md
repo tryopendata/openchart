@@ -17,10 +17,12 @@ Before merging a branch to main, also run what CI runs beyond that gate, or main
 Run full suites, their builds and browser tests through rr.
 
 ```bash
-bun run remote "bun run build && bun run test"
-bun run remote "if uname -sm | grep -q 'Linux x86_64'; then export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64; fi; bun run build && bunx playwright install chromium --only-shell && bun run test:browser"
+bun run remote --exclusive "bun run build && bun run test"
+bun run remote --exclusive "if uname -sm | grep -q 'Linux x86_64'; then export PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64; fi; bun run build && bunx playwright install chromium --only-shell && bun run test:browser"
 bun run remote "bun run build && cd site && bunx astro build && bunx playwright install chromium && node scripts/e2e.mjs --workers=4"
 ```
+
+The first two use most of a host's cores or memory, so `--exclusive` waits for an empty host and keeps other runs off it. The site suite, one test file, one package or one spec can share a host, so leave it out there. Test servers take a free port, so runs from different worktrees don't meet.
 
 rr tries `prod` first and syncs the working tree only after it locks a host. Set the timeout to cover the wait and the run. rr installs dependencies, runs the command from the repo root and returns its exit code.
 

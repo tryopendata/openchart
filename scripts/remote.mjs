@@ -2,7 +2,10 @@
 /**
  * Runs a shell command from the repo root on another machine through rr, or here when rr can't be used.
  *
- *   bun run remote "bun run build && bun run test"
+ *   bun run remote --exclusive "bun run build && bun run test"
+ *
+ * A host can take several runs at once. `--exclusive` keeps the others off it, for a full suite
+ * that uses most of its cores or memory.
  *
  * It runs here when rr isn't installed, when the hosts in `.rr.yaml` aren't set up on this
  * machine, in CI, or with OPENCHART_LOCAL=1. Once rr can be used, its failures are failures:
@@ -59,15 +62,19 @@ export function localReason(env = process.env, readHosts = listHosts) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const command = process.argv.slice(2).join(' ');
+  const args = process.argv.slice(2);
+  const flags = args[0] === '--exclusive' ? args.splice(0, 1) : [];
+  const command = args.join(' ');
   if (!command) {
-    console.error('Usage: bun run remote "<command>"');
+    console.error('Usage: bun run remote [--exclusive] "<command>"');
     process.exit(2);
   }
   const reason = localReason();
   if (reason) console.error(`Running on this machine: ${reason}.`);
-  const [program, args] = reason ? ['sh', ['-c', command]] : ['rr', ['run', command]];
-  const { status, error } = spawnSync(program, args, { cwd: ROOT, stdio: 'inherit' });
+  const [program, programArgs] = reason
+    ? ['sh', ['-c', command]]
+    : ['rr', ['run', ...flags, command]];
+  const { status, error } = spawnSync(program, programArgs, { cwd: ROOT, stdio: 'inherit' });
   if (error) console.error(error.message);
   process.exit(status ?? 1);
 }

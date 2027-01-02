@@ -93,7 +93,7 @@ Read [code style](docs/guidance/engineering/code-style.md) and [architecture](do
 | --- | --- | --- | --- |
 | Unit and component | Vitest, happy-dom | `src/**/*.test.{ts,tsx}` | `tests/setup.ts` adds jest-dom matchers and Testing Library cleanup |
 | Build acceptance | Vitest, node | `tests/build-*.test.ts` | Reads the real `dist/`; runs inside `make build` |
-| Browser | Playwright, Chromium, axe | `e2e/*.spec.ts` | Serves `dist/` with `astro preview` on PORT_E2E; `scripts/e2e.mjs` builds first when `dist/` is missing |
+| Browser | Playwright, Chromium, axe | `e2e/*.spec.ts` | Serves `dist/` with `astro preview` on a free port; `scripts/e2e.mjs` builds first when `dist/` is missing |
 | Pages | `node --test` | `tests/deploy.test.mjs` | Serves `dist/` through `wrangler pages dev`; needs no Cloudflare account |
 
 The OpenChart packages run for real, so build them first. Tests fake only what they can't control: the PostHog SDK loader and consent store, and browser globals such as a blocked `localStorage`.

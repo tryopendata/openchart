@@ -2,7 +2,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { defineConfig, devices, type Project } from "@playwright/test";
 import { parseShard, shardFiles } from "./scripts/e2e-shards.mjs";
 
-const port = Number(process.env.PORT_E2E ?? 4322);
+// The preview listens on a port the OS picks. `webServer.wait` puts it in PORT_E2E, where each
+// worker finds it when it loads this file. PORT_E2E set by the caller pins one.
+const port = process.env.PORT_E2E ?? 0;
 const baseURL = `http://127.0.0.1:${port}`;
 const testDir = "./e2e";
 
@@ -42,7 +44,7 @@ export default defineConfig({
   webServer: {
     // scripts/e2e.mjs builds first when dist/ is missing; this serves it the way a static host does.
     command: `bunx --no-install astro preview --host 127.0.0.1 --port ${port} --ignore-lock`,
-    url: baseURL,
+    wait: { stdout: /http:\/\/127\.0\.0\.1:(?<port_e2e>\d+)\// },
     reuseExistingServer: false,
   },
 });

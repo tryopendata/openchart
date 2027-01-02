@@ -4,8 +4,7 @@
 # lint, check, test, build, e2e and dev, and CI should call the same targets.
 
 PORT_WEB ?= 4321
-PORT_E2E ?= 4322
-export PORT_WEB PORT_E2E
+export PORT_WEB
 
 .DEFAULT_GOAL := help
 .PHONY: help install dev lint format check test coverage build preview e2e e2e-timings clean deploy-check deploy-preview deploy

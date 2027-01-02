@@ -107,4 +107,4 @@ A property is a code or a kind, never text from the reader.
 | Browser behavior | `e2e/playground.spec.ts`, `e2e/playground-security.spec.ts`, `e2e/playground-controls.spec.ts`, `e2e/playground-demo-links.spec.ts`, `e2e/playground-analytics.spec.ts`, `e2e/playground-wiring.spec.ts`, `e2e/playground-editor.spec.ts` (CodeMirror: lazy load, diagnostics, shortcuts, fallback when the chunk fails), and `e2e/playground-editor.ts`, the helper every spec uses to reach the editor |
 | Every demo links to the playground | `tests/build-site.test.ts` checks for a link in each non-hero toolbar. `e2e/playground-demo-links.spec.ts` requests each linked JSON file on the catalog page. |
 
-Run one unit file with `bunx vitest run src/scripts/playground/<file>`. Run an e2e file after `bunx astro build` with `PORT_E2E=$(free-port 4400) bunx playwright test e2e/<file> --project=desktop`.
+Run one unit file with `bunx vitest run src/scripts/playground/<file>`. Run an e2e file after `bunx astro build` with `bunx playwright test e2e/<file> --project=desktop`.

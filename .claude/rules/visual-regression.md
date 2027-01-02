@@ -18,7 +18,7 @@ Don't rely on it for:
 
 ## How it works
 
-The root `playwright.config.ts` starts Ladle on port 61000 by default. A local run can reuse a server on that port. To test a second checkout, choose a free port, for example `OPENCHART_TEST_PORT=61126 bun run test:visual`. A custom port fails if another server is already using it.
+The root `playwright.config.ts` starts Ladle on a free port for each run, so several checkouts can run it at once.
 
 The desktop and mobile stories live in `e2e/visual/stories.spec.ts` and `e2e/visual/stories-mobile.spec.ts`. Both go through the shared harness in `e2e/visual/capture.ts`. Baselines live in `e2e/visual/__screenshots__/<spec>-snapshots/` and are committed to git.
 

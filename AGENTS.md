@@ -22,7 +22,7 @@ Run from the repo root. `bun install` first in a fresh worktree.
 | `bun run build` | Build every package in dependency order; adapters and examples need it |
 | `bun run dev` | Start the Ladle dev server for examples |
 | `bun run test` | Vitest across packages; `bun run test -- <path>` for one file |
-| `bun run remote "<command>"` | Run a command on another machine through rr, or here when rr isn't set up |
+| `bun run remote "<command>"` | Run a command on another machine through rr, or here when rr isn't set up; `--exclusive` before the command keeps other runs off the host |
 | `bun run lint` | Biome over packages and examples |
 | `bun run typecheck` | `tsc --noEmit` across packages and examples (svelte uses svelte-check) |
 | `bun run check:generated` | Schema, llms, token and motion CSS outputs match their generators |
@@ -32,7 +32,7 @@ Run from the repo root. `bun install` first in a fresh worktree.
 
 For one package, run `bun run typecheck` from its directory and its tests with `bun run remote "bun run build && cd packages/<name> && bun run test"`.
 
-Run full suites and browser tests through rr with `bun run remote "<command>"`. It uses the hosts in `.rr.yaml`, or this machine when rr isn't set up. `.claude/rules/verification.md` says what stays local.
+Run full suites and browser tests through rr with `bun run remote "<command>"`. Add `--exclusive` for all of Vitest or `test:browser`. It uses the hosts in `.rr.yaml`, or this machine when rr isn't set up. `.claude/rules/verification.md` says what stays local.
 
 A change is done when test, lint, typecheck and build pass (`.claude/rules/verification.md`), plus the checks CI runs after the build: `bun run check:boundaries`, `check:library-bundle`, `check:tree-shaking` (per-entry size budgets), `check:mixed-consumer` (an app with several families, in Chromium), `check:generated`, `test:static`, `test:scripts` (including the test layout check against `docs/test-map.md`), and the Playwright invariant and a11y projects.
 
